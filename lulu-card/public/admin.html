@@ -52,11 +52,13 @@
   .savebar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
   .status li{align-items:center}
   .ok{color:var(--ok);font-weight:700}.no{color:var(--err);font-weight:700}
+  .topbar .t{white-space:nowrap}
+  @media (max-width:420px){.topbar .sub{display:none}}
 </style>
 </head>
 <body>
 <div class="topbar"><div class="wrap wide">
-  <div class="t"><img src="/img/lulu.webp" alt="">لوحة التحكم · <span id="prog">كارت لولو</span></div>
+  <div class="t"><img src="/img/lulu.webp" alt="">لوحة التحكم<span class="sub"> · <span id="prog">كارت لولو</span></span></div>
   <div class="row"><a href="/staff.html">الكاشير</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
 </div></div>
 

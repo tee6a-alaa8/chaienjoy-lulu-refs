@@ -1,0 +1,98 @@
+// يبني نسخة تجريبية تشتغل بالمتصفح بدون سيرفر (dist-demo/): نفس الصفحات، والـ API من demo/engine.js.
+// التشغيل: npm run demo
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import * as esbuild from 'esbuild';
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const pub = path.join(root, 'public');
+const out = path.join(root, 'dist-demo');
+const read = (p) => fs.readFileSync(p, 'utf8');
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'js'), { recursive: true });
+
+// 1) بيانات تجريبية: نشغّل scripts/seed-demo.js بقاعدة مؤقتة ونحولها لـ JSON
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lulu-demo-'));
+execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'scripts/seed-demo.js'], {
+  cwd: root, env: { ...process.env, DATA_DIR: tmp, AUTOMATIONS: 'off' }, stdio: 'inherit',
+});
+const db = new DatabaseSync(path.join(tmp, 'lulu-card.db'));
+const now = Date.now();
+const ago = (iso) => (iso ? Math.max(0, now - Date.parse(iso)) : null);
+const inWallet = (i) => i % 5 === 0 || i % 5 === 2;
+const seed = {
+  cards: db.prepare('SELECT * FROM cards ORDER BY rowid').all().map((c, i) => ({
+    id: c.id, code: c.code, token: c.token, name: c.name, birthday: c.birthday, phone: c.phone,
+    stamps: c.stamps, rewards: c.rewards, total_stamps: c.total_stamps, total_redeemed: c.total_redeemed, visits: c.visits,
+    last_visit_ago: ago(c.last_visit_at), created_ago: ago(c.created_at), offer_text: c.offer_text, offer_ago: ago(c.offer_at),
+    notice_text: null, notice_ago: null, referred_by: c.referred_by, referral_paid: c.referral_paid,
+    wallet: inWallet(i), push: !inWallet(i) && i % 4 === 1,
+  })),
+  events: db.prepare('SELECT card_id, type, amount, staff, at FROM events ORDER BY id').all()
+    .map((e) => ({ card_id: e.card_id, type: e.type, amount: e.amount, staff: e.staff, ago: ago(e.at) })),
+  messages: db.prepare('SELECT kind, body, segment, audience, delivered, at FROM messages ORDER BY id').all()
+    .map((m) => ({ kind: m.kind, body: m.body, segment: m.segment, audience: m.audience, delivered: m.delivered, ago: ago(m.at) })),
+};
+db.close();
+fs.rmSync(tmp, { recursive: true, force: true });
+
+// 2) المحرك + البديل عن fetch
+await esbuild.build({
+  entryPoints: [path.join(root, 'demo/mock.js')],
+  bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none',
+  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed) },
+});
+
+// 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
+for (const dir of ['img', 'icons']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
+fs.mkdirSync(path.join(out, 'css'));
+fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
+  .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
+
+// المسارات المطلقة (/card.html) تصير نسبية، لأن التجربة ما تنفتح من جذر الموقع
+function relativize(code) {
+  return code
+    .replace(/(location\.(?:href\s*=\s*|replace\())(['"`])\/\2/g, '$1$2join.html$2')
+    .replace(/href=(\\?["'])\/\1/g, 'href=$1join.html$1')
+    .replace(/(["'`(=])\/(card|staff|admin|poster)\.html/g, '$1$2.html')
+    .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
+}
+
+const MOCK = '<script src="js/demo-mock.js"></script>';
+const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html' };
+
+for (const [src, dest] of Object.entries(pages)) {
+  let html = read(path.join(pub, src));
+  html = html.replace(/<script>\s*\/\/ ملف التطبيق[\s\S]*?<\/script>\s*/, '');
+  html = html.replace(/<link rel="preload"[^>]*>\s*/g, '');
+  const entries = [];
+  html = html.replace(/<script type="module"(?: src="([^"]+)")?>([\s\S]*?)<\/script>\s*/g, (_, file, code) => {
+    entries.push(file ? `import '.${file}';` : code);
+    return '';
+  });
+  if (entries.length) {
+    const result = await esbuild.build({
+      stdin: { contents: entries.join('\n').replace(/from '\/js\//g, "from './js/"), resolveDir: pub, loader: 'js' },
+      bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none',
+    });
+    const js = `(async () => {\n${relativize(result.outputFiles[0].text)}\n})().catch((e) => console.error(e));\n`;
+    const name = dest.replace('.html', '.js');
+    fs.writeFileSync(path.join(out, 'js', name), js);
+    html = html.replace('</body>', `<script src="js/${name}"></script>\n</body>`);
+  }
+  html = html
+    .replace(/href="\/"/g, 'href="join.html"')
+    .replace(/(href|src)="\/([^"/][^"]*)"/g, '$1="$2"')
+    .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n${MOCK}`);
+  fs.writeFileSync(path.join(out, dest), relativize(html));
+}
+
+// 4) الصفحة الرئيسية للتجربة (الشاشات الثلاث)
+fs.writeFileSync(path.join(out, 'index.html'), read(path.join(root, 'demo/shell.html'))
+  .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<script>window.LULU_HOST = true;</script>\n${MOCK}`));
+
+console.log(`✓ النسخة التجريبية جاهزة: ${path.relative(process.cwd(), out)}/ (${seed.cards.length} زبون تجريبي)`);

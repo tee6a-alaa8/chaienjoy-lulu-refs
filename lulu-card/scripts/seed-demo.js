@@ -29,14 +29,16 @@ for (let i = 0; i < 42; i++) {
   db.prepare("UPDATE events SET at = ? WHERE card_id = ? AND type = 'join'").run(iso(joined, 18), c.id);
   const visits = Math.floor(rnd() * rnd() * 14) + (rnd() < 0.85 ? 1 : 0);
   let stamps = 0; let rewards = 0; let total = 0; let redeemed = 0; let last = null;
-  for (let v = 0; v < visits; v++) {
-    const daysAgo = Math.floor(rnd() * (joined + 1));
+  // الزيارات بالترتيب (الأقدم أول)، والمشروب المجاني ينصرف بزيارة بعد اللي كمّل بيها الأختام
+  const days = Array.from({ length: visits }, () => Math.floor(rnd() * (joined + 1))).sort((a, b) => b - a);
+  for (const daysAgo of days) {
     const at = iso(daysAgo, 17 + Math.floor(rnd() * 6));
+    if (rewards && rnd() < 0.6) { rewards--; redeemed++; ins.run(c.id, 'redeem', 1, 'cashier', at); }
     const n = rnd() < 0.2 ? 2 : 1;
     ins.run(c.id, 'stamp', n, 'cashier', at);
-    stamps += n; total += n; last = at;
+    stamps += n; total += n;
+    if (!last || at > last) last = at;
     while (stamps >= per) { stamps -= per; rewards++; ins.run(c.id, 'reward', 1, 'cashier', at); }
-    if (rewards && rnd() < 0.6) { rewards--; redeemed++; ins.run(c.id, 'redeem', 1, 'cashier', at); }
   }
   db.prepare('UPDATE cards SET stamps = ?, rewards = ?, total_stamps = ?, total_redeemed = ?, visits = ?, last_visit_at = ? WHERE id = ?')
     .run(stamps, rewards, total, redeemed, visits, last, c.id);

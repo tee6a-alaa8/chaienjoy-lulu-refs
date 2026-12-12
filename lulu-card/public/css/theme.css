@@ -110,7 +110,9 @@ details.more[open] summary::before{content:"－ "}
 .cups .cup.pop svg{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{0%{transform:scale(.3) rotate(-12deg)}100%{transform:none}}
 .lcard .foot{display:flex;justify-content:space-between;gap:8px;font-size:15px;border-top:1px solid rgba(255,248,238,.22);padding-top:10px;margin-top:2px}
-.lcard .foot b{color:var(--gold)}
+.lcard .foot b{color:var(--gold);white-space:nowrap}
+.lcard .foot>span:first-child{flex:none}
+.lcard .foot>span:last-child{text-align:end}
 
 /* ===== التنبيهات ===== */
 .note{border-radius:14px;padding:12px 14px;border:1px solid var(--line);background:var(--card)}
