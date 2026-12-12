@@ -1,0 +1,63 @@
+// كل الإعدادات اللي تجي من البيئة (.env) + معلومات البراند الثابتة.
+import path from 'node:path';
+import fs from 'node:fs';
+
+const env = process.env;
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+// الشهادة من ملف (APPLE_CERT_PATH) أو من متغير base64 (APPLE_CERT_BASE64) — الثاني أسهل بالاستضافات
+function readMaybe(p, b64) {
+  if (b64) return Buffer.from(b64, 'base64');
+  if (!p) return null;
+  const full = path.isAbsolute(p) ? p : path.join(root, p);
+  return fs.existsSync(full) ? fs.readFileSync(full) : null;
+}
+
+export const ROOT = root;
+
+const port = Number(env.PORT || 3000);
+
+export const config = {
+  port,
+  // الرابط العام للسيرفر (لازم https حتى يشتغل Apple Wallet والإشعارات)
+  baseUrl: (env.BASE_URL || `http://localhost:${port}`).replace(/\/$/, ''),
+  dataDir: env.DATA_DIR || path.join(root, 'data'),
+  timeZone: env.TZ_NAME || 'Asia/Baghdad',
+  sessionSecret: env.SESSION_SECRET || null, // إذا فارغ ينولد واحد ويتخزن بقاعدة البيانات
+  staffPin: env.STAFF_PIN || null,
+  ownerPin: env.OWNER_PIN || null,
+  vapid: {
+    publicKey: env.VAPID_PUBLIC_KEY || null,
+    privateKey: env.VAPID_PRIVATE_KEY || null,
+    subject: env.VAPID_SUBJECT || 'https://www.instagram.com/chaienjoy_mosul/',
+  },
+  apple: {
+    passTypeId: env.APPLE_PASS_TYPE_ID || null,
+    teamId: env.APPLE_TEAM_ID || null,
+    signerCert: readMaybe(env.APPLE_CERT_PATH, env.APPLE_CERT_BASE64),
+    signerKey: readMaybe(env.APPLE_KEY_PATH, env.APPLE_KEY_BASE64),
+    signerKeyPassphrase: env.APPLE_KEY_PASSPHRASE || undefined,
+    wwdr: readMaybe(env.APPLE_WWDR_PATH, env.APPLE_WWDR_BASE64),
+    apnsHost: env.APNS_HOST || 'https://api.push.apple.com',
+  },
+  automationsEnabled: env.AUTOMATIONS !== 'off',
+};
+
+export function appleConfigured() {
+  const a = config.apple;
+  return Boolean(a.passTypeId && a.teamId && a.signerCert && a.signerKey && a.wwdr);
+}
+
+// معلومات البراند (من مرجع CHA i ENJOY، لا تتغير بدون ما نتأكد ويا طيبة)
+export const BRAND = {
+  name: 'CHA i ENJOY',
+  chinese: '茶之己',
+  instagram: 'chaienjoy_mosul',
+  instagramUrl: 'https://www.instagram.com/chaienjoy_mosul/',
+  phone: '07775997700',
+  phoneIntl: '+9647775997700',
+  address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان',
+  hours: 'مفتوحين 24 ساعة',
+  menuUrl: 'https://chaienjoymosul.specter-iq.com',
+  colors: { rust: '#A4471B', cream: '#FFF8EE', brown: '#4A2A17', gold: '#FFC46B' },
+};

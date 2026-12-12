@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بوستر الكاونتر – كارت لولو</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  @page{size:A5 portrait;margin:0}
+  body{background:#e9dccb;display:grid;place-items:center;min-height:100vh;padding:20px}
+  .poster{width:148mm;height:210mm;background:var(--cream);color:var(--brown);border-radius:6mm;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;box-shadow:0 20px 50px -20px rgba(74,42,23,.5)}
+  .top{background:var(--rust);color:var(--cream);position:relative;padding:9mm 9mm 0;display:grid;grid-template-columns:1fr auto;align-items:end;overflow:hidden}
+  .top::before{content:"";position:absolute;inset:0;background-image:var(--pattern);background-size:72px 80px}
+  .top>*{position:relative}
+  .top h1{font-size:15mm;line-height:1;margin:3mm 0 3mm}
+  .top p{font-size:5.2mm;margin:0 0 7mm;font-weight:700}
+  .top img{width:46mm;margin-bottom:-1mm;filter:drop-shadow(0 3mm 4mm rgba(60,20,5,.35))}
+  .mid{display:grid;place-items:center;text-align:center;padding:6mm 10mm 0;gap:3mm}
+  .mid .scan{font-size:8mm;font-weight:800;line-height:1.2}
+  .qrbox{background:#fff;border-radius:6mm;padding:4mm;border:1.2mm solid var(--gold)}
+  .qrbox img{width:62mm;height:62mm}
+  .perks{display:flex;gap:2.5mm;justify-content:center;flex-wrap:wrap}
+  .perks span{background:var(--gold);color:var(--brown);border-radius:99px;padding:1.2mm 4mm;font-weight:800;font-size:4.2mm}
+  .bottom{padding:5mm 9mm 8mm;text-align:center;font-size:4mm;color:#7a5440}
+  .bottom .latin{font-size:5mm;color:var(--brown)}
+  .noprint{margin-top:16px;text-align:center}
+  @media print{body{background:none;padding:0;display:block}.poster{border-radius:0;box-shadow:none}.noprint{display:none}}
+</style>
+</head>
+<body>
+<div>
+  <article class="poster">
+    <header class="top">
+      <div>
+        <div class="brandline"><span class="latin" style="font-size:6mm">CHA i ENJOY</span><span class="zh" style="font-size:4mm">茶之己</span></div>
+        <h1 id="prog">كارت لولو</h1>
+        <p id="rule">كل 6 مشروبات = واحد مجاني 🎁</p>
+      </div>
+      <img src="/img/lulu.webp" alt="">
+    </header>
+    <div class="mid">
+      <div class="scan">امسح بكاميرا موبايلك<br>وخذ كارتك بثواني ✨</div>
+      <div class="qrbox"><img src="/api/qr/join.svg" alt="كود الانضمام لكارت لولو"></div>
+      <div class="perks"><span>بدون تطبيق</span><span>بدون رقم</span><span>🎂 هدية بيوم ميلادك</span></div>
+    </div>
+    <footer class="bottom">
+      <div class="latin">CHA i ENJOY · 茶之己</div>
+      <div>الموصل – سايدين الصديق، مقابل باب طب الأسنان · مفتوحين 24 ساعة</div>
+    </footer>
+  </article>
+  <div class="noprint"><button class="btn" onclick="print()">🖨️ اطبع</button></div>
+</div>
+<script type="module">
+import { api } from '/js/common.js';
+api('/brand').then((b) => {
+  document.getElementById('prog').textContent = b.programName;
+  document.getElementById('rule').textContent = `كل ${b.perReward} مشروبات = ${b.rewardName} 🎁`;
+}).catch(() => {});
+</script>
+</body>
+</html>

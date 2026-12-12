@@ -1,0 +1,7 @@
+node_modules
+data
+certs
+test
+.env
+*.pkpass
+pass-assets/src-*.webp

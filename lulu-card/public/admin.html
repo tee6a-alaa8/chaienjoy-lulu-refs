@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة التحكم – كارت لولو</title>
+<meta name="theme-color" content="#A4471B">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+  .tabs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
+  .tabs button[aria-selected="true"]{background:var(--brown);color:var(--cream);border-color:var(--brown)}
+  main.wrap{padding-bottom:60px}
+  section.tab{display:grid;gap:14px;margin-top:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .kpi .v{font-size:32px;font-weight:800;line-height:1.1}
+  .kpi .k{color:var(--soft);font-size:14px}
+  .kpi .d{font-size:13px;color:var(--soft);margin-top:2px}
+  .chart{position:relative}
+  .chart svg{width:100%;height:auto;overflow:visible}
+  .chart .tip{position:absolute;pointer-events:none;background:var(--brown);color:var(--cream);font-size:13px;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(50%,-110%);opacity:0;transition:opacity .1s}
+  .grid2{display:grid;gap:14px}
+  @media (min-width:900px){.grid2{grid-template-columns:1.4fr 1fr}}
+  .templates{display:flex;flex-wrap:wrap;gap:8px}
+  .templates button{border:1px dashed var(--soft);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px}
+  .seg{display:grid;gap:8px}
+  .seg label{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+  .seg input{accent-color:var(--rust);width:18px;height:18px}
+  .seg label:has(input:checked){border-color:var(--rust);background:color-mix(in srgb,var(--rust) 7%,var(--card))}
+  .phone{background:linear-gradient(160deg,#5a2a12,#1a0f08);border-radius:28px;padding:22px 14px 30px;color:#fff}
+  .phone .time{text-align:center;font-size:44px;font-weight:300;font-family:system-ui;line-height:1}
+  .phone .date{text-align:center;font-size:14px;opacity:.85;margin-bottom:18px}
+  .notif{background:rgba(255,255,255,.82);color:#1c1c1e;border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:38px 1fr;gap:10px;backdrop-filter:blur(8px)}
+  .notif img{width:38px;height:38px;border-radius:9px}
+  .notif .h{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+  .notif .h span{font-weight:400;color:#6b6b70}
+  .notif p{margin:2px 0 0;font-size:14px;line-height:1.35;word-break:break-word}
+  .counter{font-size:13px;color:var(--soft);text-align:left}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;font-size:15px;min-width:720px}
+  th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:13px;color:var(--soft);font-weight:700;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
+  tr:last-child td{border-bottom:0}
+  .switch{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700}
+  .switch input{appearance:none;width:52px;height:30px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+  .switch input::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:inset-inline-start .15s}
+  .switch input:checked{background:var(--rust)}
+  .switch input:checked::after{inset-inline-start:25px}
+  .savebar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+  .status li{align-items:center}
+  .ok{color:var(--ok);font-weight:700}.no{color:var(--err);font-weight:700}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap wide">
+  <div class="t"><img src="/img/lulu.webp" alt="">لوحة التحكم · <span id="prog">كارت لولو</span></div>
+  <div class="row"><a href="/staff.html">الكاشير</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
+</div></div>
+
+<main class="wrap wide" id="main" hidden>
+  <nav class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
+    <button role="tab" aria-selected="true" data-tab="home">الرئيسية</button>
+    <button role="tab" aria-selected="false" data-tab="send">💌 إرسال عرض</button>
+    <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
+    <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
+    <button role="tab" aria-selected="false" data-tab="poster">🖨️ بوستر الكاونتر</button>
+  </nav>
+
+  <section class="tab" id="tab-home"></section>
+
+  <section class="tab" id="tab-send" hidden>
+    <div class="grid2">
+      <form class="card stack" id="sendForm">
+        <h2>أرسل عرض لزبائن الكارت</h2>
+        <div class="field">
+          <label for="msg">نص العرض</label>
+          <textarea class="input" id="msg" maxlength="160" placeholder="مثلاً: عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، مر علينا!"></textarea>
+          <div class="counter"><span id="count">0</span>/160</div>
+        </div>
+        <div class="templates" aria-label="أفكار جاهزة">
+          <button type="button">☔ جو المطر يريدله هوت چوكليت، لولو تنتظرك</button>
+          <button type="button">🆕 نزل مشروب جديد! تعال جرّبه قبل الكل</button>
+          <button type="button">🌙 سهرانين؟ إحنا مفتوحين 24 ساعة، مر علينا</button>
+          <button type="button">📚 أيام الامتحانات: ركّز ويا مشروبك من CHA i ENJOY</button>
+          <button type="button">🍰 جرّب حلويات CHA i ENJOY ويا مشروبك اليوم</button>
+        </div>
+        <div class="field">
+          <span class="label">منو يوصله؟</span>
+          <div class="seg" id="seg"></div>
+        </div>
+        <p class="muted" style="font-size:14px;margin:0">نصيحة: عرض أو عرضين بالأسبوع كافي، وأحسن وقت 7 إلى 9 بالليل. الكثرة تخلي الزبون يطفي الإشعارات.</p>
+        <button class="btn block" id="sendBtn">💌 أرسل العرض</button>
+        <div id="sendResult"></div>
+      </form>
+      <div class="stack">
+        <div class="phone" aria-label="معاينة الإشعار">
+          <div class="time" id="pvTime">19:30</div>
+          <div class="date">شكل الإشعار على موبايل الزبون</div>
+          <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت لولو</b><span>هسه</span></div><p id="pvBody">اكتب العرض وشوفه هنا</p></div></div>
+        </div>
+        <div class="card"><h3>آخر الرسائل</h3><ul class="list" id="msgList"></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-people" hidden>
+    <div class="row between">
+      <input class="input" id="q" placeholder="دوّر بالاسم أو الكود أو الرقم" style="max-width:420px" type="search">
+      <a class="btn ghost small" href="/api/admin/export.csv">⬇️ تنزيل كل الزبائن (Excel)</a>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>الاسم</th><th>الكود</th><th>الأختام</th><th>مجاني</th><th>الزيارات</th><th>آخر زيارة</th><th>الميلاد</th><th>يوصله إشعار</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+  </section>
+
+  <section class="tab" id="tab-settings" hidden>
+    <form id="settingsForm" class="stack"></form>
+  </section>
+
+  <section class="tab" id="tab-poster" hidden>
+    <div class="card stack">
+      <h2>بوستر الكاونتر</h2>
+      <p class="muted">اطبعه وحطه يم الكاشير. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني.</p>
+      <div class="row"><a class="btn" href="/poster.html" target="_blank" rel="noopener">افتح البوستر واطبعه</a></div>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>

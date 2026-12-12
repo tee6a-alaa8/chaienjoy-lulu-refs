@@ -1,0 +1,26 @@
+{
+  "name": "lulu-card",
+  "version": "0.1.0",
+  "private": true,
+  "description": "كارت لولو: بطاقة ولاء رقمية لـ CHA i ENJOY (Apple Wallet + كارت ويب + إشعارات)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
+    "assets": "node scripts/render-assets.js",
+    "seed": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "jsqr": "^1.4.0",
+    "passkit-generator": "^3.7.1",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4",
+    "web-push": "^4.0.0"
+  }
+}
