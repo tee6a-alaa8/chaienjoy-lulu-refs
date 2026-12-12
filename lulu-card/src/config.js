@@ -40,8 +40,22 @@ export const config = {
     wwdr: readMaybe(env.APPLE_WWDR_PATH, env.APPLE_WWDR_BASE64),
     apnsHost: env.APNS_HOST || 'https://api.push.apple.com',
   },
+  // Google Wallet (أندرويد): حساب Issuer + Service Account من Google Pay & Wallet Console
+  google: {
+    issuerId: env.GOOGLE_WALLET_ISSUER_ID || null,
+    serviceAccountEmail: env.GOOGLE_WALLET_SA_EMAIL || null,
+    privateKey: (readMaybe(env.GOOGLE_WALLET_SA_KEY_PATH, env.GOOGLE_WALLET_SA_KEY_BASE64)?.toString('utf8')) || null,
+    classSuffix: env.GOOGLE_WALLET_CLASS || 'chaienjoy_loyalty',
+  },
+  // تحويل الصورة الشخصية لطابع صيني ثلاثي الأبعاد (fal.ai)
+  falKey: env.FAL_KEY || null,
   automationsEnabled: env.AUTOMATIONS !== 'off',
 };
+
+export function googleConfigured() {
+  const g = config.google;
+  return Boolean(g.issuerId && g.serviceAccountEmail && g.privateKey);
+}
 
 export function appleConfigured() {
   const a = config.apple;

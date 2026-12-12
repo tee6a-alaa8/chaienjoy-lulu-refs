@@ -1,10 +1,13 @@
 // خدمة الويب اللي يحچي وياها الآيفون (PassKit Web Service):
 // تسجيل الجهاز، شنو الكروت اللي تغيّرت، تنزيل آخر نسخة، وإلغاء التسجيل.
 import express from 'express';
-import { config, appleConfigured } from '../config.js';
-import { getDb, nowIso } from '../db.js';
+import { config, appleConfigured, googleConfigured } from '../config.js';
+import { getDb, getSettings, nowIso } from '../db.js';
 import { getCardById, getCardByToken } from '../loyalty.js';
+import { shortSig } from '../auth.js';
 import { buildPass } from './pass.js';
+import { stripPng } from './strip.js';
+import { saveUrl } from './google.js';
 
 export const walletRouter = express.Router();
 walletRouter.use(express.json({ limit: '50kb' }));
@@ -13,7 +16,7 @@ function sendPass(res, card) {
   const buf = buildPass(card);
   res.set({
     'Content-Type': 'application/vnd.apple.pkpass',
-    'Content-Disposition': `attachment; filename="lulu-card-${card.code}.pkpass"`,
+    'Content-Disposition': `attachment; filename="cha-i-enjoy-${card.code}.pkpass"`,
     'Last-Modified': new Date(card.updated_ms).toUTCString(),
     'Cache-Control': 'no-store',
   });
@@ -26,6 +29,21 @@ walletRouter.get('/pass/:token', (req, res) => {
   const card = getCardByToken(req.params.token);
   if (!card) return res.status(404).json({ error: 'not_found' });
   sendPass(res, card);
+});
+
+// زر "إضافة إلى Google Wallet" (أندرويد)
+walletRouter.get('/google/:token', (req, res) => {
+  if (!googleConfigured()) return res.status(503).json({ error: 'google_not_configured', message: 'Google Wallet بعده مو مفعّل' });
+  const card = getCardByToken(req.params.token);
+  if (!card) return res.status(404).json({ error: 'not_found' });
+  res.redirect(302, saveUrl(card));
+});
+
+// صورة الكارت اللي يسحبها Google Wallet (رابط موقّع بدل سر الكارت)
+walletRouter.get('/img/:id/:sig/hero.png', (req, res) => {
+  const card = getCardById(req.params.id);
+  if (!card || req.params.sig !== shortSig(card.id)) return res.sendStatus(404);
+  res.type('image/png').set('Cache-Control', 'public, max-age=300').send(stripPng(3, Number(getSettings().stamps_per_reward), card));
 });
 
 // التحقق: Authorization: ApplePass <token>

@@ -18,6 +18,8 @@ export function pins() {
 
 const secret = () => config.sessionSecret || secretSetting('session_secret', () => randomToken(32));
 const sign = (s) => crypto.createHmac('sha256', secret()).update(s).digest('base64url');
+// توقيع قصير لروابط عامة (مثل صورة الكارت اللي يسحبها Google Wallet) بدون ما نكشف سر الكارت
+export const shortSig = (s) => sign(`img:${s}`).slice(0, 22);
 
 function safeEqual(a, b) {
   const x = Buffer.from(String(a)); const y = Buffer.from(String(b));

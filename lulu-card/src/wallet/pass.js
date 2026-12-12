@@ -1,10 +1,14 @@
-// يبني ملف .pkpass لكارت لولو (Apple Wallet، نوع storeCard).
+// يبني ملف .pkpass لكارت الوفاء (Apple Wallet، نوع storeCard) بالطابع الصيني.
+// كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد.
 import fs from 'node:fs';
 import path from 'node:path';
 import { PKPass } from 'passkit-generator';
 import { config, BRAND, ROOT } from '../config.js';
 import { getSettings } from '../db.js';
 import { stripPng } from './strip.js';
+import {
+  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, cupsWord, firstName, rewardName,
+} from '../shared/program.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
 const STATIC = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png'];
@@ -17,6 +21,9 @@ function staticBuffers() {
 
 export function passJson(card, settings = getSettings()) {
   const per = Number(settings.stamps_per_reward);
+  const f = card.gender === 'f';
+  const t = tierInfo(card.cards_done, card.stamps, per, settings, card.gender);
+  const left = per - card.stamps;
   const lat = parseFloat(settings.latitude); const lng = parseFloat(settings.longitude);
   const https = config.baseUrl.startsWith('https://');
   const json = {
@@ -27,23 +34,30 @@ export function passJson(card, settings = getSettings()) {
     description: `${settings.program_name} – ${BRAND.name}`,
     serialNumber: card.id,
     foregroundColor: 'rgb(255, 248, 238)',
-    backgroundColor: 'rgb(164, 71, 27)',
-    labelColor: 'rgb(255, 196, 107)',
+    backgroundColor: 'rgb(110, 23, 16)',
+    labelColor: 'rgb(233, 180, 76)',
     sharingProhibited: true,
     storeCard: {
       headerFields: [
-        { key: 'rewards', label: 'مجاني', value: card.rewards, textAlignment: 'PKTextAlignmentRight' },
+        { key: 'tier', label: f ? 'رتبتچ' : 'رتبتك', value: `${t.emoji} ${t.name}`, textAlignment: 'PKTextAlignmentRight' },
       ],
       secondaryFields: [
-        { key: 'stamps', label: 'الأختام', value: `${card.stamps} من ${per}` },
-        { key: 'name', label: settings.program_name, value: card.name || 'صديق لولو', textAlignment: 'PKTextAlignmentRight' },
+        { key: 'stamps', label: 'الأكواب', value: `${card.stamps} من ${per}` },
+        { key: 'rewards', label: 'مجاني', value: card.rewards },
+        { key: 'name', label: settings.program_name, value: firstName(card.name) || (f ? 'صديقة لولو' : 'صديق لولو'), textAlignment: 'PKTextAlignmentRight' },
       ],
-      auxiliaryFields: card.offer_text ? [{ key: 'offer', label: 'عرض لولو', value: card.offer_text }] : [],
+      auxiliaryFields: [
+        { key: 'left', label: 'الكوب المجاني', value: card.rewards > 0 ? `${f ? 'عندچ' : 'عندك'} ${card.rewards > 1 ? `${card.rewards} أكواب` : 'كوب'} جاهز 🎁` : `باقي ${cupsWord(left)}` },
+        ...(t.next ? [{ key: 'next', label: 'الرتبة الجاية', value: `${t.next.emoji} ${t.next.name}`, textAlignment: 'PKTextAlignmentRight' }] : []),
+      ],
       backFields: [
         // تغيّر هذا الحقل = إشعار على الآيفون بنفس النص
-        { key: 'notice', label: 'آخر خبر', value: card.notice_text || 'أهلاً بيك بكارت لولو 💛', changeMessage: '%@' },
-        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم. ${per} أختام = ${settings.reward_name}. ورّي الكود للكاشير قبل ما تدفع.` },
-        { key: 'card', label: 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
+        { key: 'notice', label: 'آخر خبر', value: card.notice_text || (f ? `أهلاً بيچ بـ${settings.program_name} 💛` : `أهلاً بيك بـ${settings.program_name} 💛`), changeMessage: '%@' },
+        { key: 'progress', label: 'الكوب المجاني', value: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
+        { key: 'rank', label: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name} ${t.zh}`, value: `${tierLine(t, card.gender)}\n\n${f ? 'مميزاتچ' : 'مميزاتك'}:\n• ${t.perks.join('\n• ')}` },
+        ...(card.offer_text ? [{ key: 'offer', label: 'عرض عائلة لولو', value: card.offer_text }] : []),
+        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ كل ${cupsWord(per)} = ${rewardName(settings, card.gender)}. ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ' : 'تكمله يرفع رتبتك'}.` },
+        { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
         { key: 'menu', label: 'المنيو والطلب أونلاين', value: BRAND.menuUrl },
         { key: 'address', label: 'العنوان', value: `${BRAND.address} – ${BRAND.hours}` },
         { key: 'phone', label: 'رقمنا', value: BRAND.phone },
@@ -56,8 +70,10 @@ export function passJson(card, settings = getSettings()) {
     json.webServiceURL = `${config.baseUrl}/wallet`;
     json.authenticationToken = card.token;
   }
+  // رسالة القرب من المحل: تطلع على شاشة القفل لما يكون قريب (iOS يقرر الوقت). العبارة تتبدل كل كم يوم.
   if (settings.nearby_enabled && Number.isFinite(lat) && Number.isFinite(lng)) {
-    json.locations = [{ latitude: lat, longitude: lng, relevantText: settings.nearby_text }];
+    const phrase = renderText(nearbyPhrase(settings), textContext(card, settings));
+    if (phrase) json.locations = [{ latitude: lat, longitude: lng, relevantText: phrase }];
   }
   return json;
 }
@@ -66,9 +82,9 @@ export function buildPass(card, settings = getSettings()) {
   const per = Number(settings.stamps_per_reward);
   const files = {
     ...staticBuffers(),
-    'strip.png': stripPng(1, per, card.stamps),
-    'strip@2x.png': stripPng(2, per, card.stamps),
-    'strip@3x.png': stripPng(3, per, card.stamps),
+    'strip.png': stripPng(1, per, card),
+    'strip@2x.png': stripPng(2, per, card),
+    'strip@3x.png': stripPng(3, per, card),
     'pass.json': Buffer.from(JSON.stringify(passJson(card, settings))),
   };
   const pass = new PKPass(files, {

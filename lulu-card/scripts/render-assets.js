@@ -1,4 +1,4 @@
-// يرسم صور كارت Apple Wallet وأيقونات التطبيق من art.js وصورة لولو، بمتصفح Chromium (Playwright).
+// يرسم صور كارت Apple Wallet وأيقونات التطبيق من art.js وشخصيات عائلة لولو، بمتصفح Chromium (Playwright).
 // التشغيل: npm run assets   (الصور الناتجة محفوظة بالريبو، فما تحتاج تشغله إلا إذا غيّرت التصميم)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,51 +14,66 @@ fs.mkdirSync(ICONS, { recursive: true });
 
 const art = fs.readFileSync(path.join(ROOT, 'public/js/art.js'), 'utf8').replace(/^export /gm, '');
 const dataUrl = (f, mime) => `data:${mime};base64,${fs.readFileSync(f).toString('base64')}`;
-const lulu = dataUrl(path.join(OUT, 'src-lulu.webp'), 'image/webp');
 const luluHead = dataUrl(path.join(OUT, 'src-lulu-head.webp'), 'image/webp');
-const playfair = dataUrl(path.join(ROOT, 'public/fonts/playfair-display-latin-600-normal.woff2'), 'font/woff2');
+const quicksand = dataUrl(path.join(ROOT, 'public/fonts/quicksand-latin-700-normal.woff2'), 'font/woff2');
+const CHARS = ['lulu', 'mom', 'teta', 'dad', 'bao'];
+const charImg = Object.fromEntries(CHARS.map((k) => [k, dataUrl(path.join(OUT, `src-char-${k}.png`), 'image/png')]));
 
-const RUST = '#A4471B';
+// لازم تطابق src/wallet/strip.js
+const STRIP = { w: 375, h: 123, avatarCx: 316, avatarCy: 61.5, avatar: 84, ring: 98 };
+const CUP = { w: 34, h: 41 };
 
 const page0 = (body, w, h) => `<!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:Playfair;src:url(${playfair}) format('woff2');font-weight:600}
+@font-face{font-family:Quicksand;src:url(${quicksand}) format('woff2');font-weight:700}
 html,body{margin:0;padding:0;background:transparent}
 #s{position:relative;width:${w}px;height:${h}px;overflow:hidden}
+#s svg{display:block}
 </style><script>${art}</script></head><body><div id="s">${body}</div></body></html>`;
 
 const jobs = [];
 const at = (name, w, h, body, { transparent = false, dir = OUT } = {}) => jobs.push({ name, w, h, body, transparent, dir });
 
-// ----- شريط الأكواب: الخلفية (لولو على اليسار) -----
-const stripBody = `
-<div style="position:absolute;inset:0;background:linear-gradient(100deg,#8E3B15 0%,${RUST} 45%,#B5562A 100%)"></div>
-<div id="pat" style="position:absolute;inset:0"></div>
-<div style="position:absolute;left:-6%;top:-30%;width:46%;height:160%;background:radial-gradient(closest-side,rgba(255,196,107,.38),rgba(255,196,107,0));"></div>
-<img src="${lulu}" style="position:absolute;left:3%;top:8%;height:118%;filter:drop-shadow(0 2px 6px rgba(60,20,5,.35))">
-<script>document.getElementById('pat').style.backgroundImage = patternDataUrl('#FFF8EE', .09); document.getElementById('pat').style.backgroundSize = 'calc(72px*var(--k)) calc(80px*var(--k))';</script>`;
+// خلفية الأحمر الصيني (ورنيش) ويا الغيوم الذهبية
+const lacquer = (k) => `<div style="position:absolute;inset:0;background:linear-gradient(100deg,#6E1710 0%,#7A1C14 40%,#8E2A16 100%)"></div>
+  <div class="pat" style="position:absolute;inset:0;background-size:${140 * k}px ${110 * k}px"></div>
+  <script>for (const el of document.querySelectorAll('.pat')) el.style.backgroundImage = cloudPatternDataUrl('#E9B44C', .12);</script>`;
+
 for (const [k, suf] of [[1, ''], [2, '@2x'], [3, '@3x']]) {
-  at(`strip-bg${suf}.png`, 375 * k, 123 * k, `<div style="--k:${k};position:absolute;inset:0">${stripBody}</div>`);
-  // الأكواب على الشريط (38×46 نقطة)
-  at(`cup-full${suf}.png`, 38 * k, 46 * k, `<div id="c"></div><script>c.innerHTML = cupSvg('full','dark',${38 * k})</script>`, { transparent: true });
-  at(`cup-empty${suf}.png`, 38 * k, 46 * k, `<div id="c"></div><script>c.innerHTML = cupSvg('empty','dark',${38 * k})</script>`, { transparent: true });
-  // الأيقونة (تطلع ويا الإشعار وبشاشة القفل)
-  at(`icon${suf}.png`, 29 * k, 29 * k, `<div style="position:absolute;inset:0;background:${RUST}"></div>
-    <img src="${luluHead}" style="position:absolute;left:4%;top:6%;width:92%">`);
-  // الشعار أعلى الكارت
-  at(`logo${suf}.png`, 160 * k, 50 * k, `<div style="position:absolute;inset:0;display:flex;align-items:center;gap:${6 * k}px;color:#FFF8EE;font-family:Playfair;font-weight:600">
-    <span style="font-size:${19 * k}px;letter-spacing:.2px;white-space:nowrap">CHA i ENJOY</span>
-    <span style="font-size:${11 * k}px;color:#FFC46B;font-family:sans-serif;white-space:nowrap">茶之己</span></div>`, { transparent: true });
+  // ----- شريط الأكواب: الخلفية + توهج ذهبي خلف صورة الكارت (يمين) -----
+  at(`strip-bg${suf}.png`, STRIP.w * k, STRIP.h * k, `${lacquer(k)}
+    <div style="position:absolute;left:${(STRIP.avatarCx - 90) * k}px;top:${(STRIP.avatarCy - 90) * k}px;width:${180 * k}px;height:${180 * k}px;background:radial-gradient(closest-side,rgba(255,196,107,.42),rgba(255,196,107,0))"></div>
+    <div style="position:absolute;left:0;right:0;bottom:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.55) 30%,rgba(233,180,76,.55) 70%,rgba(233,180,76,0))"></div>
+    <div style="position:absolute;left:0;right:0;top:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.4) 30%,rgba(233,180,76,.4) 70%,rgba(233,180,76,0))"></div>`);
+  // ----- الأكواب (مختوم، فارغ، الجاي، الهدية) -----
+  for (const st of ['full', 'empty', 'next', 'gift']) {
+    at(`cup-${st}${suf}.png`, CUP.w * k, CUP.h * k, `<div id="c"></div><script>c.innerHTML = sealCupSvg('${st}', ${CUP.w * k})</script>`, { transparent: true });
+  }
+  // ----- إطار البوابة القمرية -----
+  at(`ring${suf}.png`, STRIP.ring * k, STRIP.ring * k, `<div id="c"></div><script>c.innerHTML = moonRingSvg(${STRIP.ring * k})</script>`, { transparent: true });
+  // ----- صور شخصيات عائلة لولو (دائرة) -----
+  for (const ch of CHARS) {
+    const d = STRIP.avatar * k;
+    at(`avatar-${ch}${suf}.png`, d, d, `<div style="width:${d}px;height:${d}px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#FFF3D6,#F3C77E 75%,#E2A54E)">
+      <img src="${charImg[ch]}" style="width:100%;height:100%;object-fit:cover;transform:translateY(${ch === 'bao' ? 6 : 4}%)"></div>`, { transparent: true });
+  }
+  // ----- الأيقونة (تطلع ويا الإشعار وبشاشة القفل) -----
+  at(`icon${suf}.png`, 29 * k, 29 * k, `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#9A2C17,#6E1710)"></div>
+    <img src="${luluHead}" style="position:absolute;left:5%;top:7%;width:90%">`);
+  // ----- الشعار أعلى الكارت -----
+  at(`logo${suf}.png`, 160 * k, 50 * k, `<div id="lg" style="position:absolute;inset:0;display:flex;align-items:center"></div>
+    <script>lg.innerHTML = logoLockup({ size: ${0.9 * k}, accent: '#E9B44C' })</script>`, { transparent: true });
 }
 
 // ----- أيقونات التطبيق (كارت الويب على الشاشة الرئيسية) -----
-const appIcon = (pad) => `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 38%,#C2622F,${RUST} 70%)"></div>
+const appIcon = (pad, k = 1) => `${lacquer(k)}
+  <div style="position:absolute;inset:${pad - 3}%;border-radius:50%;border:${2 * k}px solid rgba(233,180,76,.75)"></div>
   <img src="${luluHead}" style="position:absolute;left:${pad}%;top:${pad + 2}%;width:${100 - 2 * pad}%">`;
-at('icon-192.png', 192, 192, appIcon(6), { dir: ICONS });
-at('icon-512.png', 512, 512, appIcon(6), { dir: ICONS });
-at('maskable-512.png', 512, 512, appIcon(16), { dir: ICONS });
-at('apple-touch-icon.png', 180, 180, appIcon(6), { dir: ICONS });
+at('icon-192.png', 192, 192, appIcon(9, 1.5), { dir: ICONS });
+at('icon-512.png', 512, 512, appIcon(9, 4), { dir: ICONS });
+at('maskable-512.png', 512, 512, appIcon(19, 4), { dir: ICONS });
+at('apple-touch-icon.png', 180, 180, appIcon(9, 1.4), { dir: ICONS });
 at('badge-96.png', 96, 96, `<div id="c" style="display:grid;place-items:center;height:96px"></div><script>c.innerHTML = brandIcon('star','#ffffff',72)</script>`, { transparent: true, dir: ICONS });
-at('favicon-32.png', 32, 32, appIcon(4), { dir: ICONS });
+at('favicon-32.png', 32, 32, appIcon(4, 0.4), { dir: ICONS });
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });

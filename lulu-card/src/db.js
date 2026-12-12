@@ -25,6 +25,14 @@ CREATE TABLE IF NOT EXISTS cards (
   notice_at TEXT,
   referred_by TEXT,                 -- id الكارت اللي دعاه
   referral_paid INTEGER NOT NULL DEFAULT 0,
+  gender TEXT,                      -- m | f (حتى نخاطبه صح ونقترح شخصية)
+  avatar TEXT,                      -- char:<key> | photo | styled
+  photo_v INTEGER NOT NULL DEFAULT 0,   -- نسخة الصورة الشخصية (0 = ماكو)
+  styled_v INTEGER NOT NULL DEFAULT 0,  -- نسخة الصورة بالطابع الصيني (0 = ماكو)
+  cards_done INTEGER NOT NULL DEFAULT 0, -- كم كارت كمّل (كل كارت = كوب مجاني من الأختام)
+  tier TEXT NOT NULL DEFAULT 'bud',
+  tier_at TEXT,
+  consent_at TEXT,                  -- وافق على حفظ رقمه والتواصل وياه
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -67,6 +75,19 @@ CREATE TABLE IF NOT EXISTS apple_regs (
   created_at TEXT NOT NULL,
   PRIMARY KEY (device_id, card_id)
 );
+CREATE TABLE IF NOT EXISTS google_objects (
+  card_id TEXT PRIMARY KEY,         -- كروت ضغط أصحابها "إضافة إلى Google Wallet"
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS draws (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT,
+  segment TEXT NOT NULL,
+  pool INTEGER NOT NULL,
+  winners TEXT NOT NULL,            -- JSON: [card_id]
+  gift INTEGER NOT NULL DEFAULT 0,
+  at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -75,23 +96,45 @@ CREATE TABLE IF NOT EXISTS settings (
 
 // الإعدادات الافتراضية (صاحب المحل يغيرها من لوحة التحكم)
 export const DEFAULT_SETTINGS = {
-  program_name: 'كارت لولو',
-  stamps_per_reward: 6,
-  reward_name: 'مشروب مجاني',
+  program_name: 'كارت الوفاء',
+  stamps_per_reward: 10,
+  reward_name: 'كوب مجاني من [اختيارك|اختيارچ]', // [للولد|للبنت]
   birthday_enabled: true,
-  birthday_gift: true, // يضيف مشروب مجاني للكارت بيوم الميلاد
-  birthday_text: 'كل عام وانت بخير 🎂 لولو حاطتلك مشروب مجاني بالكارت، تعال خذه!',
+  birthday_gift: true, // يضيف كوب مجاني للكارت بيوم الميلاد
+  birthday_text: 'كل عام و[انت|انتِ] بخير يا {name} 🎂 عائلة لولو [حاطتلك|حاطتلچ] كوب مجاني بالكارت، [تعال|تعالي] [خذه|خذيه]!',
   winback_enabled: true,
   winback_days: 14,
-  winback_text: 'اشتقنالك! 🥺 صارلك فترة ما مريت علينا. تعال هالأسبوع ولولو تنتظرك',
+  winback_text: '[اشتقنالك|اشتقنالچ] يا {name} 🥺 [صارلك|صارلچ] فترة ما [مريت|مريتي] علينا. باقي {left} على [كوبك|كوبچ] المجاني، ولولو [تنتظرك|تنتظرچ]',
+  // تذكير "قربت": اللي باقيله كوبين أو أقل وما زارنا من فترة
+  nudge_enabled: true,
+  nudge_days: 5,
+  nudge_text: '{name}، باقي {left} بس على {reward} 🎁 [نشوفك|نشوفچ] اليوم؟',
+  // رسالة القرب من المحل (Apple Wallet): تتبدل كل كم يوم حتى تبقى جديدة
   nearby_enabled: true,
-  nearby_text: 'قريب من CHA i ENJOY؟ مر علينا ☕ لولو تنتظرك',
-  latitude: '',
-  longitude: '',
+  nearby_rotate_days: 3,
+  nearby_phrases: [
+    '{name}، [انت قريب|انتِ قريبة] من CHA i ENJOY ☕ باقي {left} على [كوبك|كوبچ] المجاني',
+    'ريحة الشاي واصلتك؟ 茶 [مر|مري] علينا يا {name}، لولو تنتظرك',
+    'خطوتين [وتوصل|وتوصلين] لـ CHA i ENJOY 🏮 ختم جديد [يقربك|يقربچ] من رتبة {next}',
+    'الجو [يناديك|يناديچ] لكوب دافي ☕ [تعال|تعالي] [خذ|خذي] [ختمك|ختمچ] اليوم',
+    'شيف باو [حضّرلك|حضّرلچ] مكان 🐼 باقي {left} و[كوبك|كوبچ] المجاني صار [إلك|إلچ]',
+    'تيتا تگول: لا [تعبر|تعبرين] بدون ما [تسلم|تسلمين] 🫖 CHA i ENJOY [قريب منك|قريب منچ]',
+  ],
+  // موقع CHA i ENJOY (Plus Code 95P3+433 الموصل، دقة ~3 متر). منه تطلع رسالة "قريب من المحل" بـ Apple Wallet و Google Wallet
+  latitude: '36.385262',
+  longitude: '43.152672',
   referral_enabled: true,
+  // الرتب (حسب عدد الكروت المكتملة) ومميزاتها. فارغ = الافتراضي (src/shared/program.js)
+  tiers: null,
+  rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
+  emperor_monthly: true, // كوب مجاني كل شهر لأعلى رتبة
+  leaderboard_public: true, // الزبون يشوف لوحة الأوفياء (الاسم الأول بس)
+  ai_daily_limit: 60, // كم صورة تتحول للطابع الصيني باليوم (لكل المحل)
   send_hour: 19, // ساعة إرسال الرسائل التلقائية بتوقيت بغداد
-  maps_url: '',
+  maps_url: 'https://maps.app.goo.gl/xkquB5N1zC4NjrH79',
   last_auto_run: '',
+  last_month_run: '',
+  nearby_phrase_index: -1,
 };
 
 let db;
@@ -101,8 +144,35 @@ export function openDb(file) {
   if (target !== ':memory:') fs.mkdirSync(path.dirname(target), { recursive: true });
   db = new DatabaseSync(target);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  migrate(db);
   db.exec(SCHEMA);
+  db.exec('CREATE INDEX IF NOT EXISTS cards_rank ON cards(cards_done DESC, total_stamps DESC)');
+  // رقم الواتساب ما يتكرر. (إذا قاعدة قديمة بيها أرقام مكررة، نكتفي بالفحص بالكود)
+  try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cards_phone ON cards(phone) WHERE phone IS NOT NULL'); } catch (e) {
+    console.warn('[db] أرقام مكررة بالقاعدة القديمة، الفهرس الفريد ما انضاف:', e.message);
+  }
   return db;
+}
+
+// ترقية قاعدة بيانات النسخة الأولى: نضيف الأعمدة الجديدة بدون ما نمسح شي
+const V2_COLUMNS = {
+  gender: 'TEXT', avatar: 'TEXT', photo_v: 'INTEGER NOT NULL DEFAULT 0', styled_v: 'INTEGER NOT NULL DEFAULT 0',
+  cards_done: 'INTEGER NOT NULL DEFAULT 0', tier: "TEXT NOT NULL DEFAULT 'bud'", tier_at: 'TEXT', consent_at: 'TEXT',
+};
+function migrate(d) {
+  const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
+  if (!exists) return;
+  const have = new Set(d.prepare('PRAGMA table_info(cards)').all().map((c) => c.name));
+  let added = false;
+  for (const [col, type] of Object.entries(V2_COLUMNS)) {
+    if (!have.has(col)) { d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`); added = true; }
+  }
+  if (added) {
+    // الكروت المكتملة سابقاً = عدد المرات اللي الأختام صارت كوب مجاني
+    d.exec(`UPDATE cards SET cards_done = COALESCE((SELECT SUM(amount) FROM events e WHERE e.card_id = cards.id AND e.type = 'reward'), 0)`);
+    d.exec(`UPDATE cards SET tier = CASE WHEN cards_done >= 10 THEN 'emperor' WHEN cards_done >= 6 THEN 'gold'
+            WHEN cards_done >= 3 THEN 'jade' WHEN cards_done >= 1 THEN 'leaf' ELSE 'bud' END`);
+  }
 }
 
 export function getDb() {

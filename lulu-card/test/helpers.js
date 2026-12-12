@@ -19,6 +19,7 @@ export async function setup({ apple = false } = {}) {
   process.env.OWNER_PIN = '999999';
   process.env.SESSION_SECRET = 'test-secret';
   process.env.AUTOMATIONS = 'off';
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'lulu-data-')); // الصور بمجلد مؤقت
   if (apple) {
     const dir = makeTestCerts();
     process.env.APPLE_PASS_TYPE_ID = 'pass.test.lulu';
@@ -36,4 +37,19 @@ export async function setup({ apple = false } = {}) {
 export function ageLastStamp(db, cardId, seconds = 120) {
   db.getDb().prepare("UPDATE events SET at = ? WHERE card_id = ? AND type = 'stamp'")
     .run(new Date(Date.now() - seconds * 1000).toISOString(), cardId);
+}
+
+// بيانات تسجيل صحيحة (كل مرة رقم واتساب جديد)
+let seq = 0;
+export function person(o = {}) {
+  seq += 1;
+  return { name: 'زبونة', phone: `0770${String(seq).padStart(7, '0')}`, gender: 'f', consent: true, ...o };
+}
+
+// صورة صغيرة PNG كـ data URL للاختبارات
+export async function tinyPng(w = 40, h = 30) {
+  const { PNG } = (await import('pngjs')).default;
+  const png = new PNG({ width: w, height: h });
+  for (let i = 0; i < w * h; i++) png.data.set([200, (i * 7) % 255, 80, 255], i * 4);
+  return `data:image/png;base64,${PNG.sync.write(png).toString('base64')}`;
 }

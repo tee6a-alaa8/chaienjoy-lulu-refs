@@ -1,0 +1,134 @@
+// Google Wallet (أندرويد): كارت ولاء (loyaltyObject) يتحدث كل ما يتغير الكارت، ورسائل تطلع كإشعار.
+// يحتاج: حساب Issuer من Google Pay & Wallet Console + Service Account بمفتاح JSON (نستخدم private_key بس).
+// ملاحظة: توفر Google Wallet بالعراق مو مضمون؛ كارت الويب يبقى البديل لكل الأندرويد.
+import crypto from 'node:crypto';
+import { config, BRAND, googleConfigured } from '../config.js';
+import { getDb, getSettings, nowIso } from '../db.js';
+import { shortSig } from '../auth.js';
+import { tierInfo, progressLine, tierLine, rewardName } from '../shared/program.js';
+
+const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
+const SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
+let transport = null; // للاختبارات: async ({ method, url, body }) => { status, json }
+let cachedToken = null;
+
+export function setGoogleTransportForTests(fn) { transport = fn; cachedToken = null; }
+
+const b64url = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
+
+export function signJwt(payload) {
+  const head = b64url({ alg: 'RS256', typ: 'JWT' });
+  const body = b64url(payload);
+  const sig = crypto.createSign('RSA-SHA256').update(`${head}.${body}`).sign(config.google.privateKey).toString('base64url');
+  return `${head}.${body}.${sig}`;
+}
+
+export const classId = () => `${config.google.issuerId}.${config.google.classSuffix}`;
+export const objectId = (card) => `${config.google.issuerId}.card_${card.id.replace(/-/g, '_')}`;
+export const heroUrl = (card) => `${config.baseUrl}/wallet/img/${card.id}/${shortSig(card.id)}/hero.png?v=${card.updated_ms}`;
+
+export function loyaltyClass(settings = getSettings()) {
+  return {
+    id: classId(),
+    issuerName: BRAND.name,
+    programName: settings.program_name,
+    programLogo: { sourceUri: { uri: `${config.baseUrl}/icons/icon-512.png` }, contentDescription: { defaultValue: { language: 'ar', value: BRAND.name } } },
+    hexBackgroundColor: '#7A1C14',
+    reviewStatus: 'UNDER_REVIEW',
+    multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
+    homepageUri: { uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
+  };
+}
+
+export function loyaltyObject(card, settings = getSettings()) {
+  const per = Number(settings.stamps_per_reward);
+  const t = tierInfo(card.cards_done, card.stamps, per, settings, card.gender);
+  const f = card.gender === 'f';
+  return {
+    id: objectId(card),
+    classId: classId(),
+    state: 'ACTIVE',
+    accountId: card.code,
+    accountName: card.name || (f ? 'صديقة لولو' : 'صديق لولو'),
+    header: { defaultValue: { language: 'ar', value: `${t.emoji} ${t.name} ${t.zh}` } },
+    loyaltyPoints: { label: 'الأختام', balance: { string: `${card.stamps} / ${per}` } },
+    secondaryLoyaltyPoints: { label: 'أكواب مجانية', balance: { int: card.rewards } },
+    barcode: { type: 'QR_CODE', value: card.code, alternateText: card.code },
+    heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `${card.stamps} من ${per} أكواب` } } },
+    hexBackgroundColor: '#7A1C14',
+    textModulesData: [
+      { id: 'progress', header: 'الكوب المجاني', body: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
+      { id: 'tier', header: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name}`, body: tierLine(t, card.gender) },
+      { id: 'perks', header: f ? 'مميزات رتبتچ' : 'مميزات رتبتك', body: t.perks.join(' • ') },
+      ...(card.notice_text ? [{ id: 'notice', header: 'آخر خبر', body: card.notice_text }] : []),
+    ],
+    linksModuleData: {
+      uris: [
+        { id: 'card', uri: `${config.baseUrl}/c/${card.token}`, description: f ? 'افتحي كارتچ' : 'افتح كارتك' },
+        { id: 'menu', uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
+        { id: 'ig', uri: BRAND.instagramUrl, description: `@${BRAND.instagram}` },
+        { id: 'tel', uri: `tel:${BRAND.phoneIntl}`, description: BRAND.phone },
+      ],
+    },
+    ...(settings.nearby_enabled && Number.isFinite(parseFloat(settings.latitude)) && Number.isFinite(parseFloat(settings.longitude)) ? {
+      locations: [{ latitude: parseFloat(settings.latitude), longitude: parseFloat(settings.longitude) }],
+    } : {}),
+  };
+}
+
+// رابط "إضافة إلى Google Wallet": JWT موقّع بيه الكلاس والكارت (Google ينشئهم إذا ما موجودين)
+export function saveUrl(card) {
+  const settings = getSettings();
+  const jwt = signJwt({
+    iss: config.google.serviceAccountEmail,
+    aud: 'google',
+    typ: 'savetowallet',
+    iat: Math.floor(Date.now() / 1000),
+    origins: [config.baseUrl],
+    payload: { loyaltyClasses: [loyaltyClass(settings)], loyaltyObjects: [loyaltyObject(card, settings)] },
+  });
+  getDb().prepare('INSERT INTO google_objects (card_id, created_at) VALUES (?, ?) ON CONFLICT(card_id) DO NOTHING').run(card.id, nowIso());
+  return `https://pay.google.com/gp/v/save/${jwt}`;
+}
+
+async function request(method, url, body) {
+  if (transport) return transport({ method, url, body });
+  const res = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, json: await res.json().catch(() => null) };
+}
+
+async function accessToken() {
+  if (cachedToken && cachedToken.exp > Date.now() + 60000) return cachedToken.value;
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = signJwt({ iss: config.google.serviceAccountEmail, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 });
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+  });
+  const j = await res.json();
+  if (!res.ok) throw new Error(`google token ${res.status}`);
+  cachedToken = { value: j.access_token, exp: Date.now() + j.expires_in * 1000 };
+  return cachedToken.value;
+}
+
+// يحدّث كارت Google، وإذا أكو نص رسالة يطلع إشعار (Google يسمح بـ 3 إشعارات باليوم لكل كارت)
+export async function pushGoogleUpdate(card, message = null) {
+  if (!transport && !googleConfigured()) return 0;
+  const db = getDb();
+  if (!db.prepare('SELECT 1 FROM google_objects WHERE card_id = ?').get(card.id)) return 0;
+  const id = encodeURIComponent(objectId(card));
+  const r = await request('PATCH', `${API}/loyaltyObject/${id}`, loyaltyObject(card));
+  if (r.status === 404) return 0; // ضغط الزر بس ما حفظ الكارت
+  if (r.status >= 300) { console.warn('[google]', r.status, JSON.stringify(r.json).slice(0, 300)); return 0; }
+  if (message) {
+    await request('POST', `${API}/loyaltyObject/${id}/addMessage`, {
+      message: { id: `m${Date.now()}`, header: getSettings().program_name, body: message, messageType: 'TEXT_AND_NOTIFY' },
+    });
+  }
+  return 1;
+}

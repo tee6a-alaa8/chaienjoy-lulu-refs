@@ -203,7 +203,7 @@ async function loadSettings() {
         </div>
         <div class="card stack"><h3>عام</h3>
           <div class="field"><label for="f-hour">ساعة إرسال الرسائل التلقائية (توقيت بغداد)</label><select class="input" id="f-hour" name="send_hour">${hours}</select><small>الأفضل بين 7 و9 بالليل.</small></div>
-          ${txt('maps_url', 'رابط الموقع على Google Maps', s.maps_url, 'اختياري. إذا فارغ نبحث عن CHA i ENJOY الموصل.', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"')}
+          ${txt('maps_url', 'رابط الموقع على Google Maps', s.maps_url, 'رابط موقع المحل (يطلع بالكارت تحت «موقعنا»).', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"')}
           <button type="button" class="btn ghost small" id="runAuto">شغّل الرسائل التلقائية هسه</button>
         </div>
       </div>
