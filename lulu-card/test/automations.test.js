@@ -41,7 +41,7 @@ test('win-back: one personalised message per absence, again only after a new vis
   const fresh = L.createCard(person({ name: 'جديد', gender: 'm' }));
   let r = await runAutomations({ force: true });
   assert.equal(r.winback.audience, 1);
-  assert.equal(L.getCardById(c.id).offer_text, 'اشتقنالچ يا غدير 🥺 صارلچ فترة ما مريتي علينا. باقي 3 أكواب على كوبچ المجاني، ولولو تنتظرچ');
+  assert.equal(L.getCardById(c.id).offer_text, 'اشتقنالچ يا غدير 🥺 صارلچ فترة ما مريتي علينا. باقي 3 أختام على كوبچ المجاني، ولولو تنتظرچ');
   assert.equal(L.getCardById(fresh.id).offer_text, null);
   r = await runAutomations({ force: true });
   assert.equal(r.winback.audience, 0);
@@ -59,7 +59,7 @@ test('nudge: "almost there" for customers 1–2 cups away who have not come for 
   exec('UPDATE cards SET stamps = 4, visits = 3, last_visit_at = ? WHERE id = ?', daysAgo(6), far.id);
   let r = await runAutomations({ force: true });
   assert.equal(r.nudge.audience, 1);
-  assert.equal(L.getCardById(close.id).offer_text, 'حيدر، باقي كوب واحد بس على كوب مجاني من اختيارك 🎁 نشوفك اليوم؟');
+  assert.equal(L.getCardById(close.id).offer_text, 'حيدر، باقي ختم واحد بس على كوب مجاني من اختيارك 🎁 نشوفك اليوم؟');
   r = await runAutomations({ force: true });
   assert.equal(r.nudge.audience, 0);
 });

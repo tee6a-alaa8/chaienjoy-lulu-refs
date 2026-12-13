@@ -24,7 +24,10 @@ test('renderText picks the right form for girls and boys and fills placeholders'
   assert.equal(P.renderText(t, { gender: 'm', name: 'علي', left: 'كوبين', reward: 'كوب مجاني' }), 'اشتقنالك يا علي، باقي كوبين على كوب مجاني');
 });
 
-test('cup words read naturally in Arabic', () => {
+test('cup and stamp words read naturally in Arabic', () => {
+  assert.equal(P.stampsWord(1), 'ختم واحد');
+  assert.equal(P.stampsWord(2), 'ختمين');
+  assert.equal(P.stampsWord(7), '7 أختام');
   assert.equal(P.cupsWord(1), 'كوب واحد');
   assert.equal(P.cupsWord(2), 'كوبين');
   assert.equal(P.cupsWord(7), '7 أكواب');
@@ -36,7 +39,7 @@ test('tiers: completed cards move the customer up, with gendered names', () => {
   assert.equal(t.key, 'bud');
   assert.equal(t.next.key, 'leaf');
   assert.equal(t.cupsLeft, 7);
-  assert.match(t.perks[0], /كل 10 أكواب/);
+  assert.match(t.perks[0], /^10 أختام وبعدها كوب مجاني من اختيارچ$/);
   t = P.tierInfo(6, 0, 10, settings, 'f');
   assert.equal(t.key, 'gold');
   assert.equal(t.name, 'ذهبية');
@@ -54,8 +57,11 @@ test('tiers: completed cards move the customer up, with gendered names', () => {
 
 test('progress and tier lines speak to her as a girl and to him as a boy', () => {
   const reward = 'كوب مجاني من اختيارك';
-  assert.match(P.progressLine({ stamps: 9, per: 10, gender: 'f', reward }), /زيارتچ الجاية/);
-  assert.match(P.progressLine({ stamps: 9, per: 10, gender: 'm', reward }), /زيارتك الجاية/);
+  // 10 أختام وبعدها الكوب المجاني: عند 9 أختام باقي ختم واحد (مو "الزيارة الجاية مجانية")
+  assert.equal(P.progressLine({ stamps: 9, per: 10, gender: 'f', reward }), 'ختم واحد بس وتكملين 10 أختام 🔥 وبعدها الكوب المجاني إلچ 🎁');
+  assert.equal(P.progressLine({ stamps: 9, per: 10, gender: 'm', reward }), 'ختم واحد بس وتكمل 10 أختام 🔥 وبعدها الكوب المجاني إلك 🎁');
+  assert.equal(P.offerLine(10, 'f'), 'اجمعي 10 أختام وبعدها الكوب المجاني علينا 🎁');
+  assert.equal(P.freeCupNumber(10), 11);
   assert.match(P.progressLine({ stamps: 6, per: 10, gender: 'f', reward }), /صرتي بنص الطريق/);
   assert.match(P.progressLine({ stamps: 6, per: 10, gender: 'm', reward }), /صرت بنص الطريق/);
   assert.match(P.progressLine({ stamps: 0, per: 10, rewards: 1, gender: 'f', reward }), /اختاري مشروبچ/);

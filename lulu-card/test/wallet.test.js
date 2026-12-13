@@ -63,14 +63,14 @@ test('pass.json: Chinese lacquer colours, gendered fields, barcode, web service,
   assert.equal(field(j, 'headerFields', 'tier').value, '🌱 برعم');
   assert.equal(field(j, 'secondaryFields', 'stamps').value, '0 من 10');
   assert.equal(field(j, 'secondaryFields', 'name').value, 'هبة');
-  assert.equal(field(j, 'auxiliaryFields', 'left').value, 'باقي 10 أكواب');
+  assert.equal(field(j, 'auxiliaryFields', 'left').value, 'باقي 10 أختام');
   assert.equal(field(j, 'auxiliaryFields', 'next').value, '🍃 ورقة');
   assert.ok(field(j, 'backFields', 'notice').changeMessage.includes('%@'));
-  assert.match(field(j, 'backFields', 'how').value, /كوب مجاني من اختيارچ.*تدفعين/);
+  assert.match(field(j, 'backFields', 'how').value, /اجمعي 10 أختام وبعدها الكوب المجاني.*تختارينه.*تدفعين/);
   assert.match(field(j, 'backFields', 'rank').value, /هدية بيوم ميلادچ/);
   const him = passJson(L.createCard(person({ name: 'عمر', gender: 'm' })));
   assert.equal(field(him, 'headerFields', 'tier').label, 'رتبتك');
-  assert.match(field(him, 'backFields', 'how').value, /كوب مجاني من اختيارك.*تدفع،/);
+  assert.match(field(him, 'backFields', 'how').value, /اجمع 10 أختام وبعدها الكوب المجاني.*تختاره.*تدفع،/);
   assert.match(field(him, 'backFields', 'rank').value, /هدية بيوم ميلادك/);
 });
 
@@ -133,7 +133,7 @@ test('PassKit web service: register, list updates, download, 304, unregister', a
   assert.equal(dl.headers.get('content-type'), 'application/vnd.apple.pkpass');
   const pj = JSON.parse(fs.readFileSync(path.join(unzip(Buffer.from(await dl.arrayBuffer())), 'pass.json'), 'utf8'));
   assert.equal(field(pj, 'secondaryFields', 'stamps').value, '1 من 10');
-  assert.match(field(pj, 'backFields', 'notice').value, /باقي 9 أكواب/);
+  assert.match(field(pj, 'backFields', 'notice').value, /باقي 9 أختام وبعدها/);
   const nm = await fetch(passUrl, { headers: { ...auth, 'if-modified-since': dl.headers.get('last-modified') } });
   assert.equal(nm.status, 304);
   assert.equal((await fetch(passUrl, { headers: { authorization: 'ApplePass nope' } })).status, 401);

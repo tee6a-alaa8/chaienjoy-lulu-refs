@@ -7,7 +7,7 @@ import { config, BRAND, ROOT } from '../config.js';
 import { getSettings } from '../db.js';
 import { stripPng } from './strip.js';
 import {
-  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, cupsWord, firstName, rewardName,
+  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, cupsWord, firstName, rewardName, offerLine, stampsWord,
 } from '../shared/program.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
@@ -47,7 +47,7 @@ export function passJson(card, settings = getSettings()) {
         { key: 'name', label: settings.program_name, value: firstName(card.name) || (f ? 'صديقة لولو' : 'صديق لولو'), textAlignment: 'PKTextAlignmentRight' },
       ],
       auxiliaryFields: [
-        { key: 'left', label: 'الكوب المجاني', value: card.rewards > 0 ? `${f ? 'عندچ' : 'عندك'} ${card.rewards > 1 ? `${card.rewards} أكواب` : 'كوب'} جاهز 🎁` : `باقي ${cupsWord(left)}` },
+        { key: 'left', label: 'الكوب المجاني', value: card.rewards > 0 ? `${f ? 'عندچ' : 'عندك'} ${card.rewards > 1 ? `${card.rewards} أكواب` : 'كوب'} جاهز 🎁` : `باقي ${stampsWord(left)}` },
         ...(t.next ? [{ key: 'next', label: 'الرتبة الجاية', value: `${t.next.emoji} ${t.next.name}`, textAlignment: 'PKTextAlignmentRight' }] : []),
       ],
       backFields: [
@@ -56,7 +56,7 @@ export function passJson(card, settings = getSettings()) {
         { key: 'progress', label: 'الكوب المجاني', value: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
         { key: 'rank', label: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name} ${t.zh}`, value: `${tierLine(t, card.gender)}\n\n${f ? 'مميزاتچ' : 'مميزاتك'}:\n• ${t.perks.join('\n• ')}` },
         ...(card.offer_text ? [{ key: 'offer', label: 'عرض عائلة لولو', value: card.offer_text }] : []),
-        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ كل ${cupsWord(per)} = ${rewardName(settings, card.gender)}. ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ' : 'تكمله يرفع رتبتك'}.` },
+        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ ${offerLine(per, card.gender)} ${f ? 'تختارينه' : 'تختاره'} من المنيو. ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ' : 'تكمله يرفع رتبتك'}.` },
         { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
         { key: 'menu', label: 'المنيو والطلب أونلاين', value: BRAND.menuUrl },
         { key: 'address', label: 'العنوان', value: `${BRAND.address} – ${BRAND.hours}` },

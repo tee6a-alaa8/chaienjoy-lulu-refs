@@ -1,6 +1,6 @@
 // يرسم شريط كارت الوفاء (Apple Wallet، وصورة Google Wallet):
 // خلفية الأحمر الصيني + صورة الزبون (شخصية من عائلة لولو أو صورته) داخل البوابة القمرية الذهبية على اليمين
-// + الأكواب: المختومة، الكوب الجاي، والفارغة، وآخر كوب = الهدية. تتعبى من اليمين لليسار.
+// + الأختام (10 أكواب): المختومة، الكوب الجاي، والفارغة، تتعبى من اليمين لليسار؛ وبعدها الكوب المجاني بعمود لوحده.
 // الصور الأساسية بمجلد pass-assets (ترسمها scripts/render-assets.js).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,11 +26,19 @@ function assets() {
   for (const [s, suf] of Object.entries(SCALES)) {
     base[s] = {
       bg: load(`strip-bg${suf}.png`), ring: load(`ring${suf}.png`),
-      full: load(`cup-full${suf}.png`), empty: load(`cup-empty${suf}.png`), next: load(`cup-next${suf}.png`), gift: load(`cup-gift${suf}.png`),
+      full: load(`cup-full${suf}.png`), empty: load(`cup-empty${suf}.png`), next: load(`cup-next${suf}.png`), gift: load(`cup-gift${suf}.png`), ready: load(`cup-ready${suf}.png`),
       chars: Object.fromEntries(CHARS.map((c) => [c, load(`avatar-${c}${suf}.png`)])),
     };
   }
   return base;
+}
+
+function mix(dst, x, y, [r, g, b], alpha) {
+  if (x < 0 || y < 0 || x >= dst.width || y >= dst.height) return;
+  const i = (dst.width * y + x) << 2;
+  dst.data[i] = Math.round(dst.data[i] * (1 - alpha) + r * alpha);
+  dst.data[i + 1] = Math.round(dst.data[i + 1] * (1 - alpha) + g * alpha);
+  dst.data[i + 2] = Math.round(dst.data[i + 2] * (1 - alpha) + b * alpha);
 }
 
 function blit(dst, src, x0, y0) {
@@ -74,8 +82,9 @@ function avatarLayer(card, scale) {
 // card: صف الكارت من قاعدة البيانات (stamps + avatar + photo_v/styled_v)
 export function stripPng(scale, per, card) {
   const stamps = card.stamps;
+  const ready = card.rewards > 0; // عنده كوب مجاني: آخر كوب يضوي
   const av = avatarLayer(card, scale);
-  const key = `${scale}:${per}:${stamps}:${av.key}`;
+  const key = `${scale}:${per}:${stamps}:${ready ? 1 : 0}:${av.key}`;
   if (cache.has(key)) return cache.get(key);
   const a = assets()[scale];
   const out = new PNG({ width: a.bg.width, height: a.bg.height });
@@ -87,12 +96,15 @@ export function stripPng(scale, per, card) {
   blit(out, av.img, Math.round(LAYOUT.avatarCx * k - d / 2), Math.round(LAYOUT.avatarCy * k - d / 2));
   blit(out, a.ring, Math.round(LAYOUT.avatarCx * k - a.ring.width / 2), Math.round(LAYOUT.avatarCy * k - a.ring.height / 2));
 
-  // الأكواب: صف واحد إذا 6 أو أقل، وإلا صفين
+  // الأختام (per كوب) بصف أو صفين، وبعدها عمود الكوب المجاني لوحده (الكوب رقم per+1) ويا فاصل ذهبي
   const rows = per <= 6 ? 1 : 2;
   const perRow = Math.ceil(per / rows);
-  const areaW = (LAYOUT.areaX1 - LAYOUT.areaX0) * k;
-  const step = areaW / perRow;
   const cw = a.full.width; const ch = a.full.height;
+  const giftW = (perRow > 5 ? 36 : 46) * k;
+  const giftX0 = LAYOUT.areaX0 * k;
+  const gridX0 = giftX0 + giftW + 8 * k;
+  const gridX1 = LAYOUT.areaX1 * k;
+  const step = (gridX1 - gridX0) / perRow;
   const gapY = 8 * k;
   const totalH = rows * ch + (rows - 1) * gapY;
   const top = Math.round((a.bg.height - totalH) / 2);
@@ -100,12 +112,20 @@ export function stripPng(scale, per, card) {
     const row = Math.floor(i / perRow);
     const col = i % perRow;
     const inRow = Math.min(perRow, per - row * perRow);
-    const xRight = LAYOUT.areaX1 * k - (areaW - inRow * step) / 2;
+    const xRight = gridX1 - ((perRow - inRow) * step) / 2;
     const x = Math.round(xRight - (col + 1) * step + (step - cw) / 2);
     const y = Math.round(top + row * (ch + gapY));
-    const sprite = i < stamps ? a.full : i === per - 1 ? a.gift : i === stamps ? a.next : a.empty;
-    blit(out, sprite, x, y);
+    blit(out, i < stamps ? a.full : i === stamps ? a.next : a.empty, x, y);
   }
+  // فاصل ذهبي رفيع
+  const lineX = Math.round(gridX0 - 4 * k);
+  for (let y = top; y < top + totalH; y++) {
+    const fade = Math.sin(((y - top) / totalH) * Math.PI);
+    for (let t = 0; t < Math.max(1, Math.round(k * 0.8)); t++) mix(out, lineX + t, y, [233, 180, 76], 0.75 * fade);
+  }
+  // الكوب المجاني: يضوي إذا عنده كوب جاهز
+  const gift = ready ? a.ready : a.gift;
+  blit(out, gift, Math.round(giftX0 + (giftW - cw) / 2), Math.round((a.bg.height - ch) / 2));
   const buf = PNG.sync.write(out, { colorType: 2 });
   if (cache.size > 300) cache.clear();
   cache.set(key, buf);

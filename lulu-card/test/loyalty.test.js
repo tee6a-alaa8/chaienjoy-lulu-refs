@@ -173,7 +173,7 @@ test('web push goes to subscribed cards; stamp text says how many are left', asy
   sent.length = 0;
   const r = await L.addStamps(c, { count: 2 });
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /باقي 8 أكواب/);
+  assert.match(sent[0].body, /باقي 8 أختام وبعدها/);
   assert.equal(sent[0].url, `/card.html?t=${c.token}`);
   assert.deepEqual(L.getCardById(c.id).notice_text, sent[0].body);
   assert.equal(r.card.stamps, 2);
@@ -185,8 +185,8 @@ test('broadcast is personalised per customer (name, cups left, gender)', async (
   const before = L.segmentCount('all');
   const r = await L.broadcast('  {name}، [تعال|تعالي] جرّب البوبل كراميل ☕ باقي {left}  ', 'all');
   assert.equal(r.audience, before);
-  assert.equal(L.getCardById(her.id).offer_text, 'ملاك، تعالي جرّب البوبل كراميل ☕ باقي 10 أكواب');
-  assert.equal(L.getCardById(him.id).offer_text, 'يوسف، تعال جرّب البوبل كراميل ☕ باقي 10 أكواب');
+  assert.equal(L.getCardById(her.id).offer_text, 'ملاك، تعالي جرّب البوبل كراميل ☕ باقي 10 أختام');
+  assert.equal(L.getCardById(him.id).offer_text, 'يوسف، تعال جرّب البوبل كراميل ☕ باقي 10 أختام');
   await assert.rejects(L.broadcast('   '), /اكتب/);
   const withRewards = await L.broadcast('مشروبك المجاني ينتظرك', 'rewards');
   assert.equal(withRewards.audience, L.segmentCount('rewards'));

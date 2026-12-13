@@ -132,6 +132,22 @@ export function sealCupSvg(state = 'full', size = 40, { ink = '#FFF8EE' } = {}) 
       ${sealSvg(25.4, 33.5, 0.92)}
     </svg>`;
   }
+  if (state === 'ready') {
+    // الكوب المجاني جاهز: كوب ذهبي مليان وبيه صندوق هدية أحمر
+    return `<svg viewBox="0 0 38 46" width="${size}" height="${h}" aria-hidden="true">
+      <defs><linearGradient id="gold2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7AE"/><stop offset="1" stop-color="#E0A43A"/></linearGradient>
+        <radialGradient id="glow2" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="19" cy="28" rx="19" ry="18" fill="url(#glow2)"/>
+      <path d="M23.2 1.5 21.2 15" stroke="#FFF8EE" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="${lid}" fill="#FFF8EE" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
+      <path d="${body}" fill="url(#gold2)" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
+      <rect x="7.2" y="16" width="23.6" height="2" rx="1" fill="#C8261E"/>
+      <path d="M12.6 29.5h12.8v9.6H12.6z" fill="#C8261E" stroke="#5E130D" stroke-width=".8"/>
+      <path d="M19 29.5v9.6M12.6 32.6h12.8" stroke="#FFD98A" stroke-width="1.5"/>
+      <path d="M19 29.4c-1.7-3.4-5.6-2.8-4.5-.4.7 1.3 4.5.4 4.5.4zm0 0c1.7-3.4 5.6-2.8 4.5-.4-.7 1.3-4.5.4-4.5.4z" fill="#FFD98A" stroke="#5E130D" stroke-width=".8"/>
+      <path d="M31.5 6.5l1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1zM5.5 3.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7zM34 20l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5z" fill="#FFF3CF"/>
+    </svg>`;
+  }
   if (state === 'gift') {
     return `<svg viewBox="0 0 38 46" width="${size}" height="${h}" aria-hidden="true">
       <g fill="none" stroke="#FFD98A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 3.5 21 14"/><path d="${lid}"/><path d="${body}"/></g>

@@ -44,8 +44,8 @@ for (const [k, suf] of [[1, ''], [2, '@2x'], [3, '@3x']]) {
     <div style="position:absolute;left:${(STRIP.avatarCx - 90) * k}px;top:${(STRIP.avatarCy - 90) * k}px;width:${180 * k}px;height:${180 * k}px;background:radial-gradient(closest-side,rgba(255,196,107,.42),rgba(255,196,107,0))"></div>
     <div style="position:absolute;left:0;right:0;bottom:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.55) 30%,rgba(233,180,76,.55) 70%,rgba(233,180,76,0))"></div>
     <div style="position:absolute;left:0;right:0;top:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.4) 30%,rgba(233,180,76,.4) 70%,rgba(233,180,76,0))"></div>`);
-  // ----- الأكواب (مختوم، فارغ، الجاي، الهدية) -----
-  for (const st of ['full', 'empty', 'next', 'gift']) {
+  // ----- الأكواب (مختوم، فارغ، الجاي، الهدية، الهدية جاهزة) -----
+  for (const st of ['full', 'empty', 'next', 'gift', 'ready']) {
     at(`cup-${st}${suf}.png`, CUP.w * k, CUP.h * k, `<div id="c"></div><script>c.innerHTML = sealCupSvg('${st}', ${CUP.w * k})</script>`, { transparent: true });
   }
   // ----- إطار البوابة القمرية -----

@@ -40,7 +40,7 @@ test('join validates in her own words, then opens the card', async () => {
   assert.equal(c.card.rewardName, 'كوب مجاني من اختيارچ');
   assert.deepEqual(c.card.avatar, { kind: 'char', key: 'mom' });
   assert.equal(c.card.tier.key, 'bud');
-  assert.match(c.card.progress, /أول كوب/);
+  assert.match(c.card.progress, /اجمعي 10 أختام وبعدها الكوب المجاني/);
   assert.equal(c.channels.apple, false);
   assert.equal(c.channels.google, false);
   assert.ok(c.channels.vapidPublicKey.length > 40);
@@ -193,8 +193,8 @@ test('owner: settings validation, gendered preview, broadcast, gift, export', as
 
   r = await fetch(`${base}/api/admin/preview`, json('POST', { text: '[تعال|تعالي] يا {name}، باقي {left}' }, cookie));
   const pv = await r.json();
-  assert.equal(pv.m, 'تعال يا علي، باقي 3 أكواب');
-  assert.equal(pv.f, 'تعالي يا سارة، باقي 3 أكواب');
+  assert.equal(pv.m, 'تعال يا علي، باقي 3 أختام');
+  assert.equal(pv.f, 'تعالي يا سارة، باقي 3 أختام');
 
   r = await fetch(`${base}/api/admin/broadcast`, json('POST', { text: 'جو المطر: هوت چوكليت [ينتظرك|ينتظرچ] يا {name} ☔', segment: 'active' }, cookie));
   const b = await r.json();

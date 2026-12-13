@@ -5,7 +5,7 @@ import { deliver } from './notify.js';
 import { daysAgoIso, normalizeBirthday, localParts } from './time.js';
 import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
-  textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize,
+  textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
 } from './shared/program.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
@@ -145,7 +145,7 @@ export function publicCard(card, settings = getSettings()) {
     progress: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }),
     tier: tierBlock(card, settings),
     tiers: tiersFrom(settings).map((t) => ({ key: t.key, name: card.gender === 'f' ? t.f : t.m, zh: t.zh, emoji: t.emoji, color: t.color, min: t.min,
-      perks: t.perks.map((p) => genderize(String(p).replace(/\{per\}/g, cupsWord(per)), card.gender)) })),
+      perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
     status: { key: status, ...STATUSES[status] },
     rank: rankOf(card),
     leaderboard: board,
