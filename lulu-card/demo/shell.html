@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كارت الوفاء – تجربة</title>
+<meta name="claude:search" content="نسخة تجريبية تفاعلية لكارت ولاء رقمي لمقهى بالطابع الصيني: ثلاث شاشات مربوطة ببعض. الزبون يسجل بالاسم والواتساب ويختار شخصية من عائلة لولو أو صورته، والكارت أحمر لكّي بإطار ذهبي وعشرة أختام وبعدها كوب مجاني، مع رتب ومميزات ولوحة أوفياء. شاشة الكاشير لإضافة الأختام وصرف الكوب المجاني، ولوحة تحكم صاحب المحل للتصنيفات والرسائل والواتساب والسحوبات. تشبه كروت الولاء بالمحفظة الرقمية وتطبيقات الأختام.">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="stylesheet" href="css/theme.css">
+<style>
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{min-height:100vh}
+.top{background:var(--lac-grad);color:var(--cream);padding:22px 0 20px;position:relative;overflow:hidden}
+.top::before{content:"";position:absolute;inset:0;background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px}
+.top>.wrap{position:relative}
+.top h1{color:var(--gold-light)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 18px}
+.brandline{display:flex;gap:10px;align-items:baseline;font-size:15px;opacity:.92}
+.brandline .zh{font-size:14px}
+.top h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:8px 0 6px;font-weight:800}
+.top p{margin:0;max-width:62ch;color:#ffe9d6;font-size:17px}
+.steps{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0}
+.steps li{display:flex;gap:8px;align-items:center;background:rgba(255,248,238,.13);border:1px solid rgba(255,248,238,.22);border-radius:999px;padding:6px 14px 6px 8px;font-size:15px}
+.steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:var(--brown);font-size:13px}
+.tabs{display:none;gap:6px;padding:12px 18px 0;max-width:620px;margin:0 auto}
+.tabs button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--brown);color:var(--cream);border-color:var(--brown)}
+.stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:start;padding-top:22px;padding-bottom:18px}
+figure{margin:0;display:grid;gap:10px}
+figcaption{display:grid;gap:2px;align-content:start;min-height:62px}
+figcaption b{font-size:20px}
+figcaption small{color:var(--soft);font-size:14px}
+.device{background:#2a170c;border-radius:40px;padding:10px;box-shadow:var(--shadow)}
+.device iframe{display:block;width:100%;height:min(780px,calc(100vh - 150px));min-height:600px;border:0;border-radius:31px;background:var(--bg)}
+.tablet{border-radius:26px}
+.tablet iframe{border-radius:18px}
+.helper{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:14px;color:var(--soft)}
+.helper code{font:700 15px/1 Tajawal,system-ui;letter-spacing:.08em;color:var(--ink);background:var(--card);border:1px solid var(--line);padding:5px 8px;border-radius:8px;direction:ltr}
+.helper button{min-height:32px;border:0;border-radius:10px;background:var(--gold);color:var(--brown);font-weight:800;padding:0 12px;cursor:pointer}
+.where button{background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:700}
+.where button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--brown);font-weight:800}
+footer{border-top:1px solid var(--line);padding:16px 0 28px;color:var(--soft);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+footer button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 16px;font-weight:700;cursor:pointer}
+#banner{position:fixed;z-index:20;width:min(360px,calc(100vw - 24px));display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;
+  background:color-mix(in srgb,light-dark(#ffffff,#3a2618) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 14px 34px -10px rgba(0,0,0,.45);color:var(--ink);cursor:pointer;transform:translateY(-140%);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .2s}
+#banner.show{transform:none;opacity:1}
+#banner img{width:38px;height:38px;border-radius:9px}
+#banner .t{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+#banner .t b{color:var(--ink)}
+#banner .b{font-size:15px;line-height:1.35}
+@media (max-width:1180px){
+  .tabs{display:flex;position:sticky;top:0;z-index:10;max-width:none;background:var(--bg);padding-bottom:10px;justify-content:center}
+  .tabs button{max-width:200px}
+  .stage{padding-top:8px}
+  figcaption b{display:none}
+  .stage{grid-template-columns:minmax(0,1fr);max-width:620px}
+  .stage figure:not(.on){display:none}
+  .device iframe{height:min(820px,calc(100vh - 120px))}
+  figcaption{min-height:0}
+}
+@media (max-width:520px){
+  .device{padding:0;background:none;box-shadow:none;border-radius:0}
+  .device iframe{border-radius:16px;border:1px solid var(--line);height:calc(100vh - 110px)}
+  .top{padding:16px 0 14px}
+  .top p{display:none}
+  .steps{gap:6px;margin-top:10px}
+  .steps li{font-size:13px;padding:4px 10px 4px 6px}
+  .steps b{width:20px;height:20px;font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){#banner{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brandline"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
+    <h1>جرّبوا كارت الوفاء</h1>
+    <p>ثلاث شاشات مربوطة ببعض: الزبون، الكاشير، وصاحب المحل. أي شي يصير بشاشة يبين بالباقي بنفس اللحظة. 10 أختام وبعدها الكوب المجاني، والكلام يتغير حسب الزبون: ولد لو بنت.</p>
+    <ol class="steps">
+      <li><b>1</b>سجّلوا من شاشة الزبون وختاروا شخصية أو صورة</li>
+      <li><b>2</b>بالكاشير «ختّمه بالكاشير» وبعدين «ضيف ختم»</li>
+      <li><b>3</b>شوفوا الكارت والإشعار يتحدثون</li>
+      <li><b>4</b>لوحة التحكم: الرتب، الرسائل والواتساب، والسحوبات</li>
+    </ol>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="الشاشات">
+  <button role="tab" id="t-customer" data-tab="customer" aria-selected="true">الزبون</button>
+  <button role="tab" id="t-staff" data-tab="staff" aria-selected="false">الكاشير</button>
+  <button role="tab" id="t-admin" data-tab="admin" aria-selected="false">صاحب المحل</button>
+</nav>
+
+<main class="stage wrap">
+  <figure id="p-customer" class="on">
+    <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small>
+      <span class="helper where" role="group" aria-label="مكان الزبون">📍 مكان الزبون:
+        <button type="button" data-where="near" aria-pressed="true">🏮 يم المحل</button><button type="button" data-where="far" aria-pressed="false">🏠 بعيد</button></span></figcaption>
+    <div class="device"><iframe name="lulu-customer" title="شاشة الزبون" src="join.html"></iframe></div>
+  </figure>
+  <figure id="p-staff">
+    <figcaption><b>الكاشير</b>
+      <span class="helper" id="helper">سوّوا كارت من شاشة الزبون أول، وبعدين ختّموه من هنا.</span>
+    </figcaption>
+    <div class="device"><iframe name="lulu-staff" title="شاشة الكاشير" src="staff.html"></iframe></div>
+  </figure>
+  <figure id="p-admin">
+    <figcaption><b>صاحب المحل</b><small>الرتب والتصنيفات، الرسائل والواتساب، الأوفياء والسحوبات</small></figcaption>
+    <div class="device tablet"><iframe name="lulu-admin" title="لوحة تحكم صاحب المحل" src="admin.html"></iframe></div>
+  </figure>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>نسخة تجريبية: الأسماء والأرقام وهمية، وتنحفظ بس بهذا المتصفح. الكاميرا، Apple Wallet وGoogle Wallet، الإشعارات الحقيقية، وتحويل الصورة بالذكاء الاصطناعي تشتغل بالنسخة المنشورة على السيرفر.</span>
+    <button id="reset" type="button">↺ رجّعوا التجربة من البداية</button>
+  </div>
+</footer>
+
+<div id="banner" role="status" aria-live="polite">
+  <img src="icons/icon-192.png" alt="">
+  <div><div class="t"><b>كارت الوفاء</b><span>هسه</span></div><div class="b" id="bannerText"></div></div>
+</div>
+
+<script>
+{
+  const D = window.LuluDemo;
+  const $ = (s) => document.querySelector(s);
+  const frames = [...document.querySelectorAll('iframe')];
+  const byName = (n) => frames.find((f) => f.name === n);
+  const wide = matchMedia('(min-width:1181px)');
+  let currentToken = null;
+  let currentCode = null;
+  let bannerTimer;
+
+  D.serve(frames);
+
+  function showTab(name) {
+    for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+    for (const f of document.querySelectorAll('.stage figure')) f.classList.toggle('on', f.id === `p-${name}`);
+    const fig = document.getElementById(`p-${name}`);
+    const tabs = document.querySelector('.tabs');
+    if (!wide.matches && fig.getBoundingClientRect().top < tabs.offsetHeight) scrollTo({ top: fig.offsetTop - tabs.offsetHeight - 4 });
+  }
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+
+  function setHelper() {
+    const h = $('#helper');
+    if (!currentCode) { h.textContent = 'سوّوا كارت من شاشة الزبون أول، وبعدين ختّموه من هنا.'; return; }
+    h.innerHTML = 'كارت الزبون: <code></code><button type="button" id="fill">ختّمه بالكاشير</button>';
+    h.querySelector('code').textContent = currentCode;
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.id === 'fill') { showTab('staff'); byName('lulu-staff').contentWindow.postMessage({ lulu: 'fill', code: currentCode }, '*'); }
+  });
+
+  function placeBanner() {
+    const el = $('#banner');
+    if (wide.matches) {
+      const r = byName('lulu-customer').getBoundingClientRect();
+      el.style.top = `${Math.max(10, r.top + 14)}px`;
+      el.style.left = `${r.left + (r.width - el.offsetWidth) / 2}px`;
+      el.style.right = 'auto';
+    } else {
+      el.style.top = '10px'; el.style.left = '0'; el.style.right = '0'; el.style.margin = '0 auto';
+    }
+  }
+  function showBanner(text) {
+    $('#bannerText').textContent = text;
+    placeBanner();
+    const el = $('#banner');
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => el.classList.remove('show'), 5200);
+  }
+  $('#banner').addEventListener('click', () => { $('#banner').classList.remove('show'); showTab('customer'); });
+  addEventListener('scroll', () => { if ($('#banner').classList.contains('show')) placeBanner(); }, { passive: true });
+
+  D.on((ev) => {
+    if (ev.type === 'request' && ev.from === 'lulu-customer') {
+      const m = ev.path.match(/^\/api\/card\/([^/?]+)/);
+      if (ev.path === '/api/join' && ev.status === 201) { currentToken = ev.data.token; currentCode = ev.data.code; setHelper(); }
+      else if (m && ev.status === 200 && ev.data?.card) { currentToken = decodeURIComponent(m[1]); currentCode = ev.data.card.code; setHelper(); }
+      else if (m && ev.method === 'DELETE') { currentToken = null; currentCode = null; setHelper(); }
+    }
+    if (ev.type === 'request' && ev.changed) {
+      for (const f of frames) if (f.name !== ev.from) f.contentWindow?.postMessage({ lulu: 'changed' }, '*');
+    }
+    if (ev.type === 'notify' && ev.token === currentToken) setTimeout(() => showBanner(ev.body), 250);
+    if (ev.type === 'whatsapp' && ev.token === currentToken) setTimeout(() => showBanner(`📲 واتساب من CHA i ENJOY (0777 599 7700): ${ev.body}`), 1800);
+  });
+
+  // ألوان الشاشات تمشي ويا وضع العارض (فاتح/غامق)
+  const sendTheme = () => { const t = document.documentElement.dataset.theme || ''; for (const f of frames) f.contentWindow?.postMessage({ lulu: 'theme', value: t }, '*'); };
+  new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  for (const f of frames) f.addEventListener('load', sendTheme);
+
+  $('#reset').addEventListener('click', () => D.reset());
+
+  // مكان الزبون: يم المحل أو بعيد. يم المحل = نفس اللي يطلع على شاشة القفل من المحفظة
+  const whereNow = () => D.where;
+  const markWhere = () => { for (const b of document.querySelectorAll('[data-where]')) b.setAttribute('aria-pressed', String(b.dataset.where === whereNow())); };
+  markWhere();
+  document.querySelector('.where').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-where]'); if (!b || b.dataset.where === whereNow()) return;
+    D.setWhere(b.dataset.where); markWhere();
+    showTab('customer');
+    byName('lulu-customer').contentWindow?.location.reload();
+    if (b.dataset.where !== 'near' || !currentToken) return;
+    const [status, data] = await D.engine.handle('GET', `/api/card/${encodeURIComponent(currentToken)}`);
+    if (status === 200 && data.nearby) setTimeout(() => showBanner(`📍 ${data.nearby}`), 900);
+  });
+}
+</script>
+</body>
+</html>

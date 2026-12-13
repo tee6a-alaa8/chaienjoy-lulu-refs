@@ -1,0 +1,84 @@
+// كارت الوفاء – سيرفر CHA i ENJOY
+import path from 'node:path';
+import express from 'express';
+import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
+import { openDb, getDb } from './db.js';
+import { api } from './routes/api.js';
+import { walletRouter } from './wallet/service.js';
+import { welcomeRouter } from './routes/welcome.js';
+import { vapidKeys } from './push.js';
+import { pins } from './auth.js';
+import { startScheduler } from './automations.js';
+import { verifyWebhook, validSignature, handleWebhook } from './whatsapp.js';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer', // رابط الكارت بيه سر، ما نريده يطلع لمواقع ثانية
+      'Permissions-Policy': 'camera=(self), geolocation=(self)', // الموقع: حتى نذكّر الزبون لما يكون قريب من المحل
+      'X-Frame-Options': 'SAMEORIGIN',
+    });
+    next();
+  });
+
+  // فحص الاستضافة (Railway وغيرها): السيرفر شغّال وقاعدة البيانات تجاوب
+  app.get('/healthz', (req, res) => {
+    try { getDb().prepare('SELECT 1').get(); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+  });
+
+  // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
+  app.get('/wa/webhook', (req, res) => {
+    const challenge = verifyWebhook(req.query);
+    return challenge === null ? res.sendStatus(403) : res.type('text/plain').send(challenge);
+  });
+  app.post('/wa/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res, next) => {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+    if (!validSignature(raw, req.get('x-hub-signature-256'))) return res.sendStatus(401);
+    let payload;
+    try { payload = JSON.parse(raw.toString('utf8')); } catch { return res.sendStatus(400); }
+    handleWebhook(payload).then(() => res.sendStatus(200)).catch(next);
+  });
+
+  app.use('/api', api);
+  app.use('/wallet', walletRouter);
+  app.use('/w', welcomeRouter); // بطاقة الترحيب اللي ينحط رابطها برسالة الواتساب
+
+  // روابط قصيرة
+  app.get('/c/:token', (req, res) => res.redirect(302, `/card.html?t=${encodeURIComponent(req.params.token)}`));
+  app.get('/staff', (req, res) => res.redirect(302, '/staff.html'));
+  app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
+  app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
+  // منطق البرنامج المشترك (الرتب والنصوص) للمتصفح
+  app.use('/shared', express.static(path.join(ROOT, 'src/shared'), { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+
+  app.use(express.static(path.join(ROOT, 'public'), {
+    extensions: ['html'],
+    setHeaders(res, file) {
+      if (file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache');
+      else if (file.endsWith('.html')) res.set('Cache-Control', 'no-cache');
+      else res.set('Cache-Control', 'public, max-age=3600');
+    },
+  }));
+
+  app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+    console.error(err);
+    res.status(500).json({ error: 'server', message: 'صار خطأ بالسيرفر، جرّب مرة ثانية' });
+  });
+  return app;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
+  openDb();
+  vapidKeys();
+  const p = pins();
+  createApp().listen(config.port, () => {
+    console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port})`);
+    console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
+    console.log(`  Apple Wallet: ${appleConfigured() ? 'مفعّل' : 'مو مفعّل (شوف README)'}   Google Wallet: ${googleConfigured() ? 'مفعّل' : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
+  });
+  startScheduler();
+}

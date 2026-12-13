@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة التحكم – كارت الوفاء</title>
+<meta name="theme-color" content="#5E1A12">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+  .tabs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:700;cursor:pointer}
+  .tabs button[aria-selected="true"]{background:var(--brown);color:var(--cream);border-color:var(--brown)}
+  main.wrap{padding-bottom:60px}
+  section.tab{display:grid;gap:14px;margin-top:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:12px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+  .kpi .v{font-size:32px;font-weight:800;line-height:1.1}
+  .kpi .k{color:var(--soft);font-size:14px}
+  .kpi .d{font-size:13px;color:var(--soft);margin-top:2px}
+  .chart{position:relative}
+  .chart svg{width:100%;height:auto;overflow:visible}
+  .chart .tip{position:absolute;pointer-events:none;background:var(--brown);color:var(--cream);font-size:13px;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(50%,-110%);opacity:0;transition:opacity .1s}
+  .grid2{display:grid;gap:14px}
+  @media (min-width:900px){.grid2{grid-template-columns:1.4fr 1fr}}
+  .templates{display:flex;flex-wrap:wrap;gap:8px}
+  .templates button{border:1px dashed var(--soft);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px}
+  .seg{display:grid;gap:8px}
+  .seg label{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+  .seg input{accent-color:var(--rust);width:18px;height:18px}
+  .seg label:has(input:checked){border-color:var(--rust);background:color-mix(in srgb,var(--rust) 7%,var(--card))}
+  .phone{background:linear-gradient(160deg,#5a2a12,#1a0f08);border-radius:28px;padding:22px 14px 30px;color:#fff}
+  .phone .time{text-align:center;font-size:44px;font-weight:300;font-family:system-ui;line-height:1}
+  .phone .date{text-align:center;font-size:14px;opacity:.85;margin-bottom:18px}
+  .notif{background:rgba(255,255,255,.82);color:#1c1c1e;border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:38px 1fr;gap:10px;backdrop-filter:blur(8px)}
+  .notif img{width:38px;height:38px;border-radius:9px}
+  .notif .h{display:flex;justify-content:space-between;font-size:13px;font-weight:700}
+  .notif .h span{font-weight:400;color:#6b6b70}
+  .notif p{margin:2px 0 0;font-size:14px;line-height:1.35;word-break:break-word}
+  .counter{font-size:13px;color:var(--soft);text-align:left}
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+  table{border-collapse:collapse;width:100%;font-size:15px;min-width:720px}
+  th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-size:13px;color:var(--soft);font-weight:700;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
+  tr:last-child td{border-bottom:0}
+  .switch{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:700}
+  .switch input{appearance:none;width:52px;height:30px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;flex:none;transition:background .15s}
+  .switch input::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:inset-inline-start .15s}
+  .switch input:checked{background:var(--rust)}
+  .switch input:checked::after{inset-inline-start:25px}
+  .savebar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+  .status li{align-items:center}
+  .ok{color:var(--ok);font-weight:700}.no{color:var(--err);font-weight:700}
+  .bars{display:grid;gap:8px}
+  .bars .r{display:grid;grid-template-columns:minmax(110px,auto) 1fr 44px;gap:10px;align-items:center;font-size:15px}
+  .bars .track{height:14px;border-radius:0 7px 7px 0;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
+  .bars .fill{height:100%;background:var(--rust);border-radius:0 4px 4px 0;min-width:2px}
+  .bars .n{text-align:left;font-weight:800}
+  .bars small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+  .mini .moon{flex:none}
+  .who2{display:flex;align-items:center;gap:10px}
+  .who2 .moon{flex:none}
+  .lb li{align-items:center}
+  .lb .pos{width:30px;font-weight:800;text-align:center;color:var(--soft)}
+  .lb .pos.top{color:var(--gold2)}
+  .pv2{display:grid;gap:8px}
+  .pv2 .b{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);font-size:15px}
+  .pv2 .b b{display:block;font-size:12px;color:var(--soft);margin-bottom:2px}
+  .hintcodes{display:flex;flex-wrap:wrap;gap:6px}
+  .hintcodes button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;font-size:13px;cursor:pointer;font-family:inherit}
+  .walist{max-height:420px;overflow:auto}
+  .wagroups{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+  .wg{border:1px solid var(--line,#e8dccb);border-radius:16px;padding:12px;background:#fffdf9;display:grid;gap:10px}
+  .wg-hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .wg-side{border-top:1px dashed var(--line,#e8dccb);padding-top:10px;display:grid;gap:8px}
+  .wg-side[data-empty]{opacity:.55}
+  .wg-text{margin:0;background:#F3EDE3;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.7}
+  .wg-actions{display:flex;flex-wrap:wrap;gap:6px}
+  .wg-one .walist{max-height:260px}
+  .howto summary{cursor:pointer;font-weight:700}
+  .howto ol,.howto ul{margin:8px 0;padding-inline-start:22px;line-height:1.8;font-size:14px}
+  .tierrow{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px}
+  .tierrow .hd{display:flex;align-items:center;gap:8px;font-weight:800}
+  .three{display:grid;grid-template-columns:1fr 1fr 90px;gap:8px}
+  .lbl{font-weight:800;font-size:15px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .pvlist{display:grid;gap:6px;margin-top:6px}
+  .pvrow{display:grid;grid-template-columns:1fr 84px;gap:8px;align-items:center}
+  .pvrow label{font-weight:500;font-size:14px}
+  .presetrow{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:center}
+  .winners{display:grid;gap:8px}
+  #lbPeriod{min-width:230px;gap:6px}
+  #lbPeriod label{min-height:38px;font-size:14px;padding:0 10px}
+  .grid2>.stack{align-content:start}
+  .phrasenow{border:1px dashed var(--gold2);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
+  .topbar .t{white-space:nowrap}
+  @media (max-width:420px){.topbar .sub{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="wrap wide">
+  <div class="t"><img src="/img/chars/lulu.webp" alt="">لوحة التحكم<span class="sub"> · <span id="prog">كارت الوفاء</span></span></div>
+  <div class="row"><a href="/staff.html">الكاشير</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
+</div></div>
+
+<main class="wrap wide" id="main" hidden>
+  <nav class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
+    <button role="tab" aria-selected="true" data-tab="home">الرئيسية</button>
+    <button role="tab" aria-selected="false" data-tab="send">💌 الرسائل</button>
+    <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
+    <button role="tab" aria-selected="false" data-tab="contest">🏆 الأوفياء والسحوبات</button>
+    <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
+    <button role="tab" aria-selected="false" data-tab="poster">🖨️ بوستر الكاونتر</button>
+  </nav>
+
+  <section class="tab" id="tab-home"></section>
+
+  <section class="tab" id="tab-send" hidden>
+    <section class="card stack" id="waGroupsCard" aria-labelledby="waGroupsTitle">
+      <div class="row between"><h2 id="waGroupsTitle" style="margin:0">📲 واتساب المجموعات</h2><small class="muted">للزبائن اللي حضورهم قل</small></div>
+      <p class="muted" style="margin:0;font-size:14px">كل صنف مجموعة، والبنات وحدهم والشباب وحدهم حتى الكلام يكون بصيغتهم. الجملة تتبدل كل يوم. «📲 افتح واتساب المحل» يفتح الواتساب والرسالة جاهزة: اختاروا قائمة البث مالت المجموعة، فكل زبون توصله الرسالة لحاله وما يشوف غيره.</p>
+      <div class="wagroups" id="waGroups"><p class="muted">جاري التحميل…</p></div>
+      <details class="howto"><summary>شلون أسوي قائمة بث لكل مجموعة؟ (مرة وحدة)</summary>
+        <ol>
+          <li>اضغطوا «📇 الأرقام» للمجموعة وافتحوا الملف بموبايل المحل، فتنضاف الأرقام لجهات الاتصال.</li>
+          <li>بتطبيق WhatsApp Business: <b>⋮</b> ← <b>بث جديد</b> (بالآيفون: <b>قوائم البث</b> ← <b>قائمة جديدة</b>)، واختاروا أرقام المجموعة، وسمّوها باسمها مثل «⚠️ يبتعدون · بنات».</li>
+          <li>بعدها كل مرة: «📲 افتح واتساب المحل» ← اختاروا القائمة ← إرسال.</li>
+        </ol>
+        <ul>
+          <li>رسالة قائمة البث توصل بس للي حافظين رقم المحل بموبايلهم. لهذا بصفحة الكارت صار زر «📇 احفظ رقم المحل».</li>
+          <li>الزبائن يتنقلون بين الأصناف، فحدّثوا القائمة كل فترة من ملف الأرقام الجديد. القائمة الوحدة تاخذ لحد 256 رقم.</li>
+          <li>مرة بالأسبوع لكل مجموعة كافية. الكثرة تخلي الناس يبلّغون على الرقم.</li>
+          <li>«💬 واحد واحد» يفتح محادثة كل زبون باسمه، و«🔔 إشعار» يوصّل نفس الكلام كإشعار لكارته وين ما يكون.</li>
+        </ul>
+      </details>
+    </section>
+    <div class="grid2">
+      <form class="card stack" id="sendForm">
+        <h2>رسالة لزبائن الكارت</h2>
+        <div class="field">
+          <label for="msg">نص الرسالة</label>
+          <textarea class="input" id="msg" maxlength="200" placeholder="مثلاً: {name}، عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، [مر|مري] علينا!"></textarea>
+          <div class="row between"><div class="hintcodes" aria-label="كلمات تتبدل لكل زبون">
+            <button type="button" data-ins="{name}">{name} الاسم</button>
+            <button type="button" data-ins="{left}">{left} الباقي للكوب</button>
+            <button type="button" data-ins="{reward}">{reward} الهدية</button>
+            <button type="button" data-ins="{tier}">{tier} الرتبة</button>
+            <button type="button" data-ins="[تعال|تعالي]">[ولد|بنت]</button>
+          </div><div class="counter"><span id="count">0</span>/200</div></div>
+          <small class="muted">الكلام بين [ ] يتبدل حسب الزبون: اللي قبل | للولد واللي بعده للبنت.</small>
+        </div>
+        <div class="templates" aria-label="أفكار جاهزة">
+          <button type="button" data-t="☔ {name}، جو المطر يريدله هوت چوكليت. لولو [تنتظرك|تنتظرچ]">☔ جو المطر</button>
+          <button type="button" data-t="🆕 نزل مشروب جديد! [تعال جرّبه|تعالي جرّبيه] قبل الكل">🆕 مشروب جديد</button>
+          <button type="button" data-t="🌙 [سهران|سهرانة]؟ إحنا مفتحين 24 ساعة، [مر|مري] علينا">🌙 السهرانين</button>
+          <button type="button" data-t="📚 أيام الامتحانات: [ركّز|ركّزي] ويا مشروب[ك|چ] من CHA i ENJOY">📚 الامتحانات</button>
+          <button type="button" data-t="🎯 {name}، باقي {left} بس وبعدها {reward} 🎁">🎯 قرّب على الكوب</button>
+          <button type="button" data-t="🏆 سحب هذا الشهر بين كل اللي يزورونا! كل زيارة = فرصة. [تعال|تعالي] وخلي اسم[ك|چ] بالسحب">🏆 إعلان سحب</button>
+        </div>
+        <div class="field">
+          <label for="seg">منو يوصله؟</label>
+          <select class="input" id="seg"></select>
+          <small class="muted" id="segHint"></small>
+        </div>
+        <div class="pv2" aria-live="polite">
+          <div class="b"><b>👦 هيچ توصل للولد</b><span id="pvM">…</span></div>
+          <div class="b"><b>👧 وهيچ توصل للبنت</b><span id="pvF">…</span></div>
+        </div>
+        <p class="muted" style="font-size:14px;margin:0">نصيحة: عرض أو عرضين بالأسبوع كافي، وأحسن وقت 8 إلى 10 بالليل. الكثرة تخلي الزبون يطفي الإشعارات.</p>
+        <label class="switch" id="sendWaRow" hidden><span>📲 وكمان واتساب من رقم المحل (ويا صورة كارت كل زبون)</span><input type="checkbox" id="sendWa"></label>
+        <button class="btn block" id="sendBtn">💌 إرسال إشعار للكارت</button>
+        <button class="btn wa block" type="button" id="waBtn">💬 قائمة واتساب جاهزة بنفس الرسالة</button>
+        <div id="sendResult"></div>
+        <div id="waResult"></div>
+      </form>
+      <div class="stack">
+        <div class="phone" aria-label="معاينة الإشعار">
+          <div class="time" id="pvTime">19:30</div>
+          <div class="date">شكل الإشعار على موبايل الزبونة</div>
+          <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت الوفاء</b><span>هسه</span></div><p id="pvBody">اكتبوا الرسالة وشوفوها هنا</p></div></div>
+        </div>
+        <div class="card"><h3>آخر الرسائل</h3><ul class="list" id="msgList"></ul></div>
+        <div class="card stack" id="waCheckCard">
+          <h3>🔌 فحص ربط واتساب المحل</h3>
+          <p class="muted" style="font-size:14px;margin:0">يسأل Meta عن رقم المحل والاسم الظاهر والقالب، ويتأكد إن إشعاراتها توصل للسيرفر.</p>
+          <div><button type="button" class="btn ghost small" id="waCheckBtn">افحص الربط</button></div>
+          <p class="wa-sum" id="waSum" hidden></p>
+          <ul class="checks" id="waChecks"></ul>
+          <form id="waTestForm" class="stack" hidden>
+            <label for="waTestPhone" class="lbl">رسالة تجربة لرقمكم</label>
+            <div class="wa-test">
+              <input id="waTestPhone" type="tel" inputmode="tel" dir="ltr" placeholder="0777 599 7700" autocomplete="tel" required>
+              <button type="submit" class="btn small">ارسلوا التجربة</button>
+            </div>
+            <fieldset class="wa-g"><legend class="sr-only">بأي صيغة نكتب الرسالة؟</legend>
+              <label><input type="radio" name="waTestG" value="m" checked> بصيغة ولد</label>
+              <label><input type="radio" name="waTestG" value="f"> بصيغة بنت</label>
+            </fieldset>
+            <p class="muted" style="font-size:13px;margin:0">إذا الرقم مسجل بكارت، التجربة تروح بكارته (وبصيغته) وتبين بالسجل تحت.</p>
+          </form>
+          <p class="muted" id="waTestResult" role="status" style="margin:0"></p>
+        </div>
+        <div class="card"><h3>📲 سجل واتساب المحل</h3><p class="muted" style="font-size:14px;margin:4px 0 8px" id="waStats"></p><ul class="list" id="waLog"></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-people" hidden>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <input class="input" id="q" placeholder="دوّر بالاسم أو الكود أو الرقم" style="max-width:320px" type="search">
+      <select class="input" id="pSeg" style="max-width:260px" aria-label="التصنيف"></select>
+      <select class="input" id="pSort" style="max-width:200px" aria-label="الترتيب">
+        <option value="recent">آخر زيارة</option><option value="top">الأوفى أول</option><option value="away">الأطول غياب</option>
+      </select>
+      <a class="btn ghost small" id="csv" href="/api/admin/export.csv">⬇️ تنزيل (Excel)</a>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>نقاط</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th title="فعّل الموقع / تقييم Google">📍 ✍️</th><th><span class="sr-only">إجراءات</span></th></tr></thead><tbody id="people"></tbody></table></div>
+  </section>
+
+  <section class="tab" id="tab-contest" hidden>
+    <div class="grid2">
+      <div class="card stack">
+        <div class="row between"><h2>🏆 لوحة الأوفياء</h2>
+          <div class="segmented" role="radiogroup" aria-label="الفترة" id="lbPeriod">
+            <label><input type="radio" name="lbp" value="all" checked> من البداية</label>
+            <label><input type="radio" name="lbp" value="month"> هذا الشهر</label>
+          </div></div>
+        <p class="muted" style="margin:0;font-size:14px">الترتيب حسب الكروت المكتملة، وبعدها مجموع الأختام. «هذا الشهر» حسب أختام الشهر بس، وينفع لمسابقة الشهر.</p>
+        <ul class="list lb" id="lb"></ul>
+      </div>
+      <form class="card stack" id="drawForm">
+        <h2>🎲 سحب على الزبائن</h2>
+        <div class="field"><label for="dTitle">عنوان السحب</label><input class="input" id="dTitle" maxlength="80" placeholder="مثلاً: سحب شهر كانون الأول"></div>
+        <div class="field"><label for="dSeg">منو يدخل السحب؟</label><select class="input" id="dSeg"></select></div>
+        <div class="field"><label for="dN">كم فائز؟</label><input class="input" id="dN" type="number" min="1" max="50" value="1" inputmode="numeric"></div>
+        <label class="switch"><span>نضيف كوب مجاني لكارت الفائز ويوصله إشعار</span><input type="checkbox" id="dGift" checked></label>
+        <p class="muted" style="margin:0;font-size:14px">السحب عشوائي بالكامل وينحفظ بالسجل. بعد السحب تطلع أرقام الفائزين بزر واتساب.</p>
+        <button class="btn gold block" id="drawBtn">🎲 إجراء السحب</button>
+        <div id="drawResult"></div>
+        <h3 style="margin-top:6px">السحوبات السابقة</h3>
+        <ul class="list" id="draws"></ul>
+      </form>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-settings" hidden>
+    <form id="settingsForm" class="stack"></form>
+  </section>
+
+  <section class="tab" id="tab-poster" hidden>
+    <div class="card stack">
+      <h2>بوستر الكاونتر</h2>
+      <p class="muted">يُطبع ويتحط يم الكاشير. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني.</p>
+      <div class="row"><a class="btn" href="/poster.html" target="_blank" rel="noopener">🖨️ فتح البوستر للطباعة</a></div>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>

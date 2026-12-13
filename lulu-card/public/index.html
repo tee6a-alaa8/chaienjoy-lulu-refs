@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>كارت الوفاء – CHA i ENJOY</title>
+<meta name="description" content="كارت الوفاء من CHA i ENJOY 茶之己: كل مشروب ختم، وبعد 10 أختام الكوب المجاني علينا. رتب ومميزات وهدايا من عائلة لولو.">
+<meta name="theme-color" content="#7A1C14">
+<link rel="icon" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/theme.css">
+<style>
+  .hero{padding:calc(16px + env(safe-area-inset-top)) 0 0}
+  .hero h1{margin:14px 0 6px}
+  .hero p.tag{font-size:17px;margin:0 0 14px;color:var(--gold-light);font-weight:700}
+  .shop{position:relative;margin:0 -16px;border-radius:22px 22px 0 0;overflow:hidden;border:1px solid rgba(255,217,138,.35);border-bottom:0}
+  .shop img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+  .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+  .perks .pill{font-size:14px}
+  .note{margin-top:12px}
+  .bday{display:grid;grid-template-columns:.9fr 1.35fr 1.05fr;gap:8px}
+  .promise{color:var(--soft);font-size:13px;text-align:center;margin:0}
+  .err{color:var(--err);font-size:14px;font-weight:700}
+  .tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:4px}
+  .tabs2 button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:800;cursor:pointer}
+  .tabs2 button[aria-selected="true"]{background:var(--lac-grad);color:var(--gold-light)}
+  #preview{margin-top:4px}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="wrap in">
+    <div id="logo"></div>
+    <h1 id="title">كارت الوفاء</h1>
+    <p class="tag" id="tag">اجمع 10 أختام وبعدها الكوب المجاني علينا 🎁</p>
+    <div class="shop"><img src="/img/shop.webp" alt="رسمة واجهة CHA i ENJOY بالموصل بالليل، بفوانيسها الحمرا" width="1600" height="1067"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="perks" aria-label="شنو تاخذ ويا الكارت">
+    <span class="pill">🎁 <span id="perkFree">كوب مجاني بعد كل 10 أختام</span></span>
+    <span class="pill">👑 <span data-m="رتب ومميزات تكبر ويا زياراتك" data-f="رتب ومميزات تكبر ويا زياراتچ">رتب ومميزات تكبر ويا زياراتك</span></span>
+    <span class="pill">🎂 <span data-m="احتمالية الحصول على هدية في عيد ميلادك" data-f="احتمالية الحصول على هدية في عيد ميلادچ">احتمالية الحصول على هدية في عيد ميلادك</span></span>
+    <span class="pill">✨ <span data-m="شخصيتك تتطور ويا رتبتك" data-f="شخصيتچ تتطور ويا رتبتچ">شخصيتك تتطور ويا رتبتك</span></span>
+    <span class="pill">⭐ <span data-m="نقاط تعبّي كوبك الجاي" data-f="نقاط تعبّي كوبچ الجاي">نقاط تعبّي كوبك الجاي</span></span>
+    <span class="pill">🐸 <span>عروض وسحوبات من عائلة لولو</span></span>
+  </div>
+
+  <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
+  <div id="haveCard" class="note" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
+
+  <form id="join" class="card stack" style="margin-top:16px" novalidate>
+    <div class="steps2" aria-hidden="true"><span class="on" id="s1"><i>1</i>معلوماتك</span><span class="sep"></span><span id="s2"><i>2</i>شكل الكارت</span></div>
+
+    <!-- الخطوة 1 -->
+    <fieldset id="step1" class="stack" style="border:0;padding:0;margin:0">
+      <legend class="sr">معلوماتك</legend>
+      <div class="field">
+        <span class="label" id="gLabel">شلون نخاطبك؟</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="gLabel">
+          <label><input type="radio" name="gender" value="f">👧 أنا بنت</label>
+          <label><input type="radio" name="gender" value="m">👦 أنا ولد</label>
+        </div>
+        <small>حتى نحچي وياك بالصيغة الصح بكل الرسائل.</small>
+      </div>
+      <div class="field">
+        <label for="name">شنو اسمك؟</label>
+        <input class="input" id="name" name="name" autocomplete="name" maxlength="40" placeholder="الاسم اللي يطلع على الكارت">
+      </div>
+      <div class="field">
+        <label for="phone">رقم الواتساب</label>
+        <input class="input num" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07xx xxx xxxx" dir="ltr" style="text-align:right">
+        <small data-m="نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه." data-f="نراسلچ عليه بالهدايا والعروض، وإذا ضيّعتي الكارت نرجعه إلچ بيه.">نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه.</small>
+      </div>
+      <div class="field">
+        <span class="label" id="bdayLabel"><span data-m="تاريخ ميلادك" data-f="تاريخ ميلادچ">تاريخ ميلادك</span> <small data-m="(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)" data-f="(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادچ 🎂)">(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)</small></span>
+        <div class="bday" role="group" aria-labelledby="bdayLabel">
+          <select class="input" id="bday-d" aria-label="اليوم"><option value="">اليوم</option></select>
+          <select class="input" id="bday-m" aria-label="الشهر"><option value="">الشهر</option></select>
+          <select class="input num" id="bday-y" aria-label="السنة (اختيارية)"><option value="">السنة</option></select>
+        </div>
+        <small class="muted">السنة اختيارية.</small>
+      </div>
+      <label class="check"><input type="checkbox" id="consent">
+        <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب من رقم المحل <span class="num">0777 599 7700</span> بالهدايا والعروض. أگدر أوقف الرسائل بأي وقت بكلمة «إيقاف»، وأحذف كارتي من صفحته.</span></label>
+      <label class="check"><input type="checkbox" id="permsOk">
+        <span><b>🔔📍 أوافق على تفعيل الإشعارات والموقع</b><br>
+        <small class="muted" data-m="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح»." data-f="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريبة من المحل. أول ما تأشّرين، الموبايل يسألچ «سماح».">حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح».</small></span></label>
+      <div class="perm-status" id="permStatus" aria-live="polite"></div>
+      <div class="err" id="err1" role="alert"></div>
+      <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
+    </fieldset>
+
+    <!-- الخطوة 2 -->
+    <fieldset id="step2" class="stack" style="border:0;padding:0;margin:0" hidden>
+      <legend class="sr">شكل الكارت</legend>
+      <h2 style="margin:0" data-m="اختار شكل كارتك ✨" data-f="اختاري شكل كارتچ ✨">اختار شكل كارتك ✨</h2>
+      <div class="tabs2" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-pick="char">🐸 عائلة لولو</button>
+        <button type="button" role="tab" aria-selected="false" data-pick="photo">📷 صورتي</button>
+      </div>
+      <div id="pickChar">
+        <div class="chars" id="chars" role="radiogroup" aria-label="شخصيات عائلة لولو"></div>
+        <small class="muted" style="display:block;margin-top:8px" data-m="✨ شخصيتك تتطور ويا رتبتك: 5 أطوار لحد إمبراطور الشاي 👑" data-f="✨ شخصيتچ تتطور ويا رتبتچ: 5 أطوار لحد إمبراطورة الشاي 👑">✨ شخصيتك تتطور ويا رتبتك: 5 أطوار لحد إمبراطور الشاي 👑</small>
+      </div>
+      <div id="pickPhoto" class="stack" hidden>
+        <div class="photo-pick">
+          <div class="pv" id="photoPv" aria-hidden="true">📷</div>
+          <div class="stack" style="gap:8px">
+            <button type="button" class="btn small" id="camBtn" hidden data-m="📷 صوّر هسه" data-f="📷 صوّري هسه">📷 صوّر هسه</button>
+            <label class="btn ghost small" for="photoFile" data-m="🖼️ اختار من المعرض" data-f="🖼️ اختاري من المعرض">🖼️ اختار من المعرض</label>
+            <input type="file" id="photoFile" accept="image/jpeg,image/png" class="sr">
+            <small class="muted" data-m="صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك." data-f="صورة لوجهچ واضحة، وتطلع بنص البوابة الذهبية بكارتچ.">صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك.</small>
+          </div>
+        </div>
+        <label class="check" id="stylizeRow" hidden><input type="checkbox" id="stylize">
+          <span><b data-m="حوّلها لطابع صيني ثلاثي الأبعاد 🏮" data-f="حوّليها لطابع صيني ثلاثي الأبعاد 🏮">حوّلها لطابع صيني ثلاثي الأبعاد 🏮</b><br>
+          <small class="muted">مثل شخصيات عائلة لولو: جاكيت حرير أحمر وغيوم ذهبية. الصورة تنرسل لخدمة ذكاء اصطناعي حتى تتحول، ونحافظ على الحجاب والملابس المحتشمة.</small></span></label>
+        <small class="muted" data-m="صورتك تنحفظ بس لكارتك، والكاشير يشوفها حتى يعرفك. تگدر تمسحها بأي وقت." data-f="صورتچ تنحفظ بس لكارتچ، والكاشير يشوفها حتى يعرفچ. تگدرين تمسحيها بأي وقت.">صورتك تنحفظ بس لكارتك، والكاشير يشوفها حتى يعرفك. تگدر تمسحها بأي وقت.</small>
+      </div>
+
+      <div id="preview" aria-label="معاينة الكارت"></div>
+      <div class="err" id="err2" role="alert"></div>
+      <button class="btn block" id="go" type="submit">سوّيلي الكارت ✨</button>
+      <button class="linkbtn" id="back" type="button">← رجوع للمعلومات</button>
+    </fieldset>
+    <p class="promise">بدون تطبيق • ينحفظ بمحفظة الآيفون والأندرويد</p>
+  </form>
+</main>
+
+<footer class="site">
+  <div><span class="latin">CHA i ENJOY</span> <span>茶之己</span></div>
+  <div id="addr">الموصل – سايدين الصديق، مقابل باب طب الأسنان</div>
+  <div>مفتحين 24 ساعة • <a href="https://www.instagram.com/chaienjoy_mosul/" rel="noopener" dir="ltr">@chaienjoy_mosul</a></div>
+</footer>
+
+<script type="module" src="/js/join.js"></script>
+</body>
+</html>
