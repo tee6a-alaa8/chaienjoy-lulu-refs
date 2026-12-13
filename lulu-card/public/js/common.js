@@ -189,3 +189,70 @@ export function distanceM(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
+
+// ===================== الإشعارات والموقع =====================
+export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+// يطلب إذن الإشعارات (ويدعم Safari القديم اللي يرجع الجواب بـ callback). إذا رفض قبل، المتصفح يرجع denied بدون ما يسأل
+export function askNotify() {
+  if (!('Notification' in window)) return Promise.resolve('unsupported');
+  if (Notification.permission === 'granted') return Promise.resolve('granted');
+  return new Promise((res) => {
+    try { const r = Notification.requestPermission(res); if (r?.then) r.then(res, () => res(Notification.permission)); } catch { res(Notification.permission); }
+  });
+}
+// حالة إذن الإشعارات بدون ما نسأل (granted | denied | default | unsupported)
+export async function notifyState() {
+  if (!('Notification' in window)) return 'unsupported';
+  try { const st = (await navigator.permissions.query({ name: 'notifications' })).state; return st === 'prompt' ? 'default' : st; } catch { return Notification.permission; }
+}
+
+// يطلب الإذنين بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
+export function requestPerms() {
+  const notify = pushSupported() ? askNotify() : Promise.resolve('unsupported');
+  const location = 'geolocation' in navigator
+    ? new Promise((res) => navigator.geolocation.getCurrentPosition(() => res('granted'), (e) => res(e.code === 1 ? 'denied' : 'error'), { timeout: 20000, maximumAge: 600000 }))
+    : Promise.resolve('unsupported');
+  return Promise.all([notify, location]).then(([n, l]) => ({ notify: n, location: l }));
+}
+
+// حالة إذن الموقع بدون ما نسأل (granted | denied | prompt | unknown)
+export async function geoState() {
+  try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { return 'unknown'; }
+}
+
+// شلون يفعّلها الزبون بنفسه إذا الموبايل ما سأله أو رفض (حسب نوع الموبايل)
+export function howToSteps(kind, gender) {
+  const g = gx(gender);
+  const ios = isIOS();
+  const press = g('اضغط', 'اضغطي'); const pick = g('اختار', 'اختاري'); const open = g('افتح', 'افتحي'); const back = g('ارجع', 'ارجعي');
+  if (kind === 'notify') {
+    if (ios && !isStandalone()) {
+      return [
+        `${open} رابط الكارت بـ Safari و${press} زر المشاركة <span aria-hidden="true">⎙</span> بالأسفل`,
+        `${pick} «إضافة إلى الشاشة الرئيسية» ← «إضافة»`,
+        `${open} الكارت من أيقونته بالشاشة الرئيسية، و${press} «${g('فعّل', 'فعّلي')}» يم الإشعارات ← «سماح»`,
+      ];
+    }
+    if (ios) return [`${open} الإعدادات ← الإشعارات ← كارت الوفاء`, `${g('شغّل', 'شغّلي')} «السماح بالإشعارات»، وبعدها ${back} للكارت`];
+    return [
+      `${press} القفل 🔒 (أو ⋮) يم الرابط بأعلى الشاشة`,
+      `${pick} «الأذونات» أو «إعدادات الموقع»`,
+      `الإشعارات ← «سماح»، وبعدها ${back} للكارت`,
+    ];
+  }
+  if (ios) {
+    return [
+      `${open} الإعدادات ← الخصوصية والأمان ← خدمات الموقع، و${g('تأكد', 'تأكدي')} إنها شغّالة`,
+      `بنفس الصفحة: «مواقع Safari» ← «أثناء الاستخدام»`,
+      `${back} للكارت و${press} «${g('فعّل', 'فعّلي')}» يم الموقع ← «سماح»`,
+    ];
+  }
+  return [
+    `${g('شغّل', 'شغّلي')} الموقع (GPS) من الإعدادات السريعة بأعلى الشاشة`,
+    `${press} القفل 🔒 يم الرابط ← الأذونات ← الموقع ← «سماح»`,
+    `${back} للكارت و${press} «${g('فعّل', 'فعّلي')}» يم الموقع`,
+  ];
+}
+export const howToHtml = (kind, gender, { open = false } = {}) => `<details class="howto"${open ? ' open' : ''}><summary>شلون أفعّلها؟</summary>
+  <ol>${howToSteps(kind, gender).map((s) => `<li>${s}</li>`).join('')}</ol></details>`;

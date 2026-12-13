@@ -150,6 +150,7 @@ document.addEventListener('click', (e) => {
 
 async function loadStats() {
   data = await api('/admin/stats');
+  const waRow = $('#sendWaRow'); if (waRow) waRow.hidden = !data.channels.whatsapp;
   renderHome();
   const keep = (sel, def) => $(sel).value || def;
   const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
@@ -263,13 +264,13 @@ async function loadPeople() {
     <td>${esc(relTime(c.lastVisitAt))}</td>
     <td>${c.phoneIntl ? `<a class="num" href="https://wa.me/${esc(c.phoneIntl.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(c.phone)}</a>${c.waOptOut ? ' <span title="وقّف رسائل الواتساب">🔕</span>' : ''}` : '<span class="muted">—</span>'}</td>
     <td>${esc(fmtBirthday(c.birthday)) || '<span class="muted">—</span>'}</td>
-    <td>${c.location ? '<span title="فعّل الموقع">📍</span>' : ''}${c.review ? '<span title="داس على تقييم Google">✍️</span>' : ''}</td>
+    <td>${c.location ? '<span title="فعّل الموقع">📍</span>' : ''}${c.review ? '<span title="فتح تقييم Google">✍️</span>' : ''}</td>
     <td><div class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">🎁 كوب</button>
       ${data.stats.pointsEnabled ? `<button class="btn small ghost" data-pts="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">⭐ نقاط</button>` : ''}
       ${data.channels.whatsapp && c.phone && !c.waOptOut ? `<button class="btn small ghost" data-wa1="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">💬</button>` : ''}
     </div></td>
-  </tr>`).join('') : '<tr><td colspan="14" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
+  </tr>`).join('') : '<tr><td colspan="13" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
 }
 $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadPeople, 250); });
 $('#pSeg').addEventListener('change', loadPeople);
@@ -363,13 +364,16 @@ $('#drawForm').addEventListener('submit', async (e) => {
 const sw = (k, label, v) => `<label class="switch"><span>${label}</span><input type="checkbox" name="${k}" ${v ? 'checked' : ''}></label>`;
 const txt = (k, label, v, hint = '', attrs = '') => `<div class="field"><label for="f-${k}">${label}</label><input class="input" id="f-${k}" name="${k}" value="${esc(v)}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</div>`;
 const area = (k, label, v, hint = '', rows = 72) => `<div class="field"><label for="f-${k}">${label}</label><textarea class="input" id="f-${k}" name="${k}" style="min-height:${rows}px">${esc(v)}</textarea>${hint ? `<small>${hint}</small>` : ''}</div>`;
-const genderHint = 'الكلام بين [ ] يتبدل: [للولد|للبنت]. وتكدرون تستخدمون {name} و{left} و{reward}.';
+const genderHint = 'الكلام بين [ ] يتبدل: [للولد|للبنت]. وتكدرون تستخدمون {name} و{left} و{reward} و{points}.';
+// اسم طريقة النقاط لصاحب المحل (بصيغة الولد، وبدون الرموز)
+const ruleLabel = (r, s) => r.label.replace(/\[([^|\]]*)\|[^\]]*\]/g, '$1').replace('{streak}', s.streak_visits).replace('{quiet}', `${s.quiet_from}:00 لـ ${s.quiet_to}:00`);
+const presetRow = (p = { label: '', points: 20 }) => `<div class="presetrow"><input class="input" data-k="label" maxlength="40" value="${esc(p.label)}" aria-label="اسم الهدية" placeholder="مثل: 📸 ستوري وتاك لحسابنا"><input class="input tnum" data-k="points" type="number" min="1" max="1000" value="${p.points}" aria-label="كم نقطة"><button type="button" class="btn ghost small" data-rmpreset aria-label="احذف الهدية">✕</button></div>`;
 
 function tiersEditor(tiers) {
   return tiers.map((t, i) => {
     const d = DEFAULT_TIERS[i];
     return `<div class="tierrow" data-tier="${i}">
-      <div class="hd"><span style="font-size:22px">${d.emoji}</span>${esc(d.zh)} <span class="muted" style="font-weight:400;font-size:13px">${i === 0 ? 'أول كارت' : ''}</span></div>
+      <div class="hd"><span style="font-size:22px">${d.emojiM}${d.emojiF !== d.emojiM ? ` ${d.emojiF}` : ''}</span>${esc(d.zhM)}${d.zhF !== d.zhM ? ` · ${esc(d.zhF)}` : ''} <span class="muted" style="font-weight:400;font-size:13px">${i === 0 ? 'أول كارت' : ''}</span></div>
       <div class="three">
         <input class="input" data-k="m" value="${esc(t.m)}" aria-label="الاسم للولد" placeholder="للولد">
         <input class="input" data-k="f" value="${esc(t.f)}" aria-label="الاسم للبنت" placeholder="للبنت">
@@ -384,7 +388,11 @@ async function loadSettings() {
   const { settings: s } = await api('/admin/settings');
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(s.send_hour) === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
   const per = Array.from({ length: 10 }, (_, i) => i + 3).map((n) => `<option ${Number(s.stamps_per_reward) === n ? 'selected' : ''}>${n}</option>`).join('');
-  const phrases = Array.isArray(s.nearby_phrases) ? s.nearby_phrases : [];
+  const lines = (k) => (Array.isArray(s[k]) ? s[k] : []).join('\n');
+  const pv = s.points_values || {};
+  const hourOpts = (v) => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(v) === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+  const pointsRows = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => `<div class="pvrow"><label for="pv-${r.key}"><span aria-hidden="true">${r.emoji}</span> ${esc(ruleLabel(r, s))}${r.once ? ' <small class="muted">(مرة وحدة)</small>' : ''}</label>
+    <input class="input tnum" id="pv-${r.key}" data-pv="${r.key}" type="number" min="0" max="1000" inputmode="numeric" value="${Number(pv[r.key]) || 0}"></div>`).join('');
   $('#settingsForm').innerHTML = `
     <div class="grid2">
       <div class="stack">
@@ -412,7 +420,8 @@ async function loadSettings() {
         <div class="card stack"><h3>📍 لما يكون قريب من المحل</h3>
           ${sw('nearby_enabled', 'تذكير لما يقرب من CHA i ENJOY', s.nearby_enabled)}
           <div class="phrasenow"><b>الجملة اللي تطلع هسه:</b><div id="phraseNow" class="pv2" style="margin-top:6px"></div></div>
-          ${area('nearby_phrases', 'جمل التذكير (كل سطر جملة، تتبدل لوحدها)', phrases.join('\n'), `${genderHint} لحد 12 جملة.`, 150)}
+          ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 12 جملة. وتكدرون تستخدمون {name}.', 130)}
+          ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 12 جملة.', 130)}
           ${txt('nearby_rotate_days', 'كل كم يوم تتبدل الجملة؟', s.nearby_rotate_days, '', 'type="number" min="1" max="30" inputmode="numeric"')}
           <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" dir="ltr"')}</div>
           <small class="muted">الإحداثيات مأخوذة من رابط موقع المحل. التذكير يطلع من المحفظة (Apple و Google) على شاشة القفل، والموبايل هو اللي يقرر متى يطلّعه.</small>
@@ -427,6 +436,29 @@ async function loadSettings() {
           ${txt('winback_days', 'بعد كم يوم غياب؟', s.winback_days, 'تنرسل مرة وحدة لكل غيبة', 'type="number" min="3" max="90" inputmode="numeric"')}
           ${area('winback_text', 'نص الرسالة', s.winback_text, genderHint)}
         </div>
+        <div class="card stack"><h3>⭐ النقاط</h3>
+          ${sw('points_enabled', 'النقاط شغّالة (تعبّي الكوب الجاي، ولما يتعبى ينضاف ختم هدية)', s.points_enabled)}
+          ${txt('points_per_stamp', 'كم نقطة = ختم هدية؟', s.points_per_stamp, '', 'type="number" min="20" max="1000" inputmode="numeric"')}
+          <div class="field"><span class="lbl">كم نقطة لكل طريقة؟ <small class="muted">(0 = مطفية)</small></span><div class="pvlist">${pointsRows}</div></div>
+          <div class="two"><div class="field"><label for="f-qf">ساعات الهدوء: من</label><select class="input" id="f-qf" name="quiet_from">${hourOpts(s.quiet_from)}</select></div>
+            <div class="field"><label for="f-qt">لـ</label><select class="input" id="f-qt" name="quiet_to">${hourOpts(s.quiet_to)}</select></div></div>
+          <div class="two">${txt('streak_visits', 'نقاط الحماس: كم زيارة؟', s.streak_visits, '', 'type="number" min="2" max="10" inputmode="numeric"')}${txt('streak_days', 'خلال كم يوم؟', s.streak_days, '', 'type="number" min="2" max="30" inputmode="numeric"')}</div>
+          <div class="field"><span class="lbl">هدايا نقاط جاهزة للكاشير</span><div class="stack" id="presetsBox">${(s.points_presets || []).map(presetRow).join('')}</div>
+            <button type="button" class="btn ghost small" id="addPreset" style="justify-self:start">+ هدية جديدة</button><small>الكاشير يضغطها بزر واحد (مثل ستوري وتاك لحسابنا). لحد 6.</small></div>
+        </div>
+        <div class="card stack"><h3>✍️ تقييم Google</h3>
+          ${txt('review_url', 'رابط التقييم', s.review_url, '', 'dir="ltr" placeholder="https://g.page/r/…/review"')}
+          <small class="muted">الزبون يكتب التقييم ويورّيه للكاشير، والكاشير يضيف نقاط التقييم (مرة وحدة). النقاط على التقييم نفسه مو على النجوم: Google تمنع الهدايا مقابل التقييمات، وممكن تمسح التقييمات أو تعاقب الصفحة. إذا تريدون تطفونها، خلّوا نقاط التقييم 0 والزر يبقى للتقييم بس.</small>
+        </div>
+        <div class="card stack"><h3>📲 واتساب المحل</h3>
+          ${sw('wa_enabled', 'الرسائل تروح من واتساب المحل 0777 599 7700', s.wa_enabled)}
+          ${sw('wa_welcome', 'رسالة ترحيب أول ما يسجل الزبون (ويا صورة بطاقته)', s.wa_welcome)}
+          ${area('welcome_text', 'نص الترحيب', s.welcome_text, `${genderHint} و{gift} = سطر هدية الانضمام.`, 110)}
+          <div id="welcomePv" class="pv2" aria-live="polite"></div>
+          ${sw('wa_auto', 'الرسائل التلقائية (الميلاد، اشتقنالك، قرّب) توصل واتساب هم', s.wa_auto)}
+          ${sw('wa_milestones', 'الكوب المجاني والرتبة الجديدة توصل واتساب ويا صورة البطاقة', s.wa_milestones)}
+          ${txt('wa_min_days', 'أقل فترة بين رسالتين تسويقيتين لنفس الزبون (يوم)', s.wa_min_days, 'رسائل الترحيب والكوب المجاني ما تنحسب.', 'type="number" min="0" max="30" inputmode="numeric"')}
+        </div>
         <div class="card stack"><h3>عام</h3>
           ${sw('referral_enabled', 'الزبون ياخذ ختم هدية لما صديقه يزورنا أول مرة', s.referral_enabled)}
           ${txt('ai_daily_limit', 'كم صورة تتحول للطابع الصيني باليوم؟', s.ai_daily_limit, 'لكل المحل. 0 يعني الميزة مطفية.', 'type="number" min="0" max="1000" inputmode="numeric"')}
@@ -438,17 +470,28 @@ async function loadSettings() {
     </div>
     <div class="savebar"><button class="btn block">💾 حفظ الإعدادات</button></div>`;
   showPhrase(s);
+  showWelcomePv(s.welcome_text);
 }
 
-// الجملة الحالية بالصيغتين (للولد وللبنت)
+// معاينة رسالة الترحيب بالصيغتين
+async function showWelcomePv(text) {
+  const box = $('#welcomePv'); if (!box || !text) return;
+  try {
+    const r = await api('/admin/preview', { method: 'POST', body: { text: text.replace('{gift}', '') } });
+    box.innerHTML = `<div class="b"><b>👦 للولد</b>${esc(r.m)}</div><div class="b"><b>👧 للبنت</b>${esc(r.f)}</div>`;
+  } catch { box.textContent = ''; }
+}
+
+// الجملة الحالية: وحدة للولد ووحدة للبنات (كل وحدة من قائمتها)
 async function showPhrase(s) {
   const box = $('#phraseNow'); if (!box) return;
-  const text = nearbyPhrase(s);
-  if (!text) { box.textContent = '—'; return; }
+  const now = Date.now();
+  const tm = nearbyPhrase(s, now, 'm'); const tf = nearbyPhrase(s, now, 'f');
+  if (!tm && !tf) { box.textContent = '—'; return; }
   try {
-    const r = await api('/admin/preview', { method: 'POST', body: { text } });
-    box.innerHTML = `<div class="b"><b>👦 للولد</b>${esc(r.m)}</div><div class="b"><b>👧 للبنت</b>${esc(r.f)}</div>`;
-  } catch { box.textContent = text; }
+    const [m, f] = await Promise.all([tm, tf].map((text) => (text ? api('/admin/preview', { method: 'POST', body: { text } }) : null)));
+    box.innerHTML = `<div class="b"><b>👦 للولد</b>${esc(m?.m || '—')}</div><div class="b"><b>👧 للبنت</b>${esc(f?.f || '—')}</div>`;
+  } catch { box.textContent = `${tm} · ${tf}`; }
 }
 
 function readTiers() {
@@ -468,10 +511,13 @@ $('#settingsForm').addEventListener('submit', async (e) => {
     body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   }
   body.tiers = readTiers();
+  if ($('[data-pv]', f)) body.points_values = Object.fromEntries($$('[data-pv]', f).map((el) => [el.dataset.pv, Number(el.value) || 0]));
+  if ($('#presetsBox')) body.points_presets = $$('#presetsBox .presetrow').map((row) => ({ label: $('[data-k=label]', row).value, points: Number($('[data-k=points]', row).value) }));
   try {
     const r = await api('/admin/settings', { method: 'PUT', body });
     toast('انحفظت الإعدادات ✅', 'ok');
     showPhrase(r.settings);
+    showWelcomePv(r.settings.welcome_text);
     loadStats();
   } catch (err) {
     toast(err.body?.fields?.includes('tiers') ? 'الرتب لازم تصعد: كل رتبة تحتاج كروت أكثر من اللي قبلها' : err.message, 'err');
@@ -484,6 +530,13 @@ $('#settingsForm').addEventListener('click', async (e) => {
     toast('رجعت الرتب الأصلية. اضغطوا حفظ حتى تثبت', '');
     return;
   }
+  if (e.target.id === 'addPreset') {
+    if ($$('#presetsBox .presetrow').length >= 6) { toast('لحد 6 هدايا', 'err'); return; }
+    $('#presetsBox').insertAdjacentHTML('beforeend', presetRow()); $('#presetsBox .presetrow:last-child input')?.focus();
+    return;
+  }
+  const rm = e.target.closest('[data-rmpreset]');
+  if (rm) { rm.closest('.presetrow').replaceWith(); return; }
   if (e.target.id !== 'runAuto') return;
   try {
     const r = await api('/admin/automations/run', { method: 'POST' });

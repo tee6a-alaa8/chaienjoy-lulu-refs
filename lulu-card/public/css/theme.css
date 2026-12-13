@@ -394,3 +394,14 @@ dialog.evo::backdrop{background:#2a0806}
 
 .chars .chars-h{grid-column:1/-1;margin:4px 0 -2px;font-weight:800;font-size:14px;color:var(--soft)}
 .chars .chars-h:first-child{margin-top:0}
+
+/* ----- شلون يفعّل الإذن بنفسه ----- */
+.howto{grid-column:1/-1;margin-top:2px;font-size:14px}
+.howto summary{cursor:pointer;color:var(--rust);font-weight:800}
+.howto ol{margin:6px 0 0;padding-inline-start:20px;color:var(--soft);display:grid;gap:4px}
+.perm-status{display:grid;gap:8px;margin-top:-4px}
+.perm-status .ps{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--field);font-size:14px}
+.perm-status .ps.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--card))}
+.perm-status .ps .st{font-weight:800;white-space:nowrap}
+.perm-status .ps.ok .st{color:var(--ok)}
+.perm-status .ps.no .st{color:var(--err)}

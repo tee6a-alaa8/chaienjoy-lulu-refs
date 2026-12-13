@@ -161,16 +161,76 @@ test('points can be switched off', async () => {
   db.setSetting('points_enabled', true);
 });
 
-test('Google review: the click is recorded, with no points (Google forbids incentives)', async () => {
-  const c = L.createCard(person());
-  const r = await fetch(`${base}/api/card/${c.token}/review`, { method: 'POST' });
-  const body = await r.json();
+test('Google review: the click gives no points; the cashier adds 20 once after seeing the posted review', async () => {
+  const c = L.createCard(person({ name: 'نور' })); // 20 نقطة انضمام
+  let r = await fetch(`${base}/api/card/${c.token}/review`, { method: 'POST' });
+  let body = await r.json();
   assert.equal(body.url, 'https://share.google/XdlniHyhUIdYT2CyD');
-  const after = L.getCardById(c.id);
-  assert.ok(after.review_at);
-  assert.equal(after.points, c.points);
-  assert.equal(L.publicCard(after).perms.review, true);
+  let card = L.getCardById(c.id);
+  assert.ok(card.review_at);
+  assert.equal(card.points, 20); // الضغطة وحدها ما تعطي نقاط
+  assert.equal(L.publicCard(card).perms.review, true);
   assert.equal(L.segmentCards('no_review').some((x) => x.id === c.id), false);
+  assert.deepEqual(L.staffCard(card).review, { points: 20, done: false });
+  const way = () => L.publicCard(L.getCardById(c.id)).points.ways.find((w) => w.key === 'review');
+  assert.equal(way().value, 20);
+  assert.equal(way().done, false);
+  // الكاشير شاف التقييم المنشور: +20 مرة وحدة
+  const cashier = await login('111111');
+  r = await fetch(`${base}/api/staff/card/${c.code}/review`, json('POST', {}, cashier));
+  body = await r.json();
+  assert.equal(r.status, 200);
+  assert.equal(body.points, 20);
+  assert.equal(body.card.points.points, 40);
+  assert.deepEqual(body.card.review, { points: 20, done: true });
+  assert.equal(way().done, true);
+  assert.deepEqual(pointsEvents(c.id).map((e) => e.staff), ['welcome', 'review']);
+  r = await fetch(`${base}/api/staff/card/${c.code}/review`, json('POST', {}, cashier));
+  assert.equal(r.status, 409);
+  assert.match((await r.json()).message, /أخذت نقاط التقييم من قبل/);
+  assert.equal(L.getCardById(c.id).points, 40);
+  // بدون تسجيل دخول ما يصير
+  r = await fetch(`${base}/api/staff/card/${c.code}/review`, json('POST', {}));
+  assert.equal(r.status, 401);
+  // صاحب المحل يطفيها: 0 نقاط
+  db.setSetting('points_values', { ...db.DEFAULT_SETTINGS.points_values, review: 0 });
+  const d = L.createCard(person({ name: 'رسل' }));
+  assert.equal(L.staffCard(d).review, null);
+  assert.equal(L.publicCard(d).points.ways.some((w) => w.key === 'review'), false);
+  r = await fetch(`${base}/api/staff/card/${d.code}/review`, json('POST', {}, cashier));
+  assert.equal(r.status, 400);
+  db.setSetting('points_values', db.DEFAULT_SETTINGS.points_values);
+});
+
+test('joining with the location consent ticked turns location on with its points; the welcome counts only the join gift', async () => {
+  calls.length = 0;
+  let r = await fetch(`${base}/api/join`, json('POST', person({ name: 'تقى', location: true })));
+  assert.equal(r.status, 201);
+  const { token } = await r.json();
+  let card = L.getCardByToken(token);
+  assert.ok(card.location_ok);
+  assert.equal(card.points, 30); // 20 انضمام + 10 موقع
+  assert.match(L.welcomeText(card), /هدية الانضمام 20 نقطة ⭐ صارت بكارتچ/);
+  // ما وافق، أو المتصفح ما سمح: يبقى مطفي
+  r = await fetch(`${base}/api/join`, json('POST', person({ name: 'غدير', location: 'yes' })));
+  card = L.getCardByToken((await r.json()).token);
+  assert.equal(card.location_ok, null);
+  assert.equal(card.points, 20);
+});
+
+test('subscribing to notifications turns them on with points, once', async () => {
+  const c = L.createCard(person({ name: 'سجى' }));
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'k', auth: 'a' } };
+  let r = await fetch(`${base}/api/card/${c.token}/push`, json('POST', { subscription: sub }));
+  let body = await r.json();
+  assert.equal(r.status, 201);
+  assert.equal(body.award.points, 20);
+  assert.ok(L.getCardById(c.id).notify_ok);
+  r = await fetch(`${base}/api/card/${c.token}/push`, json('POST', { subscription: sub }));
+  body = await r.json();
+  assert.equal(body.award, null);
+  assert.equal(L.getCardById(c.id).points, 40);
+  assert.equal(L.publicCard(L.getCardById(c.id)).perms.notify, true);
 });
 
 test('API: permissions, card data for the interactive character, and the share image', async () => {

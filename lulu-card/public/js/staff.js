@@ -19,6 +19,9 @@ function pointsBox(c, h) {
   return `<div class="ptsbox">
     <div class="row between"><b>⭐ ${h('نقاطه', 'نقاطها')}: <span class="tnum">${c.points.points}</span> من ${c.points.per}</b><span class="muted small">كل ${c.points.per} = ختم هدية</span></div>
     <div class="pbar"><i style="width:${Math.max(3, pct)}%"></i></div>
+    ${c.review && !c.review.done ? `<div class="review-ask"><span>✍️ ${h('إذا ورّى تقييمه', 'إذا ورّت تقييمها')} المنشور على Google</span>
+      <button type="button" class="btn gold small" id="reviewPts">${h('ورّاني', 'ورّتني')} التقييم <b class="tnum">+${c.review.points}</b></button></div>`
+    : c.review?.done ? `<div class="muted small">✍️ ${h('أخذ', 'أخذت')} نقاط تقييم Google ✓</div>` : ''}
     ${c.pointPresets.length ? `<div class="presets">${c.pointPresets.map((p, i) => `<button type="button" class="btn ghost small" data-preset="${i}">${esc(p.label)} <b class="tnum">+${p.points}</b></button>`).join('')}</div>` : ''}
   </div>`;
 }
@@ -41,7 +44,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
           <span class="chip">${c.status.emoji} ${esc(c.status.label)}</span>
           ${c.waOptOut ? `<span class="chip" title="${h('وقّف', 'وقّفت')} رسائل الواتساب">🔕 واتساب موقوف</span>` : ''}
         </div>
-        <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? esc(visitsN(c.visits)) : 'بعد ما زار'} · آخر زيارة ${esc(relTime(c.lastVisitAt))}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
+        <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? `${esc(visitsN(c.visits))} · آخر زيارة ${esc(relTime(c.lastVisitAt))}` : `أول زيارة ${h('إله', 'إلها')} 🎉`}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
       </div>
       <div class="freebadge"><span class="tnum" style="font-size:24px">${c.rewards}</span><small>مجاني</small></div>
     </div>
@@ -126,6 +129,22 @@ async function giftPreset(p) {
   } catch (err) { toast(err.message, 'err'); }
 }
 
+// تقييم Google: الكاشير يشوف التقييم منشور على موبايل الزبون، وبعدها يضيف النقاط (مرة وحدة)
+// النقاط على كتابة التقييم نفسه، مو على إنه يكون 5 نجوم
+async function reviewPts() {
+  const h = gx(current.gender);
+  const ok = await confirmDialog(`✍️ نقاط تقييم Google`,
+    `قبل الإضافة: لازم يكون التقييم منشور على حساب ${h('الزبون', 'الزبونة')} بخرائط Google. النقاط على التقييم نفسه، شنو ما كان رأي${h('ه', 'ها')}.`,
+    { ok: `إي، ضيف ${current.review.points} نقطة`, cancel: 'لا' });
+  if (!ok) return;
+  try {
+    const r = await api(`/staff/card/${current.code}/review`, { method: 'POST' });
+    current = r.card; lastKind = 'gift';
+    renderPanel({ celebrate: r.earned > 0 });
+    toast(r.stamps ? `⭐ انضافت ${r.points} نقطة، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${r.points} نقطة على التقييم`, 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+}
+
 // ---------- الكاميرا ----------
 async function startScan() {
   if (!navigator.mediaDevices?.getUserMedia) { toast('المتصفح ما يدعم الكاميرا، اكتب الكود يدوي', 'err'); return; }
@@ -184,6 +203,7 @@ $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.q) { qty = Math.min(10, Math.max(1, qty + Number(b.dataset.q))); renderPanel(); }
   if (b.dataset.preset) giftPreset(current.pointPresets[Number(b.dataset.preset)]);
+  if (b.id === 'reviewPts') reviewPts();
   if (b.id === 'stamp') stamp();
   if (b.id === 'redeem') redeem();
   if (b.id === 'wa') {

@@ -51,15 +51,17 @@ const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control'
 api.get('/brand', (req, res) => res.json(brandInfo()));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
-api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, (req, res) => {
-  const { name, birthday, phone, gender, avatar, ref, consent, photo } = req.body || {};
+api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
+  const { name, birthday, phone, gender, avatar, ref, consent, photo, location } = req.body || {};
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
   let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent });
   if (photo) card = P.savePhoto(card, photo);
+  // وافق على الموقع بالتسجيل والموبايل سمح: نثبتها (ونقاطها) من أول لحظة
+  if (location === true) card = (await L.grantPermission(card, 'location')).card;
   // رسالة الترحيب على واتساب المحل (بالخلفية حتى يفتح الكارت بسرعة)
   L.sendWelcome(card).catch((e) => console.warn('[welcome]', e.message));
   res.status(201).json({ token: card.token, code: card.code });
-});
+}));
 
 api.get('/card/:token', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -243,6 +245,13 @@ api.post('/staff/card/:code/points', requireRole('cashier'), small, wrap(async (
   if (req.role !== 'owner' && n > 100) return res.status(403).json({ error: 'too_many_points', message: 'الكاشير يگدر يهدي لحد 100 نقطة. أكثر من هيج من لوحة صاحب المحل' });
   const r = await L.giftPoints(card, { points: n, reason: req.body?.reason, staff: req.role });
   res.json({ card: L.staffCard(r.card), stamps: r.stamps, earned: r.earned });
+}));
+
+// الزبون ورّى الكاشير تقييمه على Google: نقاط التقييم (مرة وحدة)
+api.post('/staff/card/:code/review', requireRole('cashier'), small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = await L.reviewPoints(card);
+  res.json({ card: L.staffCard(r.card), points: r.award.points, stamps: r.award.stamps, earned: r.award.earned });
 }));
 
 // صورة بطاقة الزبون للواتساب اليدوي (الكاشير يحفظها ويرسلها من واتساب المحل)

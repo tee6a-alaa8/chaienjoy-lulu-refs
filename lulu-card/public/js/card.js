@@ -3,6 +3,7 @@
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
   gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, distanceM, mountMaker,
+  pushSupported, geoState, howToHtml, askNotify, notifyState,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord } from '/shared/program.js';
@@ -15,6 +16,8 @@ let installEvent = null;
 let busy = ''; // نص العملية الجارية (مثل تحويل الصورة)
 let nearHere = false; // الزبون قريب من المحل هسه (من موقع المتصفح)
 let lineIdx = 0; // جملة الشخصية الحالية
+let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
+let notifPerm = 'Notification' in window ? Notification.permission : 'unsupported'; // حالة إذن الإشعارات
 const NEAR_M = 350; // نعتبره قريب إذا ضمن هالمسافة من المحل
 const SHOP_WA = '9647775997700'; // واتساب المحل
 
@@ -24,8 +27,6 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 
 const APPLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3-1.5z"/></svg>';
 const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
-
-const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 function histText(h, g, tiers) {
   switch (h.type) {
@@ -40,27 +41,14 @@ function histText(h, g, tiers) {
 }
 
 // سبب النقاط بسجل الزيارات
-const POINT_WHY = { welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', gift: 'هدية من CHA i ENJOY' };
+const POINT_WHY = { welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
 
 function notifBlock(ch, g) {
-  if (!ch.vapidPublicKey) return '';
-  if (isIOS() && !isStandalone()) {
-    return `<div class="note">
-      <b>🔔 ${g('تريد توصلك عروض وهدايا عائلة لولو؟', 'تريدين توصلچ عروض وهدايا عائلة لولو؟')}</b>
-      <ol class="steps">
-        <li>${g('اضغط', 'اضغطي')} زر المشاركة <span aria-hidden="true">⎙</span> بأسفل Safari</li>
-        <li>${g('اختار', 'اختاري')} «إضافة إلى الشاشة الرئيسية»</li>
-        <li>${g('افتح الكارت من الشاشة الرئيسية وفعّل الإشعارات', 'افتحي الكارت من الشاشة الرئيسية وفعّلي الإشعارات')}</li>
-      </ol></div>`;
-  }
-  if (!pushSupported()) return '';
-  if (Notification.permission === 'granted' && localStorage.getItem(`lulu_push_${token}`)) {
+  if (!ch.vapidPublicKey || !pushSupported()) return '';
+  if (notifPerm === 'granted' && localStorage.getItem(`lulu_push_${token}`)) {
     return `<div class="note">🔔 ${g('الإشعارات مفعّلة. أول ما يصير عرض أو هدية، توصلك.', 'الإشعارات مفعّلة. أول ما يصير عرض أو هدية، توصلچ.')}</div>`;
   }
-  if (Notification.permission === 'denied') {
-    return `<div class="note muted">🔕 ${g('الإشعارات مسكّرة من إعدادات المتصفح. إذا تريدها، فعّلها من إعدادات الموقع.', 'الإشعارات مسكّرة من إعدادات المتصفح. إذا تريدينها، فعّليها من إعدادات الموقع.')}</div>`;
-  }
-  return ''; // زر التفعيل صار بقائمة «خلّينا نبقى قريبين»
+  return ''; // التفعيل وشلون أفعّلها صاروا بقائمة «خلّينا نبقى قريبين»
 }
 
 function rankSection(card, g) {
@@ -176,33 +164,64 @@ function pointsSection(card, g) {
   </section>`;
 }
 
+// تقييم Google: إذا النقاط شغّالة، الكاشير يضيفها بعد ما يشوف التقييم المنشور
+const reviewWay = (card) => card.points?.ways?.find((w) => w.key === 'review') || null;
+const reviewDone = (card) => { const w = reviewWay(card); return w ? w.done : card.perms.review; };
+
 // الأذونات والتقييم: نفس الخطوات بشاشة الترحيب وبالكارت
+// إذا الموبايل ما يگدر يسأل الزبون (رفض قبل، أو آيفون من Safari) نطلّعله «شلون أفعّلها؟»
 function permSteps(card, g) {
   const v = card.points?.values || {};
   const pts = (k) => (card.points && Number(v[k]) > 0 ? `<span class="plus">+${v[k]} نقطة</span>` : '');
   const ch = state.channels;
   const iosNoPush = isIOS() && !isStandalone();
-  let notifyBtn = '';
+  const btn = (k) => `<button class="btn gold small" data-perm="${k}">${g('فعّل', 'فعّلي')}</button>`;
+  // الإشعارات
+  let notifyBtn = ''; let notifyHelp = ''; let notifyShow = card.perms.notify; let notifyD = `${g('توصلك', 'توصلچ')} الهدايا والعروض أول بأول`;
   if (!card.perms.notify) {
-    if (pushSupported() && ch.vapidPublicKey && Notification.permission !== 'denied') notifyBtn = `<button class="btn gold small" data-perm="notify">${g('فعّل', 'فعّلي')}</button>`;
-    else if (iosNoPush && ch.apple) notifyBtn = `<a class="btn gold small" href="/wallet/pass/${encodeURIComponent(token)}">Apple Wallet</a>`;
-    else if (iosNoPush) notifyBtn = `<span class="muted small">${g('ضيف', 'ضيفي')} الكارت للشاشة الرئيسية أول</span>`;
+    if (iosNoPush) {
+      if (ch.apple) { notifyBtn = `<a class="btn gold small" href="/wallet/pass/${encodeURIComponent(token)}">Apple Wallet</a>`; notifyD = `${g('ضيف', 'ضيفي')} الكارت لـ Apple Wallet وتوصل${g('ك', 'چ')} الإشعارات عليه، أو ${g('ضيفه', 'ضيفيه')} للشاشة الرئيسية`; }
+      if (ch.vapidPublicKey) notifyHelp = howToHtml('notify', card.gender, { open: !ch.apple });
+    } else if (ch.vapidPublicKey && pushSupported()) {
+      if (notifPerm === 'denied') { notifyD = 'الإشعارات مسكّرة من إعدادات المتصفح'; notifyHelp = howToHtml('notify', card.gender, { open: true }); }
+      else notifyBtn = btn('notify');
+    } else if (ch.vapidPublicKey) {
+      notifyD = `هذا المتصفح ما يدعم الإشعارات. ${g('افتح', 'افتحي')} رابط الكارت بـ Chrome و${g('فعّلها', 'فعّليها')} من هناك`;
+      notifyShow = true;
+    }
+    notifyShow = notifyShow || Boolean(notifyBtn || notifyHelp);
   }
-  const geo = 'geolocation' in navigator;
+  // الموقع
+  let locBtn = ''; let locHelp = ''; let locShow = card.perms.location; let locD = `${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} من المحل`;
+  if (!card.perms.location && 'geolocation' in navigator && state.brand.shop) {
+    if (geoPerm === 'denied') { locD = 'الموقع مسكّر من إعدادات الموبايل أو المتصفح'; locHelp = howToHtml('location', card.gender, { open: true }); }
+    else { locBtn = btn('location'); locHelp = howToHtml('location', card.gender); }
+    locShow = true;
+  }
   const rows = [
-    { k: 'notify', done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: `${g('توصلك', 'توصلچ')} الهدايا والعروض أول بأول`, btn: notifyBtn },
-    { k: 'location', done: card.perms.location, icon: '📍', t: 'الموقع', d: `${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} من المحل`, btn: geo ? `<button class="btn gold small" data-perm="location">${g('فعّل', 'فعّلي')}</button>` : '' },
-  ];
-  const review = card.reviewUrl ? `<li class="${card.perms.review ? 'done' : ''}"><span class="e" aria-hidden="true">⭐</span>
-      <div><b>${g('قيّمنا', 'قيّمينا')} على Google</b><br><span class="muted small">${g('رأيك', 'رأيچ')} يفرحنا ويساعد غير${g('ك', 'چ')} يلقانا</span></div>
-      ${card.perms.review ? `<span class="ok">${g('شكراً إلك', 'شكراً إلچ')} 💛</span>` : `<button class="btn ghost small" data-review>${g('قيّم', 'قيّمي')}</button>`}</li>` : '';
-  return `<ul class="perm-list">${rows.filter((r) => r.done || r.btn).map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
+    { k: 'notify', show: notifyShow, done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: notifyD, btn: notifyBtn, help: notifyHelp },
+    { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: locD, btn: locBtn, help: locHelp },
+  ].filter((r) => r.show);
+  const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
       <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
-      ${r.done ? '<span class="ok">✓ مفعّل</span>' : r.btn}</li>`).join('')}${review}</ul>`;
+      ${r.done ? '<span class="ok">✓ مفعّل</span>' : r.btn}${r.done ? '' : r.help}</li>`).join('');
+  // التقييم
+  let review = '';
+  if (card.reviewUrl) {
+    const w = reviewWay(card); const done = reviewDone(card);
+    const d = w
+      ? (done ? g('انضافت نقاط التقييم ⭐ شكراً إلك 💛', 'انضافت نقاط التقييم ⭐ شكراً إلچ 💛')
+        : `${g('اكتب رأيك', 'اكتبي رأيچ')} بصراحة على Google، وبعدها ورّي التقييم للكاشير حتى ${g('تنضافلك', 'تنضافلچ')} النقاط`)
+      : `${g('رأيك', 'رأيچ')} يفرحنا ويساعد غير${g('ك', 'چ')} يلقانا`;
+    review = `<li class="${done ? 'done' : ''}"><span class="e" aria-hidden="true">✍️</span>
+      <div><b>${g('قيّمنا', 'قيّمينا')} على Google</b> ${w && !done ? `<span class="plus">+${w.value} نقطة</span>` : ''}<br><span class="muted small">${d}</span></div>
+      ${done ? `<span class="ok">✓ ${w ? `+${w.value}` : g('شكراً إلك', 'شكراً إلچ')}</span>` : `<button class="btn ghost small" data-review>${card.perms.review ? 'افتح Google' : g('قيّم', 'قيّمي')}</button>`}</li>`;
+  }
+  return `<ul class="perm-list">${list}${review}</ul>`;
 }
 
 function permsSection(card, g) {
-  const missing = !card.perms.notify || !card.perms.location || (card.reviewUrl && !card.perms.review);
+  const missing = !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
   if (!missing) return '';
   return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g)}</section>`;
 }
@@ -296,15 +315,17 @@ async function quietNearbyCheck() {
   try { const s = await navigator.permissions.query({ name: 'geolocation' }); if (s.state === 'granted') checkNearby(); } catch { /* المتصفح ما يدعم */ }
 }
 
-async function askLocation() {
+async function askLocation({ silent = false } = {}) {
   const g = gx(state.card.gender);
   const ok = await checkNearby({ ask: true });
-  if (!ok) { toast(g('ما انفعل الموقع. تگدر تفعّله من إعدادات المتصفح', 'ما انفعل الموقع. تگدرين تفعّليه من إعدادات المتصفح'), 'err'); return false; }
+  geoPerm = await geoState();
+  if (!ok) { if (!silent) toast(g('ما انفعل الموقع. شوف «شلون أفعّلها؟» يم الموقع', 'ما انفعل الموقع. شوفي «شلون أفعّلها؟» يم الموقع'), 'err'); return false; }
   try {
     const r = await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'location' } });
     state.card = r.card;
-    toast(r.award ? `📍 تمام! +${r.award.points} نقطة ⭐` : `📍 تمام! ${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')}`, 'ok');
-  } catch (err) { toast(err.message, 'err'); }
+    if (r.award) toast(`📍 الموقع مفعّل! +${r.award.points} نقطة ⭐`, 'ok');
+    else if (!silent) toast(`📍 تمام! ${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')}`, 'ok');
+  } catch (err) { if (!silent) toast(err.message, 'err'); }
   return true;
 }
 
@@ -318,7 +339,7 @@ async function openReview() {
 async function handlePermClick(e) {
   const b = e.target.closest('[data-perm],[data-review]'); if (!b) return false;
   b.disabled = true;
-  if (b.dataset.perm === 'notify') await enablePush(b, { quiet: true });
+  if (b.dataset.perm === 'notify') await enablePush(b);
   else if (b.dataset.perm === 'location') await askLocation();
   else if (b.hasAttribute('data-review')) await openReview();
   b.disabled = false;
@@ -456,22 +477,45 @@ function b64ToBytes(b64) {
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
 }
 
-async function enablePush(btn, { quiet = false } = {}) {
+// يشترك بالإشعارات ويبلّغ السيرفر. ask = يسأل الزبون (لازم يصير من ضغطته)
+async function subscribePush({ ask = false } = {}) {
+  notifPerm = ask ? await askNotify() : await notifyState();
+  if (notifPerm !== 'granted') return { ok: false };
+  await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription()
+    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(state.channels.vapidPublicKey) });
+  const r = await api(`/card/${encodeURIComponent(token)}/push`, { method: 'POST', body: { subscription: sub.toJSON() } });
+  localStorage.setItem(`lulu_push_${token}`, '1');
+  state.card.perms.notify = true;
+  return { ok: true, award: r?.award || null };
+}
+
+async function enablePush(btn) {
+  const g = gx(state.card.gender);
   btn.disabled = true;
   try {
-    const reg = await navigator.serviceWorker.register('/sw.js');
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('ما انفعلت الإشعارات', 'err'); if (!quiet) render(); return; }
-    const sub = await reg.pushManager.getSubscription()
-      || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(state.channels.vapidPublicKey) });
-    const r = await api(`/card/${encodeURIComponent(token)}/push`, { method: 'POST', body: { subscription: sub.toJSON() } });
-    localStorage.setItem(`lulu_push_${token}`, '1');
-    toast(r?.award ? `🔔 الإشعارات مفعّلة! +${r.award.points} نقطة ⭐` : 'تمام! الإشعارات مفعّلة 🔔', 'ok');
-    state.card.perms.notify = true;
+    const r = await subscribePush({ ask: true });
+    if (!r.ok) toast(g('ما انفعلت الإشعارات. شوف «شلون أفعّلها؟» يمها', 'ما انفعلت الإشعارات. شوفي «شلون أفعّلها؟» يمها'), 'err');
+    else toast(r.award ? `🔔 الإشعارات مفعّلة! +${r.award.points} نقطة ⭐` : 'تمام! الإشعارات مفعّلة 🔔', 'ok');
   } catch (err) {
     toast(err.message || 'ما گدرنا نفعّل الإشعارات', 'err');
   }
   btn.disabled = false;
+  await load({ quiet: true });
+}
+
+// إذا الزبون وافق بالتسجيل (أو قبل)، نكمّل التفعيل لوحده بدون ما نسأله مرة ثانية
+async function autoPerms({ toastAwards = true } = {}) {
+  const c = state?.card; if (!c) return;
+  [geoPerm, notifPerm] = await Promise.all([geoState(), notifyState()]);
+  const jobs = [];
+  if (!c.perms.notify && state.channels.vapidPublicKey && pushSupported() && notifPerm === 'granted') {
+    jobs.push(subscribePush().then((r) => { if (toastAwards && r.award) toast(`🔔 الإشعارات مفعّلة! +${r.award.points} نقطة ⭐`, 'ok'); }).catch(() => {}));
+  }
+  if (!c.perms.location && geoPerm === 'granted' && state.brand.shop) jobs.push(askLocation({ silent: true }));
+  if (!jobs.length) return;
+  await Promise.all(jobs);
   await load({ quiet: true });
 }
 
@@ -523,7 +567,6 @@ app.addEventListener('click', async (e) => {
     const ch = $('#heroChar'); ch?.classList.remove('hop'); void ch?.offsetWidth; ch?.classList.add('hop');
     return;
   }
-  if (t.id === 'push') enablePush(t);
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
   if (t.dataset.av) patchAvatar(t.dataset.av);
@@ -577,7 +620,8 @@ else {
   const wantStylize = params.get('stylize') === '1';
   if (params.get('new') || wantStylize) history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`);
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
-  else if (isNewCard && state?.card) showWelcome();
+  else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); }
+  if (!isNewCard || wantStylize) autoPerms();
   quietNearbyCheck();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون
   setInterval(() => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); }, 8000);

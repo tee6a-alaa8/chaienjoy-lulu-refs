@@ -1,7 +1,7 @@
 // صفحة التسجيل: أول مرة يمسح QR الكاونتر
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
-import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker } from './common.js';
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, isIOS, isStandalone } from './common.js';
 import { logoLockup } from './art.js';
 import { normalizePhone, offerLine, stampsWord, tierInfo } from '/shared/program.js';
 
@@ -12,6 +12,7 @@ let gender = null;
 let pick = 'char';
 let avatarKey = null;
 let photo = null; // data URL بعد التصغير
+let perms = null; // نتيجة طلب الإشعارات والموقع (من لحظة الموافقة)
 
 $('#logo').innerHTML = logoLockup({ size: 1.05 });
 mountMaker();
@@ -77,6 +78,7 @@ function validateStep1() {
   if ((d && !m) || (m && !d)) return g('اختار اليوم والشهر سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر سوا، أو خلّيهم فارغين');
   if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return `${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`;
   if (!$('#consent').checked) return g('لازم توافق على حفظ رقمك حتى نراسلك بالهدايا', 'لازم توافقين على حفظ رقمچ حتى نراسلچ بالهدايا');
+  if (!$('#permsOk').checked) return g('لازم توافق على الإشعارات والموقع: بيهم توصلك الهدايا والتذكيرات', 'لازم توافقين على الإشعارات والموقع: بيهم توصلچ الهدايا والتذكيرات');
   return null;
 }
 
@@ -87,7 +89,31 @@ function goStep(n) {
   $('#join').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-$$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); err('#err1'); }));
+// الإشعارات والموقع: أول ما يأشّر على الموافقة نطلبهم (الموبايل يسأله «سماح»)
+function renderPerms() {
+  const box = $('#permStatus');
+  if (!perms || !$('#permsOk').checked) { box.innerHTML = ''; return; }
+  const g = gx(gender);
+  const iosWeb = isIOS() && !isStandalone();
+  const row = (icon, title, st, kind) => {
+    const ok = st === 'granted';
+    const label = ok ? '✓ مفعّل' : st === 'unsupported' && kind === 'notify' && iosWeb ? 'بعد التسجيل' : st === 'pending' ? '…' : '✗ مو مفعّل';
+    const help = ok || st === 'pending' ? '' : kind === 'notify' && iosWeb
+      ? `<small class="muted" style="grid-column:1/-1">بالآيفون الإشعارات توصل من Apple Wallet أو من الكارت على الشاشة الرئيسية، ${g('ونعلّمك', 'ونعلّمچ')} الطريقة بعد التسجيل.</small>`
+      : howToHtml(kind, gender);
+    return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
+  };
+  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location');
+}
+$('#permsOk').addEventListener('change', async (e) => {
+  if (!e.target.checked) { renderPerms(); return; }
+  perms = { notify: 'pending', location: 'pending' }; renderPerms();
+  perms = await requestPerms();
+  renderPerms();
+  err('#err1');
+});
+
+$$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); renderPerms(); err('#err1'); }));
 $('#name').addEventListener('input', renderPreview);
 $('#next').addEventListener('click', () => {
   const e = validateStep1();
@@ -123,6 +149,7 @@ $('#join').addEventListener('submit', async (e) => {
   err('#err2');
   const btn = $('#go'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> لحظة…';
   const d = $('#bday-d').value; const m = $('#bday-m').value;
+  if (!perms || perms.notify === 'pending') perms = await requestPerms();
   try {
     const r = await api('/join', {
       method: 'POST',
@@ -131,6 +158,7 @@ $('#join').addEventListener('submit', async (e) => {
         birthday: d ? `${m}-${d}` : null,
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
+        location: perms?.location === 'granted',
       },
     });
     localStorage.setItem('lulu_card', r.token);

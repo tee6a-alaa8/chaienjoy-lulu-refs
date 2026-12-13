@@ -73,6 +73,12 @@
   .tierrow{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px}
   .tierrow .hd{display:flex;align-items:center;gap:8px;font-weight:800}
   .three{display:grid;grid-template-columns:1fr 1fr 90px;gap:8px}
+  .lbl{font-weight:800;font-size:15px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .pvlist{display:grid;gap:6px;margin-top:6px}
+  .pvrow{display:grid;grid-template-columns:1fr 84px;gap:8px;align-items:center}
+  .pvrow label{font-weight:500;font-size:14px}
+  .presetrow{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:center}
   .winners{display:grid;gap:8px}
   #lbPeriod{min-width:230px;gap:6px}
   #lbPeriod label{min-height:38px;font-size:14px;padding:0 10px}
@@ -134,6 +140,7 @@
           <div class="b"><b>👧 وهيچ توصل للبنت</b><span id="pvF">…</span></div>
         </div>
         <p class="muted" style="font-size:14px;margin:0">نصيحة: عرض أو عرضين بالأسبوع كافي، وأحسن وقت 8 إلى 10 بالليل. الكثرة تخلي الزبون يطفي الإشعارات.</p>
+        <label class="switch" id="sendWaRow" hidden><span>📲 وكمان واتساب من رقم المحل (ويا صورة كارت كل زبون)</span><input type="checkbox" id="sendWa"></label>
         <button class="btn block" id="sendBtn">💌 إرسال إشعار للكارت</button>
         <button class="btn wa block" type="button" id="waBtn">💬 قائمة واتساب جاهزة بنفس الرسالة</button>
         <div id="sendResult"></div>
@@ -146,6 +153,7 @@
           <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت الوفاء</b><span>هسه</span></div><p id="pvBody">اكتبوا الرسالة وشوفوها هنا</p></div></div>
         </div>
         <div class="card"><h3>آخر الرسائل</h3><ul class="list" id="msgList"></ul></div>
+        <div class="card"><h3>📲 سجل واتساب المحل</h3><p class="muted" style="font-size:14px;margin:4px 0 8px" id="waStats"></p><ul class="list" id="waLog"></ul></div>
       </div>
     </div>
   </section>
@@ -159,7 +167,7 @@
       </select>
       <a class="btn ghost small" id="csv" href="/api/admin/export.csv">⬇️ تنزيل (Excel)</a>
     </div>
-    <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>نقاط</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th title="فعّل الموقع / تقييم Google">📍 ✍️</th><th><span class="sr-only">إجراءات</span></th></tr></thead><tbody id="people"></tbody></table></div>
   </section>
 
   <section class="tab" id="tab-contest" hidden>

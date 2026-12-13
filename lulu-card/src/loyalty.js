@@ -220,6 +220,9 @@ export function staffCard(card, settings = getSettings()) {
     totalStamps: card.total_stamps,
     points: settings.points_enabled ? { points: card.points, per: Number(settings.points_per_stamp) || 100, total: card.total_points } : null,
     pointPresets: settings.points_enabled ? (settings.points_presets || []) : [],
+    review: settings.points_enabled && Number(settings.points_values?.review) > 0
+      ? { points: Number(settings.points_values.review), done: Boolean(getDb().prepare("SELECT 1 FROM events WHERE card_id = ? AND type = 'points' AND staff = 'review'").get(card.id)) }
+      : null,
     waOptOut: Boolean(card.wa_opt_out),
     visits: card.visits,
     lastVisitAt: card.last_visit_at,
@@ -464,7 +467,7 @@ function pointsSuffix(card, visitPoints, settings) {
   return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
 }
 
-const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 فعّلت الإشعارات', location: '📍 فعّلت الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 الحماس', quiet: '🌙 زيارة الهدوء' };
+const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
 async function announcePoints(card, { points, reason, stamps, earned, rankUp }, settings = getSettings()) {
@@ -484,7 +487,8 @@ async function announcePoints(card, { points, reason, stamps, earned, rankUp }, 
 // رسالة الترحيب بعد التسجيل: شكر، تأكيد إن التسجيل نجح، وإنه صار من عائلة CHA i ENJOY (واتساب المحل ويا صورة بطاقته)
 export function welcomeText(card, settings = getSettings()) {
   const f = card.gender === 'f';
-  const gift = settings.points_enabled && card.points > 0 ? ` وهدية الانضمام ${card.points} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.` : '';
+  const welcomePts = Number(settings.points_values?.welcome) || 0;
+  const gift = settings.points_enabled && welcomePts > 0 && card.total_points >= welcomePts ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.` : '';
   return renderText(String(settings.welcome_text || DEFAULT_WELCOME).replace(/\{gift\}/g, gift), textContext(card, settings));
 }
 const DEFAULT_WELCOME = 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] من عائلة CHA i ENJOY 🏮{gift}';
@@ -507,11 +511,24 @@ export async function grantPermission(card, kind) {
   return { card: getCardById(card.id), award };
 }
 
-// داس على تقييم Google (نسجل الضغطة بس، بدون نقاط: Google تمنع التقييم مقابل هدايا)
+// داس على تقييم Google (نسجل الضغطة بس). النقاط تنضاف من الكاشير بعد ما يورّيه التقييم (reviewPoints)
 export function markReviewClick(card) {
   if (!card.review_at) getDb().prepare('UPDATE cards SET review_at = ?, updated_ms = ? WHERE id = ?').run(nowIso(), Date.now(), card.id);
   logEvent(card.id, 'review_click', 1);
   return getCardById(card.id);
+}
+
+// تقييم Google: الزبون يورّي الكاشير تقييمه المنشور، والكاشير يضيف النقاط (مرة وحدة لكل زبون)
+// النقاط على كتابة التقييم نفسه، مو على إنه يكون إيجابي
+export async function reviewPoints(card) {
+  const settings = getSettings();
+  if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
+  if (!(Number(settings.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
+  markReviewClick(card);
+  const award = awardOnce(getCardById(card.id), 'review', settings);
+  if (!award) throw new LoyaltyError('review_done', card.gender === 'f' ? 'أخذت نقاط التقييم من قبل' : 'أخذ نقاط التقييم من قبل', 409);
+  await announcePoints(card, { ...award, reason: 'review' }, settings);
+  return { card: getCardById(card.id), award };
 }
 
 // هدية نقاط من الكاشير أو صاحب المحل

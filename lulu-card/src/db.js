@@ -172,7 +172,7 @@ export const DEFAULT_SETTINGS = {
   // ---------- النقاط: كل points_per_stamp نقطة = ختم هدية (تتعبى بالكوب الجاي شوية شوية) ----------
   points_enabled: true,
   points_per_stamp: 100,
-  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, streak: 30, quiet: 15 },
+  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15 },
   quiet_from: 14, // ساعات الهدوء (بتوقيت بغداد): زيارة بيها تاخذ نقاط
   quiet_to: 17,
   streak_visits: 3, // كم زيارة خلال streak_days يوم = نقاط "الحماس"
@@ -183,7 +183,7 @@ export const DEFAULT_SETTINGS = {
     { label: '🏆 الفوز بمسابقة', points: 50 },
     { label: '💛 اعتذار عن تأخير', points: 30 },
   ],
-  // ---------- تقييم Google (بدون نقاط: Google تمنع التقييم مقابل هدايا) ----------
+  // ---------- تقييم Google: الكاشير يضيف points_values.review بعد ما يشوف التقييم المنشور (على التقييم نفسه، مو على إنه إيجابي) ----------
   review_url: 'https://share.google/XdlniHyhUIdYT2CyD',
   // ---------- الواتساب من رقم المحل (WhatsApp Business Cloud API) ----------
   wa_enabled: true, // يشتغل لما تنضاف مفاتيح Meta بالسيرفر

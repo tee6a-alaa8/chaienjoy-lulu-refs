@@ -236,6 +236,7 @@ export const POINT_RULES = [
   { key: 'notify', emoji: '🔔', once: true, label: '[فعّل|فعّلي] الإشعارات' },
   { key: 'location', emoji: '📍', once: true, label: '[فعّل|فعّلي] الموقع حتى [نذكرك|نذكرچ] لما [تكون قريب|تكونين قريبة]' },
   { key: 'birthday', emoji: '🎂', once: true, label: '[ضيف|ضيفي] يوم [ميلادك|ميلادچ]' },
+  { key: 'review', emoji: '✍️', once: true, label: 'تقييم وتعليق على Google (ورّيه للكاشير)' },
   { key: 'streak', emoji: '🔥', once: false, label: '{streak} زيارات بأسبوع واحد' },
   { key: 'quiet', emoji: '🌙', once: false, label: 'زيارة بساعات الهدوء ({quiet})' },
   { key: 'gift', emoji: '🎁', once: false, label: 'هدايا المحل: مسابقات، ستوري وتاك، ومناسبات' },
