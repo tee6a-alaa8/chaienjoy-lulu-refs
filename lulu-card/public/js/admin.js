@@ -1,15 +1,29 @@
-// لوحة تحكم صاحب المحل
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtBirthday, confirmDialog, customersN, visitsN } from './common.js';
+// لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, moonHtml, cardsWord } from './common.js';
 import { ensureRole, logout } from './login.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase } from '/shared/program.js';
 
-const KIND = { broadcast: 'عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', gift: '🎁 هدية' };
-const SEGMENTS = [
-  ['all', 'كل زبائن الكارت'],
-  ['active', 'زاروا خلال آخر 30 يوم'],
-  ['inactive', 'ما زاروا من 30 يوم أو أكثر'],
-  ['rewards', 'عندهم مشروب مجاني ما استلموه'],
-];
+const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر' };
 let data = null;
+
+const staffAvatar = (c, size = 40) => moonHtml(c.avatar?.kind === 'char' || !c.avatar
+  ? charImg(c.avatar?.key || (c.gender === 'm' ? 'dad' : 'lulu'))
+  : `/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`, { size });
+const tierOf = (key) => data?.stats.tiers.find((t) => t.key === key);
+const tierLabel = (key, gender) => {
+  const t = tierOf(key);
+  return t ? `${t.emoji} ${esc(gender === 'f' ? t.nameF : t.name)}` : '';
+};
+const statusLabel = (key) => (STATUSES[key] ? `${STATUSES[key].emoji} ${STATUSES[key].label}` : '');
+
+// قائمة التصنيفات (منو يوصله / منو يدخل السحب)
+function segOptions(selected = 'all', { skipEmpty = false } = {}) {
+  return Object.entries(data.segmentNames).map(([k, label]) => {
+    const n = data.segments[k] ?? 0;
+    if (skipEmpty && !n && k !== selected) return '';
+    return `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(label)} (${n})</option>`;
+  }).join('');
+}
 
 // ---------- التبويبات ----------
 function showTab(name) {
@@ -17,10 +31,16 @@ function showTab(name) {
   $$('section.tab').forEach((s) => { s.hidden = s.id !== `tab-${name}`; });
   if (name === 'people') loadPeople();
   if (name === 'settings') loadSettings();
-  if (name === 'send') loadMessages();
+  if (name === 'send') { loadMessages(); preview(); }
+  if (name === 'contest') { loadBoard(); loadDraws(); }
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-goto]'); if (!g) return;
+  if (g.dataset.seg) { $('#pSeg').value = g.dataset.seg; }
+  showTab(g.dataset.goto);
+});
 
 // ---------- الرئيسية ----------
 function barChart(daily) {
@@ -59,29 +79,53 @@ function barChart(daily) {
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="الزيارات اليومية آخر 14 يوم">${grid}${bars}</svg><div class="tip"></div>${table}</div>`;
 }
 
+// أعمدة أفقية بلون واحد: كم زبون بكل رتبة / بكل حالة (الرقم مكتوب يم كل عمود)
+function hbars(rows) {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return `<div class="bars">${rows.map((r) => `
+    <a class="r" href="#people" data-goto="people" data-seg="${esc(r.seg)}" title="${esc(r.label)}: ${esc(customersN(r.n))}" style="color:inherit;text-decoration:none">
+      <span>${r.label}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>
+      <span class="track"><span class="fill" style="display:block;width:${(r.n / max) * 100}%"></span></span>
+      <b class="n tnum">${r.n}</b></a>`).join('')}</div>`;
+}
+
 function renderHome() {
   const s = data.stats; const ch = data.channels;
-  const reach = s.withPush + s.withWallet;
+  const reach = s.withPush + s.withWallet + s.withGoogle;
   $('#tab-home').innerHTML = `
     <div class="kpis">
       <div class="kpi"><div class="k">زبائن الكارت</div><div class="v tnum">${s.customers}</div><div class="d">+${s.newThisWeek} هالأسبوع</div></div>
-      <div class="kpi"><div class="k">زيارات هالأسبوع</div><div class="v tnum">${s.visitsThisWeek}</div><div class="d">كل ختم = زيارة</div></div>
+      <div class="kpi"><div class="k">أكواب هالأسبوع</div><div class="v tnum">${s.cupsThisWeek}</div><div class="d">${esc(visitsN(s.visitsThisWeek))}</div></div>
       <div class="kpi"><div class="k">رجعوا أكثر من مرة</div><div class="v tnum">${s.returningRate}%</div><div class="d">من اللي زارونا</div></div>
-      <div class="kpi"><div class="k">مشروبات مجانية انصرفت</div><div class="v tnum">${s.redeemedThisWeek}</div><div class="d">هالأسبوع · ${s.redeemedTotal} من البداية</div></div>
-      <div class="kpi"><div class="k">مشروبات مجانية تنتظر</div><div class="v tnum">${s.rewardsWaiting}</div><div class="d">زبائن عندهم سبب يرجعون</div></div>
-      <div class="kpi"><div class="k">يوصلهم إشعار</div><div class="v tnum">${reach}</div><div class="d">${s.withWallet} بالمحفظة · ${s.withPush} بالمتصفح</div></div>
+      <div class="kpi"><div class="k">أكواب مجانية انصرفت</div><div class="v tnum">${s.redeemedThisWeek}</div><div class="d">هالأسبوع · ${s.redeemedTotal} من البداية</div></div>
+      <div class="kpi"><div class="k">أكواب مجانية تنتظر</div><div class="v tnum">${s.rewardsWaiting}</div><div class="d">سبب حلو حتى يرجعون</div></div>
+      <div class="kpi"><div class="k">عندنا رقمهم (واتساب)</div><div class="v tnum">${s.withPhone}</div><div class="d">يوصلهم إشعار: ${reach}</div></div>
     </div>
     <div class="grid2">
       <div class="card"><h3>الزيارات اليومية (آخر 14 يوم)</h3>${barChart(s.daily)}</div>
+      <div class="card"><h3>🏅 الزبائن حسب الرتبة</h3>
+        ${hbars(s.tiers.map((t) => ({ label: `${t.emoji} ${esc(t.name)}`, sub: t.min ? `${cardsWord(t.min)} أو أكثر` : 'أول كارت', n: t.n, seg: `tier:${t.key}` })))}
+        <p class="muted" style="font-size:13px;margin:10px 0 0">كل 10 أختام = كارت مكتمل وكوب مجاني. الرتبة تصعد حسب عدد الكروت المكتملة.</p>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>📊 الزبائن حسب النشاط</h3>
+        ${hbars(s.statuses.map((t) => ({ label: `${t.emoji} ${esc(t.label)}`, sub: t.hint, n: t.n, seg: t.key })))}
+        <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+          <button class="btn small" data-goto="send" data-msgseg="cooling">💌 رسالة للي دا يبتعدون</button>
+          <button class="btn small ghost" data-goto="send" data-msgseg="away">🥺 رسالة للغايبين</button>
+        </div>
+      </div>
       <div class="card">
         <h3>حالة القنوات</h3>
         <ul class="list status">
-          <li><span>Apple Wallet (آيفون)</span>${ch.apple ? '<span class="ok">✓ مفعّل</span>' : '<span class="no">✗ يحتاج شهادة Apple</span>'}</li>
-          <li><span>إشعارات الويب (أندرويد + آيفون)</span><span class="ok">✓ مفعّل</span></li>
+          <li><span>Apple Wallet (آيفون)</span>${ch.apple ? `<span class="ok">✓ مفعّل · ${s.withWallet}</span>` : '<span class="no">✗ يحتاج شهادة Apple</span>'}</li>
+          <li><span>Google Wallet (أندرويد)</span>${ch.google ? `<span class="ok">✓ مفعّل · ${s.withGoogle}</span>` : '<span class="no">✗ يحتاج حساب Google Wallet</span>'}</li>
+          <li><span>إشعارات الويب</span><span class="ok">✓ مفعّل · ${s.withPush}</span></li>
+          <li><span>تحويل الصورة للطابع الصيني</span>${ch.stylize ? '<span class="ok">✓ مفعّل</span>' : '<span class="no">✗ يحتاج مفتاح fal.ai</span>'}</li>
           <li><span>رابط آمن (https)</span>${ch.https ? '<span class="ok">✓</span>' : '<span class="no">✗ لازم https للإشعارات</span>'}</li>
-          <li><span>زبائن ما زاروا من 30 يوم</span><b class="tnum">${s.inactive}</b></li>
         </ul>
-        <button class="btn gold block" style="margin-top:12px" data-goto="send">💌 أرسل عرض</button>
+        <button class="btn gold block" style="margin-top:12px" data-goto="contest">🏆 الأوفياء والسحوبات</button>
       </div>
     </div>`;
   const chart = $('#tab-home .chart'); const tip = $('.tip', chart);
@@ -94,22 +138,50 @@ function renderHome() {
   });
   chart.addEventListener('pointerleave', () => { tip.style.opacity = 0; });
 }
-document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) showTab(g.dataset.goto); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-msgseg]'); if (!b) return;
+  $('#seg').value = b.dataset.msgseg; segHint();
+});
 
 async function loadStats() {
   data = await api('/admin/stats');
   renderHome();
-  $('#seg').innerHTML = SEGMENTS.map(([k, label], i) => `<label><span><input type="radio" name="seg" value="${k}" ${i === 0 ? 'checked' : ''}> ${label}</span><b class="tnum">${data.segments[k]}</b></label>`).join('');
+  const keep = (sel, def) => $(sel).value || def;
+  const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
+  $('#seg').innerHTML = segOptions(seg);
+  $('#pSeg').innerHTML = segOptions(pSeg);
+  $('#dSeg').innerHTML = segOptions(dSeg);
+  segHint();
 }
 
-// ---------- إرسال عرض ----------
+// ---------- الرسائل ----------
 const msg = $('#msg');
+let pvTimer;
+function segHint() {
+  const n = data?.segments[$('#seg').value] ?? 0;
+  $('#segHint').textContent = `راح توصل لـ ${customersN(n)}`;
+}
+$('#seg').addEventListener('change', segHint);
 function preview() {
   $('#count').textContent = msg.value.length;
-  $('#pvBody').textContent = msg.value.trim() || 'اكتب العرض وشوفه هنا';
+  clearTimeout(pvTimer);
+  const text = msg.value.trim();
+  if (!text) { $('#pvM').textContent = '…'; $('#pvF').textContent = '…'; $('#pvBody').textContent = 'اكتبوا الرسالة وشوفوها هنا'; return; }
+  pvTimer = setTimeout(async () => {
+    try {
+      const r = await api('/admin/preview', { method: 'POST', body: { text } });
+      $('#pvM').textContent = r.m; $('#pvF').textContent = r.f; $('#pvBody').textContent = r.f;
+    } catch { /* المعاينة مو ضرورية */ }
+  }, 250);
 }
 msg.addEventListener('input', preview);
-$('.templates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { msg.value = b.textContent; preview(); msg.focus(); } });
+$('.templates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { msg.value = b.dataset.t; preview(); msg.focus(); } });
+$('.hintcodes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ins]'); if (!b) return;
+  const t = b.dataset.ins; const at = msg.selectionStart ?? msg.value.length;
+  msg.value = msg.value.slice(0, at) + t + msg.value.slice(msg.selectionEnd ?? at);
+  msg.focus(); msg.selectionStart = msg.selectionEnd = at + t.length; preview();
+});
 $('#pvTime').textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baghdad' }).format(new Date());
 
 async function loadMessages() {
@@ -122,93 +194,205 @@ async function loadMessages() {
 $('#sendForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = msg.value.trim();
-  if (!text) { toast('اكتب نص العرض أول', 'err'); msg.focus(); return; }
-  const seg = $('input[name=seg]:checked').value;
+  if (!text) { toast('نص الرسالة فارغ', 'err'); msg.focus(); return; }
+  const seg = $('#seg').value;
   const n = data.segments[seg];
-  if (!n) { toast('ماكو زبائن بهذي المجموعة', 'err'); return; }
+  if (!n) { toast('ماكو زبائن بهذا التصنيف', 'err'); return; }
   const recent = (await loadMessages()).find((m) => m.kind === 'broadcast' && Date.now() - Date.parse(m.at) < 86400000);
-  const ok = await confirmDialog('نرسل العرض؟', `راح يوصل لـ ${customersN(n)} ويصير "عرض لولو" بكارتهم.${recent ? ' انتبه: أرسلت عرض خلال آخر 24 ساعة.' : ''}`, { ok: 'إي، أرسل', cancel: 'رجوع' });
+  const ok = await confirmDialog('نرسل الرسالة؟', `راح توصل لـ ${customersN(n)} كإشعار، وتطلع كعرض بكارتهم.${recent ? ' انتباه: انرسل عرض خلال آخر 24 ساعة.' : ''}`, { ok: 'إي، أرسل', cancel: 'رجوع' });
   if (!ok) return;
   const btn = $('#sendBtn'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
   try {
     const r = await api('/admin/broadcast', { method: 'POST', body: { text, segment: seg } });
-    $('#sendResult').innerHTML = `<div class="note gold">✅ انرسل لـ <b>${esc(customersN(r.audience))}</b>. وصلهم إشعار على الموبايل: <b>${r.delivered}</b>. الباقين يشوفونه أول ما يفتحون الكارت.</div>`;
-    msg.value = ''; preview(); loadMessages();
+    $('#sendResult').innerHTML = `<div class="note gold">✅ انرسلت لـ <b>${esc(customersN(r.audience))}</b>. وصلهم إشعار على الموبايل: <b>${r.delivered}</b>. الباقين يشوفونها أول ما يفتحون الكارت، أو توصلهم بالواتساب.</div>`;
+    loadMessages();
   } catch (err) { toast(err.message, 'err'); }
-  btn.disabled = false; btn.textContent = '💌 أرسل العرض';
+  btn.disabled = false; btn.textContent = '💌 إرسال إشعار للكارت';
+});
+
+// واتساب: رابط جاهز لكل زبون بالتصنيف، بالرسالة نفسها وبصيغته (ولد/بنت)
+$('#waBtn').addEventListener('click', async () => {
+  try {
+    const r = await api('/admin/whatsapp', { method: 'POST', body: { segment: $('#seg').value, text: msg.value.trim() } });
+    $('#waResult').innerHTML = r.list.length ? `<div class="card" style="padding:12px">
+      <div class="row between"><b>💬 ${esc(customersN(r.list.length))} عندهم واتساب</b><button type="button" class="btn small ghost" id="copyNums">نسخ الأرقام</button></div>
+      <ul class="list walist">${r.list.map((c) => `<li><span>${esc(c.name || c.code)} <span class="muted num" style="font-size:13px">${esc(c.phone)}</span> <span class="chip">${statusLabel(c.status)}</span></span><a class="btn small wa" href="${esc(c.link)}" target="_blank" rel="noopener">فتح</a></li>`).join('')}</ul>
+      <small class="muted">كل زر يفتح المحادثة والرسالة مكتوبة جاهزة. الإرسال يدوي حتى ما ينحظر رقم المحل.</small></div>`
+      : '<div class="note">ماكو أرقام واتساب بهذا التصنيف.</div>';
+    const copy = $('#copyNums');
+    if (copy) copy.onclick = () => navigator.clipboard.writeText(r.list.map((c) => c.phone).join('\n')).then(() => toast('انتسخت الأرقام ✅', 'ok'));
+  } catch (err) { toast(err.message, 'err'); }
 });
 
 // ---------- الزبائن ----------
 let qTimer;
 async function loadPeople() {
-  const r = await api(`/admin/customers?q=${encodeURIComponent($('#q').value.trim())}&limit=200`);
+  const seg = $('#pSeg').value || 'all'; const sort = $('#pSort').value;
+  $('#csv').href = `/api/admin/export.csv?segment=${encodeURIComponent(seg)}`;
+  const r = await api(`/admin/customers?q=${encodeURIComponent($('#q').value.trim())}&segment=${encodeURIComponent(seg)}&sort=${sort}&limit=300`);
   $('#people').innerHTML = r.customers.length ? r.customers.map((c) => `<tr>
-    <td>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</td>
-    <td class="num">${esc(c.code)}</td>
-    <td class="tnum">${c.stamps}</td>
+    <td><div class="who2">${staffAvatar(c, 36)}<div><b>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</b><div class="muted num" style="font-size:12px">${esc(c.code)} · ${c.gender === 'f' ? '👧' : '👦'}</div></div></div></td>
+    <td>${tierLabel(c.tier, c.gender)}</td>
+    <td>${statusLabel(c.status)}</td>
+    <td class="tnum">${c.cardsDone}</td>
+    <td class="tnum">${c.stamps}/${data.stats.per}</td>
     <td class="tnum">${c.rewards}</td>
-    <td class="tnum">${c.visits}</td>
+    <td class="tnum">${c.visits30}</td>
     <td>${esc(relTime(c.lastVisitAt))}</td>
+    <td>${c.phoneIntl ? `<a class="num" href="https://wa.me/${esc(c.phoneIntl.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td>
     <td>${esc(fmtBirthday(c.birthday)) || '<span class="muted">—</span>'}</td>
-    <td>${[c.wallet ? 'Apple Wallet' : '', c.push ? '🔔 ويب' : ''].filter(Boolean).join(' · ') || '<span class="muted">يفتح الكارت بنفسه</span>'}</td>
     <td><button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}">🎁 هدية</button></td>
-  </tr>`).join('') : '<tr><td colspan="9" class="muted" style="text-align:center;padding:24px">ماكو زبائن بعد. اطبع بوستر الكاونتر وخلّي الزبائن يمسحونه 💛</td></tr>';
+  </tr>`).join('') : '<tr><td colspan="11" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
 }
 $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadPeople, 250); });
+$('#pSeg').addEventListener('change', loadPeople);
+$('#pSort').addEventListener('change', loadPeople);
 $('#people').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-gift]'); if (!b) return;
-  const ok = await confirmDialog('هدية مشروب مجاني', `نضيف مشروب مجاني لكارت ${b.dataset.name || b.dataset.gift}؟ يوصله إشعار بالهدية.`, { ok: 'إي، اهديه', cancel: 'لا' });
+  const ok = await confirmDialog('هدية كوب مجاني', `نضيف كوب مجاني لكارت ${b.dataset.name || b.dataset.gift}؟ يوصله إشعار بالهدية.`, { ok: 'إي، هدية', cancel: 'لا' });
   if (!ok) return;
   try { await api(`/admin/card/${b.dataset.gift}/gift`, { method: 'POST', body: {} }); toast('انضافت الهدية 🎁', 'ok'); loadPeople(); } catch (err) { toast(err.message, 'err'); }
+});
+
+// ---------- الأوفياء والسحوبات ----------
+async function loadBoard() {
+  const period = $('input[name=lbp]:checked').value;
+  const r = await api(`/admin/leaderboard?period=${period}&limit=20`);
+  $('#lb').innerHTML = r.leaderboard.length ? r.leaderboard.map((c) => `<li>
+    <span class="who2"><span class="pos ${c.position <= 3 ? 'top' : ''}">${c.position <= 3 ? ['🥇', '🥈', '🥉'][c.position - 1] : c.position}</span>${staffAvatar(c, 36)}
+      <span><b>${esc(c.name || c.code)}</b><br><span class="muted" style="font-size:13px">${c.tier.emoji} ${esc(c.tier.name)} · ${c.cardsDone ? esc(cardsWord(c.cardsDone)) : 'بأول كارت'}</span></span></span>
+    <b class="tnum">${period === 'month' ? `${c.monthCups} ختم` : `${c.totalStamps} ختم`}</b></li>`).join('')
+    : '<li class="muted">بعد ماكو أختام بهذي الفترة.</li>';
+}
+$('#lbPeriod').addEventListener('change', loadBoard);
+
+const winnersHtml = (list) => `<div class="winners">${list.map((w) => `<div class="row between who2" style="border:1px solid var(--line);border-radius:12px;padding:8px 10px">
+  <span class="who2">${staffAvatar(w, 36)}<span><b>${esc(w.name || w.code)}</b><br><span class="muted num" style="font-size:13px">${esc(w.phone || 'بدون رقم')}</span></span></span>
+  ${w.link ? `<a class="btn small wa" href="${esc(w.link)}" target="_blank" rel="noopener">💬 واتساب</a>` : ''}</div>`).join('')}</div>`;
+
+async function loadDraws() {
+  const r = await api('/admin/draws');
+  $('#draws').innerHTML = r.draws.length ? r.draws.map((d) => `<li style="display:block">
+    <div class="row between"><b>${esc(d.title || 'سحب')}</b><span class="muted" style="font-size:13px">${esc(fmtDate(d.at))} · من ${esc(customersN(d.pool))}${d.gift ? ' · 🎁' : ''}</span></div>
+    <div class="muted" style="font-size:14px">${d.winners.map((w) => esc(w.name || w.code)).join('، ')}</div></li>`).join('')
+    : '<li class="muted">بعد ما صار أي سحب.</li>';
+}
+
+$('#drawForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const segment = $('#dSeg').value; const winners = Number($('#dN').value); const gift = $('#dGift').checked;
+  const n = data.segments[segment] ?? 0;
+  if (!n) { toast('ماكو زبائن بهذا التصنيف', 'err'); return; }
+  const ok = await confirmDialog('نسوي السحب؟', `السحب بين ${customersN(n)}، و${winners === 1 ? 'فائز واحد' : `${winners} فائزين`}${gift ? '، وينضاف كوب مجاني لكارت الفائز' : ''}.`, { ok: 'إي، اسحب', cancel: 'رجوع' });
+  if (!ok) return;
+  const btn = $('#drawBtn'); btn.disabled = true;
+  try {
+    const r = await api('/admin/draw', { method: 'POST', body: { segment, winners, gift, title: $('#dTitle').value.trim() } });
+    $('#drawResult').innerHTML = `<div class="note gold"><b>🎉 الفائزين</b> (من ${esc(customersN(r.pool))})</div>${winnersHtml(r.winners)}`;
+    confetti();
+    loadDraws(); loadStats();
+  } catch (err) { toast(err.message, 'err'); }
+  btn.disabled = false;
 });
 
 // ---------- الإعدادات ----------
 const sw = (k, label, v) => `<label class="switch"><span>${label}</span><input type="checkbox" name="${k}" ${v ? 'checked' : ''}></label>`;
 const txt = (k, label, v, hint = '', attrs = '') => `<div class="field"><label for="f-${k}">${label}</label><input class="input" id="f-${k}" name="${k}" value="${esc(v)}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</div>`;
-const area = (k, label, v) => `<div class="field"><label for="f-${k}">${label}</label><textarea class="input" id="f-${k}" name="${k}" maxlength="160" style="min-height:72px">${esc(v)}</textarea></div>`;
+const area = (k, label, v, hint = '', rows = 72) => `<div class="field"><label for="f-${k}">${label}</label><textarea class="input" id="f-${k}" name="${k}" style="min-height:${rows}px">${esc(v)}</textarea>${hint ? `<small>${hint}</small>` : ''}</div>`;
+const genderHint = 'الكلام بين [ ] يتبدل: [للولد|للبنت]. وتكدرون تستخدمون {name} و{left} و{reward}.';
+
+function tiersEditor(tiers) {
+  return tiers.map((t, i) => {
+    const d = DEFAULT_TIERS[i];
+    return `<div class="tierrow" data-tier="${i}">
+      <div class="hd"><span style="font-size:22px">${d.emoji}</span>${esc(d.zh)} <span class="muted" style="font-weight:400;font-size:13px">${i === 0 ? 'أول كارت' : ''}</span></div>
+      <div class="three">
+        <input class="input" data-k="m" value="${esc(t.m)}" aria-label="الاسم للولد" placeholder="للولد">
+        <input class="input" data-k="f" value="${esc(t.f)}" aria-label="الاسم للبنت" placeholder="للبنت">
+        <input class="input tnum" data-k="min" type="number" min="0" max="500" value="${t.min}" ${i === 0 ? 'disabled' : ''} aria-label="من كم كارت مكتمل" title="من كم كارت مكتمل">
+      </div>
+      <textarea class="input" data-k="perks" style="min-height:62px" aria-label="المميزات، كل سطر ميزة">${esc((t.perks || []).join('\n'))}</textarea>
+    </div>`;
+  }).join('');
+}
 
 async function loadSettings() {
   const { settings: s } = await api('/admin/settings');
   const hours = Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${Number(s.send_hour) === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
   const per = Array.from({ length: 10 }, (_, i) => i + 3).map((n) => `<option ${Number(s.stamps_per_reward) === n ? 'selected' : ''}>${n}</option>`).join('');
+  const phrases = Array.isArray(s.nearby_phrases) ? s.nearby_phrases : [];
   $('#settingsForm').innerHTML = `
     <div class="grid2">
       <div class="stack">
-        <div class="card stack"><h3>البرنامج</h3>
+        <div class="card stack"><h3>☕ البرنامج</h3>
           ${txt('program_name', 'اسم الكارت', s.program_name)}
-          ${txt('reward_name', 'شنو الهدية؟', s.reward_name, 'يطلع بكل مكان، مثل: مشروب مجاني')}
-          <div class="field"><label for="f-per">كم ختم للهدية؟</label><select class="input" id="f-per" name="stamps_per_reward">${per}</select>
-            <small>إذا غيرته، الأختام الموجودة تبقى مثل ما هي.</small></div>
+          ${txt('reward_name', 'شنو الهدية؟', s.reward_name, 'مثل: كوب مجاني من [اختيارك|اختيارچ]')}
+          <div class="field"><label for="f-per">كم ختم وبعدها الكوب المجاني؟</label><select class="input" id="f-per" name="stamps_per_reward">${per}</select>
+            <small>حالياً ${s.stamps_per_reward} أختام، والكوب اللي بعدها مجاني. إذا تغيّر، الأختام الموجودة تبقى مثل ما هي.</small></div>
+        </div>
+        <div class="card stack"><h3>🏅 الرتب ومميزاتها</h3>
+          <small class="muted">لكل رتبة: الاسم للولد، الاسم للبنت، ومن كم كارت مكتمل تبدي. وتحتها المميزات (كل سطر ميزة). ${genderHint}</small>
+          <div class="stack" id="tiersBox">${tiersEditor(s.tiers)}</div>
+          ${sw('rankup_gift', 'كوب هدية لما يوصل الزبون لرتبة 💚 يشم وفوك', s.rankup_gift)}
+          ${sw('emperor_monthly', 'كوب مجاني كل شهر لرتبة 👑 الإمبراطور', s.emperor_monthly)}
+          ${sw('leaderboard_public', 'الزبائن يشوفون لوحة الأوفياء (الاسم الأول بس)', s.leaderboard_public)}
+          <button type="button" class="btn ghost small" id="resetTiers">رجوع للرتب الأصلية</button>
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
-          ${sw('birthday_enabled', 'أرسل رسالة بيوم ميلاد الزبون', s.birthday_enabled)}
-          ${sw('birthday_gift', 'وضيف مشروب مجاني لكارته', s.birthday_gift)}
-          ${area('birthday_text', 'نص الرسالة', s.birthday_text)}
-        </div>
-        <div class="card stack"><h3>🥺 اشتقنالك</h3>
-          ${sw('winback_enabled', 'أرسل للي غاب عنا', s.winback_enabled)}
-          ${txt('winback_days', 'بعد كم يوم غياب؟', s.winback_days, 'تنرسل مرة وحدة لكل غيبة', 'type="number" min="3" max="90" inputmode="numeric"')}
-          ${area('winback_text', 'نص الرسالة', s.winback_text)}
+          ${sw('birthday_enabled', 'رسالة بيوم ميلاد الزبون', s.birthday_enabled)}
+          ${sw('birthday_gift', 'ويا الرسالة كوب مجاني بكارته', s.birthday_gift)}
+          ${area('birthday_text', 'نص الرسالة', s.birthday_text, genderHint)}
         </div>
       </div>
       <div class="stack">
-        <div class="card stack"><h3>📍 لما يمر قرب المحل (آيفون)</h3>
-          ${sw('nearby_enabled', 'طلّع الكارت لما يكون قريب', s.nearby_enabled)}
-          ${area('nearby_text', 'النص اللي يطلع على شاشة القفل', s.nearby_text)}
-          <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" placeholder="36.3…" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" placeholder="43.1…" dir="ltr"')}</div>
-          <small class="muted">من Google Maps: اضغط مطوّل على مكان المحل بالضبط، وانسخ الرقمين اللي يطلعون. هاي الميزة تشتغل ويا Apple Wallet، والآيفون هو اللي يقرر متى يطلّع الكارت.</small>
+        <div class="card stack"><h3>📍 لما يكون قريب من المحل</h3>
+          ${sw('nearby_enabled', 'تذكير لما يقرب من CHA i ENJOY', s.nearby_enabled)}
+          <div class="phrasenow"><b>الجملة اللي تطلع هسه:</b><div id="phraseNow" class="pv2" style="margin-top:6px"></div></div>
+          ${area('nearby_phrases', 'جمل التذكير (كل سطر جملة، تتبدل لوحدها)', phrases.join('\n'), `${genderHint} لحد 12 جملة.`, 150)}
+          ${txt('nearby_rotate_days', 'كل كم يوم تتبدل الجملة؟', s.nearby_rotate_days, '', 'type="number" min="1" max="30" inputmode="numeric"')}
+          <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" dir="ltr"')}</div>
+          <small class="muted">الإحداثيات مأخوذة من رابط موقع المحل. التذكير يطلع من المحفظة (Apple و Google) على شاشة القفل، والموبايل هو اللي يقرر متى يطلّعه.</small>
         </div>
-        <div class="card stack"><h3>💛 الدعوات</h3>
-          ${sw('referral_enabled', 'الزبون ياخذ ختم هدية لما صديقه يزورنا أول مرة', s.referral_enabled)}
+        <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
+          ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
+          ${txt('nudge_days', 'بعد كم يوم؟', s.nudge_days, '', 'type="number" min="2" max="30" inputmode="numeric"')}
+          ${area('nudge_text', 'نص الرسالة', s.nudge_text, genderHint)}
+        </div>
+        <div class="card stack"><h3>🥺 اشتقنالك</h3>
+          ${sw('winback_enabled', 'رسالة للي غاب عنا', s.winback_enabled)}
+          ${txt('winback_days', 'بعد كم يوم غياب؟', s.winback_days, 'تنرسل مرة وحدة لكل غيبة', 'type="number" min="3" max="90" inputmode="numeric"')}
+          ${area('winback_text', 'نص الرسالة', s.winback_text, genderHint)}
         </div>
         <div class="card stack"><h3>عام</h3>
-          <div class="field"><label for="f-hour">ساعة إرسال الرسائل التلقائية (توقيت بغداد)</label><select class="input" id="f-hour" name="send_hour">${hours}</select><small>الأفضل بين 7 و9 بالليل.</small></div>
-          ${txt('maps_url', 'رابط الموقع على Google Maps', s.maps_url, 'رابط موقع المحل (يطلع بالكارت تحت «موقعنا»).', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"')}
-          <button type="button" class="btn ghost small" id="runAuto">شغّل الرسائل التلقائية هسه</button>
+          ${sw('referral_enabled', 'الزبون ياخذ ختم هدية لما صديقه يزورنا أول مرة', s.referral_enabled)}
+          ${txt('ai_daily_limit', 'كم صورة تتحول للطابع الصيني باليوم؟', s.ai_daily_limit, 'لكل المحل. 0 يعني الميزة مطفية.', 'type="number" min="0" max="1000" inputmode="numeric"')}
+          <div class="field"><label for="f-hour">ساعة إرسال الرسائل التلقائية (توقيت بغداد)</label><select class="input" id="f-hour" name="send_hour">${hours}</select><small>الأفضل بين 8 و10 بالليل.</small></div>
+          ${txt('maps_url', 'رابط الموقع على Google Maps', s.maps_url, 'يطلع بالكارت تحت «موقعنا».', 'dir="ltr" placeholder="https://maps.app.goo.gl/…"')}
+          <button type="button" class="btn ghost small" id="runAuto">تشغيل الرسائل التلقائية هسه</button>
         </div>
       </div>
     </div>
-    <div class="savebar"><button class="btn block">احفظ الإعدادات</button></div>`;
+    <div class="savebar"><button class="btn block">💾 حفظ الإعدادات</button></div>`;
+  showPhrase(s);
+}
+
+// الجملة الحالية بالصيغتين (للولد وللبنت)
+async function showPhrase(s) {
+  const box = $('#phraseNow'); if (!box) return;
+  const text = nearbyPhrase(s);
+  if (!text) { box.textContent = '—'; return; }
+  try {
+    const r = await api('/admin/preview', { method: 'POST', body: { text } });
+    box.innerHTML = `<div class="b"><b>👦 للولد</b>${esc(r.m)}</div><div class="b"><b>👧 للبنت</b>${esc(r.f)}</div>`;
+  } catch { box.textContent = text; }
+}
+
+function readTiers() {
+  return $$('#tiersBox .tierrow').map((row, i) => ({
+    m: $('[data-k=m]', row).value, f: $('[data-k=f]', row).value,
+    min: i === 0 ? 0 : Number($('[data-k=min]', row).value),
+    perks: $('[data-k=perks]', row).value.split('\n').map((x) => x.trim()).filter(Boolean),
+  }));
 }
 
 $('#settingsForm').addEventListener('submit', async (e) => {
@@ -216,30 +400,38 @@ $('#settingsForm').addEventListener('submit', async (e) => {
   const f = e.target; const body = {};
   for (const el of f.elements) {
     if (!el.name) continue;
+    el.removeAttribute('aria-invalid');
     body[el.name] = el.type === 'checkbox' ? el.checked : el.value;
   }
+  body.tiers = readTiers();
   try {
-    await api('/admin/settings', { method: 'PUT', body });
+    const r = await api('/admin/settings', { method: 'PUT', body });
     toast('انحفظت الإعدادات ✅', 'ok');
+    showPhrase(r.settings);
     loadStats();
   } catch (err) {
-    toast(err.message, 'err');
-    for (const k of err.body.fields || []) f.elements[k]?.setAttribute('aria-invalid', 'true');
+    toast(err.body?.fields?.includes('tiers') ? 'الرتب لازم تصعد: كل رتبة تحتاج كروت أكثر من اللي قبلها' : err.message, 'err');
+    for (const k of err.body?.fields || []) f.elements[k]?.setAttribute('aria-invalid', 'true');
   }
 });
 $('#settingsForm').addEventListener('click', async (e) => {
+  if (e.target.id === 'resetTiers') {
+    $('#tiersBox').innerHTML = tiersEditor(DEFAULT_TIERS);
+    toast('رجعت الرتب الأصلية. اضغطوا حفظ حتى تثبت', '');
+    return;
+  }
   if (e.target.id !== 'runAuto') return;
   try {
     const r = await api('/admin/automations/run', { method: 'POST' });
-    toast(`انرسلت: ${r.birthday.audience} عيد ميلاد · ${r.winback.audience} اشتقنالك`, 'ok');
+    toast(`انرسلت: ${r.birthday.audience} عيد ميلاد · ${r.nudge.audience} قرّب · ${r.winback.audience} اشتقنالك`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 });
 
 $('#logout').addEventListener('click', logout);
 
-await ensureRole('owner', { title: 'لوحة التحكم', hint: 'اكتب رمز صاحب المحل' });
+await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
-if (['send', 'people', 'settings', 'poster'].includes(start)) showTab(start);
+if (['send', 'people', 'contest', 'settings', 'poster'].includes(start)) showTab(start);

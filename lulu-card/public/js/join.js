@@ -1,0 +1,146 @@
+// صفحة التسجيل: أول مرة يمسح QR الكاونتر
+// الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
+// الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage } from './common.js';
+import { logoLockup } from './art.js';
+import { normalizePhone, offerLine, stampsWord, tierInfo } from '/shared/program.js';
+
+const params = new URLSearchParams(location.search);
+const ref = params.get('ref');
+let brand = { perReward: 10, characters: [], stylize: false, programName: 'كارت الوفاء' };
+let gender = null;
+let pick = 'char';
+let avatarKey = null;
+let photo = null; // data URL بعد التصغير
+
+$('#logo').innerHTML = logoLockup({ size: 1.05 });
+if (ref) $('#refNote').hidden = false;
+const saved = localStorage.getItem('lulu_card');
+if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = `/card.html?t=${encodeURIComponent(saved)}`; }
+
+for (let d = 1; d <= 31; d++) $('#bday-d').insertAdjacentHTML('beforeend', `<option value="${d}">${d}</option>`);
+MONTHS.forEach((m, i) => $('#bday-m').insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
+
+// كل نص بيه data-m / data-f يتبدل حسب الجنس
+function applyGender() {
+  $$('[data-m]').forEach((el) => { el.textContent = gender === 'f' ? el.dataset.f : el.dataset.m; });
+  $('#tag').textContent = offerLine(brand.perReward, gender);
+  $('#perkFree').textContent = `كوب مجاني بعد كل ${stampsWord(brand.perReward)}`;
+  const g = gx(gender);
+  $('#name').placeholder = g('اسمك اللي يطلع على الكارت', 'اسمچ اللي يطلع على الكارت');
+  renderChars();
+  renderPreview();
+}
+
+function renderChars() {
+  // شخصيات جنسه أول، وبعدين الباقي
+  const list = [...brand.characters].sort((a, b) => (a.gender === gender ? 0 : 1) - (b.gender === gender ? 0 : 1));
+  if (!avatarKey || !list.some((c) => c.key === avatarKey)) avatarKey = list.find((c) => c.gender === (gender || 'f'))?.key || list[0]?.key;
+  $('#chars').innerHTML = list.map((c) => `<label>
+      <input type="radio" name="char" value="${esc(c.key)}" ${c.key === avatarKey ? 'checked' : ''}>
+      <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span>
+      <b>${esc(c.name)}</b><small>${esc(c.line)}</small></label>`).join('');
+}
+
+function renderPreview() {
+  const g = gx(gender);
+  const per = brand.perReward;
+  const t = tierInfo(0, 0, per, {}, gender);
+  const src = pick === 'photo' && photo ? photo : charImg(avatarKey || 'lulu');
+  const name = $('#name').value.trim().split(/\s+/)[0] || g('اسمك', 'اسمچ');
+  $('#preview').innerHTML = `
+    <div class="ccard">
+      <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${t.emoji} ${esc(t.name)} <span class="zh">${t.zh}</span></span></div>
+      <div class="cbody">
+        <div>${moonHtml(src, { size: 86 })}<div class="cname">${esc(name)}</div></div>
+        ${sealsHtml(0, per, 0, { gender })}
+      </div>
+      <div class="cfoot">${esc(offerLine(per, gender))}</div>
+    </div>`;
+}
+
+function err(id, msg) { $(id).textContent = msg || ''; }
+
+function validateStep1() {
+  const g = gx(gender);
+  if (!gender) return 'گلّنا شلون نخاطبك: بنت لو ولد؟';
+  if ($('#name').value.trim().length < 2) return g('اكتب اسمك حتى نعرف نخاطبك', 'اكتبي اسمچ حتى نعرف نخاطبچ');
+  if (!normalizePhone($('#phone').value)) return g('رقم الواتساب مو صحيح. اكتبه هيج: 0770 123 4567', 'رقم الواتساب مو صحيح. اكتبيه هيج: 0770 123 4567');
+  const d = $('#bday-d').value; const m = $('#bday-m').value;
+  if ((d && !m) || (m && !d)) return g('اختار اليوم والشهر سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر سوا، أو خلّيهم فارغين');
+  if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return `${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`;
+  if (!$('#consent').checked) return g('لازم توافق على حفظ رقمك حتى نراسلك بالهدايا', 'لازم توافقين على حفظ رقمچ حتى نراسلچ بالهدايا');
+  return null;
+}
+
+function goStep(n) {
+  $('#step1').hidden = n !== 1; $('#step2').hidden = n !== 2;
+  $('#s1').classList.toggle('on', n === 1); $('#s2').classList.toggle('on', n === 2);
+  if (n === 2) renderPreview();
+  $('#join').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+$$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); err('#err1'); }));
+$('#name').addEventListener('input', renderPreview);
+$('#next').addEventListener('click', () => {
+  const e = validateStep1();
+  err('#err1', e);
+  if (e) { toast(e, 'err'); return; }
+  goStep(2);
+});
+$('#back').addEventListener('click', () => goStep(1));
+
+$('.tabs2').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  pick = b.dataset.pick;
+  $$('.tabs2 button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  $('#pickChar').hidden = pick !== 'char'; $('#pickPhoto').hidden = pick !== 'photo';
+  renderPreview();
+});
+$('#chars').addEventListener('change', (e) => { if (e.target.name === 'char') { avatarKey = e.target.value; renderPreview(); } });
+$('#photoFile').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0]; if (!file) return;
+  try {
+    photo = await resizeImage(file, 640);
+    $('#photoPv').innerHTML = `<img src="${photo}" alt="">`;
+    renderPreview();
+  } catch (ex) { toast(ex.message, 'err'); }
+});
+
+$('#join').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const g = gx(gender);
+  const e1 = validateStep1();
+  if (e1) { goStep(1); err('#err1', e1); return; }
+  if (pick === 'photo' && !photo) { err('#err2', g('اختار صورة، أو اختار شخصية من عائلة لولو', 'اختاري صورة، أو اختاري شخصية من عائلة لولو')); return; }
+  err('#err2');
+  const btn = $('#go'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> لحظة…';
+  const d = $('#bday-d').value; const m = $('#bday-m').value;
+  try {
+    const r = await api('/join', {
+      method: 'POST',
+      body: {
+        name: $('#name').value, phone: $('#phone').value, gender, consent: true, ref,
+        birthday: d ? `${m}-${d}` : null,
+        avatar: `char:${avatarKey}`,
+        photo: pick === 'photo' ? photo : undefined,
+      },
+    });
+    localStorage.setItem('lulu_card', r.token);
+    const stylize = pick === 'photo' && brand.stylize && $('#stylize').checked ? '&stylize=1' : '';
+    location.href = `/card.html?t=${encodeURIComponent(r.token)}&new=1${stylize}`;
+  } catch (ex) {
+    if (ex.body?.error === 'phone_taken') goStep(1);
+    err(ex.body?.error === 'phone_taken' ? '#err1' : '#err2', ex.message);
+    toast(ex.message, 'err');
+    btn.disabled = false; btn.textContent = 'سوّيلي الكارت ✨';
+  }
+});
+
+api('/brand').then((b) => {
+  brand = b;
+  $('#title').textContent = b.programName;
+  document.title = `${b.programName} – CHA i ENJOY`;
+  $('#stylizeRow').hidden = !b.stylize;
+  applyGender();
+}).catch(() => applyGender());

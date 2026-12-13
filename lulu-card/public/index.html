@@ -3,72 +3,120 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كارت لولو – CHA i ENJOY</title>
-<meta name="description" content="خذ كارت لولو من CHA i ENJOY: كل مشروب ختم، والأختام تصير مشروب مجاني. بدون تطبيق وبدون رقم.">
-<meta name="theme-color" content="#A4471B">
+<title>كارت الوفاء – CHA i ENJOY</title>
+<meta name="description" content="كارت الوفاء من CHA i ENJOY 茶之己: كل مشروب ختم، وبعد 10 أختام الكوب المجاني علينا. رتب ومميزات وهدايا من عائلة لولو.">
+<meta name="theme-color" content="#7A1C14">
 <link rel="icon" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
 <style>
-  .hero{padding:22px 0 0}
-  .hero .in{display:grid;grid-template-columns:1fr auto;align-items:end;gap:8px}
-  .hero h1{margin:14px 0 8px}
-  .hero p{font-size:17px;opacity:.95;margin:0 0 18px;max-width:30ch}
-  .hero img{width:min(36vw,170px);margin-bottom:-2px;filter:drop-shadow(0 6px 14px rgba(60,20,5,.4))}
+  .hero{padding:calc(16px + env(safe-area-inset-top)) 0 0}
+  .hero h1{margin:14px 0 6px}
+  .hero p.tag{font-size:17px;margin:0 0 14px;color:var(--gold-light);font-weight:700}
+  .shop{position:relative;margin:0 -16px;border-radius:22px 22px 0 0;overflow:hidden;border:1px solid rgba(255,217,138,.35);border-bottom:0}
+  .shop img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
   .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   .perks .pill{font-size:14px}
-  .refnote{margin-top:14px}
+  .note{margin-top:12px}
   .bday{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
-  .promise{display:flex;gap:10px;align-items:center;justify-content:center;color:var(--soft);font-size:14px;margin-top:4px;text-align:center}
+  .promise{color:var(--soft);font-size:13px;text-align:center;margin:0}
+  .err{color:var(--err);font-size:14px;font-weight:700}
+  .tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:4px}
+  .tabs2 button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:800;cursor:pointer}
+  .tabs2 button[aria-selected="true"]{background:var(--lac-grad);color:var(--gold-light)}
+  #preview{margin-top:4px}
 </style>
 </head>
 <body>
 <header class="band hero">
   <div class="wrap in">
-    <div>
-      <div class="brandline"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
-      <h1 id="title">كارت لولو</h1>
-      <p id="sub">كل مشروب = ختم ☕ وكل 6 أختام = مشروب مجاني</p>
-    </div>
-    <img src="/img/lulu.webp" alt="لولو، شخصية CHA i ENJOY، بقبعة الضفدع الخضرا" width="170" height="236">
+    <div id="logo"></div>
+    <h1 id="title">كارت الوفاء</h1>
+    <p class="tag" id="tag">اجمع 10 أختام وبعدها الكوب المجاني علينا 🎁</p>
+    <div class="shop"><img src="/img/shop.webp" alt="رسمة واجهة CHA i ENJOY بالموصل بالليل، بفوانيسها الحمرا" width="1600" height="1067"></div>
   </div>
 </header>
 
 <main class="wrap">
   <div class="perks" aria-label="شنو تاخذ ويا الكارت">
-    <span class="pill">🎁 <span id="perkFree">مشروب مجاني كل 6</span></span>
-    <span class="pill">🎂 هدية بيوم ميلادك</span>
-    <span class="pill">💌 عروض بس لأصحاب الكارت</span>
+    <span class="pill">🎁 <span id="perkFree">كوب مجاني بعد كل 10 أختام</span></span>
+    <span class="pill">👑 <span data-m="رتب ومميزات تكبر ويا زياراتك" data-f="رتب ومميزات تكبر ويا زياراتچ">رتب ومميزات تكبر ويا زياراتك</span></span>
+    <span class="pill">🎂 <span data-m="هدية بيوم ميلادك" data-f="هدية بيوم ميلادچ">هدية بيوم ميلادك</span></span>
+    <span class="pill">🐸 <span>عروض وسحوبات من عائلة لولو</span></span>
   </div>
 
-  <div id="refNote" class="note gold refnote" hidden>💛 صديقك دعاك! أول ما تزورنا وتاخذ ختم، يوصله ختم هدية.</div>
-  <div id="haveCard" class="note refnote" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
+  <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
+  <div id="haveCard" class="note" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
 
   <form id="join" class="card stack" style="margin-top:16px" novalidate>
-    <h2>سوّي كارتك بثواني</h2>
-    <div class="field">
-      <label for="name">شنو نسميك؟</label>
-      <input class="input" id="name" name="name" autocomplete="given-name" maxlength="40" placeholder="اسمك أو لقبك">
-    </div>
-    <div class="field">
-      <span class="label" id="bdayLabel">يوم ميلادك <small>(حتى لولو تهديك 🎂)</small></span>
-      <div class="bday" role="group" aria-labelledby="bdayLabel">
-        <select class="input" id="bday-d" aria-label="اليوم"><option value="">اليوم</option></select>
-        <select class="input" id="bday-m" aria-label="الشهر"><option value="">الشهر</option></select>
+    <div class="steps2" aria-hidden="true"><span class="on" id="s1"><i>1</i>معلوماتك</span><span class="sep"></span><span id="s2"><i>2</i>شكل الكارت</span></div>
+
+    <!-- الخطوة 1 -->
+    <fieldset id="step1" class="stack" style="border:0;padding:0;margin:0">
+      <legend class="sr">معلوماتك</legend>
+      <div class="field">
+        <span class="label" id="gLabel">شلون نخاطبك؟</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="gLabel">
+          <label><input type="radio" name="gender" value="f">👧 أنا بنت</label>
+          <label><input type="radio" name="gender" value="m">👦 أنا ولد</label>
+        </div>
+        <small>حتى نحچي وياك بالصيغة الصح بكل الرسائل.</small>
       </div>
-      <small>نحتاج اليوم والشهر بس، بدون سنة.</small>
-    </div>
-    <details class="more">
-      <summary>تريد نراسلك واتساب؟ (اختياري)</summary>
-      <div class="field" style="margin-top:10px">
+      <div class="field">
+        <label for="name">شنو اسمك؟</label>
+        <input class="input" id="name" name="name" autocomplete="name" maxlength="40" placeholder="الاسم اللي يطلع على الكارت">
+      </div>
+      <div class="field">
         <label for="phone">رقم الواتساب</label>
         <input class="input num" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07xx xxx xxxx" dir="ltr" style="text-align:right">
-        <small>إذا ما كتبته عادي، الكارت يشتغل بدونه.</small>
+        <small data-m="نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه." data-f="نراسلچ عليه بالهدايا والعروض، وإذا ضيّعتي الكارت نرجعه إلچ بيه.">نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه.</small>
       </div>
-    </details>
-    <button class="btn block" id="go" type="submit">سوّيلي الكارت ✨</button>
-    <p class="promise">بدون تطبيق • بدون رقم موبايل • تمسحه بأي وقت</p>
+      <div class="field">
+        <span class="label" id="bdayLabel">يوم ميلادك <small data-m="(اختياري، وعائلة لولو تهديك كوب 🎂)" data-f="(اختياري، وعائلة لولو تهديچ كوب 🎂)">(اختياري، وعائلة لولو تهديك كوب 🎂)</small></span>
+        <div class="bday" role="group" aria-labelledby="bdayLabel">
+          <select class="input" id="bday-d" aria-label="اليوم"><option value="">اليوم</option></select>
+          <select class="input" id="bday-m" aria-label="الشهر"><option value="">الشهر</option></select>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="consent">
+        <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب بالهدايا والعروض. أگدر أحذف كارتي بأي وقت.</span></label>
+      <div class="err" id="err1" role="alert"></div>
+      <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
+    </fieldset>
+
+    <!-- الخطوة 2 -->
+    <fieldset id="step2" class="stack" style="border:0;padding:0;margin:0" hidden>
+      <legend class="sr">شكل الكارت</legend>
+      <h2 style="margin:0" data-m="اختار شكل كارتك ✨" data-f="اختاري شكل كارتچ ✨">اختار شكل كارتك ✨</h2>
+      <div class="tabs2" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-pick="char">🐸 عائلة لولو</button>
+        <button type="button" role="tab" aria-selected="false" data-pick="photo">📷 صورتي</button>
+      </div>
+      <div id="pickChar">
+        <div class="chars" id="chars" role="radiogroup" aria-label="شخصيات عائلة لولو"></div>
+      </div>
+      <div id="pickPhoto" class="stack" hidden>
+        <div class="photo-pick">
+          <div class="pv" id="photoPv" aria-hidden="true">📷</div>
+          <div class="stack" style="gap:8px">
+            <label class="btn ghost small" for="photoFile" data-m="اختار صورة" data-f="اختاري صورة">اختار صورة</label>
+            <input type="file" id="photoFile" accept="image/jpeg,image/png" class="sr">
+            <small class="muted" data-m="صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك." data-f="صورة لوجهچ واضحة، وتطلع بنص البوابة الذهبية بكارتچ.">صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك.</small>
+          </div>
+        </div>
+        <label class="check" id="stylizeRow" hidden><input type="checkbox" id="stylize">
+          <span><b data-m="حوّلها لطابع صيني ثلاثي الأبعاد 🏮" data-f="حوّليها لطابع صيني ثلاثي الأبعاد 🏮">حوّلها لطابع صيني ثلاثي الأبعاد 🏮</b><br>
+          <small class="muted">مثل شخصيات عائلة لولو: جاكيت حرير أحمر وغيوم ذهبية. الصورة تنرسل لخدمة ذكاء اصطناعي حتى تتحول، ونحافظ على الحجاب والملابس المحتشمة.</small></span></label>
+        <small class="muted" data-m="صورتك تنحفظ بس لكارتك، والكاشير يشوفها حتى يعرفك. تگدر تمسحها بأي وقت." data-f="صورتچ تنحفظ بس لكارتچ، والكاشير يشوفها حتى يعرفچ. تگدرين تمسحيها بأي وقت.">صورتك تنحفظ بس لكارتك، والكاشير يشوفها حتى يعرفك. تگدر تمسحها بأي وقت.</small>
+      </div>
+
+      <div id="preview" aria-label="معاينة الكارت"></div>
+      <div class="err" id="err2" role="alert"></div>
+      <button class="btn block" id="go" type="submit">سوّيلي الكارت ✨</button>
+      <button class="linkbtn" id="back" type="button">← رجوع للمعلومات</button>
+    </fieldset>
+    <p class="promise">بدون تطبيق • ينحفظ بمحفظة الآيفون والأندرويد</p>
   </form>
 </main>
 
@@ -78,41 +126,6 @@
   <div>مفتوحين 24 ساعة • <a href="https://www.instagram.com/chaienjoy_mosul/" rel="noopener">@chaienjoy_mosul</a></div>
 </footer>
 
-<script type="module">
-import { $, api, toast, MONTHS } from '/js/common.js';
-
-const params = new URLSearchParams(location.search);
-const ref = params.get('ref');
-if (ref) $('#refNote').hidden = false;
-
-const saved = localStorage.getItem('lulu_card');
-if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = `/card.html?t=${encodeURIComponent(saved)}`; }
-
-for (let d = 1; d <= 31; d++) $('#bday-d').insertAdjacentHTML('beforeend', `<option value="${d}">${d}</option>`);
-MONTHS.forEach((m, i) => $('#bday-m').insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
-
-api('/brand').then((b) => {
-  $('#title').textContent = b.programName;
-  $('#sub').textContent = `كل مشروب = ختم ☕ وكل ${b.perReward} أختام = ${b.rewardName}`;
-  $('#perkFree').textContent = `${b.rewardName} كل ${b.perReward}`;
-  document.title = `${b.programName} – CHA i ENJOY`;
-}).catch(() => {});
-
-$('#join').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const d = $('#bday-d').value; const m = $('#bday-m').value;
-  if ((d && !m) || (m && !d)) { toast('اختار اليوم والشهر سوا، أو خلّيهم فارغين', 'err'); return; }
-  if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) { toast(`${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`, 'err'); return; }
-  const btn = $('#go'); btn.disabled = true; btn.textContent = 'لحظة…';
-  try {
-    const r = await api('/join', { method: 'POST', body: { name: $('#name').value, birthday: d ? `${m}-${d}` : null, phone: $('#phone').value || null, ref } });
-    localStorage.setItem('lulu_card', r.token);
-    location.href = `/card.html?t=${encodeURIComponent(r.token)}&new=1`;
-  } catch (err) {
-    toast(err.message, 'err');
-    btn.disabled = false; btn.textContent = 'سوّيلي الكارت ✨';
-  }
-});
-</script>
+<script type="module" src="/js/join.js"></script>
 </body>
 </html>

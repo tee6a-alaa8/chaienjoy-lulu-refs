@@ -1,7 +1,8 @@
 // أدوات مشتركة لكل الصفحات
-import { cupSvg, patternDataUrl } from './art.js';
+import { patternDataUrl, cloudPatternDataUrl, sealCupSvg, moonRingSvg } from './art.js';
 
-document.documentElement.style.setProperty('--pattern', patternDataUrl('#FFF8EE', 0.09));
+document.documentElement.style.setProperty('--pattern', patternDataUrl('#FFF8EE', 0.07));
+document.documentElement.style.setProperty('--clouds', cloudPatternDataUrl('#E9B44C', 0.2));
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -75,26 +76,6 @@ export function fmtBirthday(md) {
   return `${d} ${MONTHS[m - 1]}`;
 }
 
-// صف الأكواب: الأختام المليانة + الفارغة (+ الكوب الجاي عليه قلب)
-export function cupsHtml(stamps, per, { tone = 'dark', pop = -1 } = {}) {
-  let html = '';
-  for (let i = 0; i < per; i++) {
-    const state = i < stamps ? 'full' : i === stamps ? 'next' : 'empty';
-    const label = i < stamps ? `ختم ${i + 1}` : `مكان ختم ${i + 1}`;
-    html += `<div class="cup${i === pop ? ' pop' : ''}" role="img" aria-label="${label}">${cupSvg(state, tone, 44)}</div>`;
-  }
-  return html;
-}
-export const cupCols = (per) => (per <= 6 ? per : Math.ceil(per / 2));
-
-// نص "باقي كم"
-export function leftText(left, rewardName) {
-  if (left <= 0) return `${rewardName} جاهز`;
-  if (left === 1) return `باقي ختم واحد على ${rewardName}`;
-  if (left === 2) return `باقي ختمين على ${rewardName}`;
-  return `باقي ${left} أختام على ${rewardName}`;
-}
-
 export const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
@@ -130,3 +111,58 @@ export function confetti(container = document.body) {
   container.append(layer);
   setTimeout(() => layer.remove(), 3500);
 }
+
+// ===================== النسخة الثانية =====================
+// صيغة الكلام حسب الزبون: g('تعال', 'تعالي')
+export const gx = (gender) => (m, f) => (gender === 'f' ? f : m);
+
+export const charImg = (key) => `/img/chars/${encodeURIComponent(key)}.webp`;
+
+// مصدر صورة الكارت: شخصية من عائلة لولو أو صورة الزبون (أو صورته بالطابع الصيني)
+export function avatarSrc(avatar, token) {
+  if (!avatar || avatar.kind === 'char') return charImg(avatar?.key || 'lulu');
+  if (!token) return charImg('lulu');
+  return `/api/card/${encodeURIComponent(token)}/photo/${avatar.kind === 'styled' ? 'styled' : 'photo'}.jpg?v=${avatar.v || ''}`;
+}
+
+// الصورة داخل البوابة القمرية الذهبية
+export function moonHtml(src, { size = 96, alt = '' } = {}) {
+  return `<div class="moon" style="width:${size}px"><div class="face"><img src="${esc(src)}" alt="${esc(alt)}" width="${size}" height="${size}"></div>${moonRingSvg(size)}</div>`;
+}
+
+// الأختام: per كوب (تتعبى من اليمين)، وبعدها الكوب المجاني بعمود لوحده
+export function sealsHtml(stamps, per, rewards = 0, { pop = -1, gender } = {}) {
+  const g = gx(gender);
+  const cols = per <= 6 ? per : Math.ceil(per / 2);
+  let cups = '';
+  for (let i = 0; i < per; i++) {
+    const state = i < stamps ? 'full' : i === stamps ? 'next' : 'empty';
+    const label = i < stamps ? `ختم ${i + 1}` : `مكان ختم ${i + 1}`;
+    cups += `<div class="cup${i === pop ? ' pop' : ''}" role="img" aria-label="${label}">${sealCupSvg(state, 40)}</div>`;
+  }
+  const ready = rewards > 0;
+  return `<div class="seals"><div class="grid" style="--cols:${cols}">${cups}</div>
+    <div class="gift" role="img" aria-label="${ready ? 'الكوب المجاني جاهز' : `بعد ${per} أختام: كوب مجاني`}"><div class="cup">${sealCupSvg(ready ? 'ready' : 'gift', 42)}</div>
+    <small>${ready ? 'جاهز 🎉' : 'الكوب<br>المجاني'}</small></div></div>`;
+}
+
+// تصغير صورة من الموبايل: مربعة من النص، JPEG، حتى ترتفع بسرعة
+export async function resizeImage(file, size = 640) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('اختار صورة (JPEG أو PNG)');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('ما گدرنا نقرا الصورة')); i.src = url; });
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    if (side < 96) throw new Error('الصورة صغيرة كلش');
+    const c = document.createElement('canvas'); c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFF8EE'; ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2.6, side, side, 0, 0, size, size);
+    return c.toDataURL('image/jpeg', 0.86);
+  } finally { URL.revokeObjectURL(url); }
+}
+
+export const isAndroid = () => /Android/i.test(navigator.userAgent);
+
+// كارت واحد، كارتين، 3 كروت، 11 كارت
+export const cardsWord = (n) => (n === 1 ? 'كارت واحد' : n === 2 ? 'كارتين' : n >= 3 && n <= 10 ? `${n} كروت` : `${n} كارت`);

@@ -161,3 +161,103 @@ footer.site .latin{color:var(--ink)}
 .topbar .t{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}
 .topbar .t img{width:34px;height:34px;object-fit:cover;object-position:top;border-radius:50%;background:var(--cream)}
 .topbar a,.topbar button{color:var(--cream)}
+
+/* =====================================================================
+   النسخة الثانية: كارت الوفاء بالطابع الصيني (أحمر اللك + ذهبي + غيوم 祥云)
+   ===================================================================== */
+:root{
+  --lac-deep:#5E130D;--lac:#7A1C14;--lac-mid:#922A18;--gold2:#E9B44C;--gold-light:#FFD98A;--seal:#C8261E;
+  --lac-grad:linear-gradient(115deg,#5E130D 0%,#7A1C14 45%,#922A18 100%);
+}
+.band{background:var(--lac-grad)}
+.band::before{background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px;opacity:1}
+.band::after{content:"";position:absolute;inset-inline:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold2) 25%,var(--gold-light) 50%,var(--gold2) 75%,transparent)}
+.topbar{background:var(--lac-grad)}
+.login{background:var(--lac-grad)}
+.login::before{background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px}
+.logo-lockup{vertical-align:middle}
+.zh-gold{color:var(--gold-light)}
+
+/* ----- وجه الكارت ----- */
+.ccard{position:relative;border-radius:24px;padding:16px 16px 14px;color:var(--cream);overflow:hidden;isolation:isolate;
+  background:var(--lac-grad);box-shadow:0 18px 40px -18px rgba(94,19,13,.75),inset 0 0 0 1px rgba(255,217,138,.28)}
+.ccard::before{content:"";position:absolute;inset:0;background-image:var(--clouds);background-size:140px 110px;z-index:-1}
+.ccard::after{content:"";position:absolute;inset:6px;border:1px solid rgba(233,180,76,.38);border-radius:19px;pointer-events:none}
+.ccard .ctop{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tierbadge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 10px;font-weight:800;font-size:14px;
+  background:rgba(255,217,138,.14);border:1px solid rgba(255,217,138,.55);color:var(--gold-light);white-space:nowrap}
+.tierbadge .zh{font-size:12px;opacity:.9}
+.ccard .cbody{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;margin:12px 0 8px}
+.moon{position:relative;width:96px;aspect-ratio:1;flex:none}
+.moon .face{position:absolute;inset:7px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#FFE9C2,#F6C98A)}
+.moon .face img{width:100%;height:100%;object-fit:cover}
+.moon .face.initial{display:grid;place-items:center;font-size:34px;font-weight:800;color:var(--lac)}
+.moon > svg{position:absolute;inset:0;width:100%;height:100%}
+.ccard .cname{font-weight:800;font-size:18px;line-height:1.2;margin-top:6px;text-align:center}
+.seals{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+.seals .grid{display:grid;grid-template-columns:repeat(var(--cols,5),1fr);gap:6px 2px;justify-items:center;direction:rtl}
+.seals .grid .cup{width:100%;max-width:40px}
+.seals svg{width:100%;height:auto}
+.seals .gift{display:grid;justify-items:center;gap:2px;padding-inline-start:6px;border-inline-start:1px solid rgba(233,180,76,.55);width:50px}
+.seals .gift .cup{width:40px}
+.seals .gift small{font-size:11px;color:var(--gold-light);font-weight:700;line-height:1.1;text-align:center}
+.seals .cup.pop svg{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.ccard .cfoot{border-top:1px solid rgba(255,248,238,.2);padding-top:10px;margin-top:4px;font-size:15px;line-height:1.5}
+.ccard .cfoot b{color:var(--gold-light)}
+.ccard .cmeta{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.9;margin-top:4px}
+
+/* ----- الرتب ----- */
+.ladder{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:6px 0 10px;position:relative}
+.ladder .st{display:grid;justify-items:center;gap:2px;text-align:center;font-size:12px;color:var(--soft);font-weight:700}
+.ladder .st .dot{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:19px;background:var(--field);border:2px solid var(--line)}
+.ladder .st.done .dot{border-color:var(--gold2);background:color-mix(in srgb,var(--gold2) 22%,var(--card))}
+.ladder .st.cur{color:var(--ink)}
+.ladder .st.cur .dot{border-color:var(--lac);background:var(--lac-grad);box-shadow:0 0 0 4px color-mix(in srgb,var(--gold2) 35%,transparent)}
+.pbar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.pbar > i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold2),var(--lac-mid))}
+.perks2{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.perks2 li{display:flex;gap:8px;align-items:flex-start}
+.perks2 li::before{content:"✦";color:var(--gold2);flex:none}
+.perks2.locked li{color:var(--soft)}
+.perks2.locked li::before{content:"🔒";font-size:13px}
+
+/* ----- لوحة الأوفياء ----- */
+.board{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.board li{display:grid;grid-template-columns:28px 40px 1fr auto;gap:10px;align-items:center;padding:6px 8px;border-radius:12px}
+.board li.me{background:color-mix(in srgb,var(--gold2) 18%,var(--card));outline:1px solid var(--gold2)}
+.board .pos{font-weight:800;text-align:center}
+.board .av{width:40px;height:40px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#FFE9C2,#F6C98A);display:grid;place-items:center;font-weight:800;color:var(--lac)}
+.board .av img{width:100%;height:100%;object-fit:cover}
+
+/* ----- اختيار الشخصية والجنس ----- */
+.segmented{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.segmented label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;border:1.5px solid var(--line);border-radius:14px;background:var(--field);font-weight:800;font-size:17px;cursor:pointer}
+.segmented input{position:absolute;opacity:0;pointer-events:none}
+.segmented label:has(input:checked){border-color:var(--lac);background:color-mix(in srgb,var(--lac) 9%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--gold2) 30%,transparent)}
+.segmented label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.chars label{position:relative;display:grid;justify-items:center;gap:4px;padding:10px 6px 8px;border:1.5px solid var(--line);border-radius:16px;background:var(--field);cursor:pointer;text-align:center}
+.chars input{position:absolute;opacity:0;pointer-events:none}
+.chars .pic{width:74px;height:74px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#FFE9C2,#F6C98A);box-shadow:0 0 0 3px var(--gold2)}
+.chars .pic img{width:100%;height:100%;object-fit:cover}
+.chars b{font-size:14px}
+.chars small{font-size:11px;color:var(--soft);line-height:1.3}
+.chars label:has(input:checked){border-color:var(--lac);background:color-mix(in srgb,var(--lac) 8%,var(--card))}
+.chars label:has(input:checked)::after{content:"✓";position:absolute;top:6px;inset-inline-end:8px;width:22px;height:22px;border-radius:50%;background:var(--lac);color:var(--gold-light);display:grid;place-items:center;font-size:13px;font-weight:800}
+.chars label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}
+.check input{width:22px;height:22px;accent-color:var(--lac);flex:none;margin-top:1px}
+.steps2{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700;color:var(--soft)}
+.steps2 span{display:inline-flex;align-items:center;gap:6px}
+.steps2 i{font-style:normal;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line)}
+.steps2 .on{color:var(--ink)}
+.steps2 .on i{background:var(--lac);color:var(--gold-light);border-color:var(--lac)}
+.steps2 .sep{flex:1;border-top:1.5px dashed var(--line)}
+.photo-pick{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center}
+.photo-pick .pv{width:92px;height:92px;border-radius:50%;overflow:hidden;background:var(--field);border:2px dashed var(--line);display:grid;place-items:center;font-size:30px}
+.photo-pick .pv img{width:100%;height:100%;object-fit:cover}
+.btn.google{background:#1f1f1f;color:#fff;border:1px solid #3a3a3a}
+.btn.wa{background:#1FA855;color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;border:1px solid var(--line);background:var(--card);white-space:nowrap}
+.spinner{width:22px;height:22px;border-radius:50%;border:3px solid currentColor;border-top-color:transparent;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}

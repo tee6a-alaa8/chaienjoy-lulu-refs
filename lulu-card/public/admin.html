@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>لوحة التحكم – كارت لولو</title>
-<meta name="theme-color" content="#A4471B">
+<title>لوحة التحكم – كارت الوفاء</title>
+<meta name="theme-color" content="#5E1A12">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icons/favicon-32.png">
 <link rel="stylesheet" href="/css/theme.css">
@@ -52,21 +52,48 @@
   .savebar{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
   .status li{align-items:center}
   .ok{color:var(--ok);font-weight:700}.no{color:var(--err);font-weight:700}
+  .bars{display:grid;gap:8px}
+  .bars .r{display:grid;grid-template-columns:minmax(110px,auto) 1fr 44px;gap:10px;align-items:center;font-size:15px}
+  .bars .track{height:14px;border-radius:0 7px 7px 0;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
+  .bars .fill{height:100%;background:var(--rust);border-radius:0 4px 4px 0;min-width:2px}
+  .bars .n{text-align:left;font-weight:800}
+  .bars small{display:block;color:var(--soft);font-size:12px;font-weight:400}
+  .mini .moon{flex:none}
+  .who2{display:flex;align-items:center;gap:10px}
+  .who2 .moon{flex:none}
+  .lb li{align-items:center}
+  .lb .pos{width:30px;font-weight:800;text-align:center;color:var(--soft)}
+  .lb .pos.top{color:var(--gold2)}
+  .pv2{display:grid;gap:8px}
+  .pv2 .b{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);font-size:15px}
+  .pv2 .b b{display:block;font-size:12px;color:var(--soft);margin-bottom:2px}
+  .hintcodes{display:flex;flex-wrap:wrap;gap:6px}
+  .hintcodes button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;font-size:13px;cursor:pointer;font-family:inherit}
+  .walist{max-height:420px;overflow:auto}
+  .tierrow{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px}
+  .tierrow .hd{display:flex;align-items:center;gap:8px;font-weight:800}
+  .three{display:grid;grid-template-columns:1fr 1fr 90px;gap:8px}
+  .winners{display:grid;gap:8px}
+  #lbPeriod{min-width:230px;gap:6px}
+  #lbPeriod label{min-height:38px;font-size:14px;padding:0 10px}
+  .grid2>.stack{align-content:start}
+  .phrasenow{border:1px dashed var(--gold2);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
   .topbar .t{white-space:nowrap}
   @media (max-width:420px){.topbar .sub{display:none}}
 </style>
 </head>
 <body>
 <div class="topbar"><div class="wrap wide">
-  <div class="t"><img src="/img/lulu.webp" alt="">لوحة التحكم<span class="sub"> · <span id="prog">كارت لولو</span></span></div>
+  <div class="t"><img src="/img/chars/lulu.webp" alt="">لوحة التحكم<span class="sub"> · <span id="prog">كارت الوفاء</span></span></div>
   <div class="row"><a href="/staff.html">الكاشير</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
 </div></div>
 
 <main class="wrap wide" id="main" hidden>
   <nav class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
     <button role="tab" aria-selected="true" data-tab="home">الرئيسية</button>
-    <button role="tab" aria-selected="false" data-tab="send">💌 إرسال عرض</button>
+    <button role="tab" aria-selected="false" data-tab="send">💌 الرسائل</button>
     <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
+    <button role="tab" aria-selected="false" data-tab="contest">🏆 الأوفياء والسحوبات</button>
     <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
     <button role="tab" aria-selected="false" data-tab="poster">🖨️ بوستر الكاونتر</button>
   </nav>
@@ -76,32 +103,47 @@
   <section class="tab" id="tab-send" hidden>
     <div class="grid2">
       <form class="card stack" id="sendForm">
-        <h2>أرسل عرض لزبائن الكارت</h2>
+        <h2>رسالة لزبائن الكارت</h2>
         <div class="field">
-          <label for="msg">نص العرض</label>
-          <textarea class="input" id="msg" maxlength="160" placeholder="مثلاً: عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، مر علينا!"></textarea>
-          <div class="counter"><span id="count">0</span>/160</div>
+          <label for="msg">نص الرسالة</label>
+          <textarea class="input" id="msg" maxlength="200" placeholder="مثلاً: {name}، عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، [مر|مري] علينا!"></textarea>
+          <div class="row between"><div class="hintcodes" aria-label="كلمات تتبدل لكل زبون">
+            <button type="button" data-ins="{name}">{name} الاسم</button>
+            <button type="button" data-ins="{left}">{left} الباقي للكوب</button>
+            <button type="button" data-ins="{reward}">{reward} الهدية</button>
+            <button type="button" data-ins="{tier}">{tier} الرتبة</button>
+            <button type="button" data-ins="[تعال|تعالي]">[ولد|بنت]</button>
+          </div><div class="counter"><span id="count">0</span>/200</div></div>
+          <small class="muted">الكلام بين [ ] يتبدل حسب الزبون: اللي قبل | للولد واللي بعده للبنت.</small>
         </div>
         <div class="templates" aria-label="أفكار جاهزة">
-          <button type="button">☔ جو المطر يريدله هوت چوكليت، لولو تنتظرك</button>
-          <button type="button">🆕 نزل مشروب جديد! تعال جرّبه قبل الكل</button>
-          <button type="button">🌙 سهرانين؟ إحنا مفتوحين 24 ساعة، مر علينا</button>
-          <button type="button">📚 أيام الامتحانات: ركّز ويا مشروبك من CHA i ENJOY</button>
-          <button type="button">🍰 جرّب حلويات CHA i ENJOY ويا مشروبك اليوم</button>
+          <button type="button" data-t="☔ {name}، جو المطر يريدله هوت چوكليت. لولو [تنتظرك|تنتظرچ]">☔ جو المطر</button>
+          <button type="button" data-t="🆕 نزل مشروب جديد! [تعال جرّبه|تعالي جرّبيه] قبل الكل">🆕 مشروب جديد</button>
+          <button type="button" data-t="🌙 [سهران|سهرانة]؟ إحنا مفتوحين 24 ساعة، [مر|مري] علينا">🌙 السهرانين</button>
+          <button type="button" data-t="📚 أيام الامتحانات: [ركّز|ركّزي] ويا مشروب[ك|چ] من CHA i ENJOY">📚 الامتحانات</button>
+          <button type="button" data-t="🎯 {name}، باقي {left} بس وبعدها {reward} 🎁">🎯 قرّب على الكوب</button>
+          <button type="button" data-t="🏆 سحب هذا الشهر بين كل اللي يزورونا! كل زيارة = فرصة. [تعال|تعالي] وخلي اسم[ك|چ] بالسحب">🏆 إعلان سحب</button>
         </div>
         <div class="field">
-          <span class="label">منو يوصله؟</span>
-          <div class="seg" id="seg"></div>
+          <label for="seg">منو يوصله؟</label>
+          <select class="input" id="seg"></select>
+          <small class="muted" id="segHint"></small>
         </div>
-        <p class="muted" style="font-size:14px;margin:0">نصيحة: عرض أو عرضين بالأسبوع كافي، وأحسن وقت 7 إلى 9 بالليل. الكثرة تخلي الزبون يطفي الإشعارات.</p>
-        <button class="btn block" id="sendBtn">💌 أرسل العرض</button>
+        <div class="pv2" aria-live="polite">
+          <div class="b"><b>👦 هيچ توصل للولد</b><span id="pvM">…</span></div>
+          <div class="b"><b>👧 وهيچ توصل للبنت</b><span id="pvF">…</span></div>
+        </div>
+        <p class="muted" style="font-size:14px;margin:0">نصيحة: عرض أو عرضين بالأسبوع كافي، وأحسن وقت 8 إلى 10 بالليل. الكثرة تخلي الزبون يطفي الإشعارات.</p>
+        <button class="btn block" id="sendBtn">💌 إرسال إشعار للكارت</button>
+        <button class="btn wa block" type="button" id="waBtn">💬 قائمة واتساب جاهزة بنفس الرسالة</button>
         <div id="sendResult"></div>
+        <div id="waResult"></div>
       </form>
       <div class="stack">
         <div class="phone" aria-label="معاينة الإشعار">
           <div class="time" id="pvTime">19:30</div>
-          <div class="date">شكل الإشعار على موبايل الزبون</div>
-          <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت لولو</b><span>هسه</span></div><p id="pvBody">اكتب العرض وشوفه هنا</p></div></div>
+          <div class="date">شكل الإشعار على موبايل الزبونة</div>
+          <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت الوفاء</b><span>هسه</span></div><p id="pvBody">اكتبوا الرسالة وشوفوها هنا</p></div></div>
         </div>
         <div class="card"><h3>آخر الرسائل</h3><ul class="list" id="msgList"></ul></div>
       </div>
@@ -109,11 +151,41 @@
   </section>
 
   <section class="tab" id="tab-people" hidden>
-    <div class="row between">
-      <input class="input" id="q" placeholder="دوّر بالاسم أو الكود أو الرقم" style="max-width:420px" type="search">
-      <a class="btn ghost small" href="/api/admin/export.csv">⬇️ تنزيل كل الزبائن (Excel)</a>
+    <div class="row" style="flex-wrap:wrap;gap:8px">
+      <input class="input" id="q" placeholder="دوّر بالاسم أو الكود أو الرقم" style="max-width:320px" type="search">
+      <select class="input" id="pSeg" style="max-width:260px" aria-label="التصنيف"></select>
+      <select class="input" id="pSort" style="max-width:200px" aria-label="الترتيب">
+        <option value="recent">آخر زيارة</option><option value="top">الأوفى أول</option><option value="away">الأطول غياب</option>
+      </select>
+      <a class="btn ghost small" id="csv" href="/api/admin/export.csv">⬇️ تنزيل (Excel)</a>
     </div>
-    <div class="tablewrap"><table><thead><tr><th>الاسم</th><th>الكود</th><th>الأختام</th><th>مجاني</th><th>الزيارات</th><th>آخر زيارة</th><th>الميلاد</th><th>يوصله إشعار</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th></th></tr></thead><tbody id="people"></tbody></table></div>
+  </section>
+
+  <section class="tab" id="tab-contest" hidden>
+    <div class="grid2">
+      <div class="card stack">
+        <div class="row between"><h2>🏆 لوحة الأوفياء</h2>
+          <div class="segmented" role="radiogroup" aria-label="الفترة" id="lbPeriod">
+            <label><input type="radio" name="lbp" value="all" checked> من البداية</label>
+            <label><input type="radio" name="lbp" value="month"> هذا الشهر</label>
+          </div></div>
+        <p class="muted" style="margin:0;font-size:14px">الترتيب حسب الكروت المكتملة، وبعدها مجموع الأختام. «هذا الشهر» حسب أختام الشهر بس، وينفع لمسابقة الشهر.</p>
+        <ul class="list lb" id="lb"></ul>
+      </div>
+      <form class="card stack" id="drawForm">
+        <h2>🎲 سحب على الزبائن</h2>
+        <div class="field"><label for="dTitle">عنوان السحب</label><input class="input" id="dTitle" maxlength="80" placeholder="مثلاً: سحب شهر كانون الأول"></div>
+        <div class="field"><label for="dSeg">منو يدخل السحب؟</label><select class="input" id="dSeg"></select></div>
+        <div class="field"><label for="dN">كم فائز؟</label><input class="input" id="dN" type="number" min="1" max="50" value="1" inputmode="numeric"></div>
+        <label class="switch"><span>نضيف كوب مجاني لكارت الفائز ويوصله إشعار</span><input type="checkbox" id="dGift" checked></label>
+        <p class="muted" style="margin:0;font-size:14px">السحب عشوائي بالكامل وينحفظ بالسجل. بعد السحب تطلع أرقام الفائزين بزر واتساب.</p>
+        <button class="btn gold block" id="drawBtn">🎲 إجراء السحب</button>
+        <div id="drawResult"></div>
+        <h3 style="margin-top:6px">السحوبات السابقة</h3>
+        <ul class="list" id="draws"></ul>
+      </form>
+    </div>
   </section>
 
   <section class="tab" id="tab-settings" hidden>
@@ -123,8 +195,8 @@
   <section class="tab" id="tab-poster" hidden>
     <div class="card stack">
       <h2>بوستر الكاونتر</h2>
-      <p class="muted">اطبعه وحطه يم الكاشير. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني.</p>
-      <div class="row"><a class="btn" href="/poster.html" target="_blank" rel="noopener">افتح البوستر واطبعه</a></div>
+      <p class="muted">يُطبع ويتحط يم الكاشير. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني.</p>
+      <div class="row"><a class="btn" href="/poster.html" target="_blank" rel="noopener">🖨️ فتح البوستر للطباعة</a></div>
     </div>
   </section>
 </main>

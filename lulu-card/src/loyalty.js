@@ -403,7 +403,7 @@ export const SEGMENTS = {
   rewards: '🎁 عندهم كوب ما استلموه',
   birthday_month: '🎂 ميلادهم هذا الشهر',
   month_visitors: '📅 زاروا هذا الشهر',
-  'tier:bud': '🌱 برعم', 'tier:leaf': '🍃 ورقة', 'tier:jade': '💚 يشم', 'tier:gold': '🌟 ذهبي', 'tier:emperor': '👑 إمبراطور',
+  'tier:bud': '🌱 برعم', 'tier:leaf': '🍃 ورقة', 'tier:jade': '💚 يشم', 'tier:gold': '🌟 ذهبي/ة', 'tier:emperor': '👑 إمبراطور/ة الشاي',
 };
 
 // كل الزبائن ويا حالتهم ورتبتهم (حساب واحد لكل القائمة)
@@ -544,7 +544,8 @@ export function stats() {
     withPush: one('SELECT COUNT(DISTINCT card_id) n FROM push_subs').n,
     withPhone: one('SELECT COUNT(*) n FROM cards WHERE phone IS NOT NULL').n,
     inactive: cards.filter((c) => c.statusKey === 'away').length,
-    tiers: tiersFrom(settings).map((t) => ({ key: t.key, name: t.m, emoji: t.emoji, zh: t.zh, color: t.color, min: t.min, n: count(t.key, 'tierKey') })),
+    per: perOf(settings),
+    tiers: tiersFrom(settings).map((t) => ({ key: t.key, name: t.m, nameF: t.f, emoji: t.emoji, zh: t.zh, color: t.color, min: t.min, n: count(t.key, 'tierKey') })),
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),
     daily,
   };

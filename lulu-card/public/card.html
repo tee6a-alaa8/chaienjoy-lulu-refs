@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كارت لولو – CHA i ENJOY</title>
-<meta name="theme-color" content="#A4471B">
+<title>كارت الوفاء – CHA i ENJOY</title>
+<meta name="theme-color" content="#7A1C14">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="كارت لولو">
+<meta name="apple-mobile-web-app-title" content="كارت الوفاء">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="/icons/favicon-32.png">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -24,35 +24,40 @@
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
 <style>
-  header.band{padding:calc(14px + env(safe-area-inset-top)) 0 64px}
-  header .hello{font-size:26px;font-weight:800;margin:6px 0 0;line-height:1.2}
-  main.wrap{margin-top:-52px;position:relative;display:grid;gap:14px;padding-bottom:12px}
+  header.band{padding:calc(14px + env(safe-area-inset-top)) 0 66px}
+  header .hello{font-size:25px;font-weight:800;margin:10px 0 0;line-height:1.25}
+  header .sub{margin:2px 0 0;color:var(--gold-light);font-size:15px}
+  main.wrap{margin-top:-54px;position:relative;display:grid;gap:14px;padding-bottom:12px}
   .qr{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center}
   .qr img{width:132px;height:132px;border-radius:12px;background:#fff;padding:6px;border:1px solid var(--line)}
   .code{font-size:30px;font-weight:800;letter-spacing:4px}
   .reward{display:flex;gap:12px;align-items:center}
   .reward .big{font-size:34px}
-  .apple-btn{display:flex;align-items:center;justify-content:center;gap:10px}
-  .apple-btn svg{width:22px;height:22px}
+  .wbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+  .wbtn svg{width:22px;height:22px}
   .steps{margin:8px 0 0;padding-inline-start:20px;color:var(--soft);font-size:15px}
-  .hist li span:last-child{color:var(--soft);font-size:14px}
-  .skeleton .lcard{min-height:230px}
+  .hist li span:last-child{color:var(--soft);font-size:14px;white-space:nowrap}
   .err-page{text-align:center;padding:40px 16px}
+  .rankhead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .rankhead .big{font-size:22px;font-weight:800}
+  details.more > summary{font-weight:800;color:var(--ink);font-size:17px}
+  .working{display:flex;gap:12px;align-items:center}
 </style>
 </head>
 <body>
 <header class="band">
   <div class="wrap in">
     <div class="row between">
-      <div class="brandline"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
-      <span class="pill cream" id="prog">كارت لولو</span>
+      <div id="logo"></div>
+      <span class="pill cream" id="prog">كارت الوفاء</span>
     </div>
-    <p class="hello" id="hello">أهلاً بيك 👋</p>
+    <p class="hello" id="hello">أهلاً 👋</p>
+    <p class="sub" id="sub"></p>
   </div>
 </header>
 
 <main class="wrap" id="app" aria-live="polite">
-  <section class="lcard" aria-busy="true"><div style="height:200px"></div></section>
+  <section class="ccard" aria-busy="true"><div style="height:230px"></div></section>
 </main>
 
 <footer class="site">

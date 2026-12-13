@@ -1,37 +1,53 @@
-// صفحة الكاشير: مسح الكود، إضافة ختم، صرف المشروب المجاني
-import { $, api, esc, toast, relTime, fmtDateTime, cupsHtml, cupCols, leftText, confirmDialog, confetti } from './common.js';
+// صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
+// الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
+import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, moonHtml, sealsHtml, cardsWord } from './common.js';
 import { ensureRole, logout } from './login.js';
+import { stampsWord } from '/shared/program.js';
 
 let current = null;
 let qty = 1;
 let stream = null;
 let scanning = false;
 
-function renderPanel({ pop = -1, celebrate = false } = {}) {
+const avatarFor = (c) => (c.avatar.kind === 'char' ? charImg(c.avatar.key) : `/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`);
+
+function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
   const p = $('#panel');
   if (!current) { p.hidden = true; return; }
   const c = current;
+  const h = gx(c.gender); // عن الزبون: h('عنده', 'عندها')
+  const left = c.perReward - c.stamps;
   p.hidden = false;
   p.innerHTML = `
-    <div class="who">
-      <div>
+    <div class="who" style="align-items:center">
+      ${moonHtml(avatarFor(c), { size: 76 })}
+      <div class="meta">
         <h2>${c.name ? esc(c.name) : 'زبون بدون اسم'}</h2>
-        <div class="muted">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? `زيارة رقم ${c.visits + 1}` : 'أول زيارة'} · آخر زيارة ${esc(relTime(c.lastVisitAt))}</div>
+        <div class="chips">
+          <span class="chip">${c.gender === 'f' ? '👧 بنت' : '👦 ولد'}</span>
+          <span class="chip" style="border-color:${esc(c.tier.color)}">${c.tier.emoji} ${esc(c.tier.name)}</span>
+          <span class="chip">${c.status.emoji} ${esc(c.status.label)}</span>
+        </div>
+        <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? `زيارة رقم ${c.visits + 1}` : 'أول زيارة'} · آخر زيارة ${esc(relTime(c.lastVisitAt))}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
       </div>
       <div class="freebadge"><span class="tnum" style="font-size:24px">${c.rewards}</span><small>مجاني</small></div>
     </div>
-    ${celebrate ? `<div class="note gold"><b>🎉 كمّل ${c.perReward} أختام!</b> صار عنده ${esc(c.rewardName)}، ياخذه هسه أو بزيارة ثانية.</div>` : ''}
-    ${c.birthdayToday ? '<div class="note gold">🎂 اليوم عيد ميلاده! قلّه كل عام وانت بخير 💛</div>' : ''}
-    ${c.offer ? `<div class="note rust"><b>💌 عنده عرض:</b> ${esc(c.offer.text)} <span class="muted" style="font-size:13px">(${esc(fmtDateTime(c.offer.at))})</span></div>` : ''}
-    <div class="bigcups" style="--cols:${cupCols(c.perReward)}">${cupsHtml(c.stamps, c.perReward, { tone: 'light', pop })}</div>
-    <div class="row between"><b class="tnum">${c.stamps} من ${c.perReward}</b><span class="muted">${esc(leftText(c.perReward - c.stamps, c.rewardName))}</span></div>
+    ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('بارك إله', 'باركله')}${rankUp.gift ? ` · وانضافله كوب هدية 🎁` : ''}</div>` : ''}
+    ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
+    ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
+    ${c.offer ? `<div class="note rust"><b>🏮 ${h('عنده', 'عندها')} عرض:</b> ${esc(c.offer.text)} <span class="muted" style="font-size:13px">(${esc(fmtDateTime(c.offer.at))})</span></div>` : ''}
+    <div class="ccard stripbox">${sealsHtml(c.stamps, c.perReward, c.rewards, { pop, gender: c.gender })}</div>
+    <div class="row between"><b class="tnum">${c.stamps} من ${c.perReward}</b><span class="muted">${left === c.perReward ? 'كارت جديد' : `باقي ${esc(stampsWord(left))} وبعدها الكوب المجاني`}</span></div>
+    <details class="more"><summary>${h('مميزاته', 'مميزاتها')} (${c.tier.emoji} ${esc(c.tier.name)}) · ${c.cardsDone ? `${h('كمّل', 'كمّلت')} ${esc(cardsWord(c.cardsDone))}` : 'بأول كارت'}</summary>
+      <ul class="perks2">${c.tier.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     <div class="row between">
       <span class="label" style="font-weight:700">عدد المشروبات</span>
       <div class="stepper"><button type="button" data-q="-1" aria-label="أقل">−</button><output id="qty" class="tnum">${qty}</output><button type="button" data-q="1" aria-label="أكثر">+</button></div>
     </div>
     <div class="actions">
-      <button class="btn" id="stamp">☕ ضيف ${qty > 1 ? `${qty} أختام` : 'ختم'}</button>
-      <button class="btn gold" id="redeem" ${c.rewards ? '' : 'disabled'}>🎁 اصرف ${esc(c.rewardName)}${c.rewards > 1 ? ` (عنده ${c.rewards})` : ''}</button>
+      <button class="btn" id="stamp">☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
+      <button class="btn gold" id="redeem" ${c.rewards ? '' : 'disabled'}>🎁 اصرف ${esc(c.rewardName)}${c.rewards > 1 ? ` (${h('عنده', 'عندها')} ${c.rewards})` : ''}</button>
+      ${c.phone ? `<button class="btn wa" id="wa">💬 ${h('ارسله', 'ارسلها')} رابط الكارت على الواتساب</button>` : ''}
       <button class="btn ghost" id="next">الزبون التالي ←</button>
     </div>`;
 }
@@ -54,8 +70,11 @@ async function stamp(force = false) {
     const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force } });
     const before = current.stamps;
     current = r.card;
-    renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + qty) - 1, celebrate: r.earned > 0 });
-    if (r.earned) { confetti(); toast(`🎉 صار عنده ${current.rewardName}!`, 'ok'); } else toast(`انضاف ${qty > 1 ? `${qty} أختام` : 'الختم'} ✅`, 'ok');
+    const h = gx(current.gender);
+    renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + qty) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
+    if (r.rankUp) { confetti(); toast(`🎊 ${h('صار', 'صارت')} ${r.rankUp.emoji} ${r.rankUp.name}!`, 'ok'); }
+    else if (r.earned) { confetti(); toast(`🎉 ${h('صار عنده', 'صار عندها')} ${current.rewardName}!`, 'ok'); }
+    else toast(`انضاف ${qty > 1 ? stampsWord(qty) : 'الختم'} ✅`, 'ok');
     if (r.referral) setTimeout(() => toast('💛 وانضاف ختم هدية للصديق اللي دعاه', 'ok'), 1600);
     qty = 1;
   } catch (err) {
@@ -68,12 +87,13 @@ async function stamp(force = false) {
 }
 
 async function redeem() {
-  const ok = await confirmDialog(`صرف ${current.rewardName}`, 'تأكد إن الزبون استلم المشروب المجاني هسه.', { ok: 'إي، صرفته', cancel: 'رجوع' });
+  const h = gx(current.gender);
+  const ok = await confirmDialog(`صرف ${current.rewardName}`, `تأكد إن ${h('الزبون استلم كوبه', 'الزبونة استلمت كوبها')} المجاني هسه.`, { ok: 'إي، صرفته', cancel: 'رجوع' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/redeem`, { method: 'POST' });
     current = r.card; renderPanel();
-    toast('بالعافية 💛 انصرف المشروب المجاني', 'ok');
+    toast('بالعافية 💛 انصرف الكوب المجاني', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -121,12 +141,24 @@ function stopScan() {
 $('#scan').addEventListener('click', startScan);
 $('#camClose').addEventListener('click', stopScan);
 $('#codeForm').addEventListener('submit', (e) => { e.preventDefault(); lookup($('#code').value); });
+$('#phoneForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api(`/staff/lookup?phone=${encodeURIComponent($('#lookupPhone').value)}`);
+    current = r.card; qty = 1; renderPanel();
+    $('#lookupPhone').value = '';
+    $('#panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) { toast(err.message, 'err'); }
+});
 $('#logout').addEventListener('click', logout);
 $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.q) { qty = Math.min(10, Math.max(1, qty + Number(b.dataset.q))); renderPanel(); }
   if (b.id === 'stamp') stamp();
   if (b.id === 'redeem') redeem();
+  if (b.id === 'wa') {
+    api(`/staff/card/${current.code}/whatsapp`).then((r) => window.open(r.link, '_blank', 'noopener')).catch((err) => toast(err.message, 'err'));
+  }
   if (b.id === 'next') { current = null; renderPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); $('#code').focus(); }
 });
 
