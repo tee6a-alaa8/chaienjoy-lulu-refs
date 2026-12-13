@@ -416,7 +416,7 @@ function render({ pop = -1 } = {}) {
       <h3>🎂 ${g('ضيف يوم ميلادك وخذ كوب هدية', 'ضيفي يوم ميلادچ وخذي كوب هدية')}</h3>
       <div class="three"><select class="input" id="bd-d" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
       <select class="input" id="bd-m" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
-      <select class="input num" id="bd-y" aria-label="السنة"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
+      <select class="input num" id="bd-y" aria-label="السنة (اختيارية)"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
       <button class="btn ghost" id="saveBd">احفظ</button>
     </section>` : ''}
 
@@ -597,10 +597,10 @@ app.addEventListener('click', async (e) => {
   }
   if (t.id === 'saveBd') {
     const d = $('#bd-d').value; const m = $('#bd-m').value; const y = $('#bd-y').value;
-    if (!d || !m || !y) { toast(g('اختار اليوم والشهر والسنة', 'اختاري اليوم والشهر والسنة'), 'err'); return; }
-    if (Number(d) > new Date(Number(y), Number(m), 0).getDate()) { toast(`${MONTHS[m - 1]} ${y} ما بيه ${d} يوم 🙂`, 'err'); return; }
+    if (!d || !m) { toast(g('اختار اليوم والشهر (السنة اختيارية)', 'اختاري اليوم والشهر (السنة اختيارية)'), 'err'); return; }
+    if (Number(d) > new Date(Number(y) || 2000, Number(m), 0).getDate()) { toast(`${MONTHS[m - 1]}${y ? ` ${y}` : ''} ما بيه ${d} يوم 🙂`, 'err'); return; }
     try {
-      await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { birthday: `${y}-${m}-${d}` } });
+      await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { birthday: y ? `${y}-${m}-${d}` : `${m}-${d}` } });
       toast(g('انحفظ 🎂 عائلة لولو راح تتذكرك', 'انحفظ 🎂 عائلة لولو راح تتذكرچ'), 'ok');
       load();
     } catch (err) { toast(err.message, 'err'); }

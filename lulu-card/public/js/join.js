@@ -79,9 +79,10 @@ function validateStep1() {
   if ($('#name').value.trim().length < 2) return g('اكتب اسمك حتى نعرف نخاطبك', 'اكتبي اسمچ حتى نعرف نخاطبچ');
   if (!normalizePhone($('#phone').value)) return g('رقم الواتساب مو صحيح. اكتبه هيج: 0770 123 4567', 'رقم الواتساب مو صحيح. اكتبيه هيج: 0770 123 4567');
   const d = $('#bday-d').value; const m = $('#bday-m').value; const y = $('#bday-y').value;
-  if ((d || m || y) && !(d && m && y)) return g('اختار اليوم والشهر والسنة سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر والسنة سوا، أو خلّيهم فارغين');
+  if ((d || m) && !(d && m)) return g('اختار اليوم والشهر سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر سوا، أو خلّيهم فارغين');
+  if (y && !(d && m)) return g('اختار اليوم والشهر ويا السنة', 'اختاري اليوم والشهر ويا السنة');
   if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return `${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`;
-  if (d === '29' && m === '2' && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) return `سنة ${y} ما بيها 29 شباط 🙂`;
+  if (y && d === '29' && m === '2' && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) return `سنة ${y} ما بيها 29 شباط 🙂`;
   if (!$('#consent').checked) return g('لازم توافق على حفظ رقمك حتى نراسلك بالهدايا', 'لازم توافقين على حفظ رقمچ حتى نراسلچ بالهدايا');
   if (!$('#permsOk').checked) return g('لازم توافق على الإشعارات والموقع: بيهم توصلك الهدايا والتذكيرات', 'لازم توافقين على الإشعارات والموقع: بيهم توصلچ الهدايا والتذكيرات');
   return null;
@@ -170,7 +171,7 @@ $('#join').addEventListener('submit', async (e) => {
       method: 'POST',
       body: {
         name: $('#name').value, phone: $('#phone').value, gender, consent: true, ref,
-        birthday: d && m && y ? `${y}-${m}-${d}` : null,
+        birthday: d && m ? (y ? `${y}-${m}-${d}` : `${m}-${d}`) : null,
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
         location: perms?.location === 'granted',
