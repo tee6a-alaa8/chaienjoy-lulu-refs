@@ -3,9 +3,10 @@
 // ملاحظة: توفر Google Wallet بالعراق مو مضمون؛ كارت الويب يبقى البديل لكل الأندرويد.
 import crypto from 'node:crypto';
 import { config, BRAND, googleConfigured } from '../config.js';
-import { getDb, getSettings, nowIso } from '../db.js';
+import { getDb, getSettings, nowIso, activeGiftCupRows } from '../db.js';
 import { shortSig } from '../auth.js';
-import { tierInfo, progressLine, tierLine, rewardName, pointsInfo, MAKER } from '../shared/program.js';
+import { tierInfo, progressLine, tierLine, rewardName, pointsInfo, MAKER, giftCupView } from '../shared/program.js';
+import { localParts } from '../time.js';
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
 const SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
@@ -40,6 +41,13 @@ export function loyaltyClass(settings = getSettings()) {
   };
 }
 
+// أكواب الهدية ويا آخر يوم إلها
+function giftCupsModule(card, f) {
+  const today = localParts().ymd;
+  const cups = activeGiftCupRows(card.id, today).map((r) => giftCupView(r, today, card.gender)).filter(Boolean);
+  return cups.length ? [{ id: 'giftcups', header: `🎁 ${f ? 'أكواب هديتچ' : 'أكواب هديتك'}`, body: cups.map((c) => `${c.label}: صالح لحد ${c.untilLabel} · ${c.left}`).join(' • ') }] : [];
+}
+
 export function loyaltyObject(card, settings = getSettings()) {
   const per = Number(settings.stamps_per_reward);
   const t = tierInfo(card.cards_done, card.stamps, per, settings, card.gender);
@@ -62,6 +70,7 @@ export function loyaltyObject(card, settings = getSettings()) {
       { id: 'perks', header: f ? 'مميزات رتبتچ' : 'مميزات رتبتك', body: t.perks.join(' • ') },
       ...(settings.points_enabled ? [{ id: 'points', header: `⭐ ${f ? 'نقاطچ' : 'نقاطك'}`, body: pointsInfo({ points: card.points, gender: card.gender, settings }).line }] : []),
       ...(card.notice_text ? [{ id: 'notice', header: 'آخر خبر', body: card.notice_text }] : []),
+      ...giftCupsModule(card, f),
       { id: 'maker', header: 'تصميم وتطوير', body: `${MAKER.name} · @${MAKER.handle}` },
     ],
     linksModuleData: {

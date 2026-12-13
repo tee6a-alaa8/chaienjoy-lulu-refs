@@ -1,6 +1,6 @@
 // منطق كارت الوفاء: التسجيل، الأختام، الكوب المجاني، الرتب، التصنيفات، الدعوات، السحوبات، والرسائل.
 import crypto from 'node:crypto';
-import { getDb, getSettings, nowIso, randomToken } from './db.js';
+import { getDb, getSettings, nowIso, randomToken, activeGiftCupRows } from './db.js';
 import { deliver } from './notify.js';
 import { sendWhatsApp, waWanted } from './whatsapp.js';
 import { daysAgoIso, normalizeBirthday, localParts } from './time.js';
@@ -8,7 +8,7 @@ import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
-  birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry,
+  birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
 } from './shared/program.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
@@ -156,7 +156,7 @@ function characterBlock(card, settings) {
 export function publicCard(card, settings = getSettings()) {
   const per = perOf(settings);
   const history = getDb().prepare(
-    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points') ORDER BY id DESC LIMIT 15",
+    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
   const board = settings.leaderboard_public
@@ -195,6 +195,7 @@ export function publicCard(card, settings = getSettings()) {
     visits: card.visits,
     offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
     birthdayGift: birthdayGiftOf(card, localParts().ymd),
+    giftCups: giftCupsOf(card),
     referralEnabled: Boolean(settings.referral_enabled),
     createdAt: card.created_at,
     history,
@@ -233,6 +234,7 @@ export function staffCard(card, settings = getSettings()) {
     offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
     birthdayToday: card.birthday === md,
     birthdayGift: birthdayGiftOf(card, localParts().ymd),
+    giftCups: giftCupsOf(card),
     createdAt: card.created_at,
   };
 }
@@ -320,7 +322,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -348,9 +350,9 @@ function applyStamps(cardId, count, type, staff) {
     rankUp = after;
     // كوب هدية للرتب العالية (من "يشم" وفوك)
     if (settings.rankup_gift && after.index >= 2) {
-      db.prepare('UPDATE cards SET rewards = rewards + 1 WHERE id = ?').run(cardId);
+      const until = addGiftCup(cardId, 'rankup', { settings });
       logEvent(cardId, 'bonus', 1, 'rankup');
-      rankUp = { ...after, gift: true };
+      rankUp = { ...after, gift: true, giftUntil: until };
     }
   }
   return { earned, rankUp };
@@ -382,7 +384,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false }
   const updated = getCardById(card.id);
   const body = stampMessage({
     name: updated.name, gender: updated.gender, left: perOf(settings) - updated.stamps, reward: rewardName(settings, updated.gender),
-    earned, rankUp, rankGift: Boolean(rankUp?.gift),
+    earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil,
   }) + pointsSuffix(updated, visitPoints, settings);
   const kind = rankUp ? 'rankup' : earned ? 'reward' : 'stamp';
   const delivery = await sendToCard(updated, kind, body, { setOffer: false });
@@ -401,7 +403,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false }
       const who = updated.name ? `${fr} ${firstName(updated.name)}` : fr;
       const visited = updated.gender === 'f' ? 'زارتنا' : 'زارنا';
       const rBody = r1.rankUp
-        ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(settings, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift) })
+        ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(settings, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift), giftUntil: r1.rankUp.giftUntil })
         : r1.earned
           ? `${who} ${visited} لأول مرة 💛 وصار ${rf ? 'عندچ' : 'عندك'} ${rewardName(settings, r.gender)}!`
           : `${who} ${visited} لأول مرة 💛 عائلة لولو ${rf ? 'ضافتلچ' : 'ضافتلك'} ختم هدية`;
@@ -481,7 +483,7 @@ async function announcePoints(card, { points, reason, stamps, earned, rankUp }, 
   const per = Number(settings.points_per_stamp) || 100;
   const label = POINT_REASON[reason] || reason;
   let body;
-  if (rankUp) body = stampMessage({ name: fresh.name, gender: fresh.gender, reward: rewardName(settings, fresh.gender), rankUp, rankGift: Boolean(rankUp.gift) });
+  if (rankUp) body = stampMessage({ name: fresh.name, gender: fresh.gender, reward: rewardName(settings, fresh.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
   else if (earned) body = `⭐ النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(settings, fresh.gender)} 🎁`;
   else if (stamps) body = `⭐ ${label}: +${points} نقطة، وتعبى الكوب! انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - fresh.stamps)} على الكوب المجاني`;
   else body = `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${fresh.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
@@ -549,14 +551,51 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
 }
 
 export async function redeem(card, { staff = null } = {}) {
-  if (card.rewards < 1) throw new LoyaltyError('no_reward', 'ما عنده كوب مجاني حالياً');
-  getDb().prepare('UPDATE cards SET rewards = rewards - 1, total_redeemed = total_redeemed + 1, updated_ms = ? WHERE id = ?')
+  expireGiftCups({ cardId: card.id });
+  const current = getCardById(card.id);
+  if (current.rewards < 1) throw new LoyaltyError('no_reward', 'ما عنده كوب مجاني حالياً');
+  const db = getDb();
+  const today = localParts().ymd;
+  // كوب الهدية اللي ينتهي أول ينصرف أول، وبعدين كوب الأختام (اللي ما إله مدة)
+  const gift = db.prepare('SELECT * FROM gift_cups WHERE card_id = ? AND used_at IS NULL AND expired_at IS NULL AND until >= ? ORDER BY until, id LIMIT 1').get(card.id, today);
+  if (gift) db.prepare('UPDATE gift_cups SET used_at = ? WHERE id = ?').run(nowIso(), gift.id);
+  db.prepare('UPDATE cards SET rewards = rewards - 1, total_redeemed = total_redeemed + 1, updated_ms = ? WHERE id = ?')
     .run(Date.now(), card.id);
   logEvent(card.id, 'redeem', 1, staff);
   const updated = getCardById(card.id);
   const body = updated.gender === 'f' ? 'بالعافية 💛 استمتعي بكوبچ المجاني من عائلة لولو' : 'بالعافية 💛 استمتع بكوبك المجاني من عائلة لولو';
   await sendToCard(updated, 'redeem', body, { setOffer: false, notify: false });
-  return { card: updated };
+  return { card: updated, giftCup: gift ? giftCupView(gift, today, updated.gender) : null };
+}
+
+// ---------- أكواب الهدية (إلها مدة يحددها صاحب المحل) ----------
+// ينضاف للكارت كوب مجاني عادي، ويتسجل وياه آخر يوم إله. يرجّع آخر يوم
+export function addGiftCup(cardId, source, { settings = getSettings(), today = localParts().ymd } = {}) {
+  const src = giftSource(source);
+  const until = ymdPlus(today, giftCupDays(settings, src) - 1);
+  const db = getDb();
+  db.prepare('INSERT INTO gift_cups (card_id, source, until, created_at) VALUES (?, ?, ?, ?)').run(cardId, src, until, nowIso());
+  db.prepare('UPDATE cards SET rewards = rewards + 1, updated_ms = ? WHERE id = ?').run(Date.now(), cardId);
+  return until;
+}
+// أكواب الهدية الفعّالة للكارت (الأقرب انتهاءً أول)
+export function giftCupsOf(card, today = localParts().ymd) {
+  return activeGiftCupRows(card.id, today).map((r) => giftCupView(r, today, card.gender)).filter(Boolean);
+}
+// الأكواب اللي خلص وقتها تنشال من الكارت. يرجّع أرقام الكروت اللي تغيرت
+export function expireGiftCups({ cardId = null, today = localParts().ymd } = {}) {
+  const db = getDb();
+  const rows = cardId
+    ? db.prepare('SELECT id, card_id FROM gift_cups WHERE used_at IS NULL AND expired_at IS NULL AND until < ? AND card_id = ?').all(today, cardId)
+    : db.prepare('SELECT id, card_id FROM gift_cups WHERE used_at IS NULL AND expired_at IS NULL AND until < ?').all(today);
+  const changed = new Set();
+  for (const r of rows) {
+    db.prepare('UPDATE gift_cups SET expired_at = ? WHERE id = ?').run(nowIso(), r.id);
+    db.prepare('UPDATE cards SET rewards = MAX(rewards - 1, 0), updated_ms = ? WHERE id = ?').run(Date.now(), r.card_id);
+    logEvent(r.card_id, 'gift_expired', 1, null);
+    changed.add(r.card_id);
+  }
+  return [...changed];
 }
 
 // الكاشير ينطي هدية الميلاد (خصم أو مشروب أو هدية) قبل ما تنتهي
@@ -572,14 +611,15 @@ export async function useBirthdayGift(card, { staff = null } = {}) {
 }
 
 // هدية من صاحب المحل (تعويض، مسابقة، سحب)
-export async function giftReward(card, { staff = null, note = null } = {}) {
-  getDb().prepare('UPDATE cards SET rewards = rewards + 1, updated_ms = ? WHERE id = ?').run(Date.now(), card.id);
-  logEvent(card.id, 'bonus', 1, staff || 'gift');
+export async function giftReward(card, { staff = null, note = null, source = 'owner' } = {}) {
   const settings = getSettings();
+  const until = addGiftCup(card.id, source, { settings });
+  logEvent(card.id, 'bonus', 1, staff || 'gift');
   const fresh = getCardById(card.id);
-  const body = renderText(cleanText(note, 160) || `{name}، عائلة لولو [حاطتلك|حاطتلچ] {reward} هدية 🎁`, textContext(fresh, settings));
+  const text = renderText(cleanText(note, 160) || `{name}، عائلة لولو [حاطتلك|حاطتلچ] {reward} هدية 🎁`, textContext(fresh, settings));
+  const body = `${text} ${giftValidLine(until)}`;
   await sendToCard(fresh, 'gift', body, { setOffer: true });
-  return { card: getCardById(card.id) };
+  return { card: getCardById(card.id), until };
 }
 
 // ---------- الرسائل ----------
@@ -774,7 +814,7 @@ export async function runDraw({ segment = 'month_visitors', winners = 1, gift = 
     .run(cleanText(title, 80), seg, pool.length, JSON.stringify(picked.map((c) => c.id)), gift ? 1 : 0, nowIso()).lastInsertRowid);
   if (gift) {
     const msg = cleanText(note, 160) || '🎉 مبروك يا {name}! [فزت|فزتي] بسحب CHA i ENJOY، و{reward} صار بكارت[ك|چ]';
-    for (const c of picked) await giftReward(c, { staff: `draw:${id}`, note: msg });
+    for (const c of picked) await giftReward(c, { staff: `draw:${id}`, note: msg, source: 'draw' });
   }
   return { id, pool: pool.length, winners: picked.map((c) => drawWinner(c)) };
 }

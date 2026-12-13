@@ -208,12 +208,12 @@ export const waLink = (phone, text = '') => `https://wa.me/${String(phone || '')
 
 // ---------- رسائل الإشعارات (نفسها بالسيرفر والنسخة التجريبية) ----------
 // ctx: { name, gender, left, reward, tierInfo }
-export function stampMessage({ name, gender, left, reward, earned, rankUp, rankGift }) {
+export function stampMessage({ name, gender, left, reward, earned, rankUp, rankGift, giftUntil }) {
   const f = gender === 'f';
   const who = firstName(name);
   if (rankUp) {
     const perk = rankUp.perks?.[0];
-    return `🎊 مبروك${who ? ` يا ${who}` : ''}! ${f ? 'صرتي' : 'صرت'} ${rankUp.emoji} ${rankUp.name} ${rankUp.zh}${rankGift ? `، وعائلة لولو ${f ? 'حطتلچ' : 'حطتلك'} كوب هدية` : ''}${perk ? `. ${f ? 'تنفتحلچ' : 'تنفتحلك'}: ${perk}` : ''}`;
+    return `🎊 مبروك${who ? ` يا ${who}` : ''}! ${f ? 'صرتي' : 'صرت'} ${rankUp.emoji} ${rankUp.name} ${rankUp.zh}${rankGift ? `، وعائلة لولو ${f ? 'حطتلچ' : 'حطتلك'} كوب هدية${giftUntil ? ` (صالح لحد ${dayLabel(giftUntil)})` : ''}` : ''}${perk ? `. ${f ? 'تنفتحلچ' : 'تنفتحلك'}: ${perk}` : ''}`;
   }
   if (earned) return `مبروك${who ? ` يا ${who}` : ''} 🎉 ${reward} جاهز! ${f ? 'اختاري مشروبچ' : 'اختار مشروبك'} من المنيو وورّي الكارت للكاشير`;
   if (left === 1) return `ختم جديد ☕ باقي ختم واحد بس وبعدها ${reward} ${f ? 'إلچ' : 'إلك'} 🎁`;
@@ -448,6 +448,29 @@ export function birthdayMessage(s, card, { year, until }) {
 export function birthdayGiftOf(card, today) {
   if (!card?.bday_gift || card.bday_gift_used_at || !card.bday_gift_until || card.bday_gift_until < today) return null;
   return { text: card.bday_gift, until: card.bday_gift_until, untilLabel: dayLabel(card.bday_gift_until), left: timeLeftLabel(card.bday_gift_until, today), lastDay: card.bday_gift_until === today };
+}
+
+// ---------- أكواب الهدية إلها مدة (يحددها صاحب المحل) ----------
+// كوب الترقية، كوب الإمبراطور الشهري، هدية صاحب المحل، وجائزة السحب. كوب الأختام العشرة ما إله مدة.
+export const GIFT_SOURCES = {
+  rankup: { emoji: '🎊', m: 'كوب الترقية', f: 'كوب الترقية', days: 30 },
+  monthly: { emoji: '👑', m: 'هدية الإمبراطور الشهرية', f: 'هدية الإمبراطورة الشهرية', days: 30 },
+  owner: { emoji: '🎁', m: 'هدية من CHA i ENJOY', f: 'هدية من CHA i ENJOY', days: 14 },
+  draw: { emoji: '🎉', m: 'جائزة السحب', f: 'جائزة السحب', days: 14 },
+};
+export const giftSource = (src) => (GIFT_SOURCES[src] ? src : 'owner');
+export function giftCupDays(settings, src) {
+  const k = giftSource(src);
+  const n = Math.trunc(Number(settings?.[`gift_days_${k}`]));
+  return n >= 1 && n <= 90 ? n : GIFT_SOURCES[k].days;
+}
+export const giftCupLabel = (src, gender) => { const g = GIFT_SOURCES[giftSource(src)]; return `${g.emoji} ${gender === 'f' ? g.f : g.m}`; };
+// سطر الصلاحية اللي ينضاف لرسالة الهدية
+export const giftValidLine = (until) => `⏳ صالح لحد ${dayLabel(until)}`;
+// كوب هدية فعّال (ما انصرف، وما خلص وقته) كما يشوفه الزبون والكاشير
+export function giftCupView(row, today, gender) {
+  if (!row || row.used_at || row.expired_at || !row.until || row.until < today) return null;
+  return { id: row.id, source: giftSource(row.source), label: giftCupLabel(row.source, gender), until: row.until, untilLabel: dayLabel(row.until), left: timeLeftLabel(row.until, today), lastDay: row.until === today };
 }
 
 // العبارة الحالية لرسالة القرب: قائمة للولد وقائمة للبنات (كلام وإطراء مختلف)، وتتبدل كل nearby_rotate_days يوم

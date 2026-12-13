@@ -14,7 +14,7 @@ import { firstName, normalizePhone, genderize, defaultChar } from './shared/prog
 // أنواع الرسائل التسويقية: ما تنرسل لنفس الزبون أكثر من مرة كل wa_min_days يوم
 const MARKETING = new Set(['broadcast', 'winback', 'nudge']);
 // شنو يروح واتساب تلقائياً
-const AUTO = new Set(['birthday', 'winback', 'nudge', 'monthly']);
+const AUTO = new Set(['birthday', 'winback', 'nudge', 'monthly', 'gift_lastday']);
 const MILESTONE = new Set(['reward', 'rankup', 'gift']);
 
 export function waWanted(kind, settings = getSettings(), { broadcast = false } = {}) {

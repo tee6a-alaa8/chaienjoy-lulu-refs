@@ -54,6 +54,9 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
       <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}
+    ${c.giftCups?.length ? `<div class="note gold giftcups"><b>🎁 ${h('عنده', 'عندها')} ${c.giftCups.length > 1 ? `${c.giftCups.length} أكواب هدية` : 'كوب هدية'} إلها وقت:</b>
+      <ul>${c.giftCups.map((x) => `<li${x.lastDay ? ' class="lastday"' : ''}>${esc(x.label)} · صالح لحد ${esc(x.untilLabel)} · <b>${esc(x.left)}</b></li>`).join('')}</ul>
+      <small class="muted">«اصرف» يصرف كوب الهدية اللي ينتهي أول.</small></div>` : ''}
     ${c.offer ? `<div class="note rust"><b>🏮 ${h('عنده', 'عندها')} عرض:</b> ${esc(c.offer.text)} <span class="muted" style="font-size:13px">(${esc(fmtDateTime(c.offer.at))})</span></div>` : ''}
     <div class="ccard stripbox">${sealsHtml(c.stamps, c.perReward, c.rewards, { pop, fill: c.points ? c.points.points / c.points.per : 0 })}</div>
     <div class="row between"><b class="tnum">${c.stamps} من ${c.perReward}</b><span class="muted">${left === c.perReward ? 'كارت جديد' : `باقي ${esc(stampsWord(left))} وبعدها الكوب المجاني`}</span></div>
@@ -114,7 +117,7 @@ async function redeem() {
   try {
     const r = await api(`/staff/card/${current.code}/redeem`, { method: 'POST' });
     current = r.card; renderPanel();
-    toast('بالعافية 💛 انصرف الكوب المجاني', 'ok');
+    toast(r.giftCup ? `بالعافية 💛 انصرف ${r.giftCup.label}` : 'بالعافية 💛 انصرف الكوب المجاني', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 

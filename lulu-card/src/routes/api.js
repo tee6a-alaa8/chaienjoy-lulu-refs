@@ -10,7 +10,7 @@ import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
-import { DEFAULT_TIERS, STATUSES, nearbyPhrase, renderText, textContext, genderize, MAKER, POINT_RULES } from '../shared/program.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
   requireRole, roleForPin, setSession, clearSession, sessionRole, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
 } from '../auth.js';
@@ -272,7 +272,7 @@ api.post('/staff/card/:code/birthday-gift', requireRole('cashier'), wrap(async (
 api.post('/staff/card/:code/redeem', requireRole('cashier'), wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.redeem(card, { staff: req.role });
-  res.json({ card: L.staffCard(r.card) });
+  res.json({ card: L.staffCard(r.card), giftCup: r.giftCup });
 }));
 
 // ================= صاحب المحل =================
@@ -347,7 +347,7 @@ api.post('/admin/card/:code/points', owner, small, wrap(async (req, res) => {
 api.post('/admin/card/:code/gift', owner, small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.giftReward(card, { staff: 'owner', note: req.body?.note });
-  res.json({ card: L.staffCard(r.card) });
+  res.json({ card: L.staffCard(r.card), until: r.until, untilLabel: dayLabel(r.until) });
 }));
 
 const EDITABLE = {
@@ -359,6 +359,7 @@ const EDITABLE = {
   nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
+  gift_days_rankup: 'int:1:90', gift_days_monthly: 'int:1:90', gift_days_owner: 'int:1:90', gift_days_draw: 'int:1:90', gift_lastday_enabled: 'bool',
   tiers: 'tiers', ai_daily_limit: 'int:0:1000', send_hour: 'int:0:23', maps_url: 'url',
   points_enabled: 'bool', points_per_stamp: 'int:20:1000', points_values: 'pointsmap', points_presets: 'presets',
   quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',

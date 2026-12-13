@@ -34,6 +34,7 @@ function histText(h, g, tiers) {
   switch (h.type) {
     case 'stamp': return h.amount > 1 ? `${stampsWord(h.amount)} ☕` : 'ختم ☕';
     case 'bonus': return h.staff === 'referral' ? 'ختم هدية من الدعوة 💛' : h.staff === 'points' ? 'ختم هدية من النقاط ⭐' : 'هدية من عائلة لولو 🎁';
+    case 'gift_expired': return 'خلص وقت كوب هدية ⌛';
     case 'points': return `⭐ ${h.amount} نقطة: ${POINT_WHY[h.staff] || h.staff || 'هدية'}`;
     case 'reward': return h.amount > 1 ? `${h.amount} أكواب مجانية صارت جاهزة 🎉` : 'كوب مجاني صار جاهز 🎉';
     case 'redeem': return g('استلمت كوبك المجاني 💛', 'استلمتي كوبچ المجاني 💛');
@@ -436,6 +437,11 @@ function render({ pop = -1 } = {}) {
       <div class="until">⏳ صالحة لحد <b>${esc(card.birthdayGift.untilLabel)}</b> · <b>${esc(card.birthdayGift.left)}</b></div>
       <span class="muted">${g('ورّي الكود للكاشير وخذ هديتك', 'ورّي الكود للكاشير وخذي هديتچ')} 🎁</span></div></div>` : ''}
 
+    ${card.giftCups?.length ? `<div class="note gold reward giftcups${card.giftCups[0].lastDay ? ' lastday' : ''}" role="status"><span class="big" aria-hidden="true">🎁</span>
+      <div><b>${card.giftCups.length > 1 ? `${card.giftCups.length} أكواب هدية ${g('بكارتك', 'بكارتچ')}` : `كوب هدية ${g('بكارتك', 'بكارتچ')}`}</b>
+      <ul>${card.giftCups.map((x) => `<li>${esc(x.label)}: <span class="until">⏳ صالح لحد <b>${esc(x.untilLabel)}</b> · <b>${esc(x.left)}</b></span></li>`).join('')}</ul>
+      <span class="muted">${g('ورّي الكود للكاشير وخذه قبل ما يخلص وقته', 'ورّي الكود للكاشير وخذيه قبل ما يخلص وقته')} ☕</span></div></div>` : ''}
+
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     <section class="card qr">
@@ -518,7 +524,7 @@ async function load({ quiet = false } = {}) {
       else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
-      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift)
+      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
       || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms);
     if (!quiet || changed) render({ pop });
     if (!document.querySelector('dialog.welcome')) checkEvolution();

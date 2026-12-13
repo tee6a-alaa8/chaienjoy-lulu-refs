@@ -5,7 +5,7 @@ import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
 } from '/shared/program.js';
 
-const KIND = { wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -463,9 +463,9 @@ $('#people').addEventListener('click', async (e) => {
   const who = b.dataset.name || b.dataset.gift || b.dataset.pts || b.dataset.wa1;
   const him = b.dataset.g === 'f' ? 'يوصلها' : 'يوصله';
   if (b.dataset.gift) {
-    const ok = await confirmDialog('هدية كوب مجاني', `نضيف كوب مجاني لكارت ${who}؟ ${him} إشعار بالهدية.`, { ok: 'إي، هدية', cancel: 'لا' });
+    const ok = await confirmDialog('هدية كوب مجاني', `نضيف كوب مجاني لكارت ${who}؟ ${him} إشعار بالهدية، ويبقى صالح حسب «مدة الهدايا» بالإعدادات.`, { ok: 'إي، هدية', cancel: 'لا' });
     if (!ok) return;
-    try { await api(`/admin/card/${b.dataset.gift}/gift`, { method: 'POST', body: {} }); toast('انضافت الهدية 🎁', 'ok'); loadPeople(); } catch (err) { toast(err.message, 'err'); }
+    try { const r = await api(`/admin/card/${b.dataset.gift}/gift`, { method: 'POST', body: {} }); toast(`انضافت الهدية 🎁 صالحة لحد ${r.untilLabel || ''}`, 'ok'); loadPeople(); } catch (err) { toast(err.message, 'err'); }
   }
   if (b.dataset.pts) {
     const f = await formDialog(`⭐ نقاط هدية لـ ${who}`, `<div class="field"><label for="ptsN">كم نقطة؟</label><input class="input tnum" id="ptsN" name="points" type="number" min="1" max="1000" value="20" required inputmode="numeric"></div>
@@ -577,6 +577,12 @@ async function loadSettings() {
           ${sw('emperor_monthly', 'كوب مجاني كل شهر لرتبة 👑 الإمبراطور', s.emperor_monthly)}
           ${sw('leaderboard_public', 'الزبائن يشوفون لوحة الأوفياء (الاسم الأول بس)', s.leaderboard_public)}
           <button type="button" class="btn ghost small" id="resetTiers">رجوع للرتب الأصلية</button>
+        </div>
+        <div class="card stack"><h3>⏳ مدة الهدايا</h3>
+          <small class="muted">كل كوب هدية يبقى صالح هالعدد من الأيام (من يوم ما ينضاف)، وبعدها ينشال من الكارت لوحده. الزبون والكاشير يشوفون آخر يوم. كوب الأختام اللي يجمعه الزبون ما إله مدة. ومدة هدية الميلاد بقسم يوم الميلاد.</small>
+          <div class="two">${txt('gift_days_rankup', '🎊 كوب الترقية (يوم)', s.gift_days_rankup, '', 'type="number" min="1" max="90" inputmode="numeric"')}${txt('gift_days_monthly', '👑 هدية الإمبراطور الشهرية (يوم)', s.gift_days_monthly, '', 'type="number" min="1" max="90" inputmode="numeric"')}</div>
+          <div class="two">${txt('gift_days_owner', '🎁 هدية منكم لزبون (يوم)', s.gift_days_owner, '', 'type="number" min="1" max="90" inputmode="numeric"')}${txt('gift_days_draw', '🎉 جائزة السحب (يوم)', s.gift_days_draw, '', 'type="number" min="1" max="90" inputmode="numeric"')}</div>
+          ${sw('gift_lastday_enabled', 'تذكير للزبون باليوم الأخير: «اليوم آخر يوم لهديتك»', s.gift_lastday_enabled)}
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
           ${sw('birthday_enabled', 'إشعار تهنئة بيوم ميلاد الزبون', s.birthday_enabled)}
@@ -746,7 +752,8 @@ $('#settingsForm').addEventListener('click', async (e) => {
   if (e.target.id !== 'runAuto') return;
   try {
     const r = await api('/admin/automations/run', { method: 'POST' });
-    toast(`انرسلت: ${r.birthday.audience} عيد ميلاد · ${r.nudge.audience} قرّب · ${r.winback.audience} اشتقنالك`, 'ok');
+    const extra = [r.lastday?.audience ? `${r.lastday.audience} آخر يوم للهدية` : '', r.expired ? `هدايا خلص وقتها: ${r.expired} كارت` : ''].filter(Boolean);
+    toast(`انرسلت: ${r.birthday.audience} عيد ميلاد · ${r.nudge.audience} قرّب · ${r.winback.audience} اشتقنالك${extra.length ? ` · ${extra.join(' · ')}` : ''}`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 });
 

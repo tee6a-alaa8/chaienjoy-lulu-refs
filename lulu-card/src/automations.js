@@ -1,15 +1,16 @@
 // الرسائل التلقائية (مرة باليوم بساعة الإرسال، بتوقيت بغداد):
 //  🎂 يوم الميلاد (+ هدية يحددها صاحب المحل)   🥺 "اشتقنالك" للي غاب   🎯 "قربت" للي باقيله كوبين أو أقل
 //  👑 كوب كل شهر لأعلى رتبة       🏮 تبديل عبارة القرب من المحل (تحديث صامت للمحافظ)
+//  ⏳ تذكير «اليوم آخر يوم» لهدايا إلها مدة، وشيل الأكواب اللي خلص وقتها
 // كل رسالة تتخصص لكل زبون: اسمه، كم باقيله، وصيغة الكلام (مؤنث للبنات ومذكر للولد).
 import { config } from './config.js';
 import { getDb, getSettings, setSetting, nowIso } from './db.js';
-import { sendToCard, reached } from './loyalty.js';
+import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
   renderText, textContext, tierInfo, birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
-  winbackPhrase, nudgePhrase, BIRTHDAY_TEXTS_M,
+  winbackPhrase, nudgePhrase, BIRTHDAY_TEXTS_M, giftCupDays, giftValidLine, giftCupLabel,
 } from './shared/program.js';
 
 // template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
@@ -32,10 +33,21 @@ async function sendMany(cards, kind, template, prepare, logBody) {
   return { audience: cards.length, delivered };
 }
 
-const giftOne = (db, cardId, why) => {
-  db.prepare('UPDATE cards SET rewards = rewards + 1, updated_ms = ? WHERE id = ?').run(Date.now(), cardId);
+const giftOne = (db, cardId, why, today) => {
+  addGiftCup(cardId, why, { today });
   db.prepare("INSERT INTO events (card_id, type, amount, staff, at) VALUES (?, 'bonus', 1, ?, ?)").run(cardId, why, nowIso());
 };
+
+// أكواب الهدية اللي خلص وقتها تنشال من الكارت، وكارت المحفظة يتحدث بصمت (كل 10 دقايق ويا المجدول)
+export async function sweepGiftCups({ now = new Date() } = {}) {
+  const ids = expireGiftCups({ today: localParts(now).ymd });
+  const db = getDb();
+  for (const id of ids) {
+    const card = db.prepare('SELECT * FROM cards WHERE id = ?').get(id);
+    if (card) await refreshWallets(card).catch(() => {});
+  }
+  return ids.length;
+}
 
 export async function runAutomations({ force = false, now = new Date() } = {}) {
   const s = getSettings();
@@ -45,7 +57,8 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
   const db = getDb();
   const per = Number(s.stamps_per_reward);
   const empty = { audience: 0, delivered: 0 };
-  const result = { skipped: false, date: lp.ymd, birthday: empty, winback: empty, nudge: empty, monthly: empty, nearby: { rotated: false, refreshed: 0 } };
+  const result = { skipped: false, date: lp.ymd, birthday: empty, winback: empty, nudge: empty, monthly: empty, lastday: empty, nearby: { rotated: false, refreshed: 0 } };
+  result.expired = await sweepGiftCups({ now });
   const done = new Set();
 
   // 🎂 يوم الميلاد
@@ -76,8 +89,8 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
     const top = db.prepare('SELECT * FROM cards').all()
       .filter((c) => tierInfo(c.cards_done, c.stamps, per, s, c.gender).next === null);
     result.monthly = await sendMany(top, 'monthly',
-      '👑 {name}، [هدية الإمبراطور|هدية الإمبراطورة] لهذا الشهر وصلت: {reward} صار [بكارتك|بكارتچ]. شكراً [لأنك|لأنچ] من أوفى زبائن CHA i ENJOY',
-      (card) => { done.add(card.id); giftOne(db, card.id, 'monthly'); });
+      `👑 {name}، [هدية الإمبراطور|هدية الإمبراطورة] لهذا الشهر وصلت: {reward} صار [بكارتك|بكارتچ]. شكراً [لأنك|لأنچ] من أوفى زبائن CHA i ENJOY ${giftValidLine(ymdPlus(lp.ymd, giftCupDays(s, 'monthly') - 1))}`,
+      (card) => { done.add(card.id); giftOne(db, card.id, 'monthly', lp.ymd); });
   }
 
   // 🥺 اشتقنالك: غاب أكثر من winback_days (مرة وحدة لكل غيبة)
@@ -100,6 +113,25 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
        AND NOT EXISTS (SELECT 1 FROM card_messages m WHERE m.card_id = c.id AND m.kind = 'nudge' AND m.at >= c.last_visit_at)`,
     ).all(per - 2, daysAgoIso(days, now.getTime())).filter((c) => !done.has(c.id));
     result.nudge = await sendMany(cards, 'nudge', (card) => nudgePhrase(s, card, card.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
+  }
+
+  // ⏳ اليوم آخر يوم لهدية (كوب هدية أو هدية الميلاد): تذكير وحدة لكل زبون
+  if (s.gift_lastday_enabled) {
+    const cups = db.prepare('SELECT * FROM gift_cups WHERE until = ? AND used_at IS NULL AND expired_at IS NULL AND reminded_at IS NULL ORDER BY id').all(lp.ymd);
+    const bdays = db.prepare('SELECT id FROM cards WHERE bday_gift IS NOT NULL AND bday_gift_used_at IS NULL AND bday_gift_until = ?').all(lp.ymd);
+    const since = daysAgoIso(0.8, now.getTime());
+    const ids = [...new Set([...cups.map((c) => c.card_id), ...bdays.map((r) => r.id)])].filter((id) => !done.has(id));
+    const cards = ids.map((id) => db.prepare('SELECT * FROM cards WHERE id = ?').get(id)).filter((c) => c
+      && !db.prepare("SELECT 1 FROM card_messages WHERE card_id = ? AND kind = 'gift_lastday' AND at >= ?").get(c.id, since));
+    const itemsOf = (c) => {
+      const list = cups.filter((x) => x.card_id === c.id).map((x) => giftCupLabel(x.source, c.gender));
+      if (c.bday_gift && !c.bday_gift_used_at && c.bday_gift_until === lp.ymd) list.push(`🎂 ${c.gender === 'f' ? 'هدية ميلادچ' : 'هدية ميلادك'} (${c.bday_gift})`);
+      return list.join(' و');
+    };
+    result.lastday = await sendMany(cards, 'gift_lastday',
+      (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. [مر|مري] علينا قبل 12 بالليل [وخذها|وخذيها] ☕ مفتحين 24 ساعة`,
+      (c) => { done.add(c.id); db.prepare('UPDATE gift_cups SET reminded_at = ? WHERE card_id = ? AND until = ? AND reminded_at IS NULL').run(nowIso(), c.id, lp.ymd); },
+      '⏳ اليوم آخر يوم للهدية');
   }
 
   // 🏮 عبارة القرب تتبدل (قائمة للولد وقائمة للبنات، كل nearby_rotate_days يوم): نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة
@@ -129,7 +161,8 @@ export async function refreshAllWallets() {
 
 export function startScheduler() {
   if (!config.automationsEnabled) return;
-  const tick = () => runAutomations().then((r) => { if (!r.skipped) console.log('[auto]', JSON.stringify(r)); })
+  const tick = () => sweepGiftCups().catch((e) => console.error('[gifts] failed', e))
+    .then(() => runAutomations()).then((r) => { if (!r.skipped) console.log('[auto]', JSON.stringify(r)); })
     .catch((e) => console.error('[auto] failed', e));
   setTimeout(tick, 5000).unref();
   setInterval(tick, 10 * 60 * 1000).unref();

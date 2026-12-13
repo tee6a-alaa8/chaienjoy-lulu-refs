@@ -93,6 +93,17 @@ CREATE TABLE IF NOT EXISTS google_objects (
   card_id TEXT PRIMARY KEY,         -- كروت ضغط أصحابها "إضافة إلى Google Wallet"
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS gift_cups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- كوب هدية إله مدة (الترقية، الإمبراطور الشهري، هدية المحل، جائزة السحب)
+  card_id TEXT NOT NULL,
+  source TEXT NOT NULL,             -- rankup | monthly | owner | draw
+  until TEXT NOT NULL,              -- آخر يوم (YYYY-MM-DD بتوقيت بغداد)
+  created_at TEXT NOT NULL,
+  used_at TEXT,                     -- الكاشير صرفه
+  expired_at TEXT,                  -- خلص وقته وانشال من الكارت
+  reminded_at TEXT                  -- انرسل تذكير «اليوم آخر يوم»
+);
+CREATE INDEX IF NOT EXISTS gift_cups_card ON gift_cups(card_id, until);
 CREATE TABLE IF NOT EXISTS draws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT,
@@ -137,6 +148,12 @@ export const DEFAULT_SETTINGS = {
   birthday_discount: 20,
   birthday_gift_text: 'قطعة حلو مجانية ويا المشروب',
   birthday_gift_days: 7, // الهدية صالحة كم يوم من يوم الميلاد
+  // أكواب الهدية: كل نوع صالح كم يوم (صاحب المحل يحددها). كوب الأختام ما إله مدة
+  gift_days_rankup: 30,
+  gift_days_monthly: 30,
+  gift_days_owner: 14,
+  gift_days_draw: 14,
+  gift_lastday_enabled: true, // تذكير «اليوم آخر يوم لهديتك»
   winback_enabled: true,
   winback_days: 14,
   winback_texts_m: WINBACK_TEXTS_M,
@@ -280,6 +297,11 @@ export function closeDb() {
 export const nowIso = () => new Date().toISOString();
 
 // ---------- الإعدادات ----------
+// أكواب الهدية الفعّالة لكارت (ما انصرفت وما خلص وقتها)، الأقرب انتهاءً أول
+export function activeGiftCupRows(cardId, today) {
+  return getDb().prepare('SELECT * FROM gift_cups WHERE card_id = ? AND used_at IS NULL AND expired_at IS NULL AND until >= ? ORDER BY until, id').all(cardId, today);
+}
+
 export function getSettings() {
   const rows = getDb().prepare('SELECT key, value FROM settings').all();
   const out = { ...DEFAULT_SETTINGS };
