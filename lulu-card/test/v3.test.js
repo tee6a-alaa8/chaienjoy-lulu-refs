@@ -575,3 +575,23 @@ test('birth year: stored with the date, age in the customer list and the export'
   assert.match(csv.split('\n')[0], /"سنة الميلاد","العمر"/);
   assert.match(csv, new RegExp(`"رسل".*"03-09","${y}","${row.age}"`));
 });
+
+test('welcome card link: page with a large WhatsApp preview, image and download', async () => {
+  const card = L.createCard(person({ name: 'نور علي', gender: 'f' }));
+  const t = encodeURIComponent(card.token);
+  const page = await fetch(`${base}/w/${t}`);
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<meta property="og:image" content="https:\/\/lulu\.test\/w\/[^"]+\/card\.jpg">/);
+  assert.match(html, /أهلاً بيچ يا نور بعائلة CHA i ENJOY/);
+  assert.match(html, /حمّلي البطاقة/);
+  assert.match(html, new RegExp(`href="/c/${t}"`));
+  const img = await fetch(`${base}/w/${t}/card.jpg?dl=1`);
+  assert.equal(img.status, 200);
+  assert.equal(img.headers.get('content-type'), 'image/jpeg');
+  assert.match(img.headers.get('content-disposition'), /^attachment; filename="cha-i-enjoy-welcome-/);
+  const buf = Buffer.from(await img.arrayBuffer());
+  assert.equal(buf[0], 0xff); assert.equal(buf[1], 0xd8); // JPEG
+  assert.equal((await fetch(`${base}/w/nope`)).status, 404);
+  assert.equal((await fetch(`${base}/w/nope/card.jpg`)).status, 404);
+});

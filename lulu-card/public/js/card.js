@@ -173,17 +173,43 @@ const reviewDone = (card) => { const w = reviewWay(card); return w ? w.done : ca
 
 // الأذونات والتقييم: نفس الخطوات بشاشة الترحيب وبالكارت
 // إذا الموبايل ما يگدر يسأل الزبون (رفض قبل، أو آيفون من Safari) نطلّعله «شلون أفعّلها؟»
-// واتساب المحل: الزبون يبدي المحادثة برسالة جاهزة، وتطبيق WhatsApp Business يرد عليه برسالة الترحيب
+// واتساب المحل: بعد التسجيل الزبون يدز من واتسابه رسالة جاهزة لرقم المحل،
+// بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب ورابط كارته، فتبقى كلها عنده بالمحادثة
 const waKey = () => `lulu_wa_${token}`;
 const waDone = () => localStorage.getItem(waKey()) === '1';
-function waJoinHref(card) {
-  const first = (card.name || '').trim().split(/\s+/)[0];
-  const cardUrl = new URL(`card.html?t=${encodeURIComponent(token)}`, location.href).href;
-  const text = `هلا CHA i ENJOY 👋\nآني ${first || 'زبون جديد'}، سجلت بكارت الوفاء 🐸☕\nكود كارتي: ${card.code}\nرابط كارتي: ${cardUrl}`;
-  return `https://wa.me/${SHOP_WA}?text=${encodeURIComponent(text)}`;
+function siteBase() {
+  const u = state.joinUrl && /^https?:/i.test(state.joinUrl) ? state.joinUrl : new URL('./', location.href).href;
+  return u.replace(/\/+$/, '');
 }
+function waJoinText(card, base = siteBase()) {
+  const g = gx(card.gender);
+  const first = (card.name || '').trim().split(/\s+/)[0] || g('زبون جديد', 'زبونة جديدة');
+  const per = Number(card.perReward) || 10;
+  const gift = card.points?.ways?.find((w) => w.key === 'welcome' && w.done);
+  const t = encodeURIComponent(token);
+  return [
+    'هلا CHA i ENJOY 👋',
+    `آني ${first}، خلصت تسجيلي بكارت الوفاء ✅`,
+    '',
+    '🏮 أهلاً وسهلاً بعائلة CHA i ENJOY 茶之己 💛',
+    `☕ كل مشروب = ختم، و${stampsWord(per)} = مشروب مجاني من اختياري`,
+    gift ? `🎁 هدية الانضمام: ${gift.value} نقطة ⭐` : null,
+    `🎫 كود كارتي: ${card.code}`,
+    '',
+    '🖼️ بطاقة الترحيب (للتحميل):',
+    `${base}/w/${t}`,
+    '',
+    '💳 رابط كارتي:',
+    `${base}/c/${t}`,
+  ].filter((l) => l !== null).join('\n');
+}
+function waJoinHref(card) {
+  return `https://wa.me/${SHOP_WA}?text=${encodeURIComponent(waJoinText(card))}`;
+}
+// زر فتح الواتساب (بشاشة الترحيب وبصفحة الكارت)
+const waBtn = (card, g, { big = false } = {}) => `<a class="btn wa${big ? ' block' : ' small'}" data-wa href="${esc(waJoinHref(card))}" target="_blank" rel="noopener">📲 ${big ? g('افتح الواتساب ودز الرسالة', 'افتحي الواتساب ودزي الرسالة') : g('افتح الواتساب', 'افتحي الواتساب')}</a>`;
 
-function permSteps(card, g) {
+function permSteps(card, g, { wa: withWa = true } = {}) {
   const v = card.points?.values || {};
   const pts = (k) => (card.points && Number(v[k]) > 0 ? `<span class="plus">+${v[k]} نقطة</span>` : '');
   const ch = state.channels;
@@ -213,10 +239,10 @@ function permSteps(card, g) {
   }
   const wa = waDone();
   const rows = [
-    { k: 'wa', show: true, done: wa, doneLabel: '✓ تم', icon: '📲', t: 'واتساب المحل',
+    { k: 'wa', show: withWa, done: wa, doneLabel: '✓ تم', icon: '📲', t: 'واتساب المحل',
       d: wa ? g('رابط كارتك صار عندك بمحادثة المحل 💛', 'رابط كارتچ صار عندچ بمحادثة المحل 💛')
-        : `${g('دز', 'دزي')} رسالة جاهزة حتى ${g('توصلك', 'توصلچ')} رسالة الترحيب ويبقى رابط ${g('كارتك عندك', 'كارتچ عندچ')}`,
-      btn: `<a class="btn gold small" data-wa href="${esc(waJoinHref(card))}" target="_blank" rel="noopener">${g('افتح', 'افتحي')} الواتساب</a>`, help: '' },
+        : `${g('دز', 'دزي')} لرقم المحل رسالة جاهزة بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب`,
+      btn: waBtn(card, g), help: '' },
     { k: 'notify', show: notifyShow, done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: notifyD, btn: notifyBtn, help: notifyHelp },
     { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: locD, btn: locBtn, help: locHelp },
   ].filter((r) => r.show);
@@ -257,8 +283,15 @@ function showWelcome() {
     d.innerHTML = `<div class="w-hero"><span class="aura" aria-hidden="true"></span><img src="${esc(charImg(c.character.key, c.character.stage))}" alt="" width="132" height="132"></div>
       <h2 id="wT">${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${esc(first)}` : ''} بعائلة <span class="latin">CHA i ENJOY</span> 🏮</h2>
       <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${got ? `هدية الانضمام <b>${got.value} نقطة ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : ''}</p>
+      <div class="wa-cta${waDone() ? ' done' : ''}">
+        <b>📲 ${waDone() ? g('انفتح الواتساب ✓', 'انفتح الواتساب ✓') : g('آخر خطوة: كمّل على الواتساب', 'آخر خطوة: كمّلي على الواتساب')}</b>
+        <p class="small">${waDone()
+          ? g('إذا بعدك ما دزيت الرسالة لرقم المحل، تكدر تفتحها مرة ثانية من هنا.', 'إذا بعدچ ما دزيتي الرسالة لرقم المحل، تكدرين تفتحيها مرة ثانية من هنا.')
+          : `${g('اضغط الزر ودز الرسالة الجاهزة', 'اضغطي الزر ودزي الرسالة الجاهزة')} لواتساب المحل <span class="num" dir="ltr">0777 599 7700</span>. بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب، وتبقى ${g('عندك', 'عندچ')} بالمحادثة 💛`}</p>
+        ${waBtn(c, g, { big: true })}
+      </div>
       <h3>${g('خطوات صغيرة حتى نتذكرك', 'خطوات صغيرة حتى نتذكرچ')}</h3>
-      ${permSteps(c, g)}
+      ${permSteps(c, g, { wa: false })}
       <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
   };
   paint();

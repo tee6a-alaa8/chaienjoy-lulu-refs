@@ -71,6 +71,13 @@ p{margin:0 0 10px}
 .btn[disabled]{opacity:.45;cursor:not-allowed;filter:none;transform:none}
 .btn.block{width:100%}
 .btn.gold{background:var(--gold);color:var(--brown)}
+.btn.wa{background:#0B7A4B;color:#fff}
+.btn.wa:hover{background:#09663F}
+.wa-cta{border:2px solid #0B7A4B;background:color-mix(in srgb,#0B7A4B 9%,transparent);border-radius:16px;padding:12px 14px;margin:12px 0 4px;display:grid;gap:8px;text-align:start}
+.wa-cta p{margin:0}
+.wa-cta .num{white-space:nowrap;unicode-bidi:isolate}
+.wa-cta.done{border-color:var(--line)}
+.wa-cta.done .btn.wa{background:transparent;color:inherit;border:1px solid var(--line);min-height:44px;font-size:15px}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 .btn.small{min-height:40px;font-size:15px;padding:8px 14px;border-radius:12px}
 .btn.apple{background:#000;color:#fff;border:1px solid #3a3a3a}

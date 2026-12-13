@@ -5,6 +5,7 @@ import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } f
 import { openDb } from './db.js';
 import { api } from './routes/api.js';
 import { walletRouter } from './wallet/service.js';
+import { welcomeRouter } from './routes/welcome.js';
 import { vapidKeys } from './push.js';
 import { pins } from './auth.js';
 import { startScheduler } from './automations.js';
@@ -39,6 +40,7 @@ export function createApp() {
 
   app.use('/api', api);
   app.use('/wallet', walletRouter);
+  app.use('/w', welcomeRouter); // بطاقة الترحيب اللي ينحط رابطها برسالة الواتساب
 
   // روابط قصيرة
   app.get('/c/:token', (req, res) => res.redirect(302, `/card.html?t=${encodeURIComponent(req.params.token)}`));
