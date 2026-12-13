@@ -33,12 +33,12 @@ WA.setWhatsAppTransportForTests(async (req) => {
 });
 
 test('characters: ten Lulu family members, each with five stages', () => {
-  assert.equal(P.CHARACTERS.length, 10);
+  assert.equal(P.CHARACTERS.length, 11);
   for (const c of P.CHARACTERS) for (let s = 0; s < P.STAGES; s++) {
     assert.ok(fs.existsSync(new URL(`../public${P.charImgPath(c.key, s)}`, import.meta.url)), `${c.key} stage ${s}`);
     assert.ok(fs.existsSync(new URL(`../pass-assets/chars/${c.key}-${s}.png`, import.meta.url)), `${c.key} pass ${s}`);
   }
-  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'f').map((c) => c.key), ['lulu', 'mom', 'teta', 'mimi', 'lin']);
+  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'f').map((c) => c.key), ['lulu', 'noor', 'mom', 'teta', 'mimi', 'lin']);
   assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'm').map((c) => c.key), ['dad', 'leo', 'zain', 'jiddo', 'bao']);
   assert.equal(P.charImgPath('mimi', 0), '/img/chars/mimi.webp');
   assert.equal(P.charImgPath('leo', 4), '/img/chars/leo-4.webp');

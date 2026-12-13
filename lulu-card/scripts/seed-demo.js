@@ -19,7 +19,7 @@ const people = [
   ['بنين صلاح', 'f'], ['ريام فراس', 'f'], ['غدير منذر', 'f'], ['ليث مهند', 'm'], ['دانية بشار', 'f'], ['إسراء نزار', 'f'],
   ['أمنية عادل', 'f'], ['سجاد رائد', 'm'], ['رسل هاني', 'f'], ['زهراء قاسم', 'f'], ['حوراء ثامر', 'f'], ['يقين سعد', 'f'],
 ];
-const AVATARS = { f: ['lulu', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'zain', 'bao', 'jiddo', 'dad'] };
+const AVATARS = { f: ['lulu', 'noor', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'zain', 'bao', 'jiddo', 'dad'] };
 let seed = 11;
 const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
 const settings = getSettings();
