@@ -8,7 +8,7 @@ import { createEngine, stateFromSeed } from './engine.js';
 import { patternDataUrl, cloudPatternDataUrl } from '../public/js/art.js';
 
 /* global __SEED__ */
-const STORE_KEY = 'lulu_demo_v2';
+const STORE_KEY = 'lulu_demo_v3';
 const isHost = window.LULU_HOST === true;
 const isFrame = !isHost && window.name.startsWith('lulu-');
 const page = location.pathname.split('/').pop() || 'index.html';
@@ -43,6 +43,24 @@ try {
   Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
 } catch { /* ignore */ }
 
+// ---------- موقع وهمي: الزبون واقف يم المحل (حتى تبين رسالة «انت قريب» وخطوات الموافقة) ----------
+try {
+  const SHOP = { latitude: 36.385262, longitude: 43.152672 };
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: {
+      getCurrentPosition(ok) { setTimeout(() => { ls.setItem('lulu_demo_geo', 'granted'); ok({ coords: { ...SHOP, accuracy: 25 }, timestamp: Date.now() }); }, 350); },
+      watchPosition() { return 0; }, clearWatch() {},
+    },
+  });
+  const stateOf = (name) => {
+    if (name === 'geolocation') return ls.getItem('lulu_demo_geo') || 'prompt';
+    if (name === 'notifications') return ({ granted: 'granted', denied: 'denied' })[ls.getItem('lulu_demo_perm')] || 'prompt';
+    return 'prompt';
+  };
+  Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async ({ name }) => ({ state: stateOf(name), onchange: null }) } });
+} catch { /* ignore */ }
+
 // ---------- رسالة صغيرة أسفل الشاشة ----------
 function note(msg) {
   let el = document.getElementById('toast');
@@ -65,7 +83,7 @@ window.open = (url) => {
 let engine = null;
 const listeners = new Set();
 function loadState() {
-  try { const s = JSON.parse(ls.getItem(STORE_KEY)); if (s?.v === 2) return s; } catch { /* ignore */ }
+  try { const s = JSON.parse(ls.getItem(STORE_KEY)); if (s?.v === 3) return s; } catch { /* ignore */ }
   return stateFromSeed(__SEED__);
 }
 function saveState() { try { ls.setItem(STORE_KEY, JSON.stringify(engine.state)); } catch { /* ignore */ } }
@@ -98,6 +116,7 @@ async function demoStylize(dataUrl) {
 if (isHost || !isFrame) {
   engine = createEngine(loadState(), {
     onNotify: (n) => listeners.forEach((fn) => fn({ type: 'notify', ...n })),
+    onWhatsApp: (n) => listeners.forEach((fn) => fn({ type: 'whatsapp', ...n })),
     stylize: demoStylize,
     baseUrl: new URL('./', location.href).href,
   });
@@ -162,7 +181,8 @@ window.LuluDemo = {
     });
   },
   reset() {
-    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm']) { try { ls.removeItem(k); } catch { /* ignore */ } }
+    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo']) { try { ls.removeItem(k); } catch { /* ignore */ } }
+    for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^lulu_(stage|push)_/.test(k || '')) ls.removeItem(k); }
     location.reload();
   },
 };
@@ -190,6 +210,47 @@ window.fetch = async (input, init = {}) => {
 window.LULU_API_IMG = (p) => `data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#${p}`;
 const QR_OPTS = { margin: 1, errorCorrectionLevel: 'M', color: { dark: '#4A2A17', light: '#FFFFFF' }, width: 360 };
 const ask = async (path, role = null) => (isFrame ? remoteHandle('GET', path, undefined, role) : engine.handle('GET', path, undefined, role));
+// خط Tajawal من ملف الألوان (هو داخله كـ data URL) حتى صورة البطاقة تطلع بنفس خط المحل
+const fontCss = (async () => {
+  try {
+    // الصورة (img) ما تحمّل ملفات خارجية، فالخطوط تنحط داخلها كـ data URL
+    const css = await (await realFetch('css/theme.css')).text();
+    const faces = (css.match(/@font-face\s*{[^}]*}/g) || [])
+      .filter((f) => (/Tajawal/.test(f) && /font-weight:\s*(500|800)\b/.test(f)) || /Quicksand/.test(f));
+    const inlined = await Promise.all(faces.map(async (f) => {
+      const m = f.match(/url\(\.\.\/(fonts\/[^)]+)\)/);
+      if (!m) return f;
+      const blob = await (await realFetch(m[1])).blob();
+      const data = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      return f.replace(m[0], `url(${data})`);
+    }));
+    return inlined.join('\n');
+  } catch { return ''; }
+})();
+const imgCache = new Map();
+function fileAsDataUrl(url) {
+  if (!imgCache.has(url)) {
+    imgCache.set(url, realFetch(url).then((r) => r.blob()).then((b) => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(b); })));
+  }
+  return imgCache.get(url);
+}
+async function svgImage(svg) {
+  if (!svg) return null;
+  const m = svg.match(/<image href="(img\/[^"]+)"/);
+  if (m) svg = svg.replace(m[1], await fileAsDataUrl(m[1]).catch(() => m[1]));
+  const css = await fontCss;
+  if (css) svg = svg.replace('<defs>', `<defs><style>${css}</style>`);
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+// تفتح صورة البطاقة داخل الشاشة (بدل التحميل)
+function showImage(src, caption) {
+  const d = document.createElement('dialog');
+  d.style.cssText = 'max-width:min(92vw,640px);padding:12px;border:0;border-radius:18px;background:#FFF8EE;color:#4A2A17;box-shadow:0 20px 60px rgba(0,0,0,.35)';
+  d.innerHTML = '<img alt="صورة بطاقة الزبون" style="display:block;width:100%;height:auto;border-radius:12px"><p style="margin:10px 4px;font:600 14px/1.6 Tajawal,system-ui"></p><form method="dialog" style="text-align:center"><button style="font:800 15px Tajawal,system-ui;padding:8px 22px;border-radius:999px;border:0;background:#A4471B;color:#fff;cursor:pointer">تمام</button></form>';
+  d.querySelector('img').src = src; d.querySelector('p').textContent = caption;
+  d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+}
 async function qrFor(src) {
   let m = src.match(/api\/card\/([^/]+)\/qr\.svg/);
   if (m) {
@@ -201,6 +262,10 @@ async function qrFor(src) {
   m = src.match(/api\/staff\/card\/([^/]+)\/photo\.jpg/);
   if (m) { const [, data] = await ask(`/api/staff/card/${m[1]}/photo.jpg`, roleForPage(window.name, page)); return data?.dataUrl || null; }
   if (/api\/qr\/join\.svg/.test(src)) return QRCode.toDataURL(new URL('index.html', location.href).href, QR_OPTS);
+  m = src.match(/api\/card\/([^/?#]+)\/share\.jpg(?:\?v=(\d+))?/);
+  if (m) { const [, data] = await ask(`/api/card/${m[1]}/share.svg?v=${m[2] || 0}`); return svgImage(data?.svg); }
+  m = src.match(/api\/staff\/card\/([^/?#]+)\/wa-image\.jpg(\?[^#]*)?/);
+  if (m) { const [, data] = await ask(`/api/staff/card/${m[1]}/wa-image.svg${m[2] || ''}`, roleForPage(window.name, page)); return svgImage(data?.svg); }
   return null;
 }
 function patchImages(root = document) {
@@ -222,4 +287,10 @@ document.addEventListener('click', (e) => {
   if (/wallet\/pass\//.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية الكارت ينضاف لـ Apple Wallet، وتوصل عليه الإشعارات وتذكير القرب من المحل'); }
   if (/wallet\/google\//.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية الكارت ينضاف لـ Google Wallet بالأندرويد'); }
   if (href === 'join.html' && isFrame && window.name !== 'lulu-customer') { e.preventDefault(); }
+  if (/share\.jpg|wa-image\.jpg/.test(href)) {
+    e.preventDefault(); e.stopPropagation();
+    qrFor(href).then((d) => d && showImage(d, /wa-image/.test(href)
+      ? 'هذي الصورة اللي تروح ويا رسالة الواتساب. كل رسالة تطلع بشكل مختلف. بالنسخة الحقيقية تنحفظ JPG وترسلها من واتساب المحل.'
+      : 'صورة كارت الزبون. بالنسخة الحقيقية تنحفظ JPG حتى يشاركها بالستوري أو الواتساب.')).catch(() => {});
+  }
 }, true);

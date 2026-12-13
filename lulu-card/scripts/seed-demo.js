@@ -59,6 +59,35 @@ people.forEach(([name, gender], i) => {
     .run(stamps, rewards, total, redeemed, visits, last, cardsDone, tier, c.id);
 });
 
+// الأذونات، النقاط، تقييم Google، وسجل واتساب المحل (حتى تبين بالتجربة). كلها تحت 100 نقطة حتى ما تتحول لأختام
+const vals = settings.points_values || {};
+const insWa = db.prepare('INSERT INTO wa_messages (card_id, kind, body, variant, mode, status, at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+const all = db.prepare('SELECT id, name, gender, created_at, visits, last_visit_at FROM cards ORDER BY rowid').all();
+all.forEach((c, i) => {
+  const f = c.gender === 'f';
+  const joinedAgo = Math.max(0, Math.round((Date.now() - Date.parse(c.created_at)) / 86400000));
+  const after = (d) => iso(Math.max(0, joinedAgo - d), 19);
+  db.prepare("UPDATE events SET at = ? WHERE card_id = ? AND type = 'points'").run(c.created_at, c.id); // هدية الانضمام والميلاد يوم التسجيل
+  let pts = db.prepare("SELECT COALESCE(SUM(amount),0) n FROM events WHERE card_id = ? AND type = 'points'").get(c.id).n;
+  const set = {};
+  const award = (key, at, staff = key, value = Number(vals[key]) || 0) => { if (value) { ins.run(c.id, 'points', value, staff, at); pts += value; } };
+  if (i % 3 !== 2) { set.notify_ok = after(0); award('notify', set.notify_ok); }
+  if (i % 2 === 0) { set.location_ok = after(0); award('location', set.location_ok); }
+  if (c.visits >= 6 && i % 3 === 0) { set.review_at = after(5); award('review', set.review_at); }
+  else if (i % 5 === 1 && c.visits) award('gift', after(3), '📸 ستوري وتاك لحسابنا', 20);
+  db.prepare('UPDATE cards SET points = ?, total_points = ?, notify_ok = ?, location_ok = ?, review_at = ?, wa_opt_out = ? WHERE id = ?')
+    .run(pts, pts, set.notify_ok || null, set.location_ok || null, set.review_at || null, i === 7 ? 1 : 0, c.id);
+  // واتساب: الترحيب للجدد، والكوب المجاني للي كمّلوا كارت قريب
+  let n = 0;
+  const first = c.name.split(' ')[0];
+  if (joinedAgo <= 45) insWa.run(c.id, 'welcome', `تم تسجيل${f ? 'چ' : 'ك'} بنجاح 🎉 و${f ? 'صرتي' : 'صرت'} رسمياً من عائلة CHA i ENJOY 🏮`, n++ % 5, 'template', 'read', c.created_at);
+  const reward = db.prepare("SELECT at FROM events WHERE card_id = ? AND type = 'reward' ORDER BY id DESC LIMIT 1").get(c.id);
+  if (reward && Date.now() - Date.parse(reward.at) < 30 * 86400000) {
+    insWa.run(c.id, 'reward', `مبروك يا ${first}! ${f ? 'كمّلتي' : 'كمّلت'} الكارت و${f ? 'صار عندچ' : 'صار عندك'} كوب مجاني 🎁`, n++ % 5, 'template', i % 2 ? 'read' : 'delivered', reward.at);
+  }
+  if (n) db.prepare('UPDATE cards SET wa_count = ? WHERE id = ?').run(n, c.id);
+});
+
 const offer = '☔ جو المطر يريدله هوت چوكليت. لولو تنتظركم';
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('broadcast', ?, 'all', 33, 19, ?)").run(offer, iso(3, 20));
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('nudge', ?, 'auto', 4, 3, ?)")

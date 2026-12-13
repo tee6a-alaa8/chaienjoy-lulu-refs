@@ -98,7 +98,7 @@ export function buildCardSvg(card, { kind = 'broadcast', variant = 0, settings, 
         <rect width="420" height="12" rx="6" fill="${v.ink}" fill-opacity=".14"/>
         <rect x="${420 - 420 * pts.fill}" width="${420 * pts.fill}" height="12" rx="6" fill="${v.accent}"/>
       </g>
-      <text x="1130" y="524" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="500" font-size="24" fill="${v.ink}" fill-opacity=".8">${rtl(`${pts.points} من ${pts.per} نقطة، ولما يتعبى ينضاف ختم هدية`)}</text>`
+      <text x="1130" y="524" text-anchor="end" font-family="Tajawal" font-weight="500" font-size="24" fill="${v.ink}" fill-opacity=".8">${rtl(`${pts.points} من ${pts.per} نقطة، ولما يتعبى ينضاف ختم هدية`)}</text>`
     : '';
   const titleSize = title.length > 22 ? 46 : title.length > 16 ? 54 : 60;
   const nextLine = t.next ? `الرتبة الجاية: ${t.next.name} بعد ${stampsWord(t.cupsLeft)}` : (f ? 'وصلتي أعلى رتبة بعائلة لولو' : 'وصلت أعلى رتبة بعائلة لولو');
@@ -130,14 +130,14 @@ export function buildCardSvg(card, { kind = 'broadcast', variant = 0, settings, 
 
   <text x="1130" y="98" text-anchor="end" font-family="Quicksand" font-weight="700" font-size="40" fill="${v.ink}" letter-spacing="1">CHA i ENJOY</text>
   <text x="${1130 - 296}" y="100" text-anchor="end" font-family="Ma Shan Zheng" font-size="40" fill="${v.accent}">茶之己</text>
-  <text x="1130" y="196" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="800" font-size="${titleSize}" fill="${v.ink}">${rtl(title)}</text>
-  <text x="1130" y="256" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="800" font-size="34" fill="${v.accent}">${rtl(`${name} · ${t.name}`)}</text>
-  <text x="1130" y="300" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="500" font-size="26" fill="${v.ink}" fill-opacity=".78">${rtl(nextLine)}</text>
+  <text x="1130" y="196" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="${titleSize}" fill="${v.ink}">${rtl(title)}</text>
+  <text x="1130" y="256" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="34" fill="${v.accent}">${rtl(`${name} · ${t.name}`)}</text>
+  <text x="1130" y="300" text-anchor="end" font-family="Tajawal" font-weight="500" font-size="26" fill="${v.ink}" fill-opacity=".78">${rtl(nextLine)}</text>
   ${seals.join('')}
   ${gift}
-  <text x="1130" y="${pts && pts.points > 0 ? 462 : 476}" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="800" font-size="28" fill="${v.ink}">${rtl(progress)}</text>
+  <text x="1130" y="${pts && pts.points > 0 ? 462 : 476}" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="28" fill="${v.ink}">${rtl(progress)}</text>
   ${ptsBar}
-  <text x="1130" y="572" text-anchor="end" direction="rtl" font-family="Tajawal" font-weight="500" font-size="21" fill="${v.ink}" fill-opacity=".62">${rtl(`${brand?.address || ''} · ${brand?.phone || ''}`)}</text>
+  <text x="1130" y="572" text-anchor="end" font-family="Tajawal" font-weight="500" font-size="21" fill="${v.ink}" fill-opacity=".62">${rtl(`${brand?.address || ''} · ${brand?.phone || ''}`)}</text>
 </svg>`;
 }
 

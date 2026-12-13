@@ -185,6 +185,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
       for (const f of frames) if (f.name !== ev.from) f.contentWindow?.postMessage({ lulu: 'changed' }, '*');
     }
     if (ev.type === 'notify' && ev.token === currentToken) setTimeout(() => showBanner(ev.body), 250);
+    if (ev.type === 'whatsapp' && ev.token === currentToken) setTimeout(() => showBanner(`📲 واتساب من CHA i ENJOY (0777 599 7700): ${ev.body}`), 1800);
   });
 
   // ألوان الشاشات تمشي ويا وضع العارض (فاتح/غامق)

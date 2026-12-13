@@ -43,15 +43,23 @@ const seed = {
     .map((e) => ({ card_id: e.card_id, type: e.type, amount: e.amount, staff: e.staff, ago: ago(e.at) })),
   messages: db.prepare('SELECT kind, body, segment, audience, delivered, at FROM messages ORDER BY id').all()
     .map((m) => ({ kind: m.kind, body: m.body, segment: m.segment, audience: m.audience, delivered: m.delivered, ago: ago(m.at) })),
+  waMessages: db.prepare('SELECT card_id, kind, body, variant, mode, status, error, at FROM wa_messages ORDER BY id').all()
+    .map((m) => ({ card_id: m.card_id, kind: m.kind, body: m.body, variant: m.variant, mode: m.mode, status: m.status, error: m.error, ago: ago(m.at) })),
 };
 db.close();
 fs.rmSync(tmp, { recursive: true, force: true });
+
+// الصفحات تستورد /shared/program.js (بالسيرفر ينخدم من src/shared): هنا ينحط داخل الحزمة
+const sharedPlugin = {
+  name: 'shared',
+  setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); },
+};
 
 // 2) المحرك + البديل عن fetch
 await esbuild.build({
   entryPoints: [path.join(root, 'demo/mock.js')],
   bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none',
-  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed) },
+  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed) }, plugins: [sharedPlugin],
 });
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
@@ -68,12 +76,6 @@ function relativize(code) {
     .replace(/(["'`(=])\/(card|staff|admin|poster)\.html/g, '$1$2.html')
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
-
-// الصفحات تستورد /shared/program.js (بالسيرفر ينخدم من src/shared): هنا ينحط داخل الحزمة
-const sharedPlugin = {
-  name: 'shared',
-  setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); },
-};
 
 const MOCK = '<script src="js/demo-mock.js"></script>';
 const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html' };
