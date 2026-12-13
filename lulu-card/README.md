@@ -269,7 +269,7 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
 1. **الحساب:** سجلوا بـ railway.com بحساب GitHub، واشتركوا بخطة **Hobby** ببطاقة دفع.
 2. **المشروع:** **New Project** ← **Deploy from GitHub repo** ← اختاروا `chaienjoy-lulu-refs`. الريبو خاص، فوافقوا لتطبيق Railway على GitHub يوصل إله.
 3. **إعدادات الخدمة (Settings):**
-   - **Root Directory:** `lulu-card`. Railway يلكى `Dockerfile` بهذا المجلد ويستخدمه.
+   - **Root Directory:** اتركوه فارغ. الـ `Dockerfile` اللي بأعلى الريبو يبني مجلد `lulu-card`، و `railway.json` يضبط فحص الصحة لوحده. (إذا حطيتوه `lulu-card` هم يشتغل، بس وقتها حطوا فحص الصحة بإيدكم بالخطوة 7.)
    - **Branch:** الفرع اللي ينشر منه. كل push لهذا الفرع يتنشر تلقائياً، فالأفضل `main` بعد ما تدمجون الشغل بيه.
 4. **القرص الدائم (Volume):** بصفحة المشروع اضغطوا `Ctrl + K` (أو كليك يمين على المساحة الفارغة) ← **Volume**، اربطوه بالخدمة، و **Mount Path** يكون `/data`. بدونه البيانات تنمسح ويا كل تحديث.
 5. **المتغيرات (Variables):**
@@ -277,7 +277,7 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
    - `STAFF_PIN` و `OWNER_PIN`: رمزين من 6 أرقام تختارونهم (أو اتركوهم فارغين وخذوهم من **Deploy Logs**).
    - `BASE_URL`: تحطونه بالخطوة الجاية بعد ما يطلع الرابط.
 6. **الرابط:** **Settings ← Networking ← Public Networking ← Generate Domain**، والـ Port يكون `3000`. يطلع رابط مثل `https://lulu-card-production.up.railway.app`. حطوه بـ `BASE_URL` بالمتغيرات (بدون `/` بالآخر)، واضغطوا **Deploy** إذا طلب تأكيد للتغييرات.
-7. **فحص الصحة:** **Settings ← Deploy ← Healthcheck Path** = `/healthz`.
+7. **فحص الصحة:** إذا Root Directory فارغ، يتضبط لوحده من `railway.json`. غير هيچ: **Settings ← Deploy ← Healthcheck Path** = `/healthz`.
 8. **تأكدوا:** بـ **Deploy Logs** لازم يطلع «كارت الوفاء شغّال على https://…». افتحوا الرابط، و `/staff`، و `/admin`.
 9. **قبل الإطلاق:**
    - لا تشغلون `npm run seed` على النسخة الحقيقية: تبدي فارغة، بدون زبائن تجريبيين.

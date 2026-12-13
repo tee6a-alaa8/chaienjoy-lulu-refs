@@ -1,0 +1,9 @@
+.git
+lulu-card/node_modules
+lulu-card/data
+lulu-card/dist-demo
+lulu-card/certs
+lulu-card/test
+lulu-card/.env
+**/*.pkpass
+lulu-card/pass-assets/src-*.webp
