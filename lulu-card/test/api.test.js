@@ -54,6 +54,12 @@ test('join validates in her own words, then opens the card', async () => {
   assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
 });
 
+test('health check answers for the hosting platform', async () => {
+  const r = await fetch(`${base}/healthz`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { ok: true });
+});
+
 test('brand info lists the Lulu family characters', async () => {
   const b = await (await fetch(`${base}/api/brand`)).json();
   assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);

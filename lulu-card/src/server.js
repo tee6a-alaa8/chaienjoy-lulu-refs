@@ -2,7 +2,7 @@
 import path from 'node:path';
 import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
-import { openDb } from './db.js';
+import { openDb, getDb } from './db.js';
 import { api } from './routes/api.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
@@ -23,6 +23,11 @@ export function createApp() {
       'X-Frame-Options': 'SAMEORIGIN',
     });
     next();
+  });
+
+  // فحص الاستضافة (Railway وغيرها): السيرفر شغّال وقاعدة البيانات تجاوب
+  app.get('/healthz', (req, res) => {
+    try { getDb().prepare('SELECT 1').get(); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
   });
 
   // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
