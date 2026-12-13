@@ -1,3 +1,4 @@
+import { ICON_PATHS } from '/shared/brand-icons.js';
 // رسومات كارت لولو: كوب البوبل (الختم) وأيقونات البراند الأربعة.
 // نفس الملف يستخدمه سكربت رسم صور Apple Wallet (scripts/render-assets.js).
 
@@ -33,31 +34,22 @@ export function cupSvg(state = 'full', tone = 'light', size = 44) {
   </svg>`;
 }
 
-// أيقونات البراند الأربعة (من الكنبة المطبوعة بالفرع): معيّن، نجمة رباعية، وردة سداسية، معيّن مدوّر
+// أيقونات CHA i ENJOY الأربعة (منسوخة بدقة من الكنبة المطبوعة بالفرع): معيّن بنجمة، نجمة رباعية، وردة سداسية، معيّن مدوّر بست بتلات
+// الأسماء القديمة (diamond و rounded) تشتغل بعد.
+const ICON_ALIAS = { diamond: 'gem', rounded: 'bloom' };
+export const BRAND_ICONS = ['gem', 'star', 'flower', 'bloom'];
+const iconD = (kind) => ICON_PATHS[kind] || ICON_PATHS[ICON_ALIAS[kind]] || ICON_PATHS.gem;
 export function brandIcon(kind, color = 'currentColor', size = 24) {
-  const s = `width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"`;
-  switch (kind) {
-    case 'diamond':
-      return `<svg ${s}><path d="M12 2.5 21.5 12 12 21.5 2.5 12z" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
-    case 'star':
-      return `<svg ${s}><path d="M12 1.5c.9 5.4 3.6 8.6 10.5 10.5-6.9 1.9-9.6 5.1-10.5 10.5-.9-5.4-3.6-8.6-10.5-10.5C8.4 10.1 11.1 6.9 12 1.5z" fill="${color}"/></svg>`;
-    case 'flower': {
-      let petals = '';
-      for (let i = 0; i < 6; i++) petals += `<ellipse cx="12" cy="6.4" rx="3" ry="4.6" transform="rotate(${i * 60} 12 12)" fill="${color}"/>`;
-      return `<svg ${s}>${petals}</svg>`;
-    }
-    default: // rounded diamond
-      return `<svg ${s}><rect x="5.2" y="5.2" width="13.6" height="13.6" rx="3.6" transform="rotate(45 12 12)" fill="${color}"/></svg>`;
-  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true"><path d="${iconD(kind)}" fill="${color}" fill-rule="evenodd"/></svg>`;
 }
-
-export const BRAND_ICONS = ['diamond', 'star', 'flower', 'rounded'];
+// مسار الأيقونة داخل SVG ثاني: x,y الزاوية، size العرض
+export const brandIconPath = (kind, x, y, size, color, opacity = 1) =>
+  `<path transform="translate(${x} ${y}) scale(${size / 100})" d="${iconD(kind)}" fill="${color}" fill-rule="evenodd"${opacity < 1 ? ` opacity="${opacity}"` : ''}/>`;
 
 // خلفية خفيفة من أيقونات البراند (data URL) للأشرطة والبطاقات
 export function patternDataUrl(color = '#FFF8EE', opacity = 0.08) {
-  const cells = [
-    [10, 10, 'star'], [46, 26, 'diamond'], [16, 46, 'flower'], [52, 60, 'rounded'],
-  ].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(.55)" opacity="${opacity}">${brandIcon(k, color, 24).replace(/<\/?svg[^>]*>/g, '')}</g>`).join('');
+  const cells = [[6, 6, 'star'], [44, 22, 'gem'], [12, 44, 'flower'], [50, 58, 'bloom']]
+    .map(([x, y, k]) => brandIconPath(k, x, y, 14, color, opacity)).join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="72" height="80" viewBox="0 0 72 80">${cells}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
@@ -77,11 +69,10 @@ const zhPaths = (text, x, y, size, color) => [...text].filter((c) => GLYPHS[c]).
 
 export const LACQUER = { deep: '#5E130D', red: '#7A1C14', mid: '#922A18', rust: '#A4471B', gold: '#E9B44C', goldLight: '#FFD98A', seal: '#C8261E' };
 
-// شعار CHA i ENJOY: الأيقونات الأربعة بشبكة 2×2 (مثل المطبوع على الأكواب)
+// شعار CHA i ENJOY: الأيقونات الأربعة بشبكة 2×2 (مثل المطبوع على الكنبة والأكواب)
 export function logoMark(color = '#FFF8EE', size = 40) {
-  const cell = (k, x, y) => `<g transform="translate(${x} ${y}) scale(.75)">${brandIcon(k, color, 24).replace(/<\/?svg[^>]*>/g, '')}</g>`;
   return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
-    ${cell('diamond', 1, 1)}${cell('rounded', 21, 1)}${cell('star', 1, 21)}${cell('flower', 21, 21)}</svg>`;
+    ${brandIconPath('gem', 1, 1, 17.5, color)}${brandIconPath('bloom', 21.5, 1, 17.5, color)}${brandIconPath('star', 1, 21.5, 17.5, color)}${brandIconPath('flower', 21.5, 21.5, 17.5, color)}</svg>`;
 }
 
 // الشعار الكامل: العلامة + 茶之己 + CHA i ENJOY
@@ -107,40 +98,43 @@ export function cloudPatternDataUrl(color = '#E9B44C', opacity = 0.16) {
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-// ختم صيني أحمر (印章) بحرف 茶
-function sealSvg(x, y, s, rot = -10) {
+// ختم صيني أحمر (印章): بحرف 茶 أو بأيقونة من أيقونات CHA i ENJOY
+function sealSvg(x, y, s, rot = -10, icon = null) {
   return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
     <rect x="-8" y="-8" width="16" height="16" rx="2.6" fill="#C8261E" stroke="#FFE3C2" stroke-opacity=".6" stroke-width=".7"/>
     <rect x="-6.3" y="-6.3" width="12.6" height="12.6" rx="1.6" fill="none" stroke="#FFF1E0" stroke-opacity=".85" stroke-width=".7"/>
-    ${zhPaths('茶', -5.4, -5.6, 10.8, '#FFF8EE')}</g>`;
+    ${icon ? brandIconPath(icon, -4.6, -4.6, 9.2, '#FFF8EE') : zhPaths('茶', -5.4, -5.6, 10.8, '#FFF8EE')}</g>`;
 }
 
-// كوب الختم: full (مختوم) | empty | next (الجاي) | gift (آخر كوب = الهدية)
-export function sealCupSvg(state = 'full', size = 40, { ink = '#FFF8EE' } = {}) {
+// كوب الختم: full (مختوم) | empty | next (الجاي) | gift (آخر كوب = الهدية) | ready (الهدية جاهزة)
+// icon: أيقونة الختم (gem/star/flower/bloom) — كل ختم بأيقونة. fill: نقاط الكوب الجاي (0..1) تعبّيه شوية شوية
+let cupUid = 0;
+export function sealCupSvg(state = 'full', size = 40, { ink = '#FFF8EE', icon = null, fill = 0 } = {}) {
+  const uid = `c${(cupUid += 1)}`;
   const h = Math.round(size * 46 / 38);
   const body = 'M7.5 16.5h23L27 41.2a3 3 0 0 1-3 2.6H14a3 3 0 0 1-3-2.6z';
   const lid = 'M6.5 16.5c0-4.6 5.6-7 12.5-7s12.5 2.4 12.5 7z';
   if (state === 'full') {
     return `<svg viewBox="0 0 38 46" width="${size}" height="${h}" aria-hidden="true">
-      <defs><linearGradient id="tea2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6CB98"/><stop offset="1" stop-color="#D88A4B"/></linearGradient></defs>
+      <defs><linearGradient id="tea2${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6CB98"/><stop offset="1" stop-color="#D88A4B"/></linearGradient></defs>
       <path d="M23.2 1.5 21.2 15" stroke="#E9B44C" stroke-width="2.2" stroke-linecap="round"/>
       <path d="${lid}" fill="#FFF8EE" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
       <path d="${body}" fill="#FFF8EE" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M9.1 21h19.8l-2.8 20a2 2 0 0 1-2 1.7h-10.2a2 2 0 0 1-2-1.7z" fill="url(#tea2)"/>
+      <path d="M9.1 21h19.8l-2.8 20a2 2 0 0 1-2 1.7h-10.2a2 2 0 0 1-2-1.7z" fill="url(#tea2${uid})"/>
       <g fill="#4A2A17"><circle cx="13.8" cy="39.4" r="1.5"/><circle cx="17.6" cy="40.2" r="1.5"/><circle cx="15.6" cy="36.7" r="1.4"/></g>
       <rect x="7.2" y="16" width="23.6" height="2" rx="1" fill="#E9B44C"/>
-      ${sealSvg(25.4, 33.5, 0.92)}
+      ${sealSvg(25.4, 33.5, 0.92, -10, icon)}
     </svg>`;
   }
   if (state === 'ready') {
     // الكوب المجاني جاهز: كوب ذهبي مليان وبيه صندوق هدية أحمر
     return `<svg viewBox="0 0 38 46" width="${size}" height="${h}" aria-hidden="true">
-      <defs><linearGradient id="gold2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7AE"/><stop offset="1" stop-color="#E0A43A"/></linearGradient>
-        <radialGradient id="glow2" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
-      <ellipse cx="19" cy="28" rx="19" ry="18" fill="url(#glow2)"/>
+      <defs><linearGradient id="gold2${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7AE"/><stop offset="1" stop-color="#E0A43A"/></linearGradient>
+        <radialGradient id="glow2${uid}" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
+      <ellipse cx="19" cy="28" rx="19" ry="18" fill="url(#glow2${uid})"/>
       <path d="M23.2 1.5 21.2 15" stroke="#FFF8EE" stroke-width="2.2" stroke-linecap="round"/>
       <path d="${lid}" fill="#FFF8EE" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
-      <path d="${body}" fill="url(#gold2)" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
+      <path d="${body}" fill="url(#gold2${uid})" stroke="#5E130D" stroke-width="1" stroke-linejoin="round"/>
       <rect x="7.2" y="16" width="23.6" height="2" rx="1" fill="#C8261E"/>
       <path d="M12.6 29.5h12.8v9.6H12.6z" fill="#C8261E" stroke="#5E130D" stroke-width=".8"/>
       <path d="M19 29.5v9.6M12.6 32.6h12.8" stroke="#FFD98A" stroke-width="1.5"/>
@@ -157,16 +151,27 @@ export function sealCupSvg(state = 'full', size = 40, { ink = '#FFF8EE' } = {}) 
     </svg>`;
   }
   const op = state === 'next' ? 0.95 : 0.5;
+  // النقاط: شاي يرتفع داخل الكوب الجاي (من الأسفل) حسب النسبة
+  const f = state === 'next' ? Math.max(0, Math.min(1, Number(fill) || 0)) : 0;
+  const top = 43.8 - 26 * f;
+  const liquid = f > 0 ? `<defs><clipPath id="in${uid}"><path d="M9.1 18.2h19.8l-2.8 22.8a2 2 0 0 1-2 1.7h-10.2a2 2 0 0 1-2-1.7z"/></clipPath>
+      <linearGradient id="lq${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#E0A43A"/></linearGradient></defs>
+    <g clip-path="url(#in${uid})"><rect x="6" y="${top.toFixed(2)}" width="26" height="30" fill="url(#lq${uid})" opacity=".92"/>
+      <path d="M6 ${top.toFixed(2)}q3.2-1.6 6.5 0t6.5 0 6.5 0 6.5 0" fill="none" stroke="#FFF3CF" stroke-width="1"/></g>` : '';
   return `<svg viewBox="0 0 38 46" width="${size}" height="${h}" aria-hidden="true">
+    ${liquid}
     <g fill="none" stroke="${ink}" stroke-opacity="${op}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${state === 'next' ? '0' : '2.6 2.4'}">
       <path d="M23 3.5 21 14"/><path d="${lid}"/><path d="${body}"/></g>
-    ${state === 'next' ? `<circle cx="19" cy="30" r="5.2" fill="none" stroke="#E9B44C" stroke-width="1.2" stroke-dasharray="2 2"/>${zhPaths('茶', 15.6, 26.6, 6.8, '#E9B44C')}` : ''}
+    ${state === 'next' && f < 0.55 ? `<circle cx="19" cy="30" r="5.2" fill="none" stroke="#E9B44C" stroke-width="1.2" stroke-dasharray="2 2"/>${zhPaths('茶', 15.6, 26.6, 6.8, '#E9B44C')}` : ''}
+    ${state === 'next' && f >= 0.55 ? `<g transform="translate(19 31.5)">${brandIconPath('star', -5, -5, 10, '#7A1C14')}</g>` : ''}
   </svg>`;
 }
 
 // إطار البوابة القمرية الذهبي (月门) حول صورة الكارت
 export function moonRingSvg(size = 96) {
-  const dots = [0, 90, 180, 270].map((a) => `<circle cx="50" cy="3.2" r="2.1" fill="#FFD98A" transform="rotate(${a} 50 50)"/>`).join('');
+  // أيقونات CHA i ENJOY الأربعة على الإطار (فوك، يمين، جوه، يسار)
+  const dots = [[50, 3.4, 'gem'], [96.6, 50, 'star'], [50, 96.6, 'flower'], [3.4, 50, 'bloom']]
+    .map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="4.6" fill="#7A1C14"/>${brandIconPath(k, x - 3.4, y - 3.4, 6.8, '#FFD98A')}`).join('');
   return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
     <defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE4A3"/><stop offset=".5" stop-color="#E0A43A"/><stop offset="1" stop-color="#FFD98A"/></linearGradient></defs>
     <circle cx="50" cy="50" r="46.2" fill="none" stroke="url(#ring)" stroke-width="4.4"/>

@@ -2,9 +2,9 @@
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
-  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord,
+  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, distanceM, mountMaker,
 } from './common.js';
-import { logoLockup } from './art.js';
+import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord } from '/shared/program.js';
 
 const params = new URLSearchParams(location.search);
@@ -13,8 +13,13 @@ const app = $('#app');
 let state = null;
 let installEvent = null;
 let busy = ''; // نص العملية الجارية (مثل تحويل الصورة)
+let nearHere = false; // الزبون قريب من المحل هسه (من موقع المتصفح)
+let lineIdx = 0; // جملة الشخصية الحالية
+const NEAR_M = 350; // نعتبره قريب إذا ضمن هالمسافة من المحل
+const SHOP_WA = '9647775997700'; // واتساب المحل
 
 $('#logo').innerHTML = logoLockup({ size: 0.9 });
+mountMaker();
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; render(); });
 
 const APPLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3-1.5z"/></svg>';
@@ -25,13 +30,17 @@ const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in win
 function histText(h, g, tiers) {
   switch (h.type) {
     case 'stamp': return h.amount > 1 ? `${stampsWord(h.amount)} ☕` : 'ختم ☕';
-    case 'bonus': return h.staff === 'referral' ? 'ختم هدية من الدعوة 💛' : 'هدية من عائلة لولو 🎁';
+    case 'bonus': return h.staff === 'referral' ? 'ختم هدية من الدعوة 💛' : h.staff === 'points' ? 'ختم هدية من النقاط ⭐' : 'هدية من عائلة لولو 🎁';
+    case 'points': return `⭐ ${h.amount} نقطة: ${POINT_WHY[h.staff] || h.staff || 'هدية'}`;
     case 'reward': return h.amount > 1 ? `${h.amount} أكواب مجانية صارت جاهزة 🎉` : 'كوب مجاني صار جاهز 🎉';
     case 'redeem': return g('استلمت كوبك المجاني 💛', 'استلمتي كوبچ المجاني 💛');
     case 'rankup': { const t = tiers[h.amount]; return t ? `${g('صرت', 'صرتي')} ${t.emoji} ${t.name} 🎊` : 'رتبة جديدة 🎊'; }
     default: return '';
   }
 }
+
+// سبب النقاط بسجل الزيارات
+const POINT_WHY = { welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', gift: 'هدية من CHA i ENJOY' };
 
 function notifBlock(ch, g) {
   if (!ch.vapidPublicKey) return '';
@@ -51,7 +60,7 @@ function notifBlock(ch, g) {
   if (Notification.permission === 'denied') {
     return `<div class="note muted">🔕 ${g('الإشعارات مسكّرة من إعدادات المتصفح. إذا تريدها، فعّلها من إعدادات الموقع.', 'الإشعارات مسكّرة من إعدادات المتصفح. إذا تريدينها، فعّليها من إعدادات الموقع.')}</div>`;
   }
-  return `<button class="btn gold block" id="push">🔔 ${g('فعّل الإشعارات حتى توصلك الهدايا والعروض', 'فعّلي الإشعارات حتى توصلچ الهدايا والعروض')}</button>`;
+  return ''; // زر التفعيل صار بقائمة «خلّينا نبقى قريبين»
 }
 
 function rankSection(card, g) {
@@ -75,7 +84,7 @@ function rankSection(card, g) {
 function boardSection(card, g) {
   if (!card.leaderboard.length) return '';
   const rows = card.leaderboard.map((r) => {
-    const av = r.avatar.kind === 'char' ? `<img src="${charImg(r.avatar.key)}" alt="" width="40" height="40" loading="lazy">` : esc((r.firstName || '؟').slice(0, 1));
+    const av = r.avatar.kind === 'char' ? `<img src="${charImg(r.avatar.key, r.avatar.stage || 0)}" alt="" width="40" height="40" loading="lazy">` : esc((r.firstName || '؟').slice(0, 1));
     return `<li class="${r.me ? 'me' : ''}"><span class="pos">${r.position <= 3 ? ['🥇', '🥈', '🥉'][r.position - 1] : r.position}</span><span class="av">${av}</span>
       <span><b>${esc(r.firstName)}</b>${r.me ? ` <span class="chip">${g('انت', 'انتِ')}</span>` : ''}<br><span class="muted" style="font-size:13px">${r.tier.emoji} ${esc(r.tier.name)}</span></span>
       <span class="tnum muted" style="font-size:13px">${cardsWord(r.cardsDone)}</span></li>`;
@@ -96,7 +105,7 @@ function avatarSection(card, brand, g) {
     <div class="stack" style="margin-top:12px">
       <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label>
         <input type="radio" name="char" value="${esc(c.key)}" ${c.key === curKey ? 'checked' : ''}>
-        <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b></label>`).join('')}</div>
+        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b></label>`).join('')}</div>
       <div class="row">
         <label class="btn ghost small" for="photoFile">📷 ${card.hasPhoto ? g('بدّل صورتك', 'بدّلي صورتچ') : g('حط صورتك', 'حطي صورتچ')}</label>
         <input type="file" id="photoFile" accept="image/jpeg,image/png" class="sr">
@@ -108,6 +117,212 @@ function avatarSection(card, brand, g) {
       ${card.hasPhoto && brand.stylize ? '<small class="muted">التحويل يصير بخدمة ذكاء اصطناعي، ونحافظ على الحجاب والملابس المحتشمة. 3 محاولات باليوم.</small>' : ''}
     </div>
   </details>`;
+}
+
+// ===================== النسخة الثالثة =====================
+const charGender = (key) => state?.brand?.characters?.find((c) => c.key === key)?.gender || 'f';
+
+// الشخصية التفاعلية: تتطور ويا الرتبة، وتحچي ويا الزبون إذا داس عليها
+function heroSection(card, g) {
+  const ch = card.character; const t = card.tier;
+  const st = ch.stage; const max = ch.maxStage;
+  const me = gx(charGender(ch.key));
+  const dots = card.tiers.map((x, i) => `<li class="${i < st ? 'done' : i === st ? 'cur' : ''}" title="${esc(x.name)}"><span>${x.emoji}</span></li>`).join('');
+  const line = ch.lines[lineIdx % ch.lines.length] || '';
+  return `<section class="chero" aria-labelledby="heroT">
+    <div class="hero-top">
+      <div class="hero-stage" id="heroStage">
+        <span class="aura" aria-hidden="true"></span>
+        <span class="orbit" aria-hidden="true">${BRAND_ICONS.map((k) => `<i>${brandIcon(k, '#FFD98A', 14)}</i>`).join('')}</span>
+        <button class="hero-char" id="heroChar" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
+          <img src="${esc(charImg(ch.key, st))}" alt="" width="176" height="176">
+        </button>
+      </div>
+      <div class="hero-info">
+        <div class="kicker">${g('شخصيتك', 'شخصيتچ')} · الطور <b class="tnum">${st + 1}</b> من ${max + 1}</div>
+        <h2 id="heroT">${esc(ch.name)}</h2>
+        <div class="tierline">${t.emoji} ${esc(t.name)} <span class="zh">${esc(t.zh)}</span></div>
+        <ol class="stages" aria-label="أطوار الشخصية">${dots}</ol>
+      </div>
+    </div>
+    <div class="bubble" id="bubble"><span id="bubbleText">${esc(line)}</span><button class="linkbtn" id="nextLine" type="button" aria-label="الجملة اللي بعدها">💬</button></div>
+    ${t.next ? `<div class="nextform">
+        <span class="sil" aria-hidden="true"><img src="${esc(charImg(ch.key, st + 1))}" alt="" width="58" height="58" loading="lazy"><b>?</b></span>
+        <div><b>الطور الجاي: ${t.next.emoji} ${esc(t.next.name)}</b><br><span class="muted">باقي ${stampsWord(t.cupsLeft)} ${me('ويتطور', 'وتتطور')} ${esc(ch.name)} ويا${g('ك', 'چ')} ✨</span></div>
+      </div>` : `<div class="nextform max"><span class="crown" aria-hidden="true">👑</span><div><b>${g('وصلت', 'وصلتي')} أعلى طور بعائلة لولو</b><br><span class="muted">${esc(ch.name)} ${me('صار', 'صارت')} ${esc(t.name)} ويا${g('ك', 'چ')}</span></div></div>`}
+  </section>`;
+}
+
+// النقاط: تعبّي الكوب الجاي، وكل ما يتعبى ينضاف ختم هدية
+function pointsSection(card, g) {
+  const p = card.points; if (!p) return '';
+  const pct = Math.round(p.fill * 100);
+  const ways = p.ways.map((w) => `<li class="${w.done ? 'done' : ''}"><span class="e" aria-hidden="true">${w.emoji}</span><span>${esc(w.label)}</span>
+    <b class="tnum">${w.value ? `+${w.value}` : '🎁'}</b>${w.done ? '<span class="ok" aria-label="تم">✓</span>' : ''}</li>`).join('');
+  return `<section class="card pts" aria-labelledby="ptsT">
+    <div class="pts-head">
+      <div class="pts-cup" role="img" aria-label="الكوب معبّى ${pct}٪ بالنقاط">${sealCupSvg('next', 66, { ink: '#7A1C14', fill: p.fill })}</div>
+      <div>
+        <h3 id="ptsT">⭐ ${g('نقاطك', 'نقاطچ')}</h3>
+        <div class="big"><b class="tnum">${p.points}</b> <span class="muted">من ${p.per} نقطة</span></div>
+        <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${p.per}" aria-valuenow="${p.points}" aria-label="النقاط"><i style="width:${Math.max(3, pct)}%"></i></div>
+      </div>
+    </div>
+    <p class="pts-line">${esc(p.line)}</p>
+    <details class="ways-box"><summary>${g('شلون تجمع نقاط؟', 'شلون تجمعين نقاط؟')}</summary>
+      <ul class="ways">${ways}</ul>
+      <p class="muted small">كل ${p.per} نقطة = ختم هدية على ${g('كارتك', 'كارتچ')}. مجموع اللي ${g('جمعته', 'جمعتيه')} من البداية: <b class="tnum">${p.total}</b> نقطة.</p>
+    </details>
+  </section>`;
+}
+
+// الأذونات والتقييم: نفس الخطوات بشاشة الترحيب وبالكارت
+function permSteps(card, g) {
+  const v = card.points?.values || {};
+  const pts = (k) => (card.points && Number(v[k]) > 0 ? `<span class="plus">+${v[k]} نقطة</span>` : '');
+  const ch = state.channels;
+  const iosNoPush = isIOS() && !isStandalone();
+  let notifyBtn = '';
+  if (!card.perms.notify) {
+    if (pushSupported() && ch.vapidPublicKey && Notification.permission !== 'denied') notifyBtn = `<button class="btn gold small" data-perm="notify">${g('فعّل', 'فعّلي')}</button>`;
+    else if (iosNoPush && ch.apple) notifyBtn = `<a class="btn gold small" href="/wallet/pass/${encodeURIComponent(token)}">Apple Wallet</a>`;
+    else if (iosNoPush) notifyBtn = `<span class="muted small">${g('ضيف', 'ضيفي')} الكارت للشاشة الرئيسية أول</span>`;
+  }
+  const geo = 'geolocation' in navigator;
+  const rows = [
+    { k: 'notify', done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: `${g('توصلك', 'توصلچ')} الهدايا والعروض أول بأول`, btn: notifyBtn },
+    { k: 'location', done: card.perms.location, icon: '📍', t: 'الموقع', d: `${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} من المحل`, btn: geo ? `<button class="btn gold small" data-perm="location">${g('فعّل', 'فعّلي')}</button>` : '' },
+  ];
+  const review = card.reviewUrl ? `<li class="${card.perms.review ? 'done' : ''}"><span class="e" aria-hidden="true">⭐</span>
+      <div><b>${g('قيّمنا', 'قيّمينا')} على Google</b><br><span class="muted small">${g('رأيك', 'رأيچ')} يفرحنا ويساعد غير${g('ك', 'چ')} يلقانا</span></div>
+      ${card.perms.review ? `<span class="ok">${g('شكراً إلك', 'شكراً إلچ')} 💛</span>` : `<button class="btn ghost small" data-review>${g('قيّم', 'قيّمي')}</button>`}</li>` : '';
+  return `<ul class="perm-list">${rows.filter((r) => r.done || r.btn).map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
+      <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
+      ${r.done ? '<span class="ok">✓ مفعّل</span>' : r.btn}</li>`).join('')}${review}</ul>`;
+}
+
+function permsSection(card, g) {
+  const missing = !card.perms.notify || !card.perms.location || (card.reviewUrl && !card.perms.review);
+  if (!missing) return '';
+  return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g)}</section>`;
+}
+
+// شاشة الترحيب: أول مرة بعد التسجيل
+function showWelcome() {
+  const { card } = state; const g = gx(card.gender);
+  const first = (card.name || '').trim().split(/\s+/)[0];
+  const got = card.points?.ways?.find((w) => w.key === 'welcome' && w.done);
+  const d = document.createElement('dialog');
+  d.className = 'welcome';
+  d.setAttribute('aria-labelledby', 'wT');
+  const paint = () => {
+    const c = state.card;
+    d.innerHTML = `<div class="w-hero"><span class="aura" aria-hidden="true"></span><img src="${esc(charImg(c.character.key, c.character.stage))}" alt="" width="132" height="132"></div>
+      <h2 id="wT">${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${esc(first)}` : ''} بعائلة <span class="latin">CHA i ENJOY</span> 🏮</h2>
+      <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${got ? `هدية الانضمام <b>${got.value} نقطة ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : ''}</p>
+      ${state.channels.whatsapp && !c.whatsapp.optOut ? `<p class="note small">📲 ${g('راح توصلك', 'راح توصلچ')} رسالة ترحيب على الواتساب من رقم المحل <span class="num">07775997700</span></p>` : ''}
+      <h3>${g('خطوات صغيرة حتى نتذكرك', 'خطوات صغيرة حتى نتذكرچ')}</h3>
+      ${permSteps(c, g)}
+      <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
+  };
+  paint();
+  document.body.append(d);
+  d.addEventListener('click', async (e) => {
+    if (e.target.closest('button[value="ok"]')) { d.close(); return; }
+    if (await handlePermClick(e)) paint();
+  });
+  d.addEventListener('close', () => { d.remove(); render(); });
+  d.showModal();
+  confetti();
+}
+
+// تطور الشخصية: أنيميشن ثلاثي الأبعاد يلمع
+function showEvolution(fromStage) {
+  const { card } = state; const g = gx(card.gender);
+  const ch = card.character; const t = card.tier;
+  const me = gx(charGender(ch.key));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sparks = reduce ? '' : Array.from({ length: 26 }, (_, i) => {
+    const a = (i / 26) * Math.PI * 2; const r = 90 + (i % 5) * 22;
+    return `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;--d:${(1.9 + (i % 7) * 0.07).toFixed(2)}s;--s:${0.6 + (i % 4) * 0.25}">✦</i>`;
+  }).join('');
+  const d = document.createElement('dialog');
+  d.className = `evo${reduce ? ' still' : ''}`;
+  d.setAttribute('aria-labelledby', 'evoT');
+  d.innerHTML = `<div class="evo-rays" aria-hidden="true"></div>
+    <div class="evo-stage" aria-hidden="true">
+      <img class="evo-old" src="${esc(charImg(ch.key, fromStage))}" alt="" width="220" height="220">
+      <img class="evo-new" src="${esc(charImg(ch.key, ch.stage))}" alt="" width="220" height="220">
+      <span class="evo-flash"></span><span class="evo-sparks">${sparks}</span>
+    </div>
+    <div class="evo-text">
+      <div class="kicker">✨ تطوّر جديد ✨</div>
+      <h2 id="evoT">${esc(ch.name)} ${me('تطوّر', 'تطوّرت')}!</h2>
+      <p class="evo-rank">${g('صرت', 'صرتي')} ${t.emoji} <b>${esc(t.name)}</b> <span class="zh">${esc(t.zh)}</span></p>
+      ${t.perks?.length ? `<ul class="perks2">${t.perks.slice(0, 2).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <button class="btn gold block" value="ok">${t.next ? `${g('كمّل', 'كمّلي')} للطور الجاي ✨` : `${g('انت', 'انتِ')} الأعلى 👑`}</button>
+    </div>`;
+  document.body.append(d);
+  d.addEventListener('click', (e) => { if (e.target.closest('button[value="ok"]')) d.close(); });
+  d.addEventListener('close', () => d.remove());
+  d.showModal();
+  if (!reduce) setTimeout(() => confetti(), 1500);
+}
+
+// نشوف إذا الشخصية تطورت من آخر مرة فتح الكارت
+function checkEvolution() {
+  const key = `lulu_stage_${token}`;
+  const st = state.card.character.stage;
+  const prev = localStorage.getItem(key);
+  localStorage.setItem(key, String(st));
+  if (prev !== null && Number(prev) < st) showEvolution(Number(prev));
+}
+
+// الموقع: إذا الزبون قريب من المحل نطلّعله جملة الترحيب
+function checkNearby({ ask = false } = {}) {
+  const shop = state.brand.shop;
+  if (!shop || !('geolocation' in navigator)) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const near = distanceM({ lat: pos.coords.latitude, lng: pos.coords.longitude }, shop) <= NEAR_M;
+      if (near !== nearHere) { nearHere = near; render(); }
+      resolve(true);
+    }, () => resolve(false), { enableHighAccuracy: false, timeout: ask ? 15000 : 8000, maximumAge: 300000 });
+  });
+}
+
+async function quietNearbyCheck() {
+  if (!state?.card?.perms?.location || !navigator.permissions?.query) return;
+  try { const s = await navigator.permissions.query({ name: 'geolocation' }); if (s.state === 'granted') checkNearby(); } catch { /* المتصفح ما يدعم */ }
+}
+
+async function askLocation() {
+  const g = gx(state.card.gender);
+  const ok = await checkNearby({ ask: true });
+  if (!ok) { toast(g('ما انفعل الموقع. تگدر تفعّله من إعدادات المتصفح', 'ما انفعل الموقع. تگدرين تفعّليه من إعدادات المتصفح'), 'err'); return false; }
+  try {
+    const r = await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'location' } });
+    state.card = r.card;
+    toast(r.award ? `📍 تمام! +${r.award.points} نقطة ⭐` : `📍 تمام! ${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')}`, 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+  return true;
+}
+
+async function openReview() {
+  const url = state.card.reviewUrl; if (!url) return;
+  window.open(url, '_blank', 'noopener');
+  try { await api(`/card/${encodeURIComponent(token)}/review`, { method: 'POST' }); state.card.perms.review = true; } catch { /* نسجلها مرة ثانية */ }
+}
+
+// أزرار الأذونات (بالترحيب وبالكارت). ترجع true إذا لازم نعيد الرسم
+async function handlePermClick(e) {
+  const b = e.target.closest('[data-perm],[data-review]'); if (!b) return false;
+  b.disabled = true;
+  if (b.dataset.perm === 'notify') await enablePush(b, { quiet: true });
+  else if (b.dataset.perm === 'location') await askLocation();
+  else if (b.hasAttribute('data-review')) await openReview();
+  b.disabled = false;
+  return true;
 }
 
 function render({ pop = -1 } = {}) {
@@ -130,10 +345,10 @@ function render({ pop = -1 } = {}) {
       <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${card.tier.emoji} ${esc(card.tier.name)} <span class="zh">${card.tier.zh}</span></span></div>
       <div class="cbody">
         <div>${moonHtml(avatarSrc(card.avatar, token), { size: 86, alt: g('صورة كارتك', 'صورة كارتچ') })}<div class="cname">${esc(first || '')}</div></div>
-        ${sealsHtml(card.stamps, per, card.rewards, { pop, gender: card.gender })}
+        ${sealsHtml(card.stamps, per, card.rewards, { pop, fill: card.points?.fill || 0 })}
       </div>
       <div class="cfoot">${esc(card.rewards > 0 ? `🎉 ${g('كوبك المجاني جاهز', 'كوبچ المجاني جاهز')} · ${card.stamps ? `باقي ${stampsWord(per - card.stamps)} على اللي بعده` : g('وكارتك الجديد بدى', 'وكارتچ الجديد بدى')}` : card.progress)}
-        <div class="cmeta"><span>الأختام: <b class="tnum">${card.stamps} من ${per}</b></span><span>🎁 مجاني: <b class="tnum">${card.rewards}</b></span></div></div>
+        <div class="cmeta"><span>الأختام: <b class="tnum">${card.stamps} من ${per}</b></span>${card.points ? `<span>⭐ <b class="tnum">${card.points.points}</b> نقطة</span>` : ''}<span>🎁 مجاني: <b class="tnum">${card.rewards}</b></span></div></div>
     </section>
 
     ${busy ? `<div class="note gold working"><span class="spinner" aria-hidden="true"></span><span>${esc(busy)}</span></div>` : ''}
@@ -142,6 +357,8 @@ function render({ pop = -1 } = {}) {
     ${card.rewards > 0 ? `<div class="note gold reward"><span class="big" aria-hidden="true">🎁</span>
       <div><b>${g('عندك', 'عندچ')} ${card.rewards > 1 ? `${card.rewards} أكواب مجانية` : esc(card.rewardName)}</b><br>
       <span class="muted">${g('ورّي الكود للكاشير واختار مشروبك من المنيو، بالعافية!', 'ورّي الكود للكاشير واختاري مشروبچ من المنيو، بالعافية!')}</span></div></div>` : ''}
+
+    ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     <section class="card qr">
       <img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="132" height="132">
@@ -155,6 +372,9 @@ function render({ pop = -1 } = {}) {
     ${card.offer ? `<section class="note rust"><div class="row between"><b>🏮 عرض عائلة لولو</b><span class="muted" style="font-size:13px">${esc(fmtDate(card.offer.at))}</span></div>
       <p style="margin:6px 0 0">${esc(card.offer.text)}</p></section>` : ''}
 
+    ${heroSection(card, g)}
+    ${pointsSection(card, g)}
+
     <section class="stack">
       ${showApple ? `<a class="btn apple block wbtn" href="/wallet/pass/${encodeURIComponent(token)}">${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
       ${showGoogle ? `<a class="btn google block wbtn" href="/wallet/google/${encodeURIComponent(token)}">${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
@@ -163,6 +383,7 @@ function render({ pop = -1 } = {}) {
       ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
     </section>
 
+    ${permsSection(card, g)}
     ${rankSection(card, g)}
     ${boardSection(card, g)}
     ${avatarSection(card, brand, g)}
@@ -180,9 +401,16 @@ function render({ pop = -1 } = {}) {
       <button class="btn ghost block" id="share" data-url="${esc(shareUrl)}">${g('شارك الرابط', 'شاركي الرابط')}</button>
     </section>` : ''}
 
+    <section class="card shareimg">
+      <img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/share.jpg?v=${card.totalStamps % 5}`))}" alt="${g('صورة كارتك', 'صورة كارتچ')}" width="600" height="314" loading="lazy">
+      <div><h3>📸 ${g('صورة كارتك', 'صورة كارتچ')}</h3><p class="muted small">${g('حمّلها وشاركها بالستوري، وخلّي أصدقاءك يشوفون رتبتك', 'حمّليها وشاركيها بالستوري، وخلّي صديقاتچ يشوفون رتبتچ')} ✨</p>
+      <a class="btn ghost small" href="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/share.jpg?v=${card.totalStamps % 5}`))}" download="cha-i-enjoy-${esc(card.code)}.jpg">${g('حمّل الصورة', 'حمّلي الصورة')}</a></div>
+    </section>
+
     <nav class="links" aria-label="روابط">
       <a href="${esc(brand.menuUrl)}" rel="noopener"><span class="ic">📲</span>المنيو والطلب أونلاين</a>
       <a href="${esc(brand.mapsUrl)}" rel="noopener"><span class="ic">📍</span>موقعنا</a>
+      <a href="https://wa.me/${SHOP_WA}?text=${encodeURIComponent(`هلا CHA i ENJOY 👋 كود كارتي: ${card.code}`)}" rel="noopener"><span class="ic">💬</span>واتساب المحل</a>
       <a href="tel:${esc(brand.phone)}"><span class="ic">📞</span>اتصل بينا</a>
       <a href="${esc(brand.instagramUrl)}" rel="noopener"><span class="ic">📷</span>إنستغرام</a>
     </nav>
@@ -204,13 +432,16 @@ async function load({ quiet = false } = {}) {
     const g = gx(c.gender);
     let pop = -1;
     if (prev) {
-      if (c.tier.index > prev.tier.index) { confetti(); toast(`🎊 ${g('مبروك! صرت', 'مبروك! صرتي')} ${c.tier.emoji} ${c.tier.name}`, 'ok'); }
+      if (c.tier.index > prev.tier.index) { /* التطور يطلع بأنيميشن (checkEvolution) */ }
       else if (c.rewards > prev.rewards) { confetti(); toast(`مبروك 🎉 ${c.rewardName} جاهز!`, 'ok'); }
-      else if (c.stamps > prev.stamps) { pop = c.stamps - 1; toast('ختم جديد ☕', 'ok'); }
+      else if (c.stamps > prev.stamps) { pop = c.stamps - 1; toast(c.stamps - prev.stamps > 1 ? `${stampsWord(c.stamps - prev.stamps)} جديدة ☕` : 'ختم جديد ☕', 'ok'); }
+      else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
-      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar);
+      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar)
+      || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms);
     if (!quiet || changed) render({ pop });
+    if (!document.querySelector('dialog.welcome')) checkEvolution();
   } catch (err) {
     if (err.status === 404) {
       if (localStorage.getItem('lulu_card') === token) localStorage.removeItem('lulu_card');
@@ -225,22 +456,23 @@ function b64ToBytes(b64) {
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
 }
 
-async function enablePush(btn) {
-  const g = gx(state.card.gender);
+async function enablePush(btn, { quiet = false } = {}) {
   btn.disabled = true;
   try {
     const reg = await navigator.serviceWorker.register('/sw.js');
     const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast('ما انفعلت الإشعارات', 'err'); render(); return; }
+    if (perm !== 'granted') { toast('ما انفعلت الإشعارات', 'err'); if (!quiet) render(); return; }
     const sub = await reg.pushManager.getSubscription()
       || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(state.channels.vapidPublicKey) });
-    await api(`/card/${encodeURIComponent(token)}/push`, { method: 'POST', body: { subscription: sub.toJSON() } });
+    const r = await api(`/card/${encodeURIComponent(token)}/push`, { method: 'POST', body: { subscription: sub.toJSON() } });
     localStorage.setItem(`lulu_push_${token}`, '1');
-    toast(g('تمام! الإشعارات مفعّلة 🔔', 'تمام! الإشعارات مفعّلة 🔔'), 'ok');
+    toast(r?.award ? `🔔 الإشعارات مفعّلة! +${r.award.points} نقطة ⭐` : 'تمام! الإشعارات مفعّلة 🔔', 'ok');
+    state.card.perms.notify = true;
   } catch (err) {
     toast(err.message || 'ما گدرنا نفعّل الإشعارات', 'err');
   }
-  render();
+  btn.disabled = false;
+  await load({ quiet: true });
 }
 
 async function stylize() {
@@ -280,8 +512,17 @@ app.addEventListener('change', async (e) => {
 });
 
 app.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-perm],[data-review]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
+  if (t.id === 'heroChar' || t.id === 'nextLine') {
+    const lines = state.card.character.lines;
+    lineIdx = (lineIdx + 1) % lines.length;
+    const el = $('#bubbleText'); if (el) el.textContent = lines[lineIdx];
+    $('#bubble')?.setAttribute('aria-live', 'polite');
+    const ch = $('#heroChar'); ch?.classList.remove('hop'); void ch?.offsetWidth; ch?.classList.add('hop');
+    return;
+  }
   if (t.id === 'push') enablePush(t);
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
@@ -308,6 +549,15 @@ app.addEventListener('click', async (e) => {
   }
 });
 
+// إمالة ثلاثية الأبعاد للشخصية ويا حركة الإصبع
+app.addEventListener('pointermove', (e) => {
+  const st = e.target.closest('#heroStage'); if (!st || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = st.getBoundingClientRect();
+  st.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width) - 0.5) * 24}deg`);
+  st.style.setProperty('--rx', `${(0.5 - ((e.clientY - r.top) / r.height)) * 18}deg`);
+});
+app.addEventListener('pointerleave', () => { const st = $('#heroStage'); st?.style.removeProperty('--rx'); st?.style.removeProperty('--ry'); }, true);
+
 $('#del').addEventListener('click', async () => {
   const g = gx(state?.card?.gender);
   const ok = await confirmDialog(g('تريد تحذف الكارت؟', 'تريدين تحذفين الكارت؟'), g('راح تنمسح أختامك وأكوابك المجانية ورتبتك وكل بياناتك، وما نگدر نرجعها.', 'راح تنمسح أختامچ وأكوابچ المجانية ورتبتچ وكل بياناتچ، وما نگدر نرجعها.'), { ok: 'إي، احذفه', cancel: 'لا، خلّيه' });
@@ -321,10 +571,14 @@ $('#del').addEventListener('click', async () => {
 
 if (!token) location.replace('/');
 else {
+  const isNewCard = params.get('new') === '1';
+  if (isNewCard) localStorage.setItem(`lulu_stage_${token}`, '0');
   await load();
   const wantStylize = params.get('stylize') === '1';
   if (params.get('new') || wantStylize) history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`);
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
+  else if (isNewCard && state?.card) showWelcome();
+  quietNearbyCheck();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون
   setInterval(() => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); }, 8000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); });

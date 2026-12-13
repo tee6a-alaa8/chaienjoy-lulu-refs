@@ -32,7 +32,7 @@ test('join needs a name, a WhatsApp number, how to address them, and consent', (
   // نفس الرقم مرة ثانية: الكارت موجود
   assert.throws(() => L.createCard(person({ phone: '+964 777 123 4567' })), (e) => e.code === 'phone_taken' && e.status === 409);
   const boy = L.createCard(person({ name: 'علي', gender: 'm' }));
-  assert.equal(boy.avatar, 'char:dad');
+  assert.equal(boy.avatar, 'char:leo'); // الشخصية الافتراضية للولد: ليو
   const chosen = L.createCard(person({ name: 'حسن', gender: 'm', avatar: 'char:bao' }));
   assert.equal(chosen.avatar, 'char:bao');
 });
@@ -106,14 +106,14 @@ test('ranks: every completed card counts; rank-up gives a gift cup from jade up'
   assert.equal(r.rankUp.key, 'jade');
   assert.equal(r.rankUp.gift, true);
   assert.equal(r.card.rewards, 4); // 3 كروت + كوب هدية الرتبة
-  assert.match(sent[0].body, /مبروك يا نور! صرتي 💚 يشم/);
+  assert.match(sent[0].body, /مبروك يا نور! صرتي 💎 أميرة اليشم 玉公主/);
   assert.match(sent[0].body, /حطتلچ كوب هدية/);
   const pc = L.publicCard(r.card);
   assert.equal(pc.tier.key, 'jade');
-  assert.equal(pc.tier.name, 'يشم');
+  assert.equal(pc.tier.name, 'أميرة اليشم');
   assert.equal(pc.tier.next.key, 'gold');
   assert.equal(pc.tier.cupsLeft, 30);
-  assert.match(pc.tier.line, /وتصيرين 🌟 ذهبية/);
+  assert.match(pc.tier.line, /وتصيرين 🦚 العنقاء الذهبية/);
   assert.equal(pc.tiers.length, 5);
 });
 
@@ -130,9 +130,9 @@ test('every message speaks to her as a girl and to him as a boy', async () => {
   sent.length = 0;
   await stamp(her, 1); // أول كارت يكمل = رتبة جديدة 🍃
   await stamp(him, 1);
-  assert.match(sent[0].body, /مبروك يا رسل! صرتي 🍃 ورقة/);
+  assert.match(sent[0].body, /مبروك يا رسل! صرتي 🫧 لؤلؤة الشاي/);
   assert.match(sent[0].body, /عروض خاصة توصلچ قبل الكل/);
-  assert.match(sent[1].body, /صرت 🍃 ورقة/);
+  assert.match(sent[1].body, /صرت 🏮 فارس الشاي/);
   assert.match(sent[1].body, /عروض خاصة توصلك قبل الكل/);
   sent.length = 0;
   await stamp(her, 10); // كارت ثاني: كوب مجاني بدون رتبة جديدة

@@ -1,18 +1,19 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord } from './common.js';
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker } from './common.js';
 import { ensureRole, logout } from './login.js';
-import { DEFAULT_TIERS, STATUSES, nearbyPhrase } from '/shared/program.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES } from '/shared/program.js';
 
-const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر' };
+const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
 const staffAvatar = (c, size = 40) => moonHtml(c.avatar?.kind === 'char' || !c.avatar
-  ? charImg(c.avatar?.key || (c.gender === 'm' ? 'dad' : 'lulu'))
+  ? charImg(c.avatar?.key || (c.gender === 'm' ? 'leo' : 'lulu'), c.avatar?.stage || c.tierIndex || 0)
   : apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`), { size });
 const tierOf = (key) => data?.stats.tiers.find((t) => t.key === key);
 const tierLabel = (key, gender) => {
   const t = tierOf(key);
-  return t ? `${t.emoji} ${esc(gender === 'f' ? t.nameF : t.name)}` : '';
+  return t ? `${gender === 'f' ? t.emojiF : t.emoji} ${esc(gender === 'f' ? t.nameF : t.name)}` : '';
 };
 const statusLabel = (key) => (STATUSES[key] ? `${STATUSES[key].emoji} ${STATUSES[key].label}` : '');
 
@@ -31,7 +32,7 @@ function showTab(name) {
   $$('section.tab').forEach((s) => { s.hidden = s.id !== `tab-${name}`; });
   if (name === 'people') loadPeople();
   if (name === 'settings') loadSettings();
-  if (name === 'send') { loadMessages(); preview(); }
+  if (name === 'send') { loadMessages(); loadWaLog(); preview(); }
   if (name === 'contest') { loadBoard(); loadDraws(); }
   history.replaceState(null, '', `#${name}`);
 }
@@ -100,11 +101,14 @@ function renderHome() {
       <div class="kpi"><div class="k">أكواب مجانية انصرفت</div><div class="v tnum">${s.redeemedThisWeek}</div><div class="d">هالأسبوع · ${s.redeemedTotal} من البداية</div></div>
       <div class="kpi"><div class="k">أكواب مجانية تنتظر</div><div class="v tnum">${s.rewardsWaiting}</div><div class="d">سبب حلو حتى يرجعون</div></div>
       <div class="kpi"><div class="k">عندنا رقمهم (واتساب)</div><div class="v tnum">${s.withPhone}</div><div class="d">يوصلهم إشعار: ${reach}</div></div>
+      <div class="kpi"><div class="k">⭐ نقاط انجمعت</div><div class="v tnum">${s.pointsTotal}</div><div class="d">${s.pointsEnabled ? `كل ${s.pointsPer} نقطة = ختم هدية` : 'النقاط مطفية من الإعدادات'}</div></div>
+      <div class="kpi"><div class="k">✍️ داسوا على تقييم Google</div><div class="v tnum">${s.reviewClicks}</div><div class="d">📍 فعّلوا الموقع: ${s.withLocation}</div></div>
+      <div class="kpi"><div class="k">💬 واتساب هالأسبوع</div><div class="v tnum">${s.waSent}</div><div class="d">${ch.whatsapp ? `من رقم المحل · 🔕 وقّفوها: ${s.waOptOut}` : 'واتساب المحل مو مربوط بعد'}</div></div>
     </div>
     <div class="grid2">
       <div class="card"><h3>الزيارات اليومية (آخر 14 يوم)</h3>${barChart(s.daily)}</div>
       <div class="card"><h3>🏅 الزبائن حسب الرتبة</h3>
-        ${hbars(s.tiers.map((t) => ({ label: `${t.emoji} ${esc(t.name)}`, sub: t.min ? `${cardsWord(t.min)} أو أكثر` : 'أول كارت', n: t.n, seg: `tier:${t.key}` })))}
+        ${hbars(s.tiers.map((t) => ({ label: `${t.emoji} ${esc(t.name)}<small>${t.emojiF} ${esc(t.nameF)}</small>`, sub: t.min ? `${cardsWord(t.min)} أو أكثر` : 'أول كارت', n: t.n, seg: `tier:${t.key}` })))}
         <p class="muted" style="font-size:13px;margin:10px 0 0">كل 10 أختام = كارت مكتمل وكوب مجاني. الرتبة تصعد حسب عدد الكروت المكتملة.</p>
       </div>
     </div>
@@ -122,6 +126,7 @@ function renderHome() {
           <li><span>Apple Wallet (آيفون)</span>${ch.apple ? `<span class="ok">✓ مفعّل · ${s.withWallet}</span>` : '<span class="no">✗ يحتاج شهادة Apple</span>'}</li>
           <li><span>Google Wallet (أندرويد)</span>${ch.google ? `<span class="ok">✓ مفعّل · ${s.withGoogle}</span>` : '<span class="no">✗ يحتاج حساب Google Wallet</span>'}</li>
           <li><span>إشعارات الويب</span><span class="ok">✓ مفعّل · ${s.withPush}</span></li>
+          <li><span>واتساب المحل (07775997700)</span>${ch.whatsapp ? '<span class="ok">✓ مربوط</span>' : '<span class="no">✗ يحتاج WhatsApp Cloud API (شوف README)</span>'}</li>
           <li><span>تحويل الصورة للطابع الصيني</span>${ch.stylize ? '<span class="ok">✓ مفعّل</span>' : '<span class="no">✗ يحتاج مفتاح fal.ai</span>'}</li>
           <li><span>رابط آمن (https)</span>${ch.https ? '<span class="ok">✓</span>' : '<span class="no">✗ لازم https للإشعارات</span>'}</li>
         </ul>
@@ -199,13 +204,14 @@ $('#sendForm').addEventListener('submit', async (e) => {
   const n = data.segments[seg];
   if (!n) { toast('ماكو زبائن بهذا التصنيف', 'err'); return; }
   const recent = (await loadMessages()).find((m) => m.kind === 'broadcast' && Date.now() - Date.parse(m.at) < 86400000);
-  const ok = await confirmDialog('نرسل الرسالة؟', `راح توصل لـ ${customersN(n)} كإشعار، وتطلع كعرض بكارتهم.${recent ? ' انتباه: انرسل عرض خلال آخر 24 ساعة.' : ''}`, { ok: 'إي، أرسل', cancel: 'رجوع' });
+  const wa = Boolean($('#sendWa')?.checked);
+  const ok = await confirmDialog('نرسل الرسالة؟', `راح توصل لـ ${customersN(n)} كإشعار، وتطلع كعرض بكارتهم.${wa ? ' وكمان بالواتساب من رقم المحل، ويا صورة كارت كل زبون.' : ''}${recent ? ' انتباه: انرسل عرض خلال آخر 24 ساعة.' : ''}`, { ok: 'إي، أرسل', cancel: 'رجوع' });
   if (!ok) return;
   const btn = $('#sendBtn'); btn.disabled = true; btn.textContent = 'جاري الإرسال…';
   try {
-    const r = await api('/admin/broadcast', { method: 'POST', body: { text, segment: seg } });
-    $('#sendResult').innerHTML = `<div class="note gold">✅ انرسلت لـ <b>${esc(customersN(r.audience))}</b>. وصلهم إشعار على الموبايل: <b>${r.delivered}</b>. الباقين يشوفونها أول ما يفتحون الكارت، أو توصلهم بالواتساب.</div>`;
-    loadMessages();
+    const r = await api('/admin/broadcast', { method: 'POST', body: { text, segment: seg, whatsapp: wa } });
+    $('#sendResult').innerHTML = `<div class="note gold">✅ انرسلت لـ <b>${esc(customersN(r.audience))}</b>. وصلهم إشعار على الموبايل: <b>${r.delivered}</b>${wa ? ` · وصلهم واتساب: <b>${r.whatsapp || 0}</b>` : ''}. الباقين يشوفونها أول ما يفتحون الكارت.</div>`;
+    loadMessages(); loadWaLog();
   } catch (err) { toast(err.message, 'err'); }
   btn.disabled = false; btn.textContent = '💌 إرسال إشعار للكارت';
 });
@@ -224,6 +230,21 @@ $('#waBtn').addEventListener('click', async () => {
   } catch (err) { toast(err.message, 'err'); }
 });
 
+// سجل واتساب المحل (آخر الرسائل وحالتها)
+async function loadWaLog() {
+  const box = $('#waLog'); if (!box) return;
+  try {
+    const r = await api('/admin/whatsapp/log?limit=25');
+    const l30 = r.stats.last30 || {};
+    $('#waStats').textContent = r.stats.configured
+      ? `آخر 30 يوم: ${(l30.sent || 0) + (l30.delivered || 0) + (l30.read || 0)} انرسلت · ${l30.read || 0} انقرت · ${l30.failed || 0} فشلت · 🔕 ${r.stats.optOut} وقّفوها`
+      : 'واتساب المحل مو مربوط بعد: الرسائل تنتظر الربط (شوف README). لهسه استخدموا القائمة الجاهزة.';
+    box.innerHTML = r.log.length ? r.log.map((m) => `<li><span><b>${esc(KIND[m.kind] || m.kind)}</b> · ${esc(m.name || m.code)} ${m.gender === 'f' ? '👧' : '👦'}<br><span class="muted" style="font-size:13px">${esc((m.body || '').slice(0, 90))}</span></span>
+      <span class="muted" style="font-size:13px;white-space:nowrap;text-align:end">${esc(WA_STATUS[m.status] || m.status)}<br>${esc(fmtDateTime(m.at))}</span></li>`).join('')
+      : '<li class="muted">بعد ما انرسلت أي رسالة واتساب.</li>';
+  } catch { box.innerHTML = '<li class="muted">ما گدرنا نجيب السجل.</li>'; }
+}
+
 // ---------- الزبائن ----------
 let qTimer;
 async function loadPeople() {
@@ -237,21 +258,64 @@ async function loadPeople() {
     <td class="tnum">${c.cardsDone}</td>
     <td class="tnum">${c.stamps}/${data.stats.per}</td>
     <td class="tnum">${c.rewards}</td>
+    <td class="tnum">${c.points ?? 0}</td>
     <td class="tnum">${c.visits30}</td>
     <td>${esc(relTime(c.lastVisitAt))}</td>
-    <td>${c.phoneIntl ? `<a class="num" href="https://wa.me/${esc(c.phoneIntl.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(c.phone)}</a>` : '<span class="muted">—</span>'}</td>
+    <td>${c.phoneIntl ? `<a class="num" href="https://wa.me/${esc(c.phoneIntl.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(c.phone)}</a>${c.waOptOut ? ' <span title="وقّف رسائل الواتساب">🔕</span>' : ''}` : '<span class="muted">—</span>'}</td>
     <td>${esc(fmtBirthday(c.birthday)) || '<span class="muted">—</span>'}</td>
-    <td><button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}">🎁 هدية</button></td>
-  </tr>`).join('') : '<tr><td colspan="11" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
+    <td>${c.location ? '<span title="فعّل الموقع">📍</span>' : ''}${c.review ? '<span title="داس على تقييم Google">✍️</span>' : ''}</td>
+    <td><div class="row" style="gap:6px;flex-wrap:nowrap">
+      <button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">🎁 كوب</button>
+      ${data.stats.pointsEnabled ? `<button class="btn small ghost" data-pts="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">⭐ نقاط</button>` : ''}
+      ${data.channels.whatsapp && c.phone && !c.waOptOut ? `<button class="btn small ghost" data-wa1="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">💬</button>` : ''}
+    </div></td>
+  </tr>`).join('') : '<tr><td colspan="14" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
 }
 $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(loadPeople, 250); });
 $('#pSeg').addEventListener('change', loadPeople);
 $('#pSort').addEventListener('change', loadPeople);
+// حوار صغير بحقول (نقاط أو رسالة واتساب لزبون واحد)
+function formDialog(title, fields, okText) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(title)}</h2>${fields}
+      <div class="row"><button class="btn" value="ok">${esc(okText)}</button><button class="btn ghost" value="no" formnovalidate>رجوع</button></div></form>`;
+    document.body.append(d);
+    d.addEventListener('close', () => {
+      const out = d.returnValue === 'ok' ? Object.fromEntries(new FormData(d.querySelector('form'))) : null;
+      d.remove(); resolve(out);
+    });
+    d.showModal();
+  });
+}
+
 $('#people').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-gift]'); if (!b) return;
-  const ok = await confirmDialog('هدية كوب مجاني', `نضيف كوب مجاني لكارت ${b.dataset.name || b.dataset.gift}؟ يوصله إشعار بالهدية.`, { ok: 'إي، هدية', cancel: 'لا' });
-  if (!ok) return;
-  try { await api(`/admin/card/${b.dataset.gift}/gift`, { method: 'POST', body: {} }); toast('انضافت الهدية 🎁', 'ok'); loadPeople(); } catch (err) { toast(err.message, 'err'); }
+  const b = e.target.closest('[data-gift],[data-pts],[data-wa1]'); if (!b) return;
+  const who = b.dataset.name || b.dataset.gift || b.dataset.pts || b.dataset.wa1;
+  const him = b.dataset.g === 'f' ? 'يوصلها' : 'يوصله';
+  if (b.dataset.gift) {
+    const ok = await confirmDialog('هدية كوب مجاني', `نضيف كوب مجاني لكارت ${who}؟ ${him} إشعار بالهدية.`, { ok: 'إي، هدية', cancel: 'لا' });
+    if (!ok) return;
+    try { await api(`/admin/card/${b.dataset.gift}/gift`, { method: 'POST', body: {} }); toast('انضافت الهدية 🎁', 'ok'); loadPeople(); } catch (err) { toast(err.message, 'err'); }
+  }
+  if (b.dataset.pts) {
+    const f = await formDialog(`⭐ نقاط هدية لـ ${who}`, `<div class="field"><label for="ptsN">كم نقطة؟</label><input class="input tnum" id="ptsN" name="points" type="number" min="1" max="1000" value="20" required inputmode="numeric"></div>
+      <div class="field"><label for="ptsR">السبب (يطلع للزبون)</label><input class="input" id="ptsR" name="reason" maxlength="60" placeholder="مثلاً: 🏆 الفوز بمسابقة الشهر"></div>`, 'اهدي النقاط');
+    if (!f) return;
+    try {
+      const r = await api(`/admin/card/${b.dataset.pts}/points`, { method: 'POST', body: { points: Number(f.points), reason: f.reason } });
+      toast(r.stamps ? `⭐ انضافت النقاط، وتعبّى كوب: ختم هدية ☕` : '⭐ انضافت النقاط', 'ok'); loadPeople();
+    } catch (err) { toast(err.message, 'err'); }
+  }
+  if (b.dataset.wa1) {
+    const f = await formDialog(`💬 واتساب لـ ${who}`, `<div class="field"><label for="wa1T">الرسالة (تطلع ويا صورة كارته)</label><textarea class="input" id="wa1T" name="text" maxlength="600" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا اليوم"></textarea><small>${genderHint}</small></div>`, 'أرسل من رقم المحل');
+    if (!f) return;
+    try {
+      const r = await api(`/admin/card/${b.dataset.wa1}/whatsapp`, { method: 'POST', body: { text: f.text } });
+      const why = { not_configured: 'واتساب المحل مو مربوط', off: 'الواتساب مطفي من الإعدادات', no_phone: 'ماكو رقم', opt_out: 'الزبون موقّف الرسائل', too_soon: 'انرسلت رسالة قبل فترة قصيرة' };
+      toast(r.status === 'sent' ? '💬 انرسلت من واتساب المحل' : `ما انرسلت: ${why[r.reason] || r.error || r.status}`, r.status === 'sent' ? 'ok' : 'err');
+    } catch (err) { toast(err.message, 'err'); }
+  }
 });
 
 // ---------- الأوفياء والسحوبات ----------

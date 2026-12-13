@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS cards (
   tier TEXT NOT NULL DEFAULT 'bud',
   tier_at TEXT,
   consent_at TEXT,                  -- وافق على حفظ رقمه والتواصل وياه
+  points INTEGER NOT NULL DEFAULT 0,       -- نقاط الكوب الجاي (تتصفر لما يتعبى الكوب وينضاف ختم هدية)
+  total_points INTEGER NOT NULL DEFAULT 0, -- كل النقاط من البداية
+  notify_ok TEXT,                   -- متى وافق على الإشعارات
+  location_ok TEXT,                 -- متى وافق على الموقع
+  review_at TEXT,                   -- متى داس على تقييم Google
+  wa_opt_out INTEGER NOT NULL DEFAULT 0,   -- طلب يوقف رسائل الواتساب
+  wa_count INTEGER NOT NULL DEFAULT 0,     -- كم رسالة واتساب وصلته (حتى تتبدل صورة البطاقة كل مرة)
+  wa_last_at TEXT,                  -- آخر رسالة واتساب تسويقية
+  wa_inbound_at TEXT,               -- آخر مرة راسلنا هو (نافذة الـ 24 ساعة المجانية)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -88,6 +97,21 @@ CREATE TABLE IF NOT EXISTS draws (
   gift INTEGER NOT NULL DEFAULT 0,
   at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS wa_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  body TEXT NOT NULL,
+  variant INTEGER NOT NULL DEFAULT 0,  -- شكل البطاقة اللي انرسلت
+  mode TEXT,                        -- template | session | manual
+  wa_id TEXT,                       -- رقم الرسالة عند Meta
+  status TEXT NOT NULL,             -- queued | sent | delivered | read | failed | skipped
+  error TEXT,
+  at TEXT NOT NULL,
+  status_at TEXT
+);
+CREATE INDEX IF NOT EXISTS wa_messages_card ON wa_messages(card_id, at);
+CREATE INDEX IF NOT EXISTS wa_messages_waid ON wa_messages(wa_id);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -109,9 +133,30 @@ export const DEFAULT_SETTINGS = {
   nudge_enabled: true,
   nudge_days: 5,
   nudge_text: '{name}، باقي {left} بس على {reward} 🎁 [نشوفك|نشوفچ] اليوم؟',
-  // رسالة القرب من المحل (Apple Wallet): تتبدل كل كم يوم حتى تبقى جديدة
+  // رسالة القرب من المحل (Apple Wallet وصفحة الكارت): تتبدل كل كم يوم حتى تبقى جديدة.
+  // قائمة للولد وقائمة للبنات: كلام وإطراء مختلف لكل واحد. (nearby_phrases القديمة احتياط)
   nearby_enabled: true,
   nearby_rotate_days: 3,
+  nearby_phrases_m: [
+    'يا ذوق الشاي {name} 茶 CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',
+    'يا بطل ☕ خطوتين وتوصل، وباقي {left} على كوبك المجاني',
+    'فارس الشاي ما يعبر بدون كوب 🏮 مر علينا يا {name}',
+    'ريحة الشاي واصلتك؟ 🫖 تعال خذ ختمك يا {name}',
+    'يا أسطورة الموصل 🐉 مكانك محجوز بـ CHA i ENJOY',
+    'صاحب الذوق الرفيع قريب؟ 👌 كوبك الدافي ينتظرك يا {name}',
+    'شيف باو يگول: الأبطال ما يفوّتون ختمهم 🐼 باقي {left} بس',
+    'جدو يگول: الشاي الطيب لأهل الذوق 🫖 وانت منهم يا {name}',
+  ],
+  nearby_phrases_f: [
+    'يا ست البنات 🌸 CHA i ENJOY صار قريب منچ، باقي {left} على كوبچ المجاني',
+    'صاحبة الذوق الرفيع ☕ مري علينا يا {name}، كوبچ ينتظرچ',
+    'يا أميرة الشاي 👑 خطوتين وتوصلين، ختم اليوم يقربچ لـ {next}',
+    'ريحة الشاي واصلتچ؟ 🫖 تعالي خذي ختمچ يا {name}',
+    'يا لؤلؤة الموصل 🫧 مكانچ المفضل جاهز بـ CHA i ENJOY',
+    'يومچ يستاهل كوب يشبهچ ☕ لولو تنتظرچ يا {name}',
+    'شيف ميمي حضّرتلچ شي حلو 🐼💗 مري علينا اليوم',
+    'تيتا تگول: لا تعبرين بدون ما تسلمين 🫖 CHA i ENJOY قريب منچ',
+  ],
   nearby_phrases: [
     '{name}، [انت قريب|انتِ قريبة] من CHA i ENJOY ☕ باقي {left} على [كوبك|كوبچ] المجاني',
     'ريحة الشاي واصلتك؟ 茶 [مر|مري] علينا يا {name}، لولو تنتظرك',
@@ -124,6 +169,30 @@ export const DEFAULT_SETTINGS = {
   latitude: '36.385262',
   longitude: '43.152672',
   referral_enabled: true,
+  // ---------- النقاط: كل points_per_stamp نقطة = ختم هدية (تتعبى بالكوب الجاي شوية شوية) ----------
+  points_enabled: true,
+  points_per_stamp: 100,
+  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, streak: 30, quiet: 15 },
+  quiet_from: 14, // ساعات الهدوء (بتوقيت بغداد): زيارة بيها تاخذ نقاط
+  quiet_to: 17,
+  streak_visits: 3, // كم زيارة خلال streak_days يوم = نقاط "الحماس"
+  streak_days: 7,
+  // هدايا جاهزة بلوحة التحكم والكاشير
+  points_presets: [
+    { label: '📸 ستوري وتاك لحسابنا', points: 20 },
+    { label: '🏆 الفوز بمسابقة', points: 50 },
+    { label: '💛 اعتذار عن تأخير', points: 30 },
+  ],
+  // ---------- تقييم Google (بدون نقاط: Google تمنع التقييم مقابل هدايا) ----------
+  review_url: 'https://share.google/XdlniHyhUIdYT2CyD',
+  // ---------- الواتساب من رقم المحل (WhatsApp Business Cloud API) ----------
+  wa_enabled: true, // يشتغل لما تنضاف مفاتيح Meta بالسيرفر
+  wa_welcome: true, // رسالة ترحيب أول ما يسجل الزبون: شكر + تأكيد التسجيل + صورة بطاقته
+  // {gift} = سطر هدية الانضمام (النقاط) إذا موجودة
+  welcome_text: 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] رسمياً من عائلة CHA i ENJOY 🏮 شكراً [لأنك|لأنچ] [اخترتنا|اخترتينا] 💛 [كارتك|كارتچ] جاهز: [اجمع|اجمعي] {left} وبعدها {reward} علينا 🎁{gift} [ننتظرك|ننتظرچ] بأي وقت، مفتوحين 24 ساعة ☕',
+  wa_auto: true, // الرسائل التلقائية (الميلاد، الاشتياق، قربت، الشهري) تروح واتساب هم
+  wa_milestones: true, // الكوب المجاني والرتبة الجديدة توصل واتساب ويا صورة البطاقة
+  wa_min_days: 3, // ما نرسل رسالة تسويقية لنفس الزبون أكثر من مرة كل كم يوم
   // الرتب (حسب عدد الكروت المكتملة) ومميزاتها. فارغ = الافتراضي (src/shared/program.js)
   tiers: null,
   rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
@@ -159,10 +228,18 @@ const V2_COLUMNS = {
   gender: 'TEXT', avatar: 'TEXT', photo_v: 'INTEGER NOT NULL DEFAULT 0', styled_v: 'INTEGER NOT NULL DEFAULT 0',
   cards_done: 'INTEGER NOT NULL DEFAULT 0', tier: "TEXT NOT NULL DEFAULT 'bud'", tier_at: 'TEXT', consent_at: 'TEXT',
 };
+// النسخة الثالثة: النقاط، الأذونات، تقييم Google، والواتساب
+const V3_COLUMNS = {
+  points: 'INTEGER NOT NULL DEFAULT 0', total_points: 'INTEGER NOT NULL DEFAULT 0', notify_ok: 'TEXT', location_ok: 'TEXT',
+  review_at: 'TEXT', wa_opt_out: 'INTEGER NOT NULL DEFAULT 0', wa_count: 'INTEGER NOT NULL DEFAULT 0', wa_last_at: 'TEXT', wa_inbound_at: 'TEXT',
+};
 function migrate(d) {
   const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
   if (!exists) return;
   const have = new Set(d.prepare('PRAGMA table_info(cards)').all().map((c) => c.name));
+  for (const [col, type] of Object.entries(V3_COLUMNS)) {
+    if (!have.has(col)) d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`);
+  }
   let added = false;
   for (const [col, type] of Object.entries(V2_COLUMNS)) {
     if (!have.has(col)) { d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`); added = true; }

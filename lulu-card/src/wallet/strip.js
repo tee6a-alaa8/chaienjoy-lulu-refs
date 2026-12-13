@@ -1,18 +1,22 @@
 // يرسم شريط كارت الوفاء (Apple Wallet، وصورة Google Wallet):
-// خلفية الأحمر الصيني + صورة الزبون (شخصية من عائلة لولو أو صورته) داخل البوابة القمرية الذهبية على اليمين
-// + الأختام (10 أكواب): المختومة، الكوب الجاي، والفارغة، تتعبى من اليمين لليسار؛ وبعدها الكوب المجاني بعمود لوحده.
-// الصور الأساسية بمجلد pass-assets (ترسمها scripts/render-assets.js).
+// خلفية الأحمر الصيني + صورة الزبون (شخصيته من عائلة لولو بطور رتبته، أو صورته) داخل البوابة القمرية الذهبية على اليمين
+// + الأختام (10 أكواب): المختومة (كل ختم بأيقونة من أيقونات CHA i ENJOY)، الكوب الجاي (يتعبى بالنقاط)، والفارغة،
+//   تتعبى من اليمين لليسار؛ وبعدها الكوب المجاني بعمود لوحده.
+// الصور الأساسية بمجلد pass-assets (ترسمها scripts/render-assets.js)، وصور الأطوار بـ pass-assets/chars.
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { ROOT } from '../config.js';
 import { avatarOf } from '../loyalty.js';
-import { avatarImage } from '../photos.js';
+import { avatarImage, squareResize } from '../photos.js';
+import { getSettings } from '../db.js';
+import { characterByKey } from '../shared/program.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
 const SCALES = { 1: '', 2: '@2x', 3: '@3x' };
-const CHARS = ['lulu', 'mom', 'teta', 'dad', 'bao'];
+const ICONS = ['gem', 'star', 'flower', 'bloom'];
 const cache = new Map();
+const charCache = new Map();
 let base = null;
 
 // لازم تطابق scripts/render-assets.js (بالنقاط @1x)
@@ -26,8 +30,8 @@ function assets() {
   for (const [s, suf] of Object.entries(SCALES)) {
     base[s] = {
       bg: load(`strip-bg${suf}.png`), ring: load(`ring${suf}.png`),
-      full: load(`cup-full${suf}.png`), empty: load(`cup-empty${suf}.png`), next: load(`cup-next${suf}.png`), gift: load(`cup-gift${suf}.png`), ready: load(`cup-ready${suf}.png`),
-      chars: Object.fromEntries(CHARS.map((c) => [c, load(`avatar-${c}${suf}.png`)])),
+      full: ICONS.map((ic) => load(`cup-full-${ic}${suf}.png`)), empty: load(`cup-empty${suf}.png`), gift: load(`cup-gift${suf}.png`), ready: load(`cup-ready${suf}.png`),
+      next: [load(`cup-next${suf}.png`), ...[1, 2, 3].map((lv) => load(`cup-next-${lv}${suf}.png`))],
     };
   }
   return base;
@@ -69,13 +73,41 @@ function circleMask(img) {
   return out;
 }
 
+// الشخصية بطورها داخل دائرة بخلفية ذهبية دافية (نفس ستايل الكارت)
+function charAvatar(key, stage, d) {
+  const id = `${key}:${stage}:${d}`;
+  if (charCache.has(id)) return charCache.get(id);
+  const file = path.join(DIR, 'chars', `${key}-${stage}.png`);
+  const src = PNG.sync.read(fs.readFileSync(fs.existsSync(file) ? file : path.join(DIR, 'chars', 'lulu-0.png')));
+  const img = squareResize({ width: src.width, height: src.height, data: src.data }, d);
+  const out = { width: d, height: d, data: Buffer.alloc(d * d * 4) };
+  const r = d / 2;
+  for (let y = 0; y < d; y++) {
+    for (let x = 0; x < d; x++) {
+      // radial-gradient(circle at 50% 40%, #FFF3D6, #F3C77E 75%, #E2A54E)
+      const t = Math.min(1, Math.hypot(x - r, y - d * 0.4) / (d * 0.62));
+      const c = t < 0.75 ? lerp([255, 243, 214], [243, 199, 126], t / 0.75) : lerp([243, 199, 126], [226, 165, 78], (t - 0.75) / 0.25);
+      const i = (y * d + x) * 4;
+      out.data[i] = c[0]; out.data[i + 1] = c[1]; out.data[i + 2] = c[2]; out.data[i + 3] = 255;
+    }
+  }
+  blit(out, img, 0, Math.round(d * 0.02));
+  const masked = circleMask(out);
+  if (charCache.size > 120) charCache.clear();
+  charCache.set(id, masked);
+  return masked;
+}
+const lerp = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+
 function avatarLayer(card, scale) {
-  const a = assets()[scale];
   const av = avatarOf(card);
-  if (av.kind === 'char') return { key: `c:${av.key}`, img: a.chars[av.key] || a.chars.lulu };
   const d = Math.round(LAYOUT.avatar * scale);
+  if (av.kind === 'char') {
+    const key = characterByKey(av.key) ? av.key : 'lulu';
+    return { key: `c:${key}:${av.stage || 0}`, img: charAvatar(key, av.stage || 0, d) };
+  }
   const img = avatarImage(card, d);
-  if (!img) return { key: 'c:lulu', img: a.chars.lulu };
+  if (!img) return { key: 'c:lulu:0', img: charAvatar('lulu', 0, d) };
   return { key: `${av.kind}:${card.id}:${av.v}`, img: circleMask(img) };
 }
 
@@ -84,7 +116,11 @@ export function stripPng(scale, per, card) {
   const stamps = card.stamps;
   const ready = card.rewards > 0; // عنده كوب مجاني: آخر كوب يضوي
   const av = avatarLayer(card, scale);
-  const key = `${scale}:${per}:${stamps}:${ready ? 1 : 0}:${av.key}`;
+  // النقاط تعبّي الكوب الجاي: 0 = فارغ، 1..3 = ربع / نص / ثلاث أرباع
+  const settings = getSettings();
+  const perPts = Math.max(10, Number(settings.points_per_stamp) || 100);
+  const level = settings.points_enabled ? Math.min(3, Math.floor(((card.points || 0) / perPts) * 4)) : 0;
+  const key = `${scale}:${per}:${stamps}:${ready ? 1 : 0}:${level}:${av.key}`;
   if (cache.has(key)) return cache.get(key);
   const a = assets()[scale];
   const out = new PNG({ width: a.bg.width, height: a.bg.height });
@@ -99,7 +135,7 @@ export function stripPng(scale, per, card) {
   // الأختام (per كوب) بصف أو صفين، وبعدها عمود الكوب المجاني لوحده (الكوب رقم per+1) ويا فاصل ذهبي
   const rows = per <= 6 ? 1 : 2;
   const perRow = Math.ceil(per / rows);
-  const cw = a.full.width; const ch = a.full.height;
+  const cw = a.empty.width; const ch = a.empty.height;
   const giftW = (perRow > 5 ? 36 : 46) * k;
   const giftX0 = LAYOUT.areaX0 * k;
   const gridX0 = giftX0 + giftW + 8 * k;
@@ -115,7 +151,7 @@ export function stripPng(scale, per, card) {
     const xRight = gridX1 - ((perRow - inRow) * step) / 2;
     const x = Math.round(xRight - (col + 1) * step + (step - cw) / 2);
     const y = Math.round(top + row * (ch + gapY));
-    blit(out, i < stamps ? a.full : i === stamps ? a.next : a.empty, x, y);
+    blit(out, i < stamps ? a.full[i % ICONS.length] : i === stamps ? a.next[level] : a.empty, x, y);
   }
   // فاصل ذهبي رفيع
   const lineX = Math.round(gridX0 - 4 * k);

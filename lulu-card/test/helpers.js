@@ -30,6 +30,8 @@ export async function setup({ apple = false } = {}) {
   }
   const db = await import('../src/db.js');
   db.openDb(':memory:');
+  // نقاط الزيارة تعتمد على الساعة والأيام: نطفيها بالاختبارات العامة (إلها اختبارات خاصة)
+  db.setSetting('points_values', { ...db.DEFAULT_SETTINGS.points_values, quiet: 0, streak: 0 });
   return db;
 }
 

@@ -12,12 +12,12 @@ const OUT = path.join(ROOT, 'pass-assets');
 const ICONS = path.join(ROOT, 'public/icons');
 fs.mkdirSync(ICONS, { recursive: true });
 
-const art = fs.readFileSync(path.join(ROOT, 'public/js/art.js'), 'utf8').replace(/^export /gm, '');
+// art.js يستورد أيقونات البراند من src/shared: نحطها قبله بنفس السكربت
+const icons = fs.readFileSync(path.join(ROOT, 'src/shared/brand-icons.js'), 'utf8').replace(/^export /gm, '');
+const art = icons + fs.readFileSync(path.join(ROOT, 'public/js/art.js'), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const dataUrl = (f, mime) => `data:${mime};base64,${fs.readFileSync(f).toString('base64')}`;
 const luluHead = dataUrl(path.join(OUT, 'src-lulu-head.webp'), 'image/webp');
 const quicksand = dataUrl(path.join(ROOT, 'public/fonts/quicksand-latin-700-normal.woff2'), 'font/woff2');
-const CHARS = ['lulu', 'mom', 'teta', 'dad', 'bao'];
-const charImg = Object.fromEntries(CHARS.map((k) => [k, dataUrl(path.join(OUT, `src-char-${k}.png`), 'image/png')]));
 
 // لازم تطابق src/wallet/strip.js
 const STRIP = { w: 375, h: 123, avatarCx: 316, avatarCy: 61.5, avatar: 84, ring: 98 };
@@ -44,18 +44,20 @@ for (const [k, suf] of [[1, ''], [2, '@2x'], [3, '@3x']]) {
     <div style="position:absolute;left:${(STRIP.avatarCx - 90) * k}px;top:${(STRIP.avatarCy - 90) * k}px;width:${180 * k}px;height:${180 * k}px;background:radial-gradient(closest-side,rgba(255,196,107,.42),rgba(255,196,107,0))"></div>
     <div style="position:absolute;left:0;right:0;bottom:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.55) 30%,rgba(233,180,76,.55) 70%,rgba(233,180,76,0))"></div>
     <div style="position:absolute;left:0;right:0;top:${3 * k}px;height:${k}px;background:linear-gradient(90deg,rgba(233,180,76,0),rgba(233,180,76,.4) 30%,rgba(233,180,76,.4) 70%,rgba(233,180,76,0))"></div>`);
-  // ----- الأكواب (مختوم، فارغ، الجاي، الهدية، الهدية جاهزة) -----
-  for (const st of ['full', 'empty', 'next', 'gift', 'ready']) {
+  // ----- الأكواب (فارغ، الجاي، الهدية، الهدية جاهزة) -----
+  for (const st of ['empty', 'next', 'gift', 'ready']) {
     at(`cup-${st}${suf}.png`, CUP.w * k, CUP.h * k, `<div id="c"></div><script>c.innerHTML = sealCupSvg('${st}', ${CUP.w * k})</script>`, { transparent: true });
+  }
+  // ----- الأكواب المختومة: كل ختم بأيقونة من أيقونات CHA i ENJOY -----
+  for (const ic of ['gem', 'star', 'flower', 'bloom']) {
+    at(`cup-full-${ic}${suf}.png`, CUP.w * k, CUP.h * k, `<div id="c"></div><script>c.innerHTML = sealCupSvg('full', ${CUP.w * k}, { icon: '${ic}' })</script>`, { transparent: true });
+  }
+  // ----- الكوب الجاي وهو يتعبى بالنقاط (ربع، نص، ثلاث أرباع) -----
+  for (const lv of [1, 2, 3]) {
+    at(`cup-next-${lv}${suf}.png`, CUP.w * k, CUP.h * k, `<div id="c"></div><script>c.innerHTML = sealCupSvg('next', ${CUP.w * k}, { fill: ${lv / 4} })</script>`, { transparent: true });
   }
   // ----- إطار البوابة القمرية -----
   at(`ring${suf}.png`, STRIP.ring * k, STRIP.ring * k, `<div id="c"></div><script>c.innerHTML = moonRingSvg(${STRIP.ring * k})</script>`, { transparent: true });
-  // ----- صور شخصيات عائلة لولو (دائرة) -----
-  for (const ch of CHARS) {
-    const d = STRIP.avatar * k;
-    at(`avatar-${ch}${suf}.png`, d, d, `<div style="width:${d}px;height:${d}px;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#FFF3D6,#F3C77E 75%,#E2A54E)">
-      <img src="${charImg[ch]}" style="width:100%;height:100%;object-fit:cover;transform:translateY(${ch === 'bao' ? 6 : 4}%)"></div>`, { transparent: true });
-  }
   // ----- الأيقونة (تطلع ويا الإشعار وبشاشة القفل) -----
   at(`icon${suf}.png`, 29 * k, 29 * k, `<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#9A2C17,#6E1710)"></div>
     <img src="${luluHead}" style="position:absolute;left:5%;top:7%;width:90%">`);

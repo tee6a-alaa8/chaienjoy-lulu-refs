@@ -47,6 +47,16 @@ export const config = {
     privateKey: (readMaybe(env.GOOGLE_WALLET_SA_KEY_PATH, env.GOOGLE_WALLET_SA_KEY_BASE64)?.toString('utf8')) || null,
     classSuffix: env.GOOGLE_WALLET_CLASS || 'chaienjoy_loyalty',
   },
+  // واتساب المحل (WhatsApp Business Cloud API من Meta): الرسائل تطلع من رقم المحل نفسه
+  whatsapp: {
+    token: env.WHATSAPP_TOKEN || null,                  // System User access token
+    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || null, // رقم المعرّف (مو رقم التلفون)
+    verifyToken: env.WHATSAPP_VERIFY_TOKEN || null,      // كلمة نختارها لتأكيد الـ Webhook
+    appSecret: env.WHATSAPP_APP_SECRET || null,          // حتى نتأكد إن الرسائل الواصلة من Meta فعلاً
+    template: env.WHATSAPP_TEMPLATE || 'lulu_card_update', // قالب تسويقي بصورة + {{1}} الاسم + {{2}} الرسالة + زر رابط
+    templateLang: env.WHATSAPP_TEMPLATE_LANG || 'ar',
+    apiVersion: env.WHATSAPP_API_VERSION || 'v21.0',
+  },
   // تحويل الصورة الشخصية لطابع صيني ثلاثي الأبعاد (fal.ai)
   falKey: env.FAL_KEY || null,
   automationsEnabled: env.AUTOMATIONS !== 'off',
@@ -55,6 +65,10 @@ export const config = {
 export function googleConfigured() {
   const g = config.google;
   return Boolean(g.issuerId && g.serviceAccountEmail && g.privateKey);
+}
+
+export function whatsappConfigured() {
+  return Boolean(config.whatsapp.token && config.whatsapp.phoneNumberId);
 }
 
 export function appleConfigured() {
@@ -70,6 +84,8 @@ export const BRAND = {
   instagramUrl: 'https://www.instagram.com/chaienjoy_mosul/',
   phone: '07775997700',
   phoneIntl: '+9647775997700',
+  whatsapp: '+9647775997700', // واتساب المحل: منه تطلع الرسائل للزبائن
+  mapsUrl: 'https://maps.app.goo.gl/xkquB5N1zC4NjrH79',
   address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان',
   hours: 'مفتوحين 24 ساعة',
   menuUrl: 'https://chaienjoymosul.specter-iq.com',

@@ -42,8 +42,12 @@ test('tiers: completed cards move the customer up, with gendered names', () => {
   assert.match(t.perks[0], /^10 أختام وبعدها كوب مجاني من اختيارچ$/);
   t = P.tierInfo(6, 0, 10, settings, 'f');
   assert.equal(t.key, 'gold');
-  assert.equal(t.name, 'ذهبية');
-  assert.equal(P.tierInfo(6, 0, 10, settings, 'm').name, 'ذهبي');
+  assert.equal(t.name, 'العنقاء الذهبية');
+  assert.equal(t.zh, '金凤');
+  assert.equal(t.emoji, '🦚');
+  assert.equal(t.stage, 3);
+  assert.equal(P.tierInfo(6, 0, 10, settings, 'm').name, 'التنين الذهبي');
+  assert.equal(P.tierInfo(6, 0, 10, settings, 'm').zh, '金龙');
   t = P.tierInfo(12, 0, 10, settings, 'f');
   assert.equal(t.key, 'emperor');
   assert.equal(t.name, 'إمبراطورة الشاي');
@@ -66,8 +70,8 @@ test('progress and tier lines speak to her as a girl and to him as a boy', () =>
   assert.match(P.progressLine({ stamps: 6, per: 10, gender: 'm', reward }), /صرت بنص الطريق/);
   assert.match(P.progressLine({ stamps: 0, per: 10, rewards: 1, gender: 'f', reward }), /اختاري مشروبچ/);
   const info = P.tierInfo(0, 2, 10, settings, 'f');
-  assert.match(P.tierLine(info, 'f'), /وتصيرين 🍃 ورقة/);
-  assert.match(P.tierLine(P.tierInfo(0, 2, 10, settings, 'm'), 'm'), /وتصير 🍃 ورقة/);
+  assert.match(P.tierLine(info, 'f'), /وتصيرين 🫧 لؤلؤة الشاي/);
+  assert.match(P.tierLine(P.tierInfo(0, 2, 10, settings, 'm'), 'm'), /وتصير 🏮 فارس الشاي/);
   assert.match(P.tierLine(P.tierInfo(10, 0, 10, settings, 'f'), 'f'), /وصلتي لأعلى رتبة/);
 });
 
@@ -78,7 +82,7 @@ test('stamp messages are gendered too', () => {
   assert.match(P.stampMessage({ gender: 'f', name: 'نور', earned: 1, reward }), /اختاري مشروبچ/);
   const jade = P.tierInfo(3, 0, 10, settings, 'f');
   const msg = P.stampMessage({ gender: 'f', name: 'نور', rankUp: jade, rankGift: true, reward });
-  assert.match(msg, /صرتي 💚 يشم/);
+  assert.match(msg, /صرتي 💎 أميرة اليشم/);
   assert.match(msg, /حطتلچ كوب هدية/);
   assert.doesNotMatch(msg, /حطتلك|تنفتحلك/);
 });

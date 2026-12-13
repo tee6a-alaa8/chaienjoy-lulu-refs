@@ -60,11 +60,11 @@ test('pass.json: Chinese lacquer colours, gendered fields, barcode, web service,
   assert.equal(j.locations[0].longitude, 43.152672);
   assert.doesNotMatch(j.locations[0].relevantText, /\[|\]|\{|\}/);
   assert.equal(field(j, 'headerFields', 'tier').label, 'رتبتچ');
-  assert.equal(field(j, 'headerFields', 'tier').value, '🌱 برعم');
+  assert.equal(field(j, 'headerFields', 'tier').value, '🌸 زهرة الشاي');
   assert.equal(field(j, 'secondaryFields', 'stamps').value, '0 من 10');
   assert.equal(field(j, 'secondaryFields', 'name').value, 'هبة');
   assert.equal(field(j, 'auxiliaryFields', 'left').value, 'باقي 10 أختام');
-  assert.equal(field(j, 'auxiliaryFields', 'next').value, '🍃 ورقة');
+  assert.equal(field(j, 'auxiliaryFields', 'next').value, '🫧 لؤلؤة الشاي');
   assert.ok(field(j, 'backFields', 'notice').changeMessage.includes('%@'));
   assert.match(field(j, 'backFields', 'how').value, /اجمعي 10 أختام وبعدها الكوب المجاني.*تختارينه.*تدفعين/);
   assert.match(field(j, 'backFields', 'rank').value, /هدية بيوم ميلادچ/);
@@ -185,7 +185,7 @@ test('Google Wallet: signed save link with the loyalty class and her card', asyn
   assert.equal(obj.classId, cls.id);
   assert.equal(obj.barcode.value, c.code);
   assert.equal(obj.loyaltyPoints.balance.string, '0 / 10');
-  assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌱 برعم');
+  assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌸 زهرة الشاي');
   assert.equal(obj.linksModuleData.uris[0].description, 'افتحي كارتچ');
   assert.equal(obj.locations[0].latitude, 36.385262);
   assert.equal((await fetch(`${base}/wallet/google/nope`, { redirect: 'manual' })).status, 404);

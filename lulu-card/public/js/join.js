@@ -1,7 +1,7 @@
 // صفحة التسجيل: أول مرة يمسح QR الكاونتر
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
-import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage } from './common.js';
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker } from './common.js';
 import { logoLockup } from './art.js';
 import { normalizePhone, offerLine, stampsWord, tierInfo } from '/shared/program.js';
 
@@ -14,6 +14,7 @@ let avatarKey = null;
 let photo = null; // data URL بعد التصغير
 
 $('#logo').innerHTML = logoLockup({ size: 1.05 });
+mountMaker();
 if (ref) $('#refNote').hidden = false;
 const saved = localStorage.getItem('lulu_card');
 if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = `/card.html?t=${encodeURIComponent(saved)}`; }
@@ -36,10 +37,16 @@ function renderChars() {
   // شخصيات جنسه أول، وبعدين الباقي
   const list = [...brand.characters].sort((a, b) => (a.gender === gender ? 0 : 1) - (b.gender === gender ? 0 : 1));
   if (!avatarKey || !list.some((c) => c.key === avatarKey)) avatarKey = list.find((c) => c.gender === (gender || 'f'))?.key || list[0]?.key;
-  $('#chars').innerHTML = list.map((c) => `<label>
+  const item = (c) => `<label>
       <input type="radio" name="char" value="${esc(c.key)}" ${c.key === avatarKey ? 'checked' : ''}>
       <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span>
-      <b>${esc(c.name)}</b><small>${esc(c.line)}</small></label>`).join('');
+      <b>${esc(c.name)}</b><small>${esc(c.line)}</small></label>`;
+  // مجموعتين: شخصيات البنات وشخصيات الولد (جنس الزبون أول)
+  const groups = (gender === 'm' ? ['m', 'f'] : ['f', 'm']).map((k) => {
+    const cs = list.filter((c) => c.gender === k); if (!cs.length) return '';
+    return `<p class="chars-h">${k === 'f' ? '👧 بنات عائلة لولو' : '👦 ولد عائلة لولو'}</p>${cs.map(item).join('')}`;
+  }).join('');
+  $('#chars').innerHTML = groups;
 }
 
 function renderPreview() {

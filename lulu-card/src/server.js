@@ -1,13 +1,14 @@
 // كارت الوفاء – سيرفر CHA i ENJOY
 import path from 'node:path';
 import express from 'express';
-import { config, ROOT, appleConfigured, googleConfigured } from './config.js';
+import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb } from './db.js';
 import { api } from './routes/api.js';
 import { walletRouter } from './wallet/service.js';
 import { vapidKeys } from './push.js';
 import { pins } from './auth.js';
 import { startScheduler } from './automations.js';
+import { verifyWebhook, validSignature, handleWebhook } from './whatsapp.js';
 
 export function createApp() {
   const app = express();
@@ -17,10 +18,23 @@ export function createApp() {
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer', // رابط الكارت بيه سر، ما نريده يطلع لمواقع ثانية
-      'Permissions-Policy': 'camera=(self), geolocation=()',
+      'Permissions-Policy': 'camera=(self), geolocation=(self)', // الموقع: حتى نذكّر الزبون لما يكون قريب من المحل
       'X-Frame-Options': 'SAMEORIGIN',
     });
     next();
+  });
+
+  // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
+  app.get('/wa/webhook', (req, res) => {
+    const challenge = verifyWebhook(req.query);
+    return challenge === null ? res.sendStatus(403) : res.type('text/plain').send(challenge);
+  });
+  app.post('/wa/webhook', express.raw({ type: '*/*', limit: '1mb' }), (req, res, next) => {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from('');
+    if (!validSignature(raw, req.get('x-hub-signature-256'))) return res.sendStatus(401);
+    let payload;
+    try { payload = JSON.parse(raw.toString('utf8')); } catch { return res.sendStatus(400); }
+    handleWebhook(payload).then(() => res.sendStatus(200)).catch(next);
   });
 
   app.use('/api', api);
@@ -57,7 +71,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port})`);
     console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
-    console.log(`  Apple Wallet: ${appleConfigured() ? 'مفعّل' : 'مو مفعّل (شوف README)'}   Google Wallet: ${googleConfigured() ? 'مفعّل' : 'مو مفعّل'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
+    console.log(`  Apple Wallet: ${appleConfigured() ? 'مفعّل' : 'مو مفعّل (شوف README)'}   Google Wallet: ${googleConfigured() ? 'مفعّل' : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
   startScheduler();
 }

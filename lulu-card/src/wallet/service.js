@@ -3,7 +3,7 @@
 import express from 'express';
 import { config, appleConfigured, googleConfigured } from '../config.js';
 import { getDb, getSettings, nowIso } from '../db.js';
-import { getCardById, getCardByToken } from '../loyalty.js';
+import { getCardById, getCardByToken, grantPermission } from '../loyalty.js';
 import { shortSig } from '../auth.js';
 import { buildPass } from './pass.js';
 import { stripPng } from './strip.js';
@@ -67,6 +67,8 @@ walletRouter.post('/v1/devices/:deviceId/registrations/:passTypeId/:serial', (re
   }
   db.prepare('INSERT INTO apple_regs (device_id, push_token, card_id, created_at) VALUES (?, ?, ?, ?)')
     .run(req.params.deviceId, pushToken, card.id, nowIso());
+  // الكارت بالمحفظة = توصله التحديثات، ويطلع على شاشة القفل لما يكون قريب من المحل
+  grantPermission(card, 'notify').then(() => grantPermission(getCardById(card.id), 'location')).catch(() => {});
   res.sendStatus(201);
 });
 

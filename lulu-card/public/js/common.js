@@ -1,5 +1,6 @@
 // أدوات مشتركة لكل الصفحات
-import { patternDataUrl, cloudPatternDataUrl, sealCupSvg, moonRingSvg } from './art.js';
+import { patternDataUrl, cloudPatternDataUrl, sealCupSvg, moonRingSvg, BRAND_ICONS } from './art.js';
+import { charImgPath, MAKER } from '/shared/program.js';
 
 document.documentElement.style.setProperty('--pattern', patternDataUrl('#FFF8EE', 0.07));
 document.documentElement.style.setProperty('--clouds', cloudPatternDataUrl('#E9B44C', 0.2));
@@ -33,7 +34,10 @@ export async function api(path, { method = 'GET', body } = {}) {
 let toastTimer;
 export function toast(msg, kind = '') {
   let el = $('#toast');
-  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); }
+  // إذا أكو حوار مفتوح، التنبيه يطلع فوقه (مو وراه)
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (el.parentNode !== host) host.append(el);
   el.className = `toast ${kind}`;
   el.textContent = msg;
   requestAnimationFrame(() => el.classList.add('show'));
@@ -118,11 +122,12 @@ export const gx = (gender) => (m, f) => (gender === 'f' ? f : m);
 
 // صور تجي من السيرفر (QR والصور الشخصية). النسخة التجريبية تبدلها بصور تنولد بالمتصفح
 export const apiImg = (path) => (globalThis.LULU_API_IMG ? globalThis.LULU_API_IMG(path) : path);
-export const charImg = (key) => `/img/chars/${encodeURIComponent(key)}.webp`;
+// الشخصية بطورها (0 = البداية … 4 = الإمبراطور/الإمبراطورة)
+export const charImg = (key, stage = 0) => charImgPath(key, stage);
 
 // مصدر صورة الكارت: شخصية من عائلة لولو أو صورة الزبون (أو صورته بالطابع الصيني)
 export function avatarSrc(avatar, token) {
-  if (!avatar || avatar.kind === 'char') return charImg(avatar?.key || 'lulu');
+  if (!avatar || avatar.kind === 'char') return charImg(avatar?.key || 'lulu', avatar?.stage || 0);
   if (!token) return charImg('lulu');
   return apiImg(`/api/card/${encodeURIComponent(token)}/photo/${avatar.kind === 'styled' ? 'styled' : 'photo'}.jpg?v=${avatar.v || ''}`);
 }
@@ -133,14 +138,14 @@ export function moonHtml(src, { size = 96, alt = '' } = {}) {
 }
 
 // الأختام: per كوب (تتعبى من اليمين)، وبعدها الكوب المجاني بعمود لوحده
-export function sealsHtml(stamps, per, rewards = 0, { pop = -1, gender } = {}) {
-  const g = gx(gender);
+// كل ختم عليه رمز من رموز CHA i ENJOY، والكوب الجاي يتعبى بالنقاط (fill من 0 إلى 1)
+export function sealsHtml(stamps, per, rewards = 0, { pop = -1, fill = 0 } = {}) {
   const cols = per <= 6 ? per : Math.ceil(per / 2);
   let cups = '';
   for (let i = 0; i < per; i++) {
     const state = i < stamps ? 'full' : i === stamps ? 'next' : 'empty';
-    const label = i < stamps ? `ختم ${i + 1}` : `مكان ختم ${i + 1}`;
-    cups += `<div class="cup${i === pop ? ' pop' : ''}" role="img" aria-label="${label}">${sealCupSvg(state, 40)}</div>`;
+    const label = i < stamps ? `ختم ${i + 1}` : i === stamps && fill > 0 ? `الختم ${i + 1}: النقاط معبّية ${Math.round(fill * 100)}٪ منه` : `مكان ختم ${i + 1}`;
+    cups += `<div class="cup${i === pop ? ' pop' : ''}" role="img" aria-label="${label}">${sealCupSvg(state, 40, { icon: BRAND_ICONS[i % 4], fill: state === 'next' ? fill : 0 })}</div>`;
   }
   const ready = rewards > 0;
   return `<div class="seals"><div class="grid" style="--cols:${cols}">${cups}</div>
@@ -168,3 +173,19 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent);
 
 // كارت واحد، كارتين، 3 كروت، 11 كارت
 export const cardsWord = (n) => (n === 1 ? 'كارت واحد' : n === 2 ? 'كارتين' : n >= 3 && n <= 10 ? `${n} كروت` : `${n} كارت`);
+
+// توقيع المصمم بأسفل كل صفحة
+export const makerHtml = () => `<a class="maker" href="${esc(MAKER.url)}" target="_blank" rel="noopener" aria-label="تصميم وتطوير ${esc(MAKER.name)} على إنستغرام">
+  <span>تصميم وتطوير</span> <b class="latin">${esc(MAKER.name)}</b> <span class="handle num">@${esc(MAKER.handle)}</span></a>`;
+export function mountMaker(sel = 'footer.site') {
+  const f = document.querySelector(sel);
+  if (f && !f.querySelector('.maker')) f.insertAdjacentHTML('beforeend', `<div class="maker-row">${makerHtml()}</div>`);
+}
+
+// المسافة بالمتر بين نقطتين (حتى نعرف إذا الزبون قريب من المحل)
+export function distanceM(a, b) {
+  const R = 6371000; const rad = (x) => (x * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat); const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}

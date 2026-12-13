@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { config, BRAND, googleConfigured } from '../config.js';
 import { getDb, getSettings, nowIso } from '../db.js';
 import { shortSig } from '../auth.js';
-import { tierInfo, progressLine, tierLine, rewardName } from '../shared/program.js';
+import { tierInfo, progressLine, tierLine, rewardName, pointsInfo, MAKER } from '../shared/program.js';
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
 const SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
@@ -54,20 +54,25 @@ export function loyaltyObject(card, settings = getSettings()) {
     loyaltyPoints: { label: 'الأختام', balance: { string: `${card.stamps} / ${per}` } },
     secondaryLoyaltyPoints: { label: 'أكواب مجانية', balance: { int: card.rewards } },
     barcode: { type: 'QR_CODE', value: card.code, alternateText: card.code },
-    heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `${card.stamps} من ${per} أكواب` } } },
+    heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `${card.stamps} من ${per} أختام` } } },
     hexBackgroundColor: '#7A1C14',
     textModulesData: [
       { id: 'progress', header: 'الكوب المجاني', body: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
       { id: 'tier', header: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name}`, body: tierLine(t, card.gender) },
       { id: 'perks', header: f ? 'مميزات رتبتچ' : 'مميزات رتبتك', body: t.perks.join(' • ') },
+      ...(settings.points_enabled ? [{ id: 'points', header: `⭐ ${f ? 'نقاطچ' : 'نقاطك'}`, body: pointsInfo({ points: card.points, gender: card.gender, settings }).line }] : []),
       ...(card.notice_text ? [{ id: 'notice', header: 'آخر خبر', body: card.notice_text }] : []),
+      { id: 'maker', header: 'تصميم وتطوير', body: `${MAKER.name} · @${MAKER.handle}` },
     ],
     linksModuleData: {
       uris: [
         { id: 'card', uri: `${config.baseUrl}/c/${card.token}`, description: f ? 'افتحي كارتچ' : 'افتح كارتك' },
         { id: 'menu', uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
         { id: 'ig', uri: BRAND.instagramUrl, description: `@${BRAND.instagram}` },
+        { id: 'wa', uri: `https://wa.me/${BRAND.whatsapp.replace(/\D/g, '')}`, description: `واتساب CHA i ENJOY · ${BRAND.phone}` },
+        ...(settings.review_url ? [{ id: 'review', uri: settings.review_url, description: f ? 'قيّمينا على Google ⭐' : 'قيّمنا على Google ⭐' }] : []),
         { id: 'tel', uri: `tel:${BRAND.phoneIntl}`, description: BRAND.phone },
+        { id: 'maker', uri: MAKER.url, description: `تصميم وتطوير: ${MAKER.name}` },
       ],
     },
     ...(settings.nearby_enabled && Number.isFinite(parseFloat(settings.latitude)) && Number.isFinite(parseFloat(settings.longitude)) ? {

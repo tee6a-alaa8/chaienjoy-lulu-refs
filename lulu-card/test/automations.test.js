@@ -6,7 +6,6 @@ const db = await setup();
 const L = await import('../src/loyalty.js');
 const { runAutomations } = await import('../src/automations.js');
 const { localParts } = await import('../src/time.js');
-const { nearbyPhraseIndex } = await import('../src/shared/program.js');
 
 const exec = (sql, ...a) => db.getDb().prepare(sql).run(...a);
 const daysAgo = (d) => new Date(Date.now() - d * 86400000).toISOString();
@@ -85,7 +84,7 @@ test('nearby phrase rotation refreshes Wallet cards silently', async () => {
   const before = L.getCardById(c.id).updated_ms;
   const r = await runAutomations({ force: true });
   assert.equal(r.nearby.rotated, true);
-  assert.equal(Number(db.getSettings().nearby_phrase_index), nearbyPhraseIndex(db.getSettings()));
+  assert.equal(Number(db.getSettings().nearby_phrase_index), Math.floor(Date.now() / 86400000 / Number(db.getSettings().nearby_rotate_days)));
   assert.ok(L.getCardById(c.id).updated_ms >= before);
   assert.equal(L.getCardById(c.id).offer_text, null); // تحديث صامت: بدون رسالة
   assert.equal((await runAutomations({ force: true })).nearby.rotated, false);

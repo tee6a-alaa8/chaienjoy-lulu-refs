@@ -17,6 +17,7 @@
     "demo": "node --disable-warning=ExperimentalWarning scripts/build-demo.js"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "express": "^4.22.3",
     "jpeg-js": "^0.4.4",
     "jsqr": "^1.4.0",

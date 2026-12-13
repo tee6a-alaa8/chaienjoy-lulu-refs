@@ -4,10 +4,10 @@
 // كل رسالة تتخصص لكل زبون: اسمه، كم باقيله، وصيغة الكلام (مؤنث للبنات ومذكر للولد).
 import { config } from './config.js';
 import { getDb, getSettings, setSetting, nowIso } from './db.js';
-import { sendToCard } from './loyalty.js';
+import { sendToCard, reached } from './loyalty.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
-import { renderText, textContext, tierInfo, nearbyPhraseIndex } from './shared/program.js';
+import { renderText, textContext, tierInfo } from './shared/program.js';
 
 async function sendMany(cards, kind, template, prepare) {
   if (!cards.length) return { audience: 0, delivered: 0 };
@@ -20,7 +20,7 @@ async function sendMany(cards, kind, template, prepare) {
     if (prepare) prepare(card);
     const fresh = db.prepare('SELECT * FROM cards WHERE id = ?').get(card.id);
     const r = await sendToCard(fresh, kind, renderText(template, textContext(fresh, settings)), { setOffer: true, messageId: mid });
-    if (r.web || r.apple || r.google) delivered++;
+    if (reached(r)) delivered++;
   }
   db.prepare('UPDATE messages SET delivered = ? WHERE id = ?').run(delivered, mid);
   return { audience: cards.length, delivered };
@@ -88,9 +88,9 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
     result.nudge = await sendMany(cards, 'nudge', s.nudge_text);
   }
 
-  // 🏮 عبارة القرب تتبدل: نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة
-  const idx = nearbyPhraseIndex(s, now.getTime());
-  if (s.nearby_enabled && idx >= 0 && idx !== Number(s.nearby_phrase_index)) {
+  // 🏮 عبارة القرب تتبدل (قائمة للولد وقائمة للبنات، كل nearby_rotate_days يوم): نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة
+  const idx = Math.floor(now.getTime() / 86400000 / Math.max(1, Number(s.nearby_rotate_days) || 3));
+  if (s.nearby_enabled && idx !== Number(s.nearby_phrase_index)) {
     setSetting('nearby_phrase_index', idx);
     result.nearby.rotated = true;
     const ids = db.prepare('SELECT DISTINCT card_id id FROM apple_regs UNION SELECT card_id id FROM google_objects').all();

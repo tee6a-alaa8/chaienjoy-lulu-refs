@@ -2,13 +2,15 @@
 import express from 'express';
 import QRCode from 'qrcode';
 import { config, BRAND, appleConfigured, googleConfigured } from '../config.js';
+import * as WA from '../whatsapp.js';
+import { renderCardImage, VARIANTS } from '../cardimage.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
 import * as L from '../loyalty.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
 import { runAutomations } from '../automations.js';
-import { DEFAULT_TIERS, nearbyPhrase, renderText, textContext, genderize } from '../shared/program.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase, renderText, textContext, genderize, MAKER, POINT_RULES } from '../shared/program.js';
 import {
   requireRole, roleForPin, setSession, clearSession, sessionRole, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
 } from '../auth.js';
@@ -30,6 +32,10 @@ function brandInfo(settings = getSettings()) {
     referralEnabled: Boolean(settings.referral_enabled),
     characters: L.CHARACTERS,
     stylize: P.stylizeAvailable(),
+    reviewUrl: settings.review_url || null,
+    shop: settings.latitude && settings.longitude ? { lat: Number(settings.latitude), lng: Number(settings.longitude) } : null,
+    pointsEnabled: Boolean(settings.points_enabled),
+    maker: MAKER,
   };
 }
 
@@ -50,6 +56,8 @@ api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, (req, re
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
   let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent });
   if (photo) card = P.savePhoto(card, photo);
+  // رسالة الترحيب على واتساب المحل (بالخلفية حتى يفتح الكارت بسرعة)
+  L.sendWelcome(card).catch((e) => console.warn('[welcome]', e.message));
   res.status(201).json({ token: card.token, code: card.code });
 });
 
@@ -59,8 +67,8 @@ api.get('/card/:token', (req, res) => {
   res.json({
     card: L.publicCard(card, settings),
     brand: brandInfo(settings),
-    channels: { apple: appleConfigured(), google: googleConfigured(), vapidPublicKey: vapidKeys().publicKey },
-    nearby: renderText(nearbyPhrase(settings), textContext(card, settings)),
+    channels: { apple: appleConfigured(), google: googleConfigured(), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
+    nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
     joinUrl: `${config.baseUrl}/`,
   });
 });
@@ -78,6 +86,27 @@ api.delete('/card/:token', (req, res) => {
   P.deletePhotos(card);
   L.deleteCard(card);
   res.json({ ok: true });
+});
+
+// الأذونات: الزبون وافق على الإشعارات أو الموقع (نقاط هدية أول مرة)
+api.post('/card/:token/perm', small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const r = await L.grantPermission(card, String(req.body?.kind || ''));
+  res.json({ card: L.publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
+}));
+
+// داس على "قيّمنا على Google" (نسجل الضغطة بس)
+api.post('/card/:token/review', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  L.markReviewClick(card);
+  res.json({ ok: true, url: getSettings().review_url || null });
+});
+
+// صورة بطاقة الزبون (نفس اللي تنرسل بالواتساب): يحفظها أو يشاركها
+api.get('/card/:token/share.jpg', rateLimit({ windowMs: 600000, max: 30 }), (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const v = Math.abs(Math.trunc(Number(req.query.v) || 0)) % VARIANTS.length;
+  res.type('image/jpeg').set('Cache-Control', 'private, no-store').send(renderCardImage(card, { kind: 'broadcast', variant: v, headline: 'كارت الوفاء مالتي' }));
 });
 
 // الصورة الشخصية: رفع، حذف، تحويل للطابع الصيني، وعرض
@@ -135,11 +164,12 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
   });
 });
 
-api.post('/card/:token/push', small, (req, res) => {
+api.post('/card/:token/push', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   if (!saveSubscription(card.id, req.body?.subscription)) return res.status(400).json({ error: 'bad_subscription' });
-  res.status(201).json({ ok: true });
-});
+  const r = await L.grantPermission(card, 'notify');
+  res.status(201).json({ ok: true, award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
+}));
 
 api.delete('/card/:token/push', small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -200,8 +230,29 @@ api.get('/staff/card/:code/whatsapp', requireRole('cashier'), (req, res) => {
 api.post('/staff/card/:code/stamp', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force) });
-  res.json({ card: L.staffCard(r.card), earned: r.earned, rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, gift: Boolean(r.rankUp.gift) } : null, referral: r.referral });
+  res.json({
+    card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [],
+    rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, index: r.rankUp.index, gift: Boolean(r.rankUp.gift) } : null,
+  });
 }));
+
+// هدية نقاط: الكاشير لحد 100 نقطة (الهدايا الجاهزة)، وصاحب المحل لحد 1000
+api.post('/staff/card/:code/points', requireRole('cashier'), small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const n = Math.trunc(Number(req.body?.points));
+  if (req.role !== 'owner' && n > 100) return res.status(403).json({ error: 'too_many_points', message: 'الكاشير يگدر يهدي لحد 100 نقطة. أكثر من هيج من لوحة صاحب المحل' });
+  const r = await L.giftPoints(card, { points: n, reason: req.body?.reason, staff: req.role });
+  res.json({ card: L.staffCard(r.card), stamps: r.stamps, earned: r.earned });
+}));
+
+// صورة بطاقة الزبون للواتساب اليدوي (الكاشير يحفظها ويرسلها من واتساب المحل)
+api.get('/staff/card/:code/wa-image.jpg', requireRole('cashier'), (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const kind = ['reward', 'rankup', 'birthday', 'winback', 'nudge', 'gift', 'broadcast'].includes(req.query.kind) ? req.query.kind : 'broadcast';
+  const v = Number.isFinite(Number(req.query.v)) ? Number(req.query.v) : (card.wa_count || 0);
+  res.type('image/jpeg').set({ 'Cache-Control': 'private, no-store', 'Content-Disposition': `inline; filename="card-${card.code}.jpg"` })
+    .send(renderCardImage(card, { kind, variant: v }));
+});
 
 api.post('/staff/card/:code/redeem', requireRole('cashier'), wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
@@ -216,7 +267,8 @@ api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
   segments: L.segmentCounts(),
   segmentNames: L.SEGMENTS,
-  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable() },
+  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable(), whatsapp: WA.waReady() },
+  whatsapp: WA.waStats(),
   baseUrl: config.baseUrl,
 }));
 
@@ -227,7 +279,7 @@ api.get('/admin/leaderboard', owner, (req, res) => res.json({ leaderboard: L.lea
 api.get('/admin/messages', owner, (req, res) => res.json({ messages: L.listMessages(40) }));
 
 api.post('/admin/broadcast', owner, small, wrap(async (req, res) => {
-  const r = await L.broadcast(req.body?.text, req.body?.segment || 'all');
+  const r = await L.broadcast(req.body?.text, req.body?.segment || 'all', 'broadcast', { whatsapp: Boolean(req.body?.whatsapp) });
   res.json(r);
 }));
 
@@ -240,6 +292,24 @@ api.post('/admin/draw', owner, small, wrap(async (req, res) => {
   res.json(await L.runDraw({ segment, winners, gift: Boolean(gift), title, note }));
 }));
 api.get('/admin/draws', owner, (req, res) => res.json({ draws: L.listDraws(10) }));
+api.get('/admin/whatsapp/log', owner, (req, res) => res.json({ log: WA.listWaMessages(req.query.limit || 40), stats: WA.waStats() }));
+
+// رسالة واتساب لزبون واحد من رقم المحل (ويا صورة بطاقته)
+api.post('/admin/card/:code/whatsapp', owner, small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const text = cleanLine(req.body?.text, 600);
+  if (!text) return res.status(400).json({ error: 'empty', message: 'اكتب الرسالة أول' });
+  if (!WA.waReady()) return res.status(400).json({ error: 'wa_not_configured', message: 'واتساب المحل مو مربوط بعد (شوف README). استخدم زر واتساب اليدوي.' });
+  const body = renderText(text, textContext(card, getSettings()));
+  const r = await WA.sendWhatsApp(card, { kind: 'broadcast', body, force: true });
+  res.json(r);
+}));
+
+api.post('/admin/card/:code/points', owner, small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = await L.giftPoints(card, { points: req.body?.points, reason: req.body?.reason, staff: 'owner' });
+  res.json({ card: L.staffCard(r.card), stamps: r.stamps, earned: r.earned });
+}));
 
 api.post('/admin/card/:code/gift', owner, small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
@@ -252,10 +322,14 @@ const EDITABLE = {
   birthday_enabled: 'bool', birthday_gift: 'bool', birthday_text: 'text',
   winback_enabled: 'bool', winback_days: 'int:3:90', winback_text: 'text',
   nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_text: 'text',
-  nearby_enabled: 'bool', nearby_phrases: 'lines', nearby_rotate_days: 'int:1:30',
+  nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
   tiers: 'tiers', ai_daily_limit: 'int:0:1000', send_hour: 'int:0:23', maps_url: 'url',
+  points_enabled: 'bool', points_per_stamp: 'int:20:1000', points_values: 'pointsmap', points_presets: 'presets',
+  quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',
+  review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
+  wa_welcome: 'bool', welcome_text: 'longtext',
 };
 
 function publicSettings() {
@@ -303,12 +377,25 @@ api.put('/admin/settings', owner, small, (req, res) => {
     } else if (type === 'lines') {
       const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 160)).filter(Boolean).slice(0, 12);
       if (list.length) setSetting(key, list); else errors.push(key);
+    } else if (type === 'pointsmap') {
+      // قيمة كل طريقة لجمع النقاط (0 = مطفية)
+      const keys = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => r.key);
+      const out = {}; let ok = v && typeof v === 'object';
+      for (const k of keys) {
+        const n = Math.trunc(Number(v?.[k] ?? 0));
+        if (Number.isFinite(n) && n >= 0 && n <= 1000) out[k] = n; else ok = false;
+      }
+      if (ok) setSetting(key, out); else errors.push(key);
+    } else if (type === 'presets') {
+      const list = (Array.isArray(v) ? v : []).map((p) => ({ label: cleanLine(p?.label, 40), points: Math.trunc(Number(p?.points)) }))
+        .filter((p) => p.label && p.points >= 1 && p.points <= 1000).slice(0, 6);
+      if (Array.isArray(v)) setSetting(key, list); else errors.push(key);
     } else if (type === 'tiers') {
       if (v === null) { setSetting(key, null); continue; }
       const t = validTiers(v);
       if (t) setSetting(key, t); else errors.push(key);
     } else {
-      const t = cleanLine(v, 200);
+      const t = cleanLine(v, type === 'longtext' ? 500 : 200);
       if (t) setSetting(key, t); else errors.push(key);
     }
   }
@@ -330,9 +417,14 @@ api.get('/admin/export.csv', owner, (req, res) => {
   const rows = L.listCustomers({ all: true, segment: req.query.segment || 'all', sort: 'top' });
   // نمنع تنفيذ المعادلات بالإكسل (= + - @ ببداية الخلية)
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
-  const head = ['الكود', 'الاسم', 'الجنس', 'واتساب', 'الرتبة', 'الحالة', 'كروت مكتملة', 'مجموع الأكواب', 'الأختام الحالية', 'مجاني', 'الزيارات', 'زيارات آخر 30 يوم', 'آخر زيارة', 'الميلاد', 'تاريخ الانضمام'];
-  const lines = rows.map((c) => [c.code, c.name, c.gender === 'f' ? 'أنثى' : c.gender === 'm' ? 'ذكر' : '', c.phoneIntl, c.tier, c.status, c.cardsDone, c.totalStamps,
-    c.stamps, c.rewards, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.createdAt].map(esc).join(','));
+  const settings = getSettings();
+  const tierName = (c) => { const t = (settings.tiers || DEFAULT_TIERS)[c.tierIndex] || DEFAULT_TIERS[c.tierIndex]; return t ? (c.gender === 'f' ? t.f : t.m) : c.tier; };
+  const statusName = (k) => (STATUSES[k] ? STATUSES[k].label : k);
+  const head = ['الكود', 'الاسم', 'الجنس', 'واتساب', 'الرتبة', 'الحالة', 'كروت مكتملة', 'مجموع الأكواب', 'الأختام الحالية', 'مجاني', 'النقاط الحالية', 'مجموع النقاط',
+    'الزيارات', 'زيارات آخر 30 يوم', 'آخر زيارة', 'الميلاد', 'تاريخ الانضمام', 'الإشعارات', 'الموقع', 'ضغط تقييم Google', 'أوقف الواتساب'];
+  const yes = (b) => (b ? 'نعم' : '');
+  const lines = rows.map((c) => [c.code, c.name, c.gender === 'f' ? 'أنثى' : c.gender === 'm' ? 'ذكر' : '', c.phoneIntl, tierName(c), statusName(c.status), c.cardsDone, c.totalStamps,
+    c.stamps, c.rewards, c.points, c.totalPoints, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.createdAt, yes(c.push), yes(c.location), yes(c.review), yes(c.waOptOut)].map(esc).join(','));
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="cha-i-enjoy-loyalty.csv"' });
   res.send('﻿' + [head.map(esc).join(','), ...lines].join('\n'));
 });

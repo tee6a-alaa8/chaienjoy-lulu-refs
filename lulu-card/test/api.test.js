@@ -38,7 +38,7 @@ test('join validates in her own words, then opens the card', async () => {
   assert.equal(c.card.gender, 'f');
   assert.equal(c.card.perReward, 10);
   assert.equal(c.card.rewardName, 'كوب مجاني من اختيارچ');
-  assert.deepEqual(c.card.avatar, { kind: 'char', key: 'mom' });
+  assert.deepEqual(c.card.avatar, { kind: 'char', key: 'mom', stage: 0 });
   assert.equal(c.card.tier.key, 'bud');
   assert.match(c.card.progress, /اجمعي 10 أختام وبعدها الكوب المجاني/);
   assert.equal(c.channels.apple, false);
@@ -56,7 +56,7 @@ test('join validates in her own words, then opens the card', async () => {
 
 test('brand info lists the Lulu family characters', async () => {
   const b = await (await fetch(`${base}/api/brand`)).json();
-  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'lulu', 'mom', 'teta']);
+  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'teta']);
   assert.ok(b.characters.some((c) => c.gender === 'm') && b.characters.some((c) => c.gender === 'f'));
   assert.equal(b.rewardName, 'كوب مجاني من اختيارك');
   assert.equal(b.stylize, false);
@@ -182,12 +182,13 @@ test('owner: settings validation, gendered preview, broadcast, gift, export', as
   r = await fetch(`${base}/api/admin/settings`, json('PUT', { stamps_per_reward: 10, latitude: '36.38', maps_url: 'http://insecure' }, cookie));
   assert.equal(r.status, 400);
   r = await fetch(`${base}/api/admin/settings`, json('PUT', {
-    stamps_per_reward: 10, latitude: '36.385262', nearby_phrases: 'لولو [تسلم عليك|تسلم عليچ] 🐸\n\n  {name}، CHA i ENJOY قريب  ', nearby_rotate_days: 2,
+    stamps_per_reward: 10, latitude: '36.385262', nearby_phrases_f: 'لولو تسلم عليچ 🐸\n\n  {name}، CHA i ENJOY قريب منچ  ', nearby_rotate_days: 2,
   }, cookie));
   const s = (await r.json()).settings;
   assert.equal(s.stamps_per_reward, 10);
   assert.equal(s.latitude, '36.385262');
-  assert.deepEqual(s.nearby_phrases, ['لولو [تسلم عليك|تسلم عليچ] 🐸', '{name}، CHA i ENJOY قريب']);
+  assert.deepEqual(s.nearby_phrases_f, ['لولو تسلم عليچ 🐸', '{name}، CHA i ENJOY قريب منچ']);
+  assert.equal(s.nearby_phrases_m.length, 8); // قائمة الولد ما تغيرت
   r = await fetch(`${base}/api/admin/settings`, json('PUT', { tiers: [{ min: 0 }] }, cookie));
   assert.equal(r.status, 400);
 

@@ -7,7 +7,7 @@ import { config, BRAND, ROOT } from '../config.js';
 import { getSettings } from '../db.js';
 import { stripPng } from './strip.js';
 import {
-  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, cupsWord, firstName, rewardName, offerLine, stampsWord,
+  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER,
 } from '../shared/program.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
@@ -26,6 +26,7 @@ export function passJson(card, settings = getSettings()) {
   const left = per - card.stamps;
   const lat = parseFloat(settings.latitude); const lng = parseFloat(settings.longitude);
   const https = config.baseUrl.startsWith('https://');
+  const pts = pointsInfo({ points: card.points, gender: card.gender, settings });
   const json = {
     formatVersion: 1,
     passTypeIdentifier: config.apple.passTypeId,
@@ -42,12 +43,13 @@ export function passJson(card, settings = getSettings()) {
         { key: 'tier', label: f ? 'رتبتچ' : 'رتبتك', value: `${t.emoji} ${t.name}`, textAlignment: 'PKTextAlignmentRight' },
       ],
       secondaryFields: [
-        { key: 'stamps', label: 'الأكواب', value: `${card.stamps} من ${per}` },
+        { key: 'stamps', label: 'الأختام', value: `${card.stamps} من ${per}` },
         { key: 'rewards', label: 'مجاني', value: card.rewards },
         { key: 'name', label: settings.program_name, value: firstName(card.name) || (f ? 'صديقة لولو' : 'صديق لولو'), textAlignment: 'PKTextAlignmentRight' },
       ],
       auxiliaryFields: [
         { key: 'left', label: 'الكوب المجاني', value: card.rewards > 0 ? `${f ? 'عندچ' : 'عندك'} ${card.rewards > 1 ? `${card.rewards} أكواب` : 'كوب'} جاهز 🎁` : `باقي ${stampsWord(left)}` },
+        ...(settings.points_enabled ? [{ key: 'points', label: 'النقاط ⭐', value: `${card.points || 0} من ${pts.per}` }] : []),
         ...(t.next ? [{ key: 'next', label: 'الرتبة الجاية', value: `${t.next.emoji} ${t.next.name}`, textAlignment: 'PKTextAlignmentRight' }] : []),
       ],
       backFields: [
@@ -55,13 +57,16 @@ export function passJson(card, settings = getSettings()) {
         { key: 'notice', label: 'آخر خبر', value: card.notice_text || (f ? `أهلاً بيچ بـ${settings.program_name} 💛` : `أهلاً بيك بـ${settings.program_name} 💛`), changeMessage: '%@' },
         { key: 'progress', label: 'الكوب المجاني', value: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
         { key: 'rank', label: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name} ${t.zh}`, value: `${tierLine(t, card.gender)}\n\n${f ? 'مميزاتچ' : 'مميزاتك'}:\n• ${t.perks.join('\n• ')}` },
+        ...(settings.points_enabled ? [{ key: 'pointsinfo', label: `⭐ ${f ? 'نقاطچ' : 'نقاطك'}`, value: pts.line }] : []),
         ...(card.offer_text ? [{ key: 'offer', label: 'عرض عائلة لولو', value: card.offer_text }] : []),
-        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ ${offerLine(per, card.gender)} ${f ? 'تختارينه' : 'تختاره'} من المنيو. ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ' : 'تكمله يرفع رتبتك'}.` },
+        { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ ${f ? 'اجمعي' : 'اجمع'} ${stampsWord(per)} وبعدها الكوب المجاني علينا ${f ? 'وتختارينه' : 'وتختاره'} من المنيو 🎁 ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ وتتطور شخصيتچ' : 'تكمله يرفع رتبتك وتتطور شخصيتك'} ✨${settings.points_enabled ? ` وكل ${pts.per} نقطة ${f ? 'تعبّيلچ' : 'تعبّيلك'} كوب وينضاف ختم هدية ⭐` : ''}` },
         { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
         { key: 'menu', label: 'المنيو والطلب أونلاين', value: BRAND.menuUrl },
         { key: 'address', label: 'العنوان', value: `${BRAND.address} – ${BRAND.hours}` },
-        { key: 'phone', label: 'رقمنا', value: BRAND.phone },
+        { key: 'phone', label: 'رقمنا وواتساب المحل', value: BRAND.phone },
         { key: 'instagram', label: 'إنستغرام', value: `@${BRAND.instagram}` },
+        ...(settings.review_url ? [{ key: 'review', label: f ? 'رأيچ يهمنا' : 'رأيك يهمنا', value: `${f ? 'قيّمينا' : 'قيّمنا'} على Google: ${settings.review_url}` }] : []),
+        { key: 'maker', label: 'تصميم وتطوير', value: `${MAKER.name} · instagram.com/${MAKER.handle}` },
       ],
     },
     barcodes: [{ format: 'PKBarcodeFormatQR', message: card.code, messageEncoding: 'iso-8859-1', altText: card.code }],
@@ -72,7 +77,7 @@ export function passJson(card, settings = getSettings()) {
   }
   // رسالة القرب من المحل: تطلع على شاشة القفل لما يكون قريب (iOS يقرر الوقت). العبارة تتبدل كل كم يوم.
   if (settings.nearby_enabled && Number.isFinite(lat) && Number.isFinite(lng)) {
-    const phrase = renderText(nearbyPhrase(settings), textContext(card, settings));
+    const phrase = renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings));
     if (phrase) json.locations = [{ latitude: lat, longitude: lng, relevantText: phrase }];
   }
   return json;
