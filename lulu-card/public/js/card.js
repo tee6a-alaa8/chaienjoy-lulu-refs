@@ -173,6 +173,16 @@ const reviewDone = (card) => { const w = reviewWay(card); return w ? w.done : ca
 
 // الأذونات والتقييم: نفس الخطوات بشاشة الترحيب وبالكارت
 // إذا الموبايل ما يگدر يسأل الزبون (رفض قبل، أو آيفون من Safari) نطلّعله «شلون أفعّلها؟»
+// واتساب المحل: الزبون يبدي المحادثة برسالة جاهزة، وتطبيق WhatsApp Business يرد عليه برسالة الترحيب
+const waKey = () => `lulu_wa_${token}`;
+const waDone = () => localStorage.getItem(waKey()) === '1';
+function waJoinHref(card) {
+  const first = (card.name || '').trim().split(/\s+/)[0];
+  const cardUrl = new URL(`card.html?t=${encodeURIComponent(token)}`, location.href).href;
+  const text = `هلا CHA i ENJOY 👋\nآني ${first || 'زبون جديد'}، سجلت بكارت الوفاء 🐸☕\nكود كارتي: ${card.code}\nرابط كارتي: ${cardUrl}`;
+  return `https://wa.me/${SHOP_WA}?text=${encodeURIComponent(text)}`;
+}
+
 function permSteps(card, g) {
   const v = card.points?.values || {};
   const pts = (k) => (card.points && Number(v[k]) > 0 ? `<span class="plus">+${v[k]} نقطة</span>` : '');
@@ -201,13 +211,18 @@ function permSteps(card, g) {
     else { locBtn = btn('location'); locHelp = howToHtml('location', card.gender); }
     locShow = true;
   }
+  const wa = waDone();
   const rows = [
+    { k: 'wa', show: true, done: wa, doneLabel: '✓ تم', icon: '📲', t: 'واتساب المحل',
+      d: wa ? g('رابط كارتك صار عندك بمحادثة المحل 💛', 'رابط كارتچ صار عندچ بمحادثة المحل 💛')
+        : `${g('دز', 'دزي')} رسالة جاهزة حتى ${g('توصلك', 'توصلچ')} رسالة الترحيب ويبقى رابط ${g('كارتك عندك', 'كارتچ عندچ')}`,
+      btn: `<a class="btn gold small" data-wa href="${esc(waJoinHref(card))}" target="_blank" rel="noopener">${g('افتح', 'افتحي')} الواتساب</a>`, help: '' },
     { k: 'notify', show: notifyShow, done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: notifyD, btn: notifyBtn, help: notifyHelp },
     { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: locD, btn: locBtn, help: locHelp },
   ].filter((r) => r.show);
   const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
       <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
-      ${r.done ? '<span class="ok">✓ مفعّل</span>' : r.btn}${r.done ? '' : r.help}</li>`).join('');
+      ${r.done ? `<span class="ok">${r.doneLabel || '✓ مفعّل'}</span>` : r.btn}${r.done ? '' : r.help}</li>`).join('');
   // التقييم
   let review = '';
   if (card.reviewUrl) {
@@ -224,7 +239,7 @@ function permSteps(card, g) {
 }
 
 function permsSection(card, g) {
-  const missing = !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
+  const missing = !waDone() || !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
   if (!missing) return '';
   return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g)}</section>`;
 }
@@ -242,7 +257,6 @@ function showWelcome() {
     d.innerHTML = `<div class="w-hero"><span class="aura" aria-hidden="true"></span><img src="${esc(charImg(c.character.key, c.character.stage))}" alt="" width="132" height="132"></div>
       <h2 id="wT">${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${esc(first)}` : ''} بعائلة <span class="latin">CHA i ENJOY</span> 🏮</h2>
       <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${got ? `هدية الانضمام <b>${got.value} نقطة ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : ''}</p>
-      ${state.channels.whatsapp && !c.whatsapp.optOut ? `<p class="note small">📲 ${g('راح توصلك', 'راح توصلچ')} رسالة ترحيب على الواتساب من رقم المحل <span class="num">07775997700</span></p>` : ''}
       <h3>${g('خطوات صغيرة حتى نتذكرك', 'خطوات صغيرة حتى نتذكرچ')}</h3>
       ${permSteps(c, g)}
       <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
@@ -340,7 +354,9 @@ async function openReview() {
 
 // أزرار الأذونات (بالترحيب وبالكارت). ترجع true إذا لازم نعيد الرسم
 async function handlePermClick(e) {
-  const b = e.target.closest('[data-perm],[data-review]'); if (!b) return false;
+  const b = e.target.closest('[data-perm],[data-review],[data-wa]'); if (!b) return false;
+  // رابط الواتساب يفتح بصفحة ثانية، وإحنا بس نعلّم الخطوة إنها خلصت
+  if (b.hasAttribute('data-wa')) { localStorage.setItem(waKey(), '1'); await new Promise((r) => setTimeout(r, 300)); return true; }
   b.disabled = true;
   if (b.dataset.perm === 'notify') await enablePush(b);
   else if (b.dataset.perm === 'location') await askLocation();
@@ -570,7 +586,7 @@ app.addEventListener('click', async (e) => {
 });
 
 app.addEventListener('click', async (e) => {
-  if (e.target.closest('[data-perm],[data-review]')) { if (await handlePermClick(e)) render(); return; }
+  if (e.target.closest('[data-perm],[data-review],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
   if (t.id === 'heroChar' || t.id === 'nextLine') {
