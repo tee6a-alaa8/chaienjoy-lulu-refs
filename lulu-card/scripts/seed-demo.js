@@ -92,9 +92,9 @@ all.forEach((c, i) => {
 const offer = '☔ جو المطر يريدله هوت چوكليت. لولو تنتظركم';
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('broadcast', ?, 'all', 33, 19, ?)").run(offer, iso(3, 20));
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('nudge', ?, 'auto', 4, 3, ?)")
-  .run(settings.nudge_text, iso(2, 20));
+  .run('🎯 قرّبت على الكوب (جمل متعددة)', iso(2, 20));
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('winback', ?, 'auto', 5, 3, ?)")
-  .run(settings.winback_text, iso(1, 20));
+  .run('🥺 اشتقنالك (جمل متعددة)', iso(1, 20));
 db.prepare('UPDATE cards SET offer_text = ?, offer_at = ? WHERE rowid % 3 = 0').run(offer, iso(3, 20));
 setSetting('last_auto_run', '');
 console.log(`✓ انضافوا ${people.length} زبون تجريبي`);

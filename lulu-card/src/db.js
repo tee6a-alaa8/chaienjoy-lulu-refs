@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
+import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F } from './shared/program.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -43,6 +44,9 @@ CREATE TABLE IF NOT EXISTS cards (
   wa_count INTEGER NOT NULL DEFAULT 0,     -- كم رسالة واتساب وصلته (حتى تتبدل صورة البطاقة كل مرة)
   wa_last_at TEXT,                  -- آخر رسالة واتساب تسويقية
   wa_inbound_at TEXT,               -- آخر مرة راسلنا هو (نافذة الـ 24 ساعة المجانية)
+  bday_gift TEXT,                   -- هدية الميلاد (مثل: خصم 20% على الطلب)
+  bday_gift_until TEXT,             -- آخر يوم للهدية YYYY-MM-DD (بتوقيت بغداد)
+  bday_gift_used_at TEXT,           -- متى استلمها من الكاشير
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -125,15 +129,23 @@ export const DEFAULT_SETTINGS = {
   stamps_per_reward: 10,
   reward_name: 'كوب مجاني من [اختيارك|اختيارچ]', // [للولد|للبنت]
   birthday_enabled: true,
-  birthday_gift: true, // يضيف كوب مجاني للكارت بيوم الميلاد
-  birthday_text: 'كل عام و[انت|انتِ] بخير يا {name} 🎂 عائلة لولو [حاطتلك|حاطتلچ] كوب مجاني بالكارت، [تعال|تعالي] [خذه|خذيه]!',
+  // جمل التهنئة: كل زبون توصله جملة، وتتبدل كل سنة
+  birthday_texts_m: BIRTHDAY_TEXTS_M,
+  birthday_texts_f: BIRTHDAY_TEXTS_F,
+  // هدية الميلاد يقررها صاحب المحل: none (تهنئة بس) | cup (مشروب مجاني) | discount (خصم) | custom (هدية يكتبها)
+  birthday_gift_type: 'none',
+  birthday_discount: 20,
+  birthday_gift_text: 'قطعة حلو مجانية ويا المشروب',
+  birthday_gift_days: 7, // الهدية صالحة كم يوم من يوم الميلاد
   winback_enabled: true,
   winback_days: 14,
-  winback_text: '[اشتقنالك|اشتقنالچ] يا {name} 🥺 [صارلك|صارلچ] فترة ما [مريت|مريتي] علينا. باقي {left} على [كوبك|كوبچ] المجاني، ولولو [تنتظرك|تنتظرچ]',
+  winback_texts_m: WINBACK_TEXTS_M,
+  winback_texts_f: WINBACK_TEXTS_F,
   // تذكير "قربت": اللي باقيله كوبين أو أقل وما زارنا من فترة
   nudge_enabled: true,
   nudge_days: 5,
-  nudge_text: '{name}، باقي {left} بس على {reward} 🎁 [نشوفك|نشوفچ] اليوم؟',
+  nudge_texts_m: NUDGE_TEXTS_M,
+  nudge_texts_f: NUDGE_TEXTS_F,
   // رسالة القرب من المحل (Apple Wallet وصفحة الكارت): تتبدل كل كم يوم حتى تبقى جديدة.
   // قائمة للولد وقائمة للبنات: كلام وإطراء مختلف لكل واحد. (nearby_phrases القديمة احتياط)
   nearby_enabled: true,
@@ -234,6 +246,7 @@ const V3_COLUMNS = {
   points: 'INTEGER NOT NULL DEFAULT 0', total_points: 'INTEGER NOT NULL DEFAULT 0', notify_ok: 'TEXT', location_ok: 'TEXT',
   birth_year: 'INTEGER',
   review_at: 'TEXT', wa_opt_out: 'INTEGER NOT NULL DEFAULT 0', wa_count: 'INTEGER NOT NULL DEFAULT 0', wa_last_at: 'TEXT', wa_inbound_at: 'TEXT',
+  bday_gift: 'TEXT', bday_gift_until: 'TEXT', bday_gift_used_at: 'TEXT',
 };
 function migrate(d) {
   const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();

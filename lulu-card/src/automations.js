@@ -1,5 +1,5 @@
 // الرسائل التلقائية (مرة باليوم بساعة الإرسال، بتوقيت بغداد):
-//  🎂 يوم الميلاد (+ كوب هدية)   🥺 "اشتقنالك" للي غاب   🎯 "قربت" للي باقيله كوبين أو أقل
+//  🎂 يوم الميلاد (+ هدية يحددها صاحب المحل)   🥺 "اشتقنالك" للي غاب   🎯 "قربت" للي باقيله كوبين أو أقل
 //  👑 كوب كل شهر لأعلى رتبة       🏮 تبديل عبارة القرب من المحل (تحديث صامت للمحافظ)
 // كل رسالة تتخصص لكل زبون: اسمه، كم باقيله، وصيغة الكلام (مؤنث للبنات ومذكر للولد).
 import { config } from './config.js';
@@ -7,19 +7,25 @@ import { getDb, getSettings, setSetting, nowIso } from './db.js';
 import { sendToCard, reached } from './loyalty.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
-import { renderText, textContext, tierInfo } from './shared/program.js';
+import {
+  renderText, textContext, tierInfo, birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
+  winbackPhrase, nudgePhrase, BIRTHDAY_TEXTS_M,
+} from './shared/program.js';
 
-async function sendMany(cards, kind, template, prepare) {
+// template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
+async function sendMany(cards, kind, template, prepare, logBody) {
   if (!cards.length) return { audience: 0, delivered: 0 };
   const db = getDb();
   const settings = getSettings();
+  const body = logBody || (typeof template === 'string' ? template : kind);
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)')
-    .run(kind, template, 'auto', cards.length, nowIso()).lastInsertRowid);
+    .run(kind, body, 'auto', cards.length, nowIso()).lastInsertRowid);
   let delivered = 0;
   for (const card of cards) {
     if (prepare) prepare(card);
     const fresh = db.prepare('SELECT * FROM cards WHERE id = ?').get(card.id);
-    const r = await sendToCard(fresh, kind, renderText(template, textContext(fresh, settings)), { setOffer: true, messageId: mid });
+    const text = typeof template === 'function' ? template(fresh) : template;
+    const r = await sendToCard(fresh, kind, renderText(text, textContext(fresh, settings)), { setOffer: true, messageId: mid });
     if (reached(r)) delivered++;
   }
   db.prepare('UPDATE messages SET delivered = ? WHERE id = ?').run(delivered, mid);
@@ -49,10 +55,18 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
       `SELECT * FROM cards c WHERE birthday IN (${keys.map(() => '?').join(',')})
        AND NOT EXISTS (SELECT 1 FROM card_messages m WHERE m.card_id = c.id AND m.kind = 'birthday' AND m.at >= ?)`,
     ).all(...keys, daysAgoIso(300, now.getTime()));
-    result.birthday = await sendMany(cards, 'birthday', s.birthday_text, (card) => {
+    // الهدية (إذا صاحب المحل اختار وحدة) تبقى صالحة birthday_gift_days يوم، والزبون يشوف آخر يوم إلها
+    const type = birthdayGiftType(s);
+    const until = ymdPlus(lp.ymd, giftDays(s) - 1);
+    const label = birthdayGiftLabel(s);
+    result.birthday = await sendMany(cards, 'birthday', (card) => birthdayMessage(s, card, { year: lp.year, until }), (card) => {
       done.add(card.id);
-      if (s.birthday_gift) giftOne(db, card.id, 'birthday');
-    });
+      if (type === 'none') return;
+      const text = renderText(label, textContext(card, s));
+      db.prepare('UPDATE cards SET bday_gift = ?, bday_gift_until = ?, bday_gift_used_at = NULL, updated_ms = ? WHERE id = ?')
+        .run(text, until, Date.now(), card.id);
+      db.prepare("INSERT INTO events (card_id, type, amount, staff, at) VALUES (?, 'bday_gift', 1, 'birthday', ?)").run(card.id, nowIso());
+    }, renderText(`${BIRTHDAY_TEXTS_M[0]} ${birthdayGiftLine(s, until)}`, textContext({ name: '…', gender: 'm', stamps: 0, cards_done: 0 }, s)));
   }
 
   // 👑 أول الشهر: كوب مجاني لأعلى رتبة
@@ -75,7 +89,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
                        AND m.at >= COALESCE(c.last_visit_at, c.created_at))`,
     ).all(daysAgoIso(days, now.getTime())).filter((c) => !done.has(c.id));
     cards.forEach((c) => done.add(c.id));
-    result.winback = await sendMany(cards, 'winback', s.winback_text);
+    result.winback = await sendMany(cards, 'winback', (card) => winbackPhrase(s, card, card.last_visit_at || card.created_at), null, '🥺 اشتقنالك (جمل متعددة)');
   }
 
   // 🎯 قربت: باقيله كوبين أو أقل وما زارنا من nudge_days (مرة وحدة لكل زيارة)
@@ -85,7 +99,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
       `SELECT * FROM cards c WHERE c.stamps > 0 AND c.stamps >= ? AND c.last_visit_at <= ?
        AND NOT EXISTS (SELECT 1 FROM card_messages m WHERE m.card_id = c.id AND m.kind = 'nudge' AND m.at >= c.last_visit_at)`,
     ).all(per - 2, daysAgoIso(days, now.getTime())).filter((c) => !done.has(c.id));
-    result.nudge = await sendMany(cards, 'nudge', s.nudge_text);
+    result.nudge = await sendMany(cards, 'nudge', (card) => nudgePhrase(s, card, card.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
   }
 
   // 🏮 عبارة القرب تتبدل (قائمة للولد وقائمة للبنات، كل nearby_rotate_days يوم): نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة

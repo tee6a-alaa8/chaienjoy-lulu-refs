@@ -263,6 +263,12 @@ api.get('/staff/card/:code/wa-image.jpg', requireRole('cashier'), (req, res) => 
     .send(renderCardImage(card, { kind, variant: v }));
 });
 
+api.post('/staff/card/:code/birthday-gift', requireRole('cashier'), wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = await L.useBirthdayGift(card, { staff: req.role });
+  res.json({ card: L.staffCard(r.card), gift: r.gift });
+}));
+
 api.post('/staff/card/:code/redeem', requireRole('cashier'), wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.redeem(card, { staff: req.role });
@@ -287,14 +293,22 @@ api.get('/admin/customers', owner, (req, res) => res.json({
 api.get('/admin/leaderboard', owner, (req, res) => res.json({ leaderboard: L.leaderboard({ period: req.query.period === 'month' ? 'month' : 'all', limit: req.query.limit || 20 }) }));
 api.get('/admin/messages', owner, (req, res) => res.json({ messages: L.listMessages(40) }));
 
+const genderOf = (g) => (g === 'f' || g === 'm' ? g : null);
 api.post('/admin/broadcast', owner, small, wrap(async (req, res) => {
-  const r = await L.broadcast(req.body?.text, req.body?.segment || 'all', 'broadcast', { whatsapp: Boolean(req.body?.whatsapp) });
+  const r = await L.broadcast(req.body?.text, req.body?.segment || 'all', 'broadcast', { whatsapp: Boolean(req.body?.whatsapp), gender: genderOf(req.body?.gender) });
   res.json(r);
 }));
 
 api.post('/admin/whatsapp', owner, small, (req, res) => {
-  res.json({ list: L.whatsappList(req.body?.segment || 'all', req.body?.text || '') });
+  res.json({ list: L.whatsappList(req.body?.segment || 'all', req.body?.text || '', genderOf(req.body?.gender)) });
 });
+
+// واتساب المجموعات: كل صنف (بنات/شباب) ويا جمل اليوم، وأرقامهم كملف جهات اتصال لقائمة البث
+api.get('/admin/wa-groups', owner, (req, res) => res.json({ groups: L.waGroups() }));
+api.get('/admin/wa-groups/:segment/:gender/contacts', owner, (req, res) => {
+  res.set('Cache-Control', 'private, no-store').json({ phones: L.groupPhones(req.params.segment, req.params.gender), vcf: L.groupVcf(req.params.segment, req.params.gender) });
+});
+api.post('/admin/wa-groups/:segment/:gender/sent', owner, small, (req, res) => res.json(L.logGroupSend(req.params.segment, req.params.gender, req.body?.text)));
 
 api.post('/admin/draw', owner, small, wrap(async (req, res) => {
   const { segment, winners, gift, title, note } = req.body || {};
@@ -338,9 +352,10 @@ api.post('/admin/card/:code/gift', owner, small, wrap(async (req, res) => {
 
 const EDITABLE = {
   program_name: 'text', reward_name: 'text', stamps_per_reward: 'int:3:12',
-  birthday_enabled: 'bool', birthday_gift: 'bool', birthday_text: 'text',
-  winback_enabled: 'bool', winback_days: 'int:3:90', winback_text: 'text',
-  nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_text: 'text',
+  birthday_enabled: 'bool', birthday_texts_m: 'lines', birthday_texts_f: 'lines',
+  birthday_gift_type: 'enum:none,cup,discount,custom', birthday_discount: 'int:5:100', birthday_gift_text: 'text', birthday_gift_days: 'int:1:30',
+  winback_enabled: 'bool', winback_days: 'int:3:90', winback_texts_m: 'lines', winback_texts_f: 'lines',
+  nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
   nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
@@ -383,7 +398,9 @@ api.put('/admin/settings', owner, small, (req, res) => {
     const v = body[key];
     const [type, a, b] = rule.split(':');
     if (type === 'bool') setSetting(key, Boolean(v));
-    else if (type === 'int') {
+    else if (type === 'enum') {
+      if (a.split(',').includes(v)) setSetting(key, v); else errors.push(key);
+    } else if (type === 'int') {
       const n = Math.trunc(Number(v));
       if (Number.isFinite(n) && n >= Number(a) && n <= Number(b)) setSetting(key, n); else errors.push(key);
     } else if (type === 'coord') {
@@ -394,7 +411,7 @@ api.put('/admin/settings', owner, small, (req, res) => {
       const t = String(v || '').trim();
       if (!t || /^https:\/\/[^\s]+$/.test(t)) setSetting(key, t); else errors.push(key);
     } else if (type === 'lines') {
-      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 160)).filter(Boolean).slice(0, 12);
+      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
       if (list.length) setSetting(key, list); else errors.push(key);
     } else if (type === 'pointsmap') {
       // قيمة كل طريقة لجمع النقاط (0 = مطفية)
@@ -425,7 +442,7 @@ api.put('/admin/settings', owner, small, (req, res) => {
 // معاينة نص رسالة بالصيغتين (للولد وللبنت) قبل الإرسال
 api.post('/admin/preview', owner, small, (req, res) => {
   const s = getSettings();
-  const text = cleanLine(req.body?.text, 300);
+  const text = cleanLine(req.body?.text, 500);
   const sample = (gender, name) => renderText(text, textContext({ name, gender, stamps: Number(s.stamps_per_reward) - 3, cards_done: 1 }, s));
   res.json({ m: sample('m', 'علي'), f: sample('f', 'سارة') });
 });

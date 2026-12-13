@@ -51,6 +51,9 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('باركله', 'باركلها')}، و${h('شخصيته', 'شخصيتها')} تطورت ✨${rankUp.gift ? ` · و${h('انضافله', 'انضافلها')} كوب هدية 🎁` : ''}</div>` : ''}
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
+    ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
+      <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
+      <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}
     ${c.offer ? `<div class="note rust"><b>🏮 ${h('عنده', 'عندها')} عرض:</b> ${esc(c.offer.text)} <span class="muted" style="font-size:13px">(${esc(fmtDateTime(c.offer.at))})</span></div>` : ''}
     <div class="ccard stripbox">${sealsHtml(c.stamps, c.perReward, c.rewards, { pop, fill: c.points ? c.points.points / c.points.per : 0 })}</div>
     <div class="row between"><b class="tnum">${c.stamps} من ${c.perReward}</b><span class="muted">${left === c.perReward ? 'كارت جديد' : `باقي ${esc(stampsWord(left))} وبعدها الكوب المجاني`}</span></div>
@@ -112,6 +115,18 @@ async function redeem() {
     const r = await api(`/staff/card/${current.code}/redeem`, { method: 'POST' });
     current = r.card; renderPanel();
     toast('بالعافية 💛 انصرف الكوب المجاني', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+}
+
+// هدية الميلاد: الكاشير ينطيها ويأشّرها (مرة وحدة، وقبل ما تنتهي)
+async function useBirthdayGift() {
+  const h = gx(current.gender); const gift = current.birthdayGift;
+  const ok = await confirmDialog('هدية الميلاد 🎂', `${gift.text}. تأكد إن ${h('الزبون استلمها', 'الزبونة استلمتها')} هسه، لأنها تنحسب مرة وحدة.`, { ok: 'إي، انطيتها', cancel: 'رجوع' });
+  if (!ok) return;
+  try {
+    const r = await api(`/staff/card/${current.code}/birthday-gift`, { method: 'POST' });
+    current = r.card; renderPanel();
+    toast('بالعافية 🎂 انحسبت هدية الميلاد', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -206,6 +221,7 @@ $('#panel').addEventListener('click', (e) => {
   if (b.id === 'reviewPts') reviewPts();
   if (b.id === 'stamp') stamp();
   if (b.id === 'redeem') redeem();
+  if (b.id === 'bdayGift') useBirthdayGift();
   if (b.id === 'wa') {
     api(`/staff/card/${current.code}/whatsapp`).then((r) => window.open(r.link, '_blank', 'noopener')).catch((err) => toast(err.message, 'err'));
   }

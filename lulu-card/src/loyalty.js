@@ -8,6 +8,7 @@ import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
+  birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry,
 } from './shared/program.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
@@ -193,6 +194,7 @@ export function publicCard(card, settings = getSettings()) {
     totalRedeemed: card.total_redeemed,
     visits: card.visits,
     offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
+    birthdayGift: birthdayGiftOf(card, localParts().ymd),
     referralEnabled: Boolean(settings.referral_enabled),
     createdAt: card.created_at,
     history,
@@ -230,6 +232,7 @@ export function staffCard(card, settings = getSettings()) {
     lastStampAt: last?.at || null,
     offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
     birthdayToday: card.birthday === md,
+    birthdayGift: birthdayGiftOf(card, localParts().ymd),
     createdAt: card.created_at,
   };
 }
@@ -556,6 +559,18 @@ export async function redeem(card, { staff = null } = {}) {
   return { card: updated };
 }
 
+// الكاشير ينطي هدية الميلاد (خصم أو مشروب أو هدية) قبل ما تنتهي
+export async function useBirthdayGift(card, { staff = null } = {}) {
+  const gift = birthdayGiftOf(card, localParts().ymd);
+  if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
+  getDb().prepare('UPDATE cards SET bday_gift_used_at = ?, updated_ms = ? WHERE id = ?').run(nowIso(), Date.now(), card.id);
+  logEvent(card.id, 'bday_used', 1, staff);
+  const updated = getCardById(card.id);
+  const body = updated.gender === 'f' ? `بالعافية 💛 استمتعي بهدية ميلادچ: ${gift.text} 🎂` : `بالعافية 💛 استمتع بهدية ميلادك: ${gift.text} 🎂`;
+  await sendToCard(updated, 'redeem', body, { setOffer: false, notify: false });
+  return { card: updated, gift };
+}
+
 // هدية من صاحب المحل (تعويض، مسابقة، سحب)
 export async function giftReward(card, { staff = null, note = null } = {}) {
   getDb().prepare('UPDATE cards SET rewards = rewards + 1, updated_ms = ? WHERE id = ?').run(Date.now(), card.id);
@@ -660,11 +675,12 @@ export function segmentCounts() {
 
 // رسالة جماعية: النص يقبل {name} {left} {reward} {tier} {next} {points} و [مذكر|مؤنث] ويتخصص لكل زبون.
 // whatsapp=true: تنرسل هم من واتساب المحل ويا صورة بطاقة كل زبون
-export async function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false } = {}) {
-  const body = cleanText(text, 200);
+// gender: 'f' للبنات بس، 'm' للشباب بس (بدون = الكل)
+export async function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null } = {}) {
+  const body = cleanText(text, 300);
   if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
   const seg = SEGMENTS[segment] ? segment : 'all';
-  const cards = segmentCards(seg);
+  const cards = ofGender(segmentCards(seg), gender);
   const db = getDb();
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)')
     .run(kind, body, seg, cards.length, nowIso()).lastInsertRowid);
@@ -685,14 +701,54 @@ export async function broadcast(text, segment = 'all', kind = 'broadcast', { wha
   return { id: mid, audience: cards.length, delivered, whatsapp: waSent };
 }
 
-// روابط واتساب جاهزة لتصنيف معيّن (صاحب المحل يدوسها وحدة وحدة، أو يصدّر الأرقام)
-export function whatsappList(segment = 'all', text = '') {
+// روابط واتساب جاهزة لتصنيف معيّن (صاحب المحل يدوسها وحدة وحدة، أو يصدّر الأرقام). اللي وقّف الواتساب ما يطلع
+export function whatsappList(segment = 'all', text = '', gender = null) {
   const settings = getSettings();
   const t = cleanText(text, 600) || '';
-  return segmentCards(segment).filter((c) => c.phone).map((c) => {
+  return ofGender(segmentCards(segment), gender).filter((c) => c.phone && !c.wa_opt_out).map((c) => {
     const msg = t ? renderText(t, textContext(c, settings)) : '';
     return { code: c.code, name: c.name, phone: prettyPhone(c.phone), status: c.statusKey, tier: c.tierKey, link: waLink(c.phone, msg) };
   });
+}
+
+// ---------- واتساب المجموعات ----------
+// كل صنف من الزبائن القليلين الحضور: البنات وحدهم والشباب وحدهم (حتى الكلام يكون بصيغتهم)، ويا جمل اليوم المتجددة.
+// صاحب المحل يفتح واتساب المحل ويختار قائمة البث، فكل زبون توصله الرسالة لحاله.
+const ofGender = (cards, gender) => (gender === 'f' || gender === 'm' ? cards.filter((c) => (gender === 'f' ? c.gender === 'f' : c.gender !== 'f')) : cards);
+const groupCards = (segment, gender) => ofGender(segmentCards(segment), gender).filter((c) => c.phone && !c.wa_opt_out);
+const checkGroup = (segment, gender) => {
+  if (!GROUP_SEGMENTS.includes(segment) || !['m', 'f'].includes(gender)) throw new LoyaltyError('bad_group', 'المجموعة مو معروفة');
+};
+
+export function waGroups(now = Date.now()) {
+  const per = perOf(getSettings());
+  const last = Object.fromEntries(getDb().prepare("SELECT segment, MAX(at) at FROM messages WHERE kind = 'wa_group' GROUP BY segment").all().map((r) => [r.segment, r.at]));
+  return GROUP_SEGMENTS.map((segment) => {
+    const side = (g) => ({ gender: g, count: groupCards(segment, g).length, texts: groupTexts(segment, g, per, now), lastSent: last[`${segment}:${g}`] || null });
+    return { segment, label: SEGMENTS[segment], total: segmentCards(segment).length, f: side('f'), m: side('m') };
+  });
+}
+
+// أرقام المجموعة كملف جهات اتصال (حتى تنضاف لقائمة البث بواتساب المحل)
+export function groupVcf(segment, gender) {
+  checkGroup(segment, gender);
+  return groupCards(segment, gender).map((c) => vcardEntry({
+    name: c.name ? cleanText(c.name, 60) : `زبون ${c.code}`, phone: c.phone, note: `CHA i ENJOY · ${SEGMENTS[segment]} · كود ${c.code}`,
+  })).join('');
+}
+export function groupPhones(segment, gender) {
+  checkGroup(segment, gender);
+  return groupCards(segment, gender).map((c) => c.phone);
+}
+
+// يسجّل إن صاحب المحل فتح الواتساب لهالمجموعة (حتى يعرف آخر مرة وما يكثّر رسائل)
+export function logGroupSend(segment, gender, text) {
+  checkGroup(segment, gender);
+  const body = cleanText(text, 400);
+  if (!body) throw new LoyaltyError('empty', 'نص الرسالة فارغ');
+  const n = groupCards(segment, gender).length;
+  getDb().prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)').run('wa_group', body, `${segment}:${gender}`, n, nowIso());
+  return { audience: n };
 }
 
 // رابط الكارت على الواتساب (الكاشير يرسله لزبون مسح الكارت أو بدّل موبايله)

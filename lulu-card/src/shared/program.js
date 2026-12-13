@@ -233,6 +233,223 @@ export function textContext(card, settings) {
   };
 }
 
+// ---------- يوم الميلاد ----------
+// جمل التهنئة: للولد جمل وللبنات جمل. كل زبون توصله جملة، وتتبدل كل سنة.
+export const BIRTHDAY_TEXTS_M = [
+  'كل عام وانت بخير يا {name} 🎂 عيد ميلادك ما تكمل فرحته إلا بكوب من إيدنا، ننتظرك بـ CHA i ENJOY ☕',
+  '{name}، اليوم يومك 🎉 عائلة لولو كلها تگلك عيد ميلاد سعيد، وفرحتك تكمل يمنا بـ CHA i ENJOY 🏮',
+  'سنة حلوة مثل مشروبك المفضل يا {name} 🎂 مر علينا بـ CHA i ENJOY حتى نكمل فرحة ميلادك سوا 💛',
+  'عيد ميلاد سعيد يا {name} 🎈 عائلة لولو تتمنالك سنة كلها ضحك وطعم حلو، وأحلى احتفال يبدي من CHA i ENJOY ☕',
+  'يا {name}، الشموع اليوم إلك 🕯️ والكوب الأحلى ينتظرك يمنا. عيد ميلادك يكمل بـ CHA i ENJOY 🎂',
+  'كل سنة وانت أحلى يا {name} 💛 عيد ميلادك عيد إلنا هم، تعال كمّل فرحتك بـ CHA i ENJOY 🏮',
+  '{name}، لولو حضّرت الشموع والكوب ينتظرك 🎂 عيد ميلادك ما يحلى إلا يمنا بـ CHA i ENJOY',
+  'عيد ميلاد سعيد يا {name} 🌟 الله يحقق كل أمانيك، وتذكّر إن فرحة ميلادك تكمل بكوب من CHA i ENJOY ☕',
+];
+export const BIRTHDAY_TEXTS_F = [
+  'كل عام وانتِ بخير يا {name} 🎂 عيد ميلادچ ما تكمل فرحته إلا بكوب من إيدنا، ننتظرچ بـ CHA i ENJOY ☕',
+  '{name}، اليوم يومچ 🎉 عائلة لولو كلها تگلچ عيد ميلاد سعيد، وفرحتچ تكمل يمنا بـ CHA i ENJOY 🏮',
+  'سنة حلوة مثل مشروبچ المفضل يا {name} 🎂 مري علينا بـ CHA i ENJOY حتى نكمل فرحة ميلادچ سوا 💛',
+  'عيد ميلاد سعيد يا {name} 🎈 عائلة لولو تتمنالچ سنة كلها ضحك وطعم حلو، وأحلى احتفال يبدي من CHA i ENJOY ☕',
+  'يا {name}، الشموع اليوم إلچ 🕯️ والكوب الأحلى ينتظرچ يمنا. عيد ميلادچ يكمل بـ CHA i ENJOY 🎂',
+  'كل سنة وانتِ أحلى يا {name} 💛 عيد ميلادچ عيد إلنا هم، تعالي كمّلي فرحتچ بـ CHA i ENJOY 🏮',
+  '{name}، لولو حضّرت الشموع والكوب ينتظرچ 🎂 عيد ميلادچ ما يحلى إلا يمنا بـ CHA i ENJOY',
+  'عيد ميلاد سعيد يا {name} 🌸 الله يحقق كل أمانيچ، وتذكّري إن فرحة ميلادچ تكمل بكوب من CHA i ENJOY ☕',
+];
+
+// ---------- إشعارات التذكير (توصل للموبايل وين ما يكون الزبون، مو بس قرب المحل) ----------
+// 🥺 اشتقنالك: للي غاب. كل زبون توصله جملة، وتتبدل كل مرة.
+export const WINBACK_TEXTS_M = [
+  'اشتقنالك يا {name} 🥺 صارلك فترة ما مريت علينا، وكوبك المفضل بعده يسأل عليك. باقي {left} على كوبك المجاني ☕',
+  '{name}، لولو تعد الأيام 🏮 مكانك بـ CHA i ENJOY فارغ بدونك. تعال اليوم وكمّل أختامك، باقي {left} بس 🎁',
+  'الشاي ما صار نفس الطعم بدونك يا {name} 🫖 ارجعلنا هالأسبوع، وكوب الدفا ينتظرك',
+  'يا {name}، عندنا مشروبات ما ذقتها بعد ✨ مر علينا وخلي ختمك الجاي يقربك لـ {next}',
+  'وينك يا {name}؟ 👀 عائلة لولو اشتاقتلك. زيارة وحدة ترجعك على طريق كوبك المجاني، باقي {left}',
+  '{name}، أحلى استراحة باليوم تنتظرك بـ CHA i ENJOY ☕ مفتحين 24 ساعة، تعال بأي وقت يناسبك',
+];
+export const WINBACK_TEXTS_F = [
+  'اشتقنالچ يا {name} 🥺 صارلچ فترة ما مريتي علينا، وكوبچ المفضل بعده يسأل عليچ. باقي {left} على كوبچ المجاني ☕',
+  '{name}، لولو تعد الأيام 🏮 مكانچ بـ CHA i ENJOY فارغ بدونچ. تعالي اليوم وكمّلي أختامچ، باقي {left} بس 🎁',
+  'الشاي ما صار نفس الطعم بدونچ يا {name} 🫖 ارجعيلنا هالأسبوع، وكوب الدفا ينتظرچ',
+  'يا {name}، عندنا مشروبات ما ذقتيها بعد ✨ مري علينا وخلي ختمچ الجاي يقربچ لـ {next}',
+  'وينچ يا {name}؟ 👀 عائلة لولو اشتاقتلچ. زيارة وحدة ترجعچ على طريق كوبچ المجاني، باقي {left}',
+  '{name}، أحلى استراحة باليوم تنتظرچ بـ CHA i ENJOY ☕ مفتحين 24 ساعة، تعالي بأي وقت يناسبچ',
+];
+// 🎯 قرّبت: باقيله ختم أو ختمين على الكوب المجاني
+export const NUDGE_TEXTS_M = [
+  '{name}، باقي {left} بس على {reward} 🎁 نشوفك اليوم؟',
+  'قربت كلش يا {name} 🔥 {left} وبعدها {reward} ينتظرك ☕',
+  'كوبك المجاني صار على بعد خطوة يا {name} 🎁 باقي {left} بس، لا تخليه ينتظر',
+  '{name}، العد التنازلي بدا ⏳ {left} وتاخذ {reward}. مر علينا اليوم!',
+  'الأبطال ما يوقفون قبل خط النهاية يا {name} 🐼 باقي {left} على {reward}',
+];
+export const NUDGE_TEXTS_F = [
+  '{name}، باقي {left} بس على {reward} 🎁 نشوفچ اليوم؟',
+  'قربتي كلش يا {name} 🔥 {left} وبعدها {reward} ينتظرچ ☕',
+  'كوبچ المجاني صار على بعد خطوة يا {name} 🎁 باقي {left} بس، لا تخليه ينتظر',
+  '{name}، العد التنازلي بدا ⏳ {left} وتاخذين {reward}. مري علينا اليوم!',
+  'البطلات ما يوقفن قبل خط النهاية يا {name} 🏮 باقي {left} على {reward}',
+];
+
+// يختار جملة من القائمة: كل زبون جملة، وتتبدل حسب المناسبة (seed)
+export function pickPhrase(list, seed) {
+  const pool = (Array.isArray(list) ? list : []).filter((p) => String(p).trim());
+  if (!pool.length) return '';
+  let h = 0;
+  for (const ch of String(seed)) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return pool[h % pool.length];
+}
+// قائمة الإعدادات للولد أو للبنت، وإذا فارغة القائمة الأصلية
+export function phraseList(settings, key, gender, fallbackM, fallbackF) {
+  const own = settings?.[`${key}_${gender === 'f' ? 'f' : 'm'}`];
+  const list = (Array.isArray(own) ? own : []).filter((p) => String(p).trim());
+  return list.length ? list : (gender === 'f' ? fallbackF : fallbackM);
+}
+export const winbackPhrase = (s, card, seed) => pickPhrase(phraseList(s, 'winback_texts', card.gender, WINBACK_TEXTS_M, WINBACK_TEXTS_F), `${card.id || card.code}:${seed}`);
+export const nudgePhrase = (s, card, seed) => pickPhrase(phraseList(s, 'nudge_texts', card.gender, NUDGE_TEXTS_M, NUDGE_TEXTS_F), `${card.id || card.code}:${seed}`);
+
+// ---------- واتساب المجموعات: نص واحد يوصل لكل واحد لحاله (قائمة بث من واتساب المحل) ----------
+// بدون اسم، لأن نفس الرسالة تروح للكل. للبنات جمل وللشباب جمل، وتتبدل كل يوم.
+export const GROUP_SEGMENTS = ['cooling', 'away', 'near_reward', 'rewards', 'new'];
+export const GROUP_TEXTS = {
+  cooling: {
+    m: [
+      'اشتقنالك 🥺 صارلك كم يوم ما مريت على CHA i ENJOY. كوبك المفضل ينتظرك، وكل زيارة تقربك لكوبك المجاني ☕',
+      'لولو تسأل عليك 🏮 تعال هالأسبوع وكمّل أختامك، الكوب المجاني صار أقرب مما تتوقع 🎁',
+      'استراحتك اليومية تنتظرك بـ CHA i ENJOY ☕ مفتحين 24 ساعة، مر علينا بأي وقت يناسبك',
+    ],
+    f: [
+      'اشتقنالچ 🥺 صارلچ كم يوم ما مريتي على CHA i ENJOY. كوبچ المفضل ينتظرچ، وكل زيارة تقربچ لكوبچ المجاني ☕',
+      'لولو تسأل عليچ 🏮 تعالي هالأسبوع وكمّلي أختامچ، الكوب المجاني صار أقرب مما تتوقعين 🎁',
+      'استراحتچ اليومية تنتظرچ بـ CHA i ENJOY ☕ مفتحين 24 ساعة، مري علينا بأي وقت يناسبچ',
+    ],
+  },
+  away: {
+    m: [
+      'وينك؟ 👀 عائلة لولو اشتاقتلك كلش. أختامك محفوظة بكارتك، وزيارة وحدة ترجعك على طريق الكوب المجاني ☕',
+      'عندنا مشروبات ما ذقتها بعد ✨ ارجعلنا وجرّبها، وأختامك بعدها تنتظرك بـ CHA i ENJOY',
+      'الشاي ما صار نفس الطعم بدونك 🫖 مكانك بعده محجوز، تعال اليوم وخلّي لولو تفرح 🏮',
+    ],
+    f: [
+      'وينچ؟ 👀 عائلة لولو اشتاقتلچ كلش. أختامچ محفوظة بكارتچ، وزيارة وحدة ترجعچ على طريق الكوب المجاني ☕',
+      'عندنا مشروبات ما ذقتيها بعد ✨ ارجعيلنا وجرّبيها، وأختامچ بعدها تنتظرچ بـ CHA i ENJOY',
+      'الشاي ما صار نفس الطعم بدونچ 🫖 مكانچ بعده محجوز، تعالي اليوم وخلّي لولو تفرح 🏮',
+    ],
+  },
+  near_reward: {
+    m: [
+      'قربت كلش على كوبك المجاني 🔥 باقيلك ختم أو ختمين بس، نشوفك اليوم؟ ☕',
+      'العد التنازلي بدا ⏳ كوبك المجاني صار على بعد خطوة، لا تخليه ينتظر 🎁',
+      'الأبطال ما يوقفون قبل خط النهاية 🐼 كمّل أختامك وخذ كوبك المجاني من اختيارك',
+    ],
+    f: [
+      'قربتي كلش على كوبچ المجاني 🔥 باقيلچ ختم أو ختمين بس، نشوفچ اليوم؟ ☕',
+      'العد التنازلي بدا ⏳ كوبچ المجاني صار على بعد خطوة، لا تخليه ينتظر 🎁',
+      'البطلات ما يوقفن قبل خط النهاية 🏮 كمّلي أختامچ وخذي كوبچ المجاني من اختيارچ',
+    ],
+  },
+  rewards: {
+    m: [
+      'كوبك المجاني جاهز وينتظرك 🎁 مر علينا واختار مشروبك المفضل، بالعافية مقدماً ☕',
+      'عندك هدية بكارت الوفاء 🏮 كوب مجاني من اختيارك ينتظرك بـ CHA i ENJOY',
+    ],
+    f: [
+      'كوبچ المجاني جاهز وينتظرچ 🎁 مري علينا واختاري مشروبچ المفضل، بالعافية مقدماً ☕',
+      'عندچ هدية بكارت الوفاء 🏮 كوب مجاني من اختيارچ ينتظرچ بـ CHA i ENJOY',
+    ],
+  },
+  new: {
+    m: [
+      'نورت عائلة CHA i ENJOY 🏮 كارتك جاهز وينتظر أختامك، وكل {per} = كوب مجاني من اختيارك ☕',
+      'زيارتك الأولى كانت البداية بس ✨ تعال جرّب مشروب ثاني من المنيو، وكمّل طريقك للكوب المجاني 🎁',
+      'لولو فرحت بيك 🐼 ارجعلنا هالأسبوع وخلي شخصيتك بالكارت تبدي تكبر ويا أختامك',
+    ],
+    f: [
+      'نورتي عائلة CHA i ENJOY 🏮 كارتچ جاهز وينتظر أختامچ، وكل {per} = كوب مجاني من اختيارچ ☕',
+      'زيارتچ الأولى كانت البداية بس ✨ تعالي جرّبي مشروب ثاني من المنيو، وكمّلي طريقچ للكوب المجاني 🎁',
+      'لولو فرحت بيچ 🏮 ارجعيلنا هالأسبوع وخلي شخصيتچ بالكارت تبدي تكبر ويا أختامچ',
+    ],
+  },
+};
+// ملف أرقام (vCard) يفتحه الموبايل ويضيف الأرقام لجهات الاتصال: لقائمة البث، أو حتى الزبون يحفظ رقم المحل
+const vEsc = (v) => String(v ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
+export function vcardEntry({ name, phone, org = '', note = '', url = '', address = '' }) {
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${vEsc(name)}`, `N:;${vEsc(name)};;;`, `TEL;TYPE=CELL:${String(phone || '').replace(/[^\d+]/g, '')}`];
+  if (org) lines.push(`ORG:${vEsc(org)}`);
+  if (address) lines.push(`ADR;TYPE=WORK:;;${vEsc(address)};;;;`);
+  if (url) lines.push(`URL:${vEsc(url)}`);
+  if (note) lines.push(`NOTE:${vEsc(note)}`);
+  lines.push('END:VCARD');
+  return `${lines.join('\r\n')}\r\n`;
+}
+export const shopVcard = (b) => vcardEntry({ name: `${b.name} ${b.chinese}`, phone: b.phoneIntl, org: b.name, address: b.address, url: b.instagramUrl, note: `${b.hours} · المنيو: ${b.menuUrl}` });
+export const GROUP_GENDER_LABEL = { f: '👧 البنات', m: '👦 الشباب' };
+
+// جمل المجموعة بالترتيب، تبدي من جملة اليوم (تتبدل كل يوم)
+export function groupTexts(segment, gender, per = 10, now = Date.now()) {
+  const list = (GROUP_TEXTS[segment] || GROUP_TEXTS.cooling)[gender === 'f' ? 'f' : 'm']
+    .map((t) => t.replace(/\{per\}/g, stampsWord(per)));
+  const start = Math.floor(now / 86400000) % list.length;
+  return [...list.slice(start), ...list.slice(0, start)];
+}
+
+// هدية الميلاد: صاحب المحل يختارها (بدون، مشروب مجاني، خصم، أو هدية يكتبها) ويحدد كم يوم تبقى صالحة
+export const BIRTHDAY_GIFT_TYPES = ['none', 'cup', 'discount', 'custom'];
+export const birthdayGiftType = (s) => (BIRTHDAY_GIFT_TYPES.includes(s?.birthday_gift_type) ? s.birthday_gift_type : 'none');
+export const giftDays = (s) => Math.min(30, Math.max(1, Math.trunc(Number(s?.birthday_gift_days)) || 7));
+// اسم الهدية قبل صيغة الزبون: يمر على renderText
+export function birthdayGiftLabel(s) {
+  const t = birthdayGiftType(s);
+  if (t === 'cup') return '{reward}';
+  if (t === 'discount') return `خصم ${Math.trunc(Number(s.birthday_discount)) || 0}% على الطلب`;
+  if (t === 'custom') return String(s.birthday_gift_text || '').trim() || 'هدية من CHA i ENJOY';
+  return '';
+}
+
+const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const ymdDate = (ymd) => new Date(`${ymd}T00:00:00Z`);
+export const ymdPlus = (ymd, days) => new Date(ymdDate(ymd).getTime() + days * 86400000).toISOString().slice(0, 10);
+export const ymdDiff = (a, b) => Math.round((ymdDate(a) - ymdDate(b)) / 86400000);
+// "الجمعة 19/12"
+export function dayLabel(ymd) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(ymd || ''))) return '';
+  const d = ymdDate(ymd);
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
+}
+export const daysWord = (n) => (n === 1 ? 'يوم واحد' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوم`);
+// كم باقي على انتهاء الهدية (الهدية تبقى لحد نهاية يومها بتوقيت بغداد)
+export function timeLeftLabel(until, today) {
+  const d = ymdDiff(until, today);
+  if (d <= 0) return 'اليوم آخر يوم، لحد 12 بالليل';
+  if (d === 1) return 'باچر آخر يوم';
+  return `باقي ${daysWord(d + 1)}`;
+}
+
+// سطر الهدية اللي ينضاف لرسالة التهنئة
+export function birthdayGiftLine(s, until) {
+  const label = birthdayGiftLabel(s);
+  if (!label) return '';
+  return `🎁 [هديتك|هديتچ]: ${label}، صالحة لحد ${dayLabel(until)}. [اعرضها|اعرضيها] للكاشير.`;
+}
+
+// جملة التهنئة لهذا الزبون هالسنة (كل زبون جملة، وتتبدل كل سنة)
+export function birthdayPhrase(s, card, year) {
+  const own = card.gender === 'f' ? s.birthday_texts_f : s.birthday_texts_m;
+  const list = (Array.isArray(own) ? own : []).filter((p) => String(p).trim());
+  const pool = list.length ? list : (card.gender === 'f' ? BIRTHDAY_TEXTS_F : BIRTHDAY_TEXTS_M);
+  let h = 0;
+  for (const ch of `${card.id || card.code || ''}:${year}`) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return pool[h % pool.length];
+}
+export function birthdayMessage(s, card, { year, until }) {
+  return `${birthdayPhrase(s, card, year)} ${birthdayGiftLine(s, until)}`.trim();
+}
+
+// هدية الميلاد الفعّالة على الكارت (ما انستخدمت وما انتهت)
+export function birthdayGiftOf(card, today) {
+  if (!card?.bday_gift || card.bday_gift_used_at || !card.bday_gift_until || card.bday_gift_until < today) return null;
+  return { text: card.bday_gift, until: card.bday_gift_until, untilLabel: dayLabel(card.bday_gift_until), left: timeLeftLabel(card.bday_gift_until, today), lastDay: card.bday_gift_until === today };
+}
+
 // العبارة الحالية لرسالة القرب: قائمة للولد وقائمة للبنات (كلام وإطراء مختلف)، وتتبدل كل nearby_rotate_days يوم
 export function nearbyList(settings, gender) {
   const own = gender === 'f' ? settings.nearby_phrases_f : settings.nearby_phrases_m;

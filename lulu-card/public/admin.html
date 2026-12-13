@@ -70,6 +70,16 @@
   .hintcodes{display:flex;flex-wrap:wrap;gap:6px}
   .hintcodes button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;font-size:13px;cursor:pointer;font-family:inherit}
   .walist{max-height:420px;overflow:auto}
+  .wagroups{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+  .wg{border:1px solid var(--line,#e8dccb);border-radius:16px;padding:12px;background:#fffdf9;display:grid;gap:10px}
+  .wg-hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .wg-side{border-top:1px dashed var(--line,#e8dccb);padding-top:10px;display:grid;gap:8px}
+  .wg-side[data-empty]{opacity:.55}
+  .wg-text{margin:0;background:#F3EDE3;border-radius:12px;padding:10px 12px;font-size:15px;line-height:1.7}
+  .wg-actions{display:flex;flex-wrap:wrap;gap:6px}
+  .wg-one .walist{max-height:260px}
+  .howto summary{cursor:pointer;font-weight:700}
+  .howto ol,.howto ul{margin:8px 0;padding-inline-start:22px;line-height:1.8;font-size:14px}
   .tierrow{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px}
   .tierrow .hd{display:flex;align-items:center;gap:8px;font-weight:800}
   .three{display:grid;grid-template-columns:1fr 1fr 90px;gap:8px}
@@ -107,6 +117,24 @@
   <section class="tab" id="tab-home"></section>
 
   <section class="tab" id="tab-send" hidden>
+    <section class="card stack" id="waGroupsCard" aria-labelledby="waGroupsTitle">
+      <div class="row between"><h2 id="waGroupsTitle" style="margin:0">📲 واتساب المجموعات</h2><small class="muted">للزبائن اللي حضورهم قل</small></div>
+      <p class="muted" style="margin:0;font-size:14px">كل صنف مجموعة، والبنات وحدهم والشباب وحدهم حتى الكلام يكون بصيغتهم. الجملة تتبدل كل يوم. «📲 افتح واتساب المحل» يفتح الواتساب والرسالة جاهزة: اختاروا قائمة البث مالت المجموعة، فكل زبون توصله الرسالة لحاله وما يشوف غيره.</p>
+      <div class="wagroups" id="waGroups"><p class="muted">جاري التحميل…</p></div>
+      <details class="howto"><summary>شلون أسوي قائمة بث لكل مجموعة؟ (مرة وحدة)</summary>
+        <ol>
+          <li>اضغطوا «📇 الأرقام» للمجموعة وافتحوا الملف بموبايل المحل، فتنضاف الأرقام لجهات الاتصال.</li>
+          <li>بتطبيق WhatsApp Business: <b>⋮</b> ← <b>بث جديد</b> (بالآيفون: <b>قوائم البث</b> ← <b>قائمة جديدة</b>)، واختاروا أرقام المجموعة، وسمّوها باسمها مثل «⚠️ يبتعدون · بنات».</li>
+          <li>بعدها كل مرة: «📲 افتح واتساب المحل» ← اختاروا القائمة ← إرسال.</li>
+        </ol>
+        <ul>
+          <li>رسالة قائمة البث توصل بس للي حافظين رقم المحل بموبايلهم. لهذا بصفحة الكارت صار زر «📇 احفظ رقم المحل».</li>
+          <li>الزبائن يتنقلون بين الأصناف، فحدّثوا القائمة كل فترة من ملف الأرقام الجديد. القائمة الوحدة تاخذ لحد 256 رقم.</li>
+          <li>مرة بالأسبوع لكل مجموعة كافية. الكثرة تخلي الناس يبلّغون على الرقم.</li>
+          <li>«💬 واحد واحد» يفتح محادثة كل زبون باسمه، و«🔔 إشعار» يوصّل نفس الكلام كإشعار لكارته وين ما يكون.</li>
+        </ul>
+      </details>
+    </section>
     <div class="grid2">
       <form class="card stack" id="sendForm">
         <h2>رسالة لزبائن الكارت</h2>

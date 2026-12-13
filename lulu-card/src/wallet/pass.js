@@ -7,8 +7,9 @@ import { config, BRAND, ROOT } from '../config.js';
 import { getSettings } from '../db.js';
 import { stripPng } from './strip.js';
 import {
-  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER,
+  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER, birthdayGiftOf,
 } from '../shared/program.js';
+import { localParts } from '../time.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
 const STATIC = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png'];
@@ -22,6 +23,7 @@ function staticBuffers() {
 export function passJson(card, settings = getSettings()) {
   const per = Number(settings.stamps_per_reward);
   const f = card.gender === 'f';
+  const bday = birthdayGiftOf(card, localParts().ymd);
   const t = tierInfo(card.cards_done, card.stamps, per, settings, card.gender);
   const left = per - card.stamps;
   const lat = parseFloat(settings.latitude); const lng = parseFloat(settings.longitude);
@@ -59,6 +61,7 @@ export function passJson(card, settings = getSettings()) {
         { key: 'rank', label: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name} ${t.zh}`, value: `${tierLine(t, card.gender)}\n\n${f ? 'مميزاتچ' : 'مميزاتك'}:\n• ${t.perks.join('\n• ')}` },
         ...(settings.points_enabled ? [{ key: 'pointsinfo', label: `⭐ ${f ? 'نقاطچ' : 'نقاطك'}`, value: pts.line }] : []),
         ...(card.offer_text ? [{ key: 'offer', label: 'عرض عائلة لولو', value: card.offer_text }] : []),
+        ...(bday ? [{ key: 'bdaygift', label: `🎂 ${f ? 'هدية ميلادچ' : 'هدية ميلادك'}`, value: `${bday.text}\nصالحة لحد ${bday.untilLabel} · ${bday.left}` }] : []),
         { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ ${f ? 'اجمعي' : 'اجمع'} ${stampsWord(per)} وبعدها الكوب المجاني علينا ${f ? 'وتختارينه' : 'وتختاره'} من المنيو 🎁 ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ وتتطور شخصيتچ' : 'تكمله يرفع رتبتك وتتطور شخصيتك'} ✨${settings.points_enabled ? ` وكل ${pts.per} نقطة ${f ? 'تعبّيلچ' : 'تعبّيلك'} كوب وينضاف ختم هدية ⭐` : ''}` },
         { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
         { key: 'menu', label: 'المنيو والطلب أونلاين', value: BRAND.menuUrl },

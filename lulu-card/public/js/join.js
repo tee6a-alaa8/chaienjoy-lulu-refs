@@ -109,12 +109,11 @@ function renderPerms() {
       : howToHtml(kind, gender);
     return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
   };
-  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location')
-    + (perms.camera && perms.camera !== 'unsupported' ? row('📷', 'الكاميرا', perms.camera, 'camera') : '');
+  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location');
 }
 $('#permsOk').addEventListener('change', async (e) => {
   if (!e.target.checked) { renderPerms(); return; }
-  perms = { notify: 'pending', location: 'pending', camera: 'pending' }; renderPerms();
+  perms = { notify: 'pending', location: 'pending' }; renderPerms();
   perms = await requestPerms();
   renderPerms();
   err('#err1');
@@ -138,7 +137,7 @@ $('.tabs2').addEventListener('click', (e) => {
   renderPreview();
 });
 $('#chars').addEventListener('change', (e) => { if (e.target.name === 'char') { avatarKey = e.target.value; renderPreview(); } });
-// التصوير المباشر (إذا الموبايل بيه كاميرا والزبون سمح بيها)
+// التصوير المباشر (اختياري): الموبايل يسأل عن الكاميرا بس لما الزبون يضغط «صوّر»
 $('#camBtn').hidden = !cameraSupported();
 $('#camBtn').addEventListener('click', async () => {
   const shot = await takePhoto(gender);

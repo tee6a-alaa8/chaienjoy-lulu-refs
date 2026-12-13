@@ -211,26 +211,16 @@ export async function notifyState() {
   try { const st = (await navigator.permissions.query({ name: 'notifications' })).state; return st === 'prompt' ? 'default' : st; } catch { return Notification.permission; }
 }
 
-// إذن الكاميرا: نفتحها لحظة ونسكّرها هسه (بس حتى الموبايل يسأل «سماح»)، والتصوير يصير بعدين لما الزبون يضغط «صوّر»
+// الكاميرا ما تنطلب بالتسجيل: الموبايل يسأل عنها بس إذا الزبون ضغط «صوّر»
 export const cameraSupported = () => Boolean(navigator.mediaDevices?.getUserMedia);
-export async function askCamera() {
-  if (!cameraSupported()) return 'unsupported';
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-    s.getTracks().forEach((t) => t.stop());
-    return 'granted';
-  } catch (e) {
-    return e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotFoundError' ? 'unsupported' : 'error';
-  }
-}
 
-// يطلب الأذونات الثلاثة بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
+// يطلب الإشعارات والموقع بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
 export function requestPerms() {
   const notify = pushSupported() ? askNotify() : Promise.resolve('unsupported');
   const location = 'geolocation' in navigator
     ? new Promise((res) => navigator.geolocation.getCurrentPosition(() => res('granted'), (e) => res(e.code === 1 ? 'denied' : 'error'), { timeout: 20000, maximumAge: 600000 }))
     : Promise.resolve('unsupported');
-  return Promise.all([notify, location, askCamera()]).then(([n, l, c]) => ({ notify: n, location: l, camera: c }));
+  return Promise.all([notify, location]).then(([n, l]) => ({ notify: n, location: l }));
 }
 
 // تصوير مباشر بالكاميرا الأمامية: يرجع صورة مربعة (data URL) أو null إذا لغى

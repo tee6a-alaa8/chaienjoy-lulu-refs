@@ -6,6 +6,8 @@ import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, rewardName, genderize, fillPerk, DEFAULT_TIERS,
   nearbyPhrase, tierView, defaultChar, pointsInfo, POINT_RULES, hoursLabel, characterLines, stampsWord, MAKER, charImgPath, birthYearOf, ageOf,
+  birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus, birthdayGiftOf, winbackPhrase, nudgePhrase,
+  BIRTHDAY_TEXTS_M, GROUP_SEGMENTS, groupTexts, vcardEntry,
 } from '../src/shared/program.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 
@@ -17,9 +19,10 @@ const DAY = 86400000;
 
 const EDITABLE = {
   program_name: 'text', reward_name: 'text', stamps_per_reward: 'int:3:12',
-  birthday_enabled: 'bool', birthday_gift: 'bool', birthday_text: 'text',
-  winback_enabled: 'bool', winback_days: 'int:3:90', winback_text: 'text',
-  nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_text: 'text',
+  birthday_enabled: 'bool', birthday_texts_m: 'lines', birthday_texts_f: 'lines',
+  birthday_gift_type: 'enum:none,cup,discount,custom', birthday_discount: 'int:5:100', birthday_gift_text: 'text', birthday_gift_days: 'int:1:30',
+  winback_enabled: 'bool', winback_days: 'int:3:90', winback_texts_m: 'lines', winback_texts_f: 'lines',
+  nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
   nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
@@ -268,6 +271,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       rank: rankOf(card), leaderboard: board,
       cardsDone: card.cards_done, totalStamps: card.total_stamps, totalRedeemed: card.total_redeemed, visits: card.visits,
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
+      birthdayGift: birthdayGiftOf(card, localParts().ymd),
       referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at, history,
     };
   }
@@ -289,7 +293,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       visits: card.visits,
       lastVisitAt: card.last_visit_at, lastStampAt: lastStamp(card.id),
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
-      birthdayToday: card.birthday === localParts().md, createdAt: card.created_at,
+      birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), createdAt: card.created_at,
     };
   }
 
@@ -596,6 +600,17 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { card };
   }
 
+  // الكاشير ينطي هدية الميلاد قبل ما تنتهي (مرة وحدة)
+  function useBirthdayGift(card, { staff = null } = {}) {
+    const gift = birthdayGiftOf(card, localParts().ymd);
+    if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
+    card.bday_gift_used_at = nowIso();
+    logEvent(card.id, 'bday_used', 1, staff);
+    const body = card.gender === 'f' ? `بالعافية 💛 استمتعي بهدية ميلادچ: ${gift.text} 🎂` : `بالعافية 💛 استمتع بهدية ميلادك: ${gift.text} 🎂`;
+    sendToCard(card, 'redeem', body, { setOffer: false, notify: false });
+    return { card, gift };
+  }
+
   function giftReward(card, { staff = null, note = null } = {}) {
     card.rewards += 1;
     logEvent(card.id, 'bonus', 1, staff || 'gift');
@@ -637,11 +652,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
   const segmentCounts = () => Object.fromEntries(Object.keys(SEGMENTS).map((k) => [k, segmentRows(k).length]));
 
-  function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false } = {}) {
-    const body = cleanText(text, 200);
+  const ofGender = (cards, gender) => (gender === 'f' || gender === 'm' ? cards.filter((c) => (gender === 'f' ? c.gender === 'f' : c.gender !== 'f')) : cards);
+  function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null } = {}) {
+    const body = cleanText(text, 300);
     if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
     const seg = SEGMENTS[segment] ? segment : 'all';
-    const cards = segmentRows(seg).map((r) => r.card);
+    const cards = ofGender(segmentRows(seg).map((r) => r.card), gender);
     const msg = addMessage({ kind, body, segment: seg, audience: cards.length });
     const s = settings();
     let delivered = 0; let waSent = 0;
@@ -654,12 +670,44 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { id: msg.id, audience: cards.length, delivered, whatsapp: waSent };
   }
 
-  function whatsappList(segment = 'all', text = '') {
+  function whatsappList(segment = 'all', text = '', gender = null) {
     const s = settings(); const t = cleanText(text, 600) || '';
-    return segmentRows(segment).filter((r) => r.card.phone).map(({ card: c, statusKey, tierKey }) => ({
+    const ok = new Set(ofGender(segmentRows(segment).map((r) => r.card), gender).map((c) => c.id));
+    return segmentRows(segment).filter((r) => ok.has(r.card.id) && r.card.phone && !r.card.wa_opt_out).map(({ card: c, statusKey, tierKey }) => ({
       code: c.code, name: c.name, phone: prettyPhone(c.phone), status: statusKey, tier: tierKey,
       link: waLink(c.phone, t ? renderText(t, textContext(c, s)) : ''),
     }));
+  }
+
+  // ---------- واتساب المجموعات ----------
+  const groupCards = (segment, gender) => ofGender(segmentRows(segment).map((r) => r.card), gender).filter((c) => c.phone && !c.wa_opt_out);
+  const checkGroup = (segment, gender) => {
+    if (!GROUP_SEGMENTS.includes(segment) || !['m', 'f'].includes(gender)) throw new LoyaltyError('bad_group', 'المجموعة مو معروفة');
+  };
+  function waGroups() {
+    const per = perOf(settings());
+    const last = {};
+    for (const m of S.messages) if (m.kind === 'wa_group' && (!last[m.segment] || m.at > last[m.segment])) last[m.segment] = m.at;
+    return GROUP_SEGMENTS.map((segment) => {
+      const side = (g) => ({ gender: g, count: groupCards(segment, g).length, texts: groupTexts(segment, g, per), lastSent: last[`${segment}:${g}`] || null });
+      return { segment, label: SEGMENTS[segment], total: segmentRows(segment).length, f: side('f'), m: side('m') };
+    });
+  }
+  function groupContacts(segment, gender) {
+    checkGroup(segment, gender);
+    const list = groupCards(segment, gender);
+    return {
+      phones: list.map((c) => c.phone),
+      vcf: list.map((c) => vcardEntry({ name: c.name ? cleanText(c.name, 60) : `زبون ${c.code}`, phone: c.phone, note: `CHA i ENJOY · ${SEGMENTS[segment]} · كود ${c.code}` })).join(''),
+    };
+  }
+  function logGroupSend(segment, gender, text) {
+    checkGroup(segment, gender);
+    const body = cleanText(text, 400);
+    if (!body) throw new LoyaltyError('empty', 'نص الرسالة فارغ');
+    const n = groupCards(segment, gender).length;
+    addMessage({ kind: 'wa_group', body, segment: `${segment}:${gender}`, audience: n });
+    return { audience: n };
   }
 
   function cardLinkMessage(card) {
@@ -694,14 +742,15 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }));
 
   // ---------- الرسائل التلقائية ----------
-  function sendMany(cards, kind, template, prepare) {
+  function sendMany(cards, kind, template, prepare, logBody) {
     if (!cards.length) return { audience: 0, delivered: 0 };
-    const msg = addMessage({ kind, body: template, segment: 'auto', audience: cards.length });
+    const msg = addMessage({ kind, body: logBody || (typeof template === 'string' ? template : kind), segment: 'auto', audience: cards.length });
     const s = settings();
     let delivered = 0;
     for (const c of cards) {
       if (prepare) prepare(c);
-      const r = sendToCard(c, kind, renderText(template, textContext(c, s)), { setOffer: true, messageId: msg.id });
+      const text = typeof template === 'function' ? template(c) : template;
+      const r = sendToCard(c, kind, renderText(text, textContext(c, s)), { setOffer: true, messageId: msg.id });
       if (reached(r)) delivered++;
     }
     msg.delivered = delivered;
@@ -719,7 +768,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (s.birthday_enabled) {
       const keys = birthdayKeysFor(); const since = daysAgoIso(300);
       const cards = S.cards.filter((c) => keys.includes(c.birthday) && !sentSince(c, 'birthday', since));
-      result.birthday = sendMany(cards, 'birthday', s.birthday_text, (c) => { done.add(c.id); if (s.birthday_gift) giftOne(c, 'birthday'); });
+      const type = birthdayGiftType(s); const until = ymdPlus(lp.ymd, giftDays(s) - 1); const label = birthdayGiftLabel(s);
+      result.birthday = sendMany(cards, 'birthday', (c) => birthdayMessage(s, c, { year: lp.year, until }), (c) => {
+        done.add(c.id);
+        if (type === 'none') return;
+        c.bday_gift = renderText(label, textContext(c, s)); c.bday_gift_until = until; c.bday_gift_used_at = null;
+        logEvent(c.id, 'bday_gift', 1, 'birthday');
+      }, renderText(`${BIRTHDAY_TEXTS_M[0]} ${birthdayGiftLine(s, until)}`, textContext({ name: '…', gender: 'm', stamps: 0, cards_done: 0 }, s)));
     }
     const monthKey = lp.ymd.slice(0, 7);
     if (s.emperor_monthly && s.last_month_run !== monthKey) {
@@ -736,13 +791,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return ref <= cutoff && !done.has(c.id) && !sentSince(c, 'winback', ref);
       });
       cards.forEach((c) => done.add(c.id));
-      result.winback = sendMany(cards, 'winback', s.winback_text);
+      result.winback = sendMany(cards, 'winback', (c) => winbackPhrase(s, c, c.last_visit_at || c.created_at), null, '🥺 اشتقنالك (جمل متعددة)');
     }
     if (s.nudge_enabled) {
       const cutoff = daysAgoIso(Math.max(2, Number(s.nudge_days) || 5));
       const cards = S.cards.filter((c) => c.stamps > 0 && c.stamps >= per - 2 && c.last_visit_at && c.last_visit_at <= cutoff
         && !done.has(c.id) && !sentSince(c, 'nudge', c.last_visit_at));
-      result.nudge = sendMany(cards, 'nudge', s.nudge_text);
+      result.nudge = sendMany(cards, 'nudge', (c) => nudgePhrase(s, c, c.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
     }
     const idx = Math.floor(Date.now() / DAY / Math.max(1, Number(s.nearby_rotate_days) || 3));
     if (s.nearby_enabled && idx !== Number(s.nearby_phrase_index)) { s.nearby_phrase_index = idx; result.nearby.rotated = true; }
@@ -884,7 +939,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (!(key in body)) continue;
       const v = body[key]; const [type, a, b] = rule.split(':');
       if (type === 'bool') S.settings[key] = Boolean(v);
-      else if (type === 'int') {
+      else if (type === 'enum') {
+        if (a.split(',').includes(v)) S.settings[key] = v; else errors.push(key);
+      } else if (type === 'int') {
         const n = Math.trunc(Number(v));
         if (Number.isFinite(n) && n >= Number(a) && n <= Number(b)) S.settings[key] = n; else errors.push(key);
       } else if (type === 'coord') {
@@ -895,7 +952,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         const t = String(v || '').trim();
         if (!t || /^https:\/\/[^\s]+$/.test(t)) S.settings[key] = t; else errors.push(key);
       } else if (type === 'lines') {
-        const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 160)).filter(Boolean).slice(0, 12);
+        const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
         if (list.length) S.settings[key] = list; else errors.push(key);
       } else if (type === 'pointsmap') {
         const keys = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => r.key);
@@ -920,7 +977,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   function preview(text) {
-    const s = settings(); const t = cleanLine(text, 300);
+    const s = settings(); const t = cleanLine(text, 500);
     const sample = (gender, name) => renderText(t, textContext({ name, gender, stamps: perOf(s) - 3, cards_done: 1 }, s));
     return { m: sample('m', 'علي'), f: sample('f', 'سارة') };
   }
@@ -1026,6 +1083,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return [200, { svg: cardImageSvg(card, { kind, variant: Number(q('v')) || card.wa_count || 0 }) }];
       }
       if (seg[3] === 'redeem') return [200, { card: staffCard(redeem(card, { staff: role }).card) }];
+      if (seg[3] === 'birthday-gift') { const r = useBirthdayGift(card, { staff: role }); return [200, { card: staffCard(r.card), gift: r.gift }]; }
     }
     if (seg[0] === 'admin') {
       need('owner');
@@ -1040,7 +1098,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/customers') return [200, { customers: listCustomers({ q: q('q') || '', limit: q('limit'), segment: q('segment') || 'all', sort: q('sort') || 'recent' }) }];
       if (p === '/admin/leaderboard') return [200, { leaderboard: leaderboard({ period: q('period') === 'month' ? 'month' : 'all', limit: q('limit') || 20 }) }];
       if (p === '/admin/messages') return [200, { messages: listMessages(40) }];
-      if (p === '/admin/broadcast') return [200, broadcast(body?.text, body?.segment || 'all', 'broadcast', { whatsapp: Boolean(body?.whatsapp) })];
+      const genderOf = (g) => (g === 'f' || g === 'm' ? g : null);
+      if (p === '/admin/broadcast') return [200, broadcast(body?.text, body?.segment || 'all', 'broadcast', { whatsapp: Boolean(body?.whatsapp), gender: genderOf(body?.gender) })];
+      if (p === '/admin/wa-groups' && M === 'GET') return [200, { groups: waGroups() }];
+      if (seg[0] === 'admin' && seg[1] === 'wa-groups' && seg.length === 5) {
+        if (seg[4] === 'contacts' && M === 'GET') return [200, groupContacts(seg[2], seg[3])];
+        if (seg[4] === 'sent' && M === 'POST') return [200, logGroupSend(seg[2], seg[3], body?.text)];
+      }
       if (p === '/admin/whatsapp/log') return [200, { log: waLog(q('limit') || 40), stats: waStats() }];
       if (p === '/admin/whatsapp/check') return [200, waCheck()];
       if (p === '/admin/whatsapp/test') {
@@ -1052,7 +1116,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         if (card) return [200, { ...sendWhatsApp(card, { kind: 'test', body: text, force: true }), card: card.code }];
         return [200, { status: 'sent', mode: 'template', card: null }];
       }
-      if (p === '/admin/whatsapp') return [200, { list: whatsappList(body?.segment || 'all', body?.text || '') }];
+      if (p === '/admin/whatsapp') return [200, { list: whatsappList(body?.segment || 'all', body?.text || '', genderOf(body?.gender)) }];
       if (p === '/admin/draw') return [200, runDraw({ ...body, gift: Boolean(body?.gift) })];
       if (p === '/admin/draws') return [200, { draws: listDraws(10) }];
       if (seg[1] === 'card' && seg[3] === 'whatsapp') {

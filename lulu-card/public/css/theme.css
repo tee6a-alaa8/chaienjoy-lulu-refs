@@ -127,6 +127,9 @@ details.more[open] summary::before{content:"－ "}
 /* ===== التنبيهات ===== */
 .note{border-radius:14px;padding:12px 14px;border:1px solid var(--line);background:var(--card)}
 .note.gold{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,var(--card))}
+.note.bdaygift .until{margin:4px 0 2px;font-size:15px}
+.note.bdaygift.lastday .until{color:var(--rust)}
+#panel .note.bdaygift{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .note.rust{border-color:var(--rust);background:color-mix(in srgb,var(--rust) 10%,var(--card))}
 .toast{position:fixed;inset-inline:16px;bottom:max(16px,env(safe-area-inset-bottom));margin:auto;max-width:520px;z-index:50;
   background:var(--brown);color:var(--cream);border-radius:14px;padding:14px 16px;font-weight:700;box-shadow:var(--shadow);

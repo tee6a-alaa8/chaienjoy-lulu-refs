@@ -1,9 +1,11 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker } from './common.js';
 import { ensureRole, logout } from './login.js';
-import { DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES, defaultChar } from '/shared/program.js';
+import {
+  DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
+} from '/shared/program.js';
 
-const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -32,7 +34,7 @@ function showTab(name) {
   $$('section.tab').forEach((s) => { s.hidden = s.id !== `tab-${name}`; });
   if (name === 'people') loadPeople();
   if (name === 'settings') loadSettings();
-  if (name === 'send') { loadMessages(); loadWaLog(); preview(); }
+  if (name === 'send') { loadMessages(); loadWaLog(); preview(); loadWaGroups(); }
   if (name === 'contest') { loadBoard(); loadDraws(); }
   history.replaceState(null, '', `#${name}`);
 }
@@ -229,6 +231,90 @@ $('#waBtn').addEventListener('click', async () => {
     const copy = $('#copyNums');
     if (copy) copy.onclick = () => navigator.clipboard.writeText(r.list.map((c) => c.phone).join('\n')).then(() => toast('انتسخت الأرقام ✅', 'ok'));
   } catch (err) { toast(err.message, 'err'); }
+});
+
+// ---------- واتساب المجموعات ----------
+// كل صنف بمجموعتين (بنات/شباب)، وجملة متجددة. الإرسال من واتساب المحل لقائمة البث: كل زبون توصله لحاله
+const GROUP_HINT = {
+  cooling: STATUSES.cooling.hint, away: STATUSES.away.hint, new: STATUSES.new.hint,
+  near_reward: 'باقيلهم ختم أو ختمين على الكوب المجاني', rewards: 'عندهم كوب مجاني ما استلموه',
+};
+let waGroups = []; const waPick = {}; // waPick['cooling:f'] = رقم الجملة المختارة
+const groupKey = (seg, g) => `${seg}:${g}`;
+const groupText = (grp, g) => { const side = grp[g]; return side.texts[(waPick[groupKey(grp.segment, g)] || 0) % side.texts.length]; };
+
+function renderWaGroups() {
+  const box = $('#waGroups'); if (!box) return;
+  box.innerHTML = waGroups.map((grp) => `<div class="wg" data-seg="${grp.segment}">
+    <div class="wg-hd"><b>${esc(grp.label)} <span class="muted tnum" style="font-weight:400">(${esc(customersN(grp.total))})</span></b><small class="muted">${esc(GROUP_HINT[grp.segment] || '')}</small></div>
+    ${['f', 'm'].map((g) => {
+      const side = grp[g]; const n = side.count;
+      return `<div class="wg-side" data-g="${g}" ${n ? '' : 'data-empty'}>
+        <div class="row between"><b>${GROUP_GENDER_LABEL[g]} · <span class="tnum">${n}</span> <small class="muted" style="font-weight:400">عندهم واتساب</small></b>
+          <small class="muted">${side.lastSent ? `آخر إرسال ${esc(relTime(side.lastSent))}` : 'ما انرسل بعد'}</small></div>
+        <p class="wg-text">${esc(groupText(grp, g))}</p>
+        <div class="wg-actions">
+          <button type="button" class="btn wa small" data-wa-send ${n ? '' : 'disabled'}>📲 افتح واتساب المحل وأرسل</button>
+          <button type="button" class="btn ghost small" data-wa-next aria-label="جملة ثانية">🔄 جملة ثانية</button>
+          <button type="button" class="btn ghost small" data-wa-vcf ${n ? '' : 'disabled'}>📇 الأرقام</button>
+          <button type="button" class="btn ghost small" data-wa-copy ${n ? '' : 'disabled'}>📋 نسخ الأرقام</button>
+          <button type="button" class="btn ghost small" data-wa-one ${n ? '' : 'disabled'}>💬 واحد واحد</button>
+          <button type="button" class="btn ghost small" data-wa-push>🔔 إشعار</button>
+        </div>
+        <div class="wg-one"></div>
+      </div>`;
+    }).join('')}
+  </div>`).join('') || '<p class="muted">ماكو زبائن بعد.</p>';
+}
+async function loadWaGroups() {
+  try { waGroups = (await api('/admin/wa-groups')).groups; renderWaGroups(); }
+  catch (err) { const box = $('#waGroups'); if (box) box.innerHTML = `<p class="muted">${esc(err.message)}</p>`; }
+}
+function saveFile(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+$('#waGroups')?.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const seg = b.closest('[data-seg]').dataset.seg; const g = b.closest('[data-g]').dataset.g;
+  const grp = waGroups.find((x) => x.segment === seg); if (!grp) return;
+  const side = grp[g]; const text = groupText(grp, g); const who = g === 'f' ? 'بنت' : 'شاب';
+  const path = `/admin/wa-groups/${seg}/${g}`;
+  if ('waNext' in b.dataset) { waPick[groupKey(seg, g)] = ((waPick[groupKey(seg, g)] || 0) + 1) % side.texts.length; renderWaGroups(); return; }
+  if ('waSend' in b.dataset) {
+    // الواتساب ينفتح بنفس الضغطة (حتى المتصفح ما يمنعه)، والرسالة جاهزة: اختاروا قائمة البث وأرسلوا
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    try { await api(`${path}/sent`, { method: 'POST', body: { text } }); side.lastSent = new Date().toISOString(); renderWaGroups(); } catch { /* السجل مو ضروري */ }
+    toast(`بالواتساب اختاروا قائمة البث مالت «${grp.label} · ${g === 'f' ? 'بنات' : 'شباب'}» وأرسلوا`, 'ok');
+    return;
+  }
+  if ('waVcf' in b.dataset || 'waCopy' in b.dataset) {
+    try {
+      const r = await api(`${path}/contacts`);
+      if ('waCopy' in b.dataset) { await navigator.clipboard.writeText(r.phones.join('\n')); toast(`انتسخت ${r.phones.length} أرقام ✅`, 'ok'); }
+      else { saveFile(`cha-i-enjoy-${seg}-${g}.vcf`, r.vcf, 'text/vcard'); toast('افتحوا الملف بموبايل المحل حتى تنضاف الأرقام ✅', 'ok'); }
+    } catch (err) { toast(err.message || 'ما گدرت أنسخ', 'err'); }
+    return;
+  }
+  if ('waOne' in b.dataset) {
+    try {
+      const r = await api('/admin/whatsapp', { method: 'POST', body: { segment: seg, gender: g, text: `{name}، ${text}` } });
+      b.closest('[data-g]').querySelector('.wg-one').innerHTML = r.list.length ? `<ul class="list walist">${r.list.map((c) => `<li><span>${esc(c.name || c.code)} <span class="muted num" style="font-size:13px">${esc(c.phone)}</span></span><a class="btn small wa" href="${esc(c.link)}" target="_blank" rel="noopener">فتح</a></li>`).join('')}</ul>
+        <small class="muted">كل زر يفتح محادثة الزبون والرسالة باسمه. الإرسال يدوي حتى ما ينحظر رقم المحل.</small>` : '<p class="muted">ماكو أرقام.</p>';
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+  if ('waPush' in b.dataset) {
+    const ok = await confirmDialog('إشعار للكارت؟', `نفس الجملة توصل كإشعار لكارت كل ${who} بهالمجموعة، وباسمه، حتى لو مو قريب من المحل. وتطلع كعرض بكارته.`, { ok: 'إي، أرسل', cancel: 'رجوع' });
+    if (!ok) return;
+    try {
+      const r = await api('/admin/broadcast', { method: 'POST', body: { text: `{name}، ${text}`, segment: seg, gender: g } });
+      toast(`🔔 انرسل لـ ${customersN(r.audience)}، ووصل إشعار لـ ${r.delivered}`, 'ok');
+      loadMessages();
+    } catch (err) { toast(err.message, 'err'); }
+  }
 });
 
 // سجل واتساب المحل (آخر الرسائل وحالتها)
@@ -493,9 +579,17 @@ async function loadSettings() {
           <button type="button" class="btn ghost small" id="resetTiers">رجوع للرتب الأصلية</button>
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
-          ${sw('birthday_enabled', 'رسالة بيوم ميلاد الزبون', s.birthday_enabled)}
-          ${sw('birthday_gift', 'ويا الرسالة كوب مجاني بكارته', s.birthday_gift)}
-          ${area('birthday_text', 'نص الرسالة', s.birthday_text, genderHint)}
+          ${sw('birthday_enabled', 'إشعار تهنئة بيوم ميلاد الزبون', s.birthday_enabled)}
+          ${area('birthday_texts_m', '👦 جمل التهنئة للولد (كل سطر جملة)', lines('birthday_texts_m'), 'كل زبون توصله جملة، وتتبدل كل سنة. لحد 12 جملة، وتكدرون تستخدمون {name}.', 130)}
+          ${area('birthday_texts_f', '👧 جمل التهنئة للبنات (كل سطر جملة)', lines('birthday_texts_f'), '', 130)}
+          <div class="field"><label for="f-bgt">🎁 هدية الميلاد (انتم تقررونها)</label>
+            <select class="input" id="f-bgt" name="birthday_gift_type">${[['none', 'بدون هدية (تهنئة بس)'], ['cup', '☕ مشروب مجاني'], ['discount', '🏷️ خصم على الطلب (بنسبة تحددونها)'], ['custom', '🎁 هدية تكتبونها']]
+              .map(([v, t]) => `<option value="${v}" ${s.birthday_gift_type === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+            <small>الهدية تطلع للزبون بكارته ويا آخر يوم إلها، والكاشير يأشّرها لما ينطيها.</small></div>
+          <div data-gift="discount">${txt('birthday_discount', 'نسبة الخصم %', s.birthday_discount, '', 'type="number" min="5" max="100" inputmode="numeric"')}</div>
+          <div data-gift="custom">${txt('birthday_gift_text', 'شنو الهدية؟', s.birthday_gift_text, 'مثل: قطعة حلو مجانية ويا المشروب', 'maxlength="80"')}</div>
+          <div data-gift="cup discount custom">${txt('birthday_gift_days', 'الهدية صالحة كم يوم؟', s.birthday_gift_days, 'من يوم الميلاد. بعدها تنتهي لوحدها.', 'type="number" min="1" max="30" inputmode="numeric"')}</div>
+          <div class="phrasenow"><b>مثال للإشعار:</b><div id="bdayPv" class="pv2" style="margin-top:6px"></div></div>
         </div>
       </div>
       <div class="stack">
@@ -511,12 +605,14 @@ async function loadSettings() {
         <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
           ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
           ${txt('nudge_days', 'بعد كم يوم؟', s.nudge_days, '', 'type="number" min="2" max="30" inputmode="numeric"')}
-          ${area('nudge_text', 'نص الرسالة', s.nudge_text, genderHint)}
+          ${area('nudge_texts_m', '👦 جمل الولد (كل سطر جملة)', lines('nudge_texts_m'), `كل زبون توصله جملة مختلفة. ${genderHint}`, 110)}
+          ${area('nudge_texts_f', '👧 جمل البنات (كل سطر جملة)', lines('nudge_texts_f'), '', 110)}
         </div>
         <div class="card stack"><h3>🥺 اشتقنالك</h3>
           ${sw('winback_enabled', 'رسالة للي غاب عنا', s.winback_enabled)}
           ${txt('winback_days', 'بعد كم يوم غياب؟', s.winback_days, 'تنرسل مرة وحدة لكل غيبة', 'type="number" min="3" max="90" inputmode="numeric"')}
-          ${area('winback_text', 'نص الرسالة', s.winback_text, genderHint)}
+          ${area('winback_texts_m', '👦 جمل الولد (كل سطر جملة)', lines('winback_texts_m'), `إشعار يوصل لموبايله وين ما يكون، وكل مرة جملة مختلفة. ${genderHint}`, 130)}
+          ${area('winback_texts_f', '👧 جمل البنات (كل سطر جملة)', lines('winback_texts_f'), '', 130)}
         </div>
         <div class="card stack"><h3>⭐ النقاط</h3>
           ${sw('points_enabled', 'النقاط شغّالة (تعبّي الكوب الجاي، ولما يتعبى ينضاف ختم هدية)', s.points_enabled)}
@@ -553,7 +649,35 @@ async function loadSettings() {
     <div class="savebar"><button class="btn block">💾 حفظ الإعدادات</button></div>`;
   showPhrase(s);
   showWelcomePv(s.welcome_text);
+  syncGift(); showBdayPv();
 }
+
+// هدية الميلاد: تطلع بس الخانات اللي تخص نوع الهدية المختار
+function syncGift() {
+  const type = $('#f-bgt')?.value || 'none';
+  for (const box of $$('[data-gift]')) box.hidden = !box.dataset.gift.split(' ').includes(type);
+}
+const todayYmd = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// مثال إشعار الميلاد بالصيغتين (أول جملة من كل قائمة ويا سطر الهدية)
+let bdayTimer;
+function showBdayPv() {
+  clearTimeout(bdayTimer);
+  bdayTimer = setTimeout(async () => {
+    const box = $('#bdayPv'); const f = $('#settingsForm'); if (!box || !f) return;
+    const val = (n) => f.elements[n]?.value ?? '';
+    const first = (n) => val(n).split('\n').map((x) => x.trim()).find(Boolean) || '';
+    const s = { birthday_gift_type: val('birthday_gift_type'), birthday_discount: val('birthday_discount'), birthday_gift_text: val('birthday_gift_text'), birthday_gift_days: val('birthday_gift_days') };
+    const until = ymdPlus(todayYmd(), giftDays(s) - 1);
+    const msgFor = (g) => birthdayMessage({ ...s, [`birthday_texts_${g}`]: [first(`birthday_texts_${g}`)].filter(Boolean) }, { id: 'pv', gender: g }, { year: 0, until });
+    try {
+      const [m, fm] = await Promise.all([msgFor('m'), msgFor('f')].map((text) => api('/admin/preview', { method: 'POST', body: { text } })));
+      box.innerHTML = `<div class="b"><b>👦 للولد</b>${esc(m.m)}</div><div class="b"><b>👧 للبنت</b>${esc(fm.f)}</div>`;
+    } catch { box.textContent = ''; }
+  }, 250);
+}
+$('#settingsForm').addEventListener('input', (e) => {
+  if (/^birthday_/.test(e.target.name || '')) { syncGift(); showBdayPv(); }
+});
 
 // معاينة رسالة الترحيب بالصيغتين
 async function showWelcomePv(text) {

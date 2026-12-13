@@ -117,7 +117,16 @@ window.open = (url) => {
 let engine = null;
 const listeners = new Set();
 function loadState() {
-  try { const s = JSON.parse(ls.getItem(STORE_KEY)); if (s?.v === 3) return s; } catch { /* ignore */ }
+  try {
+    const s = JSON.parse(ls.getItem(STORE_KEY));
+    // نسخة محفوظة قديمة: نضيف الإعدادات الجديدة بقيمها الافتراضية ونشيل المفاتيح اللي ما بقت
+    if (s?.v === 3) {
+      const old = ['birthday_gift', 'birthday_text', 'winback_text', 'nudge_text'];
+      for (const k of old) if (!(k in __SEED__.settings)) delete s.settings?.[k];
+      s.settings = { ...__SEED__.settings, ...s.settings };
+      return s;
+    }
+  } catch { /* ignore */ }
   return stateFromSeed(__SEED__);
 }
 function saveState() { try { ls.setItem(STORE_KEY, JSON.stringify(engine.state)); } catch { /* ignore */ } }

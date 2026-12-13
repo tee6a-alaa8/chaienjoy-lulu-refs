@@ -6,7 +6,7 @@ import {
   pushSupported, geoState, howToHtml, askNotify, notifyState, takePhoto, cameraSupported,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
-import { stampsWord, birthYearRange } from '/shared/program.js';
+import { stampsWord, birthYearRange, shopVcard } from '/shared/program.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -431,6 +431,11 @@ function render({ pop = -1 } = {}) {
       <div><b>${g('عندك', 'عندچ')} ${card.rewards > 1 ? `${card.rewards} أكواب مجانية` : esc(card.rewardName)}</b><br>
       <span class="muted">${g('ورّي الكود للكاشير واختار مشروبك من المنيو، بالعافية!', 'ورّي الكود للكاشير واختاري مشروبچ من المنيو، بالعافية!')}</span></div></div>` : ''}
 
+    ${card.birthdayGift ? `<div class="note gold reward bdaygift${card.birthdayGift.lastDay ? ' lastday' : ''}" role="status"><span class="big" aria-hidden="true">🎂</span>
+      <div><b>${g('هدية ميلادك', 'هدية ميلادچ')}: ${esc(card.birthdayGift.text)}</b>
+      <div class="until">⏳ صالحة لحد <b>${esc(card.birthdayGift.untilLabel)}</b> · <b>${esc(card.birthdayGift.left)}</b></div>
+      <span class="muted">${g('ورّي الكود للكاشير وخذ هديتك', 'ورّي الكود للكاشير وخذي هديتچ')} 🎁</span></div></div>` : ''}
+
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     <section class="card qr">
@@ -486,6 +491,7 @@ function render({ pop = -1 } = {}) {
       <a href="${esc(brand.mapsUrl)}" rel="noopener"><span class="ic">📍</span>موقعنا</a>
       <a href="https://wa.me/${SHOP_WA}?text=${encodeURIComponent(`هلا CHA i ENJOY 👋 كود كارتي: ${card.code}`)}" rel="noopener"><span class="ic">💬</span>واتساب المحل</a>
       <a href="tel:${esc(brand.phone)}"><span class="ic">📞</span>اتصل بينا</a>
+      <a href="data:text/vcard;charset=utf-8,${encodeURIComponent(shopVcard(brand))}" download="CHA-i-ENJOY.vcf" title="${g('حتى توصلك عروضنا على الواتساب', 'حتى توصلچ عروضنا على الواتساب')}"><span class="ic">📇</span>احفظ رقم المحل</a>
       <a href="${esc(brand.instagramUrl)}" rel="noopener"><span class="ic">📷</span>إنستغرام</a>
     </nav>
 
@@ -512,7 +518,7 @@ async function load({ quiet = false } = {}) {
       else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
-      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar)
+      || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift)
       || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms);
     if (!quiet || changed) render({ pop });
     if (!document.querySelector('dialog.welcome')) checkEvolution();
