@@ -67,11 +67,11 @@ test('pass.json: Chinese lacquer colours, gendered fields, barcode, web service,
   assert.equal(field(j, 'auxiliaryFields', 'next').value, '🫧 لؤلؤة الشاي');
   assert.ok(field(j, 'backFields', 'notice').changeMessage.includes('%@'));
   assert.match(field(j, 'backFields', 'how').value, /اجمعي 10 أختام وبعدها الكوب المجاني.*تختارينه.*تدفعين/);
-  assert.match(field(j, 'backFields', 'rank').value, /هدية بيوم ميلادچ/);
+  assert.match(field(j, 'backFields', 'rank').value, /احتمالية الحصول على هدية في عيد ميلادچ/);
   const him = passJson(L.createCard(person({ name: 'عمر', gender: 'm' })));
   assert.equal(field(him, 'headerFields', 'tier').label, 'رتبتك');
   assert.match(field(him, 'backFields', 'how').value, /اجمع 10 أختام وبعدها الكوب المجاني.*تختاره.*تدفع،/);
-  assert.match(field(him, 'backFields', 'rank').value, /هدية بيوم ميلادك/);
+  assert.match(field(him, 'backFields', 'rank').value, /احتمالية الحصول على هدية في عيد ميلادك/);
 });
 
 test('strip image: avatar in the moon gate, cups fill right to left, gift cup last', async () => {

@@ -57,7 +57,7 @@ export const MAKER = { name: 'Omar Alaa Al-layla', handle: 'omar.a.allayla', url
 export const DEFAULT_TIERS = [
   { key: 'bud', min: 0, color: '#7FB069',
     m: 'بذرة الشاي', zhM: '茶芽', emojiM: '🌱', f: 'زهرة الشاي', zhF: '茶花', emojiF: '🌸',
-    perks: ['{per} وبعدها كوب مجاني من [اختيارك|اختيارچ]', 'هدية بيوم [ميلادك|ميلادچ] 🎂'] },
+    perks: ['{per} وبعدها كوب مجاني من [اختيارك|اختيارچ]', 'احتمالية الحصول على هدية في عيد [ميلادك|ميلادچ] 🎂'] },
   { key: 'leaf', min: 1, color: '#3E8E5A',
     m: 'فارس الشاي', zhM: '茶侠', emojiM: '🏮', f: 'لؤلؤة الشاي', zhF: '珍珠', emojiF: '🫧',
     perks: ['عروض خاصة [توصلك|توصلچ] قبل الكل', 'دخول السحوبات والمسابقات الشهرية'] },
