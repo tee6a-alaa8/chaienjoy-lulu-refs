@@ -116,13 +116,15 @@ export function confetti(container = document.body) {
 // صيغة الكلام حسب الزبون: g('تعال', 'تعالي')
 export const gx = (gender) => (m, f) => (gender === 'f' ? f : m);
 
+// صور تجي من السيرفر (QR والصور الشخصية). النسخة التجريبية تبدلها بصور تنولد بالمتصفح
+export const apiImg = (path) => (globalThis.LULU_API_IMG ? globalThis.LULU_API_IMG(path) : path);
 export const charImg = (key) => `/img/chars/${encodeURIComponent(key)}.webp`;
 
 // مصدر صورة الكارت: شخصية من عائلة لولو أو صورة الزبون (أو صورته بالطابع الصيني)
 export function avatarSrc(avatar, token) {
   if (!avatar || avatar.kind === 'char') return charImg(avatar?.key || 'lulu');
   if (!token) return charImg('lulu');
-  return `/api/card/${encodeURIComponent(token)}/photo/${avatar.kind === 'styled' ? 'styled' : 'photo'}.jpg?v=${avatar.v || ''}`;
+  return apiImg(`/api/card/${encodeURIComponent(token)}/photo/${avatar.kind === 'styled' ? 'styled' : 'photo'}.jpg?v=${avatar.v || ''}`);
 }
 
 // الصورة داخل البوابة القمرية الذهبية

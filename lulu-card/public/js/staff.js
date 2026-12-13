@@ -1,6 +1,6 @@
 // صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
-import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, moonHtml, sealsHtml, cardsWord } from './common.js';
+import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, apiImg, moonHtml, sealsHtml, cardsWord, visitsN } from './common.js';
 import { ensureRole, logout } from './login.js';
 import { stampsWord } from '/shared/program.js';
 
@@ -9,7 +9,7 @@ let qty = 1;
 let stream = null;
 let scanning = false;
 
-const avatarFor = (c) => (c.avatar.kind === 'char' ? charImg(c.avatar.key) : `/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`);
+const avatarFor = (c) => (c.avatar.kind === 'char' ? charImg(c.avatar.key) : apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`));
 
 function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
   const p = $('#panel');
@@ -28,11 +28,11 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
           <span class="chip" style="border-color:${esc(c.tier.color)}">${c.tier.emoji} ${esc(c.tier.name)}</span>
           <span class="chip">${c.status.emoji} ${esc(c.status.label)}</span>
         </div>
-        <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? `زيارة رقم ${c.visits + 1}` : 'أول زيارة'} · آخر زيارة ${esc(relTime(c.lastVisitAt))}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
+        <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? esc(visitsN(c.visits)) : 'بعد ما زار'} · آخر زيارة ${esc(relTime(c.lastVisitAt))}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
       </div>
       <div class="freebadge"><span class="tnum" style="font-size:24px">${c.rewards}</span><small>مجاني</small></div>
     </div>
-    ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('بارك إله', 'باركله')}${rankUp.gift ? ` · وانضافله كوب هدية 🎁` : ''}</div>` : ''}
+    ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('باركله', 'باركلها')}${rankUp.gift ? ` · و${h('انضافله', 'انضافلها')} كوب هدية 🎁` : ''}</div>` : ''}
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
     ${c.offer ? `<div class="note rust"><b>🏮 ${h('عنده', 'عندها')} عرض:</b> ${esc(c.offer.text)} <span class="muted" style="font-size:13px">(${esc(fmtDateTime(c.offer.at))})</span></div>` : ''}
@@ -68,15 +68,14 @@ async function stamp(force = false) {
   const btn = $('#stamp'); btn.disabled = true;
   try {
     const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force } });
-    const before = current.stamps;
-    current = r.card;
+    const before = current.stamps; const n = qty;
+    current = r.card; qty = 1;
     const h = gx(current.gender);
-    renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + qty) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
+    renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + n) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
     if (r.rankUp) { confetti(); toast(`🎊 ${h('صار', 'صارت')} ${r.rankUp.emoji} ${r.rankUp.name}!`, 'ok'); }
     else if (r.earned) { confetti(); toast(`🎉 ${h('صار عنده', 'صار عندها')} ${current.rewardName}!`, 'ok'); }
-    else toast(`انضاف ${qty > 1 ? stampsWord(qty) : 'الختم'} ✅`, 'ok');
-    if (r.referral) setTimeout(() => toast('💛 وانضاف ختم هدية للصديق اللي دعاه', 'ok'), 1600);
-    qty = 1;
+    else toast(`انضاف ${n > 1 ? stampsWord(n) : 'الختم'} ✅`, 'ok');
+    if (r.referral) setTimeout(() => toast(`💛 وانضاف ختم هدية للي ${h('دعاه', 'دعاها')}`, 'ok'), 1600);
   } catch (err) {
     if (err.status === 409 && err.body.error === 'recent_stamp') {
       const ok = await confirmDialog('ختم مكرر؟', err.message, { ok: 'إي، ضيف', cancel: 'لا' });

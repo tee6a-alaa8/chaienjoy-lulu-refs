@@ -1,7 +1,8 @@
-// بيانات تجريبية للتجربة المحلية فقط (أسماء وهمية). التشغيل: npm run seed
+// بيانات تجريبية للتجربة المحلية فقط (أسماء وأرقام وهمية). التشغيل: npm run seed
 // لا تشغّله على سيرفر الزبائن الحقيقي.
-import { openDb, getDb, setSetting } from '../src/db.js';
+import { openDb, getDb, getSettings, setSetting } from '../src/db.js';
 import { createCard } from '../src/loyalty.js';
+import { tierInfo } from '../src/shared/program.js';
 
 openDb();
 const db = getDb();
@@ -9,44 +10,61 @@ if (db.prepare('SELECT COUNT(*) n FROM cards').get().n > 0 && !process.argv.incl
   console.log('بقاعدة البيانات زبائن، ما ضفت شي. (استخدم --force إذا متأكد)');
   process.exit(0);
 }
-const names = ['زينب', 'علي', 'مريم', 'حسين', 'نور', 'سارة', 'يوسف', 'هبة', 'مصطفى', 'رقية', 'عمر', 'دعاء', 'أحمد', 'آية', 'محمد', 'رنا', 'كرار', 'شهد', 'زيد', 'تبارك', 'عبدالله', 'فاطمة', 'حيدر', 'ملاك', null, null];
-let seed = 7;
+// [الاسم، الجنس]: أغلب جمهور المحل بنات
+const people = [
+  ['زينب حسن', 'f'], ['علي كريم', 'm'], ['مريم سعد', 'f'], ['حسين جاسم', 'm'], ['نور الهدى', 'f'], ['سارة محمود', 'f'],
+  ['يوسف عمر', 'm'], ['هبة علي', 'f'], ['مصطفى خالد', 'm'], ['رقية أحمد', 'f'], ['عمر فاروق', 'm'], ['دعاء يونس', 'f'],
+  ['أحمد سالم', 'm'], ['آية محمد', 'f'], ['محمد ياسين', 'm'], ['رنا طلال', 'f'], ['كرار حيدر', 'm'], ['شهد ماهر', 'f'],
+  ['زيد نبيل', 'm'], ['تبارك سامي', 'f'], ['عبدالله رعد', 'm'], ['فاطمة الزهراء', 'f'], ['حيدر عباس', 'm'], ['ملاك وليد', 'f'],
+  ['بنين صلاح', 'f'], ['ريام فراس', 'f'], ['غدير منذر', 'f'], ['ليث مهند', 'm'], ['دانية بشار', 'f'], ['إسراء نزار', 'f'],
+  ['أمنية عادل', 'f'], ['سجاد رائد', 'm'], ['رسل هاني', 'f'], ['زهراء قاسم', 'f'], ['حوراء ثامر', 'f'], ['يقين سعد', 'f'],
+];
+const AVATARS = { f: ['lulu', 'mom', 'teta', 'lulu', 'mom'], m: ['dad', 'bao', 'dad'] };
+let seed = 11;
 const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-const per = 6;
+const settings = getSettings();
+const per = Number(settings.stamps_per_reward);
 const iso = (daysAgo, hour) => {
   const d = new Date(Date.now() - daysAgo * 86400000); d.setUTCHours(hour - 3, Math.floor(rnd() * 60));
   if (d.getTime() > Date.now()) d.setTime(d.getTime() - 86400000); // لا أوقات بالمستقبل
   return d.toISOString();
 };
 const ins = db.prepare('INSERT INTO events (card_id, type, amount, staff, at) VALUES (?, ?, ?, ?, ?)');
+// كم زيارة لكل زبون: أغلبهم قليل، وكم واحد وفي جداً (حتى تبين كل الرتب)
+const visitPlan = [118, 72, 64, 38, 33, 31, 24, 21, 18, 16, 14, 12, 11, 10, 9, 9, 8, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1, 0, 0, 0];
 
-for (let i = 0; i < 42; i++) {
-  const name = names[i % names.length];
+people.forEach(([name, gender], i) => {
   const bday = rnd() < 0.7 ? `${1 + Math.floor(rnd() * 12)}-${1 + Math.floor(rnd() * 28)}` : null;
-  const c = createCard({ name, birthday: bday });
-  const joined = Math.floor(rnd() * 40);
+  const phone = `07${['70', '71', '72', '80', '81', '50'][i % 6]}${String(1000000 + Math.floor(rnd() * 8999999)).slice(0, 7)}`;
+  const c = createCard({ name, birthday: bday, phone, gender, consent: true, avatar: `char:${AVATARS[gender][i % AVATARS[gender].length]}` });
+  const visits = visitPlan[i];
+  const joined = visits > 40 ? 300 + Math.floor(rnd() * 60) : visits > 12 ? 90 + Math.floor(rnd() * 90) : Math.floor(rnd() * 60);
   db.prepare('UPDATE cards SET created_at = ? WHERE id = ?').run(iso(joined, 18), c.id);
   db.prepare("UPDATE events SET at = ? WHERE card_id = ? AND type = 'join'").run(iso(joined, 18), c.id);
-  const visits = Math.floor(rnd() * rnd() * 14) + (rnd() < 0.85 ? 1 : 0);
-  let stamps = 0; let rewards = 0; let total = 0; let redeemed = 0; let last = null;
-  // الزيارات بالترتيب (الأقدم أول)، والمشروب المجاني ينصرف بزيارة بعد اللي كمّل بيها الأختام
-  const days = Array.from({ length: visits }, () => Math.floor(rnd() * (joined + 1))).sort((a, b) => b - a);
+  let stamps = 0; let rewards = 0; let total = 0; let redeemed = 0; let cardsDone = 0; let last = null;
+  // بعضهم صار يبتعد أو غايب (آخر زيارة قبل فترة)
+  const lastGap = i % 7 === 5 ? 18 + Math.floor(rnd() * 10) : i % 9 === 4 ? 35 + Math.floor(rnd() * 20) : 0;
+  const days = Array.from({ length: visits }, () => lastGap + Math.floor(rnd() * Math.max(1, joined - lastGap + 1))).sort((a, b) => b - a);
   for (const daysAgo of days) {
     const at = iso(daysAgo, 17 + Math.floor(rnd() * 6));
-    if (rewards && rnd() < 0.6) { rewards--; redeemed++; ins.run(c.id, 'redeem', 1, 'cashier', at); }
+    if (rewards && rnd() < 0.7) { rewards--; redeemed++; ins.run(c.id, 'redeem', 1, 'cashier', at); }
     const n = rnd() < 0.2 ? 2 : 1;
     ins.run(c.id, 'stamp', n, 'cashier', at);
     stamps += n; total += n;
     if (!last || at > last) last = at;
-    while (stamps >= per) { stamps -= per; rewards++; ins.run(c.id, 'reward', 1, 'cashier', at); }
+    while (stamps >= per) { stamps -= per; rewards++; cardsDone++; ins.run(c.id, 'reward', 1, 'cashier', at); }
   }
-  db.prepare('UPDATE cards SET stamps = ?, rewards = ?, total_stamps = ?, total_redeemed = ?, visits = ?, last_visit_at = ? WHERE id = ?')
-    .run(stamps, rewards, total, redeemed, visits, last, c.id);
-}
-const mid = db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('broadcast', ?, 'all', 38, 21, ?)")
-  .run('☔ جو المطر يريدله هوت چوكليت، لولو تنتظرك', iso(3, 19)).lastInsertRowid;
+  const tier = tierInfo(cardsDone, stamps, per, settings, gender).key;
+  db.prepare('UPDATE cards SET stamps = ?, rewards = ?, total_stamps = ?, total_redeemed = ?, visits = ?, last_visit_at = ?, cards_done = ?, tier = ? WHERE id = ?')
+    .run(stamps, rewards, total, redeemed, visits, last, cardsDone, tier, c.id);
+});
+
+const offer = '☔ جو المطر يريدله هوت چوكليت. لولو تنتظركم';
+db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('broadcast', ?, 'all', 33, 19, ?)").run(offer, iso(3, 20));
+db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('nudge', ?, 'auto', 4, 3, ?)")
+  .run(settings.nudge_text, iso(2, 20));
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('winback', ?, 'auto', 5, 3, ?)")
-  .run('اشتقنالك! 🥺 صارلك فترة ما مريت علينا. تعال هالأسبوع ولولو تنتظرك', iso(1, 19));
-db.prepare("UPDATE cards SET offer_text = ?, offer_at = ? WHERE rowid % 3 = 0").run('☔ جو المطر يريدله هوت چوكليت، لولو تنتظرك', iso(3, 19));
+  .run(settings.winback_text, iso(1, 20));
+db.prepare('UPDATE cards SET offer_text = ?, offer_at = ? WHERE rowid % 3 = 0').run(offer, iso(3, 20));
 setSetting('last_auto_run', '');
-console.log('✓ انضافت 42 زبون تجريبي', mid ? '' : '');
+console.log(`✓ انضافوا ${people.length} زبون تجريبي`);

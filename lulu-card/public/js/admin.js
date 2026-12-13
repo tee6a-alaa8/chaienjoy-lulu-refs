@@ -1,5 +1,5 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, moonHtml, cardsWord } from './common.js';
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord } from './common.js';
 import { ensureRole, logout } from './login.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase } from '/shared/program.js';
 
@@ -8,7 +8,7 @@ let data = null;
 
 const staffAvatar = (c, size = 40) => moonHtml(c.avatar?.kind === 'char' || !c.avatar
   ? charImg(c.avatar?.key || (c.gender === 'm' ? 'dad' : 'lulu'))
-  : `/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`, { size });
+  : apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`), { size });
 const tierOf = (key) => data?.stats.tiers.find((t) => t.key === key);
 const tierLabel = (key, gender) => {
   const t = tierOf(key);

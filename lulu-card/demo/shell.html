@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>كارت لولو – تجربة</title>
-<meta name="claude:search" content="نسخة تجريبية تفاعلية لبطاقة ولاء رقمية لمقهى: ثلاث شاشات مربوطة ببعض، شاشة الزبون وكارت الأختام، شاشة الكاشير لإضافة الأختام وصرف المشروب المجاني، ولوحة تحكم صاحب المحل لإرسال العروض. ألوان بنية ونحاسية وكريمية مع شخصية ضفدع بقبعة خضراء. تشبه كروت الولاء بالمحفظة الرقمية وتطبيقات الأختام.">
+<title>كارت الوفاء – تجربة</title>
+<meta name="claude:search" content="نسخة تجريبية تفاعلية لكارت ولاء رقمي لمقهى بالطابع الصيني: ثلاث شاشات مربوطة ببعض. الزبون يسجل بالاسم والواتساب ويختار شخصية من عائلة لولو أو صورته، والكارت أحمر لكّي بإطار ذهبي وعشرة أختام وبعدها كوب مجاني، مع رتب ومميزات ولوحة أوفياء. شاشة الكاشير لإضافة الأختام وصرف الكوب المجاني، ولوحة تحكم صاحب المحل للتصنيفات والرسائل والواتساب والسحوبات. تشبه كروت الولاء بالمحفظة الرقمية وتطبيقات الأختام.">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="stylesheet" href="css/theme.css">
 <style>
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 body{min-height:100vh}
-.top{background:var(--rust) var(--pattern);color:var(--cream);padding:22px 0 20px}
+.top{background:var(--lac-grad);color:var(--cream);padding:22px 0 20px;position:relative;overflow:hidden}
+.top::before{content:"";position:absolute;inset:0;background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px}
+.top>.wrap{position:relative}
+.top h1{color:var(--gold-light)}
 .wrap{max-width:1320px;margin:0 auto;padding:0 18px}
 .brandline{display:flex;gap:10px;align-items:baseline;font-size:15px;opacity:.92}
 .brandline .zh{font-size:14px}
@@ -71,13 +74,13 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 <header class="top">
   <div class="wrap">
     <div class="brandline"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
-    <h1>جرّبوا كارت لولو</h1>
-    <p>ثلاث شاشات مربوطة ببعض: الزبون، الكاشير، وصاحب المحل. أي شي تسوونه بشاشة يبين بالباقي، بنفس اللحظة.</p>
+    <h1>جرّبوا كارت الوفاء</h1>
+    <p>ثلاث شاشات مربوطة ببعض: الزبون، الكاشير، وصاحب المحل. أي شي يصير بشاشة يبين بالباقي بنفس اللحظة. 10 أختام وبعدها الكوب المجاني، والكلام يتغير حسب الزبون: ولد لو بنت.</p>
     <ol class="steps">
-      <li><b>1</b>سوّوا كارت من شاشة الزبون</li>
-      <li><b>2</b>بالكاشير اضغطوا «ختّمه بالكاشير» وبعدين «ضيف ختم»</li>
-      <li><b>3</b>شوفوا الكارت يتحدث ويوصله إشعار</li>
-      <li><b>4</b>من لوحة التحكم دزّوا عرض</li>
+      <li><b>1</b>سجّلوا من شاشة الزبون وختاروا شخصية أو صورة</li>
+      <li><b>2</b>بالكاشير «ختّمه بالكاشير» وبعدين «ضيف ختم»</li>
+      <li><b>3</b>شوفوا الكارت والإشعار يتحدثون</li>
+      <li><b>4</b>لوحة التحكم: الرتب، الرسائل والواتساب، والسحوبات</li>
     </ol>
   </div>
 </header>
@@ -90,7 +93,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 
 <main class="stage wrap">
   <figure id="p-customer" class="on">
-    <figcaption><b>الزبون</b><small>يمسح QR الكاونتر ويسوي كارت بثواني</small></figcaption>
+    <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small></figcaption>
     <div class="device"><iframe name="lulu-customer" title="شاشة الزبون" src="join.html"></iframe></div>
   </figure>
   <figure id="p-staff">
@@ -100,21 +103,21 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
     <div class="device"><iframe name="lulu-staff" title="شاشة الكاشير" src="staff.html"></iframe></div>
   </figure>
   <figure id="p-admin">
-    <figcaption><b>صاحب المحل</b><small>الأرقام، العروض، الزبائن والإعدادات</small></figcaption>
+    <figcaption><b>صاحب المحل</b><small>الرتب والتصنيفات، الرسائل والواتساب، الأوفياء والسحوبات</small></figcaption>
     <div class="device tablet"><iframe name="lulu-admin" title="لوحة تحكم صاحب المحل" src="admin.html"></iframe></div>
   </figure>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>نسخة تجريبية: الأسماء والأرقام وهمية، وتنحفظ بس بهذا المتصفح. الكاميرا وApple Wallet والإشعارات الحقيقية تشتغل بالنسخة المنشورة على السيرفر.</span>
+    <span>نسخة تجريبية: الأسماء والأرقام وهمية، وتنحفظ بس بهذا المتصفح. الكاميرا، Apple Wallet وGoogle Wallet، الإشعارات الحقيقية، وتحويل الصورة بالذكاء الاصطناعي تشتغل بالنسخة المنشورة على السيرفر.</span>
     <button id="reset" type="button">↺ رجّعوا التجربة من البداية</button>
   </div>
 </footer>
 
 <div id="banner" role="status" aria-live="polite">
   <img src="icons/icon-192.png" alt="">
-  <div><div class="t"><b>كارت لولو</b><span>هسه</span></div><div class="b" id="bannerText"></div></div>
+  <div><div class="t"><b>كارت الوفاء</b><span>هسه</span></div><div class="b" id="bannerText"></div></div>
 </div>
 
 <script>

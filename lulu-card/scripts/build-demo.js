@@ -6,6 +6,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import * as esbuild from 'esbuild';
+import { DEFAULT_SETTINGS } from '../src/db.js';
+import { BRAND } from '../src/config.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const pub = path.join(root, 'public');
@@ -25,13 +27,18 @@ const now = Date.now();
 const ago = (iso) => (iso ? Math.max(0, now - Date.parse(iso)) : null);
 const inWallet = (i) => i % 5 === 0 || i % 5 === 2;
 const seed = {
-  cards: db.prepare('SELECT * FROM cards ORDER BY rowid').all().map((c, i) => ({
-    id: c.id, code: c.code, token: c.token, name: c.name, birthday: c.birthday, phone: c.phone,
-    stamps: c.stamps, rewards: c.rewards, total_stamps: c.total_stamps, total_redeemed: c.total_redeemed, visits: c.visits,
-    last_visit_ago: ago(c.last_visit_at), created_ago: ago(c.created_at), offer_text: c.offer_text, offer_ago: ago(c.offer_at),
-    notice_text: null, notice_ago: null, referred_by: c.referred_by, referral_paid: c.referral_paid,
-    wallet: inWallet(i), push: !inWallet(i) && i % 4 === 1,
-  })),
+  brand: BRAND,
+  settings: {
+    ...DEFAULT_SETTINGS,
+    ...Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map(({ key, value }) => [key, JSON.parse(value)])),
+  },
+  cards: db.prepare('SELECT * FROM cards ORDER BY rowid').all().map((c, i) => {
+    const { last_visit_at: lv, created_at: ca, offer_at: oa, notice_at: na, tier_at: ta, consent_at: cs, updated_ms: um, ...rest } = c;
+    return {
+      ...rest, last_visit_ago: ago(lv), created_ago: ago(ca), offer_ago: ago(oa), notice_text: null, notice_ago: null,
+      tier_at: ta, consent_at: cs, wallet: inWallet(i), push: !inWallet(i) && i % 4 === 1,
+    };
+  }),
   events: db.prepare('SELECT card_id, type, amount, staff, at FROM events ORDER BY id').all()
     .map((e) => ({ card_id: e.card_id, type: e.type, amount: e.amount, staff: e.staff, ago: ago(e.at) })),
   messages: db.prepare('SELECT kind, body, segment, audience, delivered, at FROM messages ORDER BY id').all()
@@ -62,6 +69,12 @@ function relativize(code) {
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
 
+// الصفحات تستورد /shared/program.js (بالسيرفر ينخدم من src/shared): هنا ينحط داخل الحزمة
+const sharedPlugin = {
+  name: 'shared',
+  setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); },
+};
+
 const MOCK = '<script src="js/demo-mock.js"></script>';
 const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html' };
 
@@ -77,7 +90,7 @@ for (const [src, dest] of Object.entries(pages)) {
   if (entries.length) {
     const result = await esbuild.build({
       stdin: { contents: entries.join('\n').replace(/from '\/js\//g, "from './js/"), resolveDir: pub, loader: 'js' },
-      bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none',
+      bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [sharedPlugin],
     });
     const js = `(async () => {\n${relativize(result.outputFiles[0].text)}\n})().catch((e) => console.error(e));\n`;
     const name = dest.replace('.html', '.js');

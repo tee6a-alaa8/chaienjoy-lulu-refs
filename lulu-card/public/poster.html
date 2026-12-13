@@ -56,7 +56,7 @@
     <div class="mid">
       <div class="scan">امسحوا الكود بكاميرا الموبايل<br>وكارتكم جاهز بثواني ✨</div>
       <div class="row2">
-        <div class="qrbox"><img src="/api/qr/join.svg" alt="كود الانضمام لكارت الوفاء"></div>
+        <div class="qrbox"><img id="joinQr" alt="كود الانضمام لكارت الوفاء"></div>
         <div class="steps">
           <div><b>1</b>الاسم ورقم الواتساب</div>
           <div><b>2</b>اختاروا شخصية من عائلة لولو أو صورتكم</div>
@@ -75,10 +75,11 @@
   <div class="noprint"><button class="btn" onclick="print()">🖨️ طباعة</button></div>
 </div>
 <script type="module">
-import { api } from '/js/common.js';
+import { api, apiImg } from '/js/common.js';
 import { logoLockup, sealCupSvg } from '/js/art.js';
 import { stampsWord } from '/shared/program.js';
 document.getElementById('logo').innerHTML = logoLockup({ size: 1.15 });
+document.getElementById('joinQr').src = apiImg('/api/qr/join.svg');
 function cups(per) {
   // أول 3 مختومة حتى يبين شلون يمشي الكارت
   document.getElementById('cups').style.gridTemplateColumns = `repeat(${per},1fr)`;

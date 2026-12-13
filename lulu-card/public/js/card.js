@@ -2,7 +2,7 @@
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
-  gx, charImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord,
+  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord,
 } from './common.js';
 import { logoLockup } from './art.js';
 import { stampsWord } from '/shared/program.js';
@@ -144,7 +144,7 @@ function render({ pop = -1 } = {}) {
       <span class="muted">${g('ورّي الكود للكاشير واختار مشروبك من المنيو، بالعافية!', 'ورّي الكود للكاشير واختاري مشروبچ من المنيو، بالعافية!')}</span></div></div>` : ''}
 
     <section class="card qr">
-      <img src="/api/card/${encodeURIComponent(token)}/qr.svg" alt="كود الكارت ${esc(card.code)}" width="132" height="132">
+      <img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="132" height="132">
       <div>
         <div class="muted" style="font-size:14px">${g('ورّي هذا للكاشير قبل ما تدفع', 'ورّي هذا للكاشير قبل ما تدفعين')}</div>
         <div class="code num">${esc(card.code)}</div>
