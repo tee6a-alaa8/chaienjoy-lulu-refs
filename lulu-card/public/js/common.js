@@ -74,10 +74,10 @@ export const customersN = (n) => plural(n, ['زبون', 'زبونين', 'زبا�
 export const visitsN = (n) => (n === 0 ? 'ولا زيارة' : plural(n, ['زيارة', 'زيارتين', 'زيارات', 'زيارة']));
 
 export const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
-export function fmtBirthday(md) {
+export function fmtBirthday(md, year) {
   if (!md) return '';
   const [m, d] = md.split('-').map(Number);
-  return `${d} ${MONTHS[m - 1]}`;
+  return `${d} ${MONTHS[m - 1]}${year ? ` ${year}` : ''}`;
 }
 
 export const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -175,8 +175,12 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent);
 export const cardsWord = (n) => (n === 1 ? 'كارت واحد' : n === 2 ? 'كارتين' : n >= 3 && n <= 10 ? `${n} كروت` : `${n} كارت`);
 
 // توقيع المصمم بأسفل كل صفحة
-export const makerHtml = () => `<a class="maker" href="${esc(MAKER.url)}" target="_blank" rel="noopener" aria-label="تصميم وتطوير ${esc(MAKER.name)} على إنستغرام">
-  <span>تصميم وتطوير</span> <b class="latin">${esc(MAKER.name)}</b> <span class="handle num">@${esc(MAKER.handle)}</span></a>`;
+const IG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg>';
+export const makerHtml = () => `<div class="maker">
+  <span class="maker-k">تصميم وتطوير</span>
+  <span class="maker-n" lang="en" dir="ltr">${esc(MAKER.name)}</span>
+  <span class="maker-rule" aria-hidden="true"></span>
+  <a class="maker-h" href="${esc(MAKER.url)}" target="_blank" rel="noopener" dir="ltr" aria-label="إنستغرام ${esc(MAKER.name)}: @${esc(MAKER.handle)}">${IG}@${esc(MAKER.handle)}</a></div>`;
 export function mountMaker(sel = 'footer.site') {
   const f = document.querySelector(sel);
   if (f && !f.querySelector('.maker')) f.insertAdjacentHTML('beforeend', `<div class="maker-row">${makerHtml()}</div>`);
@@ -190,7 +194,7 @@ export function distanceM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-// ===================== الإشعارات والموقع =====================
+// ===================== الإشعارات والموقع والكاميرا =====================
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 // يطلب إذن الإشعارات (ويدعم Safari القديم اللي يرجع الجواب بـ callback). إذا رفض قبل، المتصفح يرجع denied بدون ما يسأل
@@ -207,13 +211,77 @@ export async function notifyState() {
   try { const st = (await navigator.permissions.query({ name: 'notifications' })).state; return st === 'prompt' ? 'default' : st; } catch { return Notification.permission; }
 }
 
-// يطلب الإذنين بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
+// إذن الكاميرا: نفتحها لحظة ونسكّرها هسه (بس حتى الموبايل يسأل «سماح»)، والتصوير يصير بعدين لما الزبون يضغط «صوّر»
+export const cameraSupported = () => Boolean(navigator.mediaDevices?.getUserMedia);
+export async function askCamera() {
+  if (!cameraSupported()) return 'unsupported';
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    s.getTracks().forEach((t) => t.stop());
+    return 'granted';
+  } catch (e) {
+    return e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotFoundError' ? 'unsupported' : 'error';
+  }
+}
+
+// يطلب الأذونات الثلاثة بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
 export function requestPerms() {
   const notify = pushSupported() ? askNotify() : Promise.resolve('unsupported');
   const location = 'geolocation' in navigator
     ? new Promise((res) => navigator.geolocation.getCurrentPosition(() => res('granted'), (e) => res(e.code === 1 ? 'denied' : 'error'), { timeout: 20000, maximumAge: 600000 }))
     : Promise.resolve('unsupported');
-  return Promise.all([notify, location]).then(([n, l]) => ({ notify: n, location: l }));
+  return Promise.all([notify, location, askCamera()]).then(([n, l, c]) => ({ notify: n, location: l, camera: c }));
+}
+
+// تصوير مباشر بالكاميرا الأمامية: يرجع صورة مربعة (data URL) أو null إذا لغى
+export function takePhoto(gender, size = 640) {
+  const g = gx(gender);
+  return new Promise((resolve) => {
+    if (!cameraSupported()) { resolve(null); return; }
+    let stream = null; let facing = 'user';
+    const d = document.createElement('dialog');
+    d.className = 'cam';
+    d.innerHTML = `<h2>📷 ${g('صوّر صورتك للكارت', 'صوّري صورتچ للكارت')}</h2>
+      <div class="cam-view"><video playsinline muted autoplay></video><span class="cam-ring" aria-hidden="true"></span><p class="cam-msg" role="status">لحظة، دا نفتح الكاميرا…</p></div>
+      <p class="muted cam-tip">${g('خلّي وجهك بنص الدائرة وبمكان بيه ضوه', 'خلّي وجهچ بنص الدائرة وبمكان بيه ضوه')}</p>
+      <div class="row cam-btns"><button class="btn" type="button" data-cam="shot" disabled>📸 ${g('صوّر', 'صوّري')}</button>
+      <button class="btn ghost small" type="button" data-cam="flip" aria-label="بدّل الكاميرا">🔄</button>
+      <button class="btn ghost small" type="button" data-cam="no">إلغاء</button></div>`;
+    document.body.append(d);
+    const video = d.querySelector('video'); const msg = d.querySelector('.cam-msg'); const shot = d.querySelector('[data-cam="shot"]');
+    const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
+    const start = async () => {
+      stop(); shot.disabled = true; msg.hidden = false; msg.textContent = 'لحظة، دا نفتح الكاميرا…';
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+        video.srcObject = stream; video.classList.toggle('mirror', facing === 'user');
+        await video.play().catch(() => {});
+        msg.hidden = true; shot.disabled = false;
+      } catch (e) {
+        msg.innerHTML = e?.name === 'NotAllowedError'
+          ? `الكاميرا مسكّرة. ${howToHtml('camera', gender, { open: true })}`
+          : 'ما گدرنا نفتح الكاميرا. جرّب «اختار صورة» من المعرض.';
+      }
+    };
+    let result = null;
+    d.addEventListener('click', (e) => {
+      const k = e.target.closest('[data-cam]')?.dataset.cam; if (!k) return;
+      if (k === 'flip') { facing = facing === 'user' ? 'environment' : 'user'; start(); return; }
+      if (k === 'shot') {
+        const w = video.videoWidth; const h = video.videoHeight; if (!w || !h) return;
+        const side = Math.min(w, h);
+        const c = document.createElement('canvas'); c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        if (facing === 'user') { ctx.translate(size, 0); ctx.scale(-1, 1); } // نفس اللي شافه بالمراية
+        ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, size, size);
+        result = c.toDataURL('image/jpeg', 0.86);
+      }
+      d.close();
+    });
+    d.addEventListener('close', () => { stop(); d.remove(); resolve(result); });
+    d.showModal();
+    start();
+  });
 }
 
 // حالة إذن الموقع بدون ما نسأل (granted | denied | prompt | unknown)
@@ -239,6 +307,20 @@ export function howToSteps(kind, gender) {
       `${press} القفل 🔒 (أو ⋮) يم الرابط بأعلى الشاشة`,
       `${pick} «الأذونات» أو «إعدادات الموقع»`,
       `الإشعارات ← «سماح»، وبعدها ${back} للكارت`,
+    ];
+  }
+  if (kind === 'camera') {
+    if (ios) {
+      return [
+        `${press} «aA» يم الرابط بأعلى Safari ← «إعدادات موقع الويب»`,
+        `الكاميرا ← «سماح»`,
+        `${back} للكارت و${press} «${g('صوّر', 'صوّري')}» مرة ثانية`,
+      ];
+    }
+    return [
+      `${press} القفل 🔒 (أو ⋮) يم الرابط بأعلى الشاشة`,
+      `${pick} «الأذونات» ← الكاميرا ← «سماح»`,
+      `${back} للكارت و${press} «${g('صوّر', 'صوّري')}» مرة ثانية`,
     ];
   }
   if (ios) {

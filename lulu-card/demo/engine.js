@@ -5,7 +5,7 @@
 import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, rewardName, genderize, fillPerk, DEFAULT_TIERS,
-  nearbyPhrase, tierView, defaultChar, pointsInfo, POINT_RULES, hoursLabel, characterLines, stampsWord, MAKER, charImgPath,
+  nearbyPhrase, tierView, defaultChar, pointsInfo, POINT_RULES, hoursLabel, characterLines, stampsWord, MAKER, charImgPath, birthYearOf, ageOf,
 } from '../src/shared/program.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 
@@ -252,7 +252,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       ? leaderboard({ limit: 5 }).map((r) => ({ position: r.position, firstName: r.firstName || 'صديق لولو', avatar: r.avatar.kind === 'char' ? r.avatar : { kind: 'initial' }, tier: r.tier, cardsDone: r.cardsDone, me: r.code === card.code }))
       : [];
     return {
-      code: card.code, name: card.name, gender: card.gender, phone: prettyPhone(card.phone), birthday: card.birthday,
+      code: card.code, name: card.name, gender: card.gender, phone: prettyPhone(card.phone), birthday: card.birthday, birthYear: card.birth_year || null,
       avatar: avatarOf(card), hasPhoto: Boolean(card.photo_v), hasStyled: Boolean(card.styled_v),
       stamps: card.stamps, rewards: card.rewards, perReward: per, left: per - card.stamps,
       rewardName: rewardName(s, card.gender), programName: s.program_name,
@@ -330,7 +330,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const referrer = ref ? byCode(ref) : null;
     const card = {
       id: crypto.randomUUID(), code: newCode(), token: randomString(24, TOKEN_ALPHABET),
-      name: v.name, birthday: normalizeBirthday(birthday), phone: v.phone, gender: v.gender,
+      name: v.name, birthday: normalizeBirthday(birthday), birth_year: normalizeBirthday(birthday) ? birthYearOf(birthday) : null, phone: v.phone, gender: v.gender,
       avatar: cleanAvatar(avatar) || `char:${defaultChar(v.gender)}`, photo_v: 0, styled_v: 0,
       points: 0, total_points: 0, notify_ok: null, location_ok: null, review_at: null, wa_opt_out: 0, wa_count: 0, wa_last_at: null,
       stamps: 0, rewards: 0, total_stamps: 0, total_redeemed: 0, visits: 0, cards_done: 0, last_visit_at: null,
@@ -378,7 +378,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (card.birthday) throw new LoyaltyError('birthday_locked', 'تاريخ الميلاد محفوظ وما يتغير من هنا. إذا بيه غلط، الكاشير يگدر يصلحه.');
       const b = normalizeBirthday(birthday);
       if (!b) throw new LoyaltyError('bad_birthday', 'تاريخ الميلاد مو صحيح');
-      card.birthday = b;
+      card.birthday = b; card.birth_year = birthYearOf(birthday);
       if (settings().points_enabled) awardOnce(card, 'birthday');
     }
     return card;
@@ -811,7 +811,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     }[sort] || (() => 0);
     rows.sort(by);
     return rows.slice(0, lim).map(({ card: c, visits30, tierKey, statusKey }) => ({
-      code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, phone: prettyPhone(c.phone), phoneIntl: c.phone,
+      code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, birthYear: c.birth_year || null, age: ageOf(c.birth_year, c.birthday), phone: prettyPhone(c.phone), phoneIntl: c.phone,
       avatar: avatarOf(c), stamps: c.stamps, rewards: c.rewards, cardsDone: c.cards_done, totalStamps: c.total_stamps,
       visits: c.visits, visits30, lastVisitAt: c.last_visit_at, createdAt: c.created_at, totalRedeemed: c.total_redeemed,
       tier: tierKey, tierIndex: tierInfo(c.cards_done, c.stamps, perOf(), settings(), c.gender).index, status: statusKey, wallet: Boolean(c.wallet), push: Boolean(c.push || c.notify_ok),
@@ -827,6 +827,27 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const since = daysAgoIso(30); const last30 = {};
     for (const m of S.waMessages) if (m.at >= since) last30[m.status] = (last30[m.status] || 0) + 1;
     return { configured: true, last30, optOut: S.cards.filter((c) => c.wa_opt_out).length };
+  }
+
+  // فحص الربط بالتجربة: نتيجة مثال لرقم المحل وهو مربوط (واتساب بزنس + Cloud API)
+  function waCheck() {
+    const last = S.waMessages.filter((m) => m.status !== 'skipped').sort((x, y) => y.at.localeCompare(x.at))[0];
+    const lc = last ? byId(last.card_id) || {} : {};
+    return {
+      configured: true,
+      keys: { token: true, phoneNumberId: true, wabaId: true, verifyToken: true, appSecret: true },
+      template: { name: 'lulu_card_update', language: 'ar', status: 'APPROVED', category: 'MARKETING', error: null },
+      number: {
+        display: '+964 777 599 7700', verifiedName: 'CHA i ENJOY', nameStatus: 'APPROVED', quality: 'GREEN',
+        platform: 'CLOUD_API', onBizApp: true, codeVerification: 'VERIFIED', limit: 'TIER_250', limitCount: 250,
+      },
+      numberError: null,
+      webhook: { verifiedAt: daysAgoIso(3), lastAt: last ? last.at : daysAgoIso(0) },
+      lastMessage: last ? { at: last.at, kind: last.kind, status: last.status, mode: last.mode, error: last.error, name: lc.name || null } : null,
+      apiVersion: 'v27.0',
+      checkedAt: nowIso(),
+      demo: true,
+    };
   }
 
   // صورة بطاقة الزبون (SVG). الشخصية رابط نسبي، والصفحة تحولها لصورة
@@ -1021,6 +1042,16 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/messages') return [200, { messages: listMessages(40) }];
       if (p === '/admin/broadcast') return [200, broadcast(body?.text, body?.segment || 'all', 'broadcast', { whatsapp: Boolean(body?.whatsapp) })];
       if (p === '/admin/whatsapp/log') return [200, { log: waLog(q('limit') || 40), stats: waStats() }];
+      if (p === '/admin/whatsapp/check') return [200, waCheck()];
+      if (p === '/admin/whatsapp/test') {
+        const phone = normalizePhone(body?.phone);
+        if (!phone) return [400, { error: 'bad_phone', message: 'اكتب رقم واتساب عراقي صحيح، مثل 0777 599 7700' }];
+        const card = byPhone(phone);
+        const g = card ? card.gender : body?.gender === 'f' ? 'f' : 'm';
+        const text = genderize('رسالة تجربة من كارت الوفاء ✅ إذا [وصلتك|وصلتچ] هذي الرسالة، يعني واتساب المحل مربوط صح', g);
+        if (card) return [200, { ...sendWhatsApp(card, { kind: 'test', body: text, force: true }), card: card.code }];
+        return [200, { status: 'sent', mode: 'template', card: null }];
+      }
       if (p === '/admin/whatsapp') return [200, { list: whatsappList(body?.segment || 'all', body?.text || '') }];
       if (p === '/admin/draw') return [200, runDraw({ ...body, gift: Boolean(body?.gift) })];
       if (p === '/admin/draws') return [200, { draws: listDraws(10) }];

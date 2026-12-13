@@ -19,7 +19,7 @@
   .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   .perks .pill{font-size:14px}
   .note{margin-top:12px}
-  .bday{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+  .bday{display:grid;grid-template-columns:.9fr 1.35fr 1.05fr;gap:8px}
   .promise{color:var(--soft);font-size:13px;text-align:center;margin:0}
   .err{color:var(--err);font-size:14px;font-weight:700}
   .tabs2{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:4px}
@@ -75,17 +75,18 @@
         <small data-m="نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه." data-f="نراسلچ عليه بالهدايا والعروض، وإذا ضيّعتي الكارت نرجعه إلچ بيه.">نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه.</small>
       </div>
       <div class="field">
-        <span class="label" id="bdayLabel">يوم ميلادك <small data-m="(اختياري، وعائلة لولو تهديك كوب 🎂)" data-f="(اختياري، وعائلة لولو تهديچ كوب 🎂)">(اختياري، وعائلة لولو تهديك كوب 🎂)</small></span>
+        <span class="label" id="bdayLabel"><span data-m="تاريخ ميلادك" data-f="تاريخ ميلادچ">تاريخ ميلادك</span> <small data-m="(اختياري، وعائلة لولو تهديك كوب 🎂)" data-f="(اختياري، وعائلة لولو تهديچ كوب 🎂)">(اختياري، وعائلة لولو تهديك كوب 🎂)</small></span>
         <div class="bday" role="group" aria-labelledby="bdayLabel">
           <select class="input" id="bday-d" aria-label="اليوم"><option value="">اليوم</option></select>
           <select class="input" id="bday-m" aria-label="الشهر"><option value="">الشهر</option></select>
+          <select class="input num" id="bday-y" aria-label="السنة"><option value="">السنة</option></select>
         </div>
       </div>
       <label class="check"><input type="checkbox" id="consent">
         <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب من رقم المحل <span class="num">0777 599 7700</span> بالهدايا والعروض. أگدر أوقف الرسائل بأي وقت بكلمة «إيقاف»، وأحذف كارتي من صفحته.</span></label>
       <label class="check"><input type="checkbox" id="permsOk">
-        <span><b>🔔📍 أوافق على تفعيل الإشعارات والموقع</b><br>
-        <small class="muted" data-m="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح»." data-f="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريبة من المحل. أول ما تأشّرين، الموبايل يسألچ «سماح».">حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح».</small></span></label>
+        <span><b>🔔📍📷 أوافق على تفعيل الإشعارات والموقع والكاميرا</b><br>
+        <small class="muted" data-m="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل، وأصوّر صورتي للكارت. أول ما تأشّر، الموبايل يسألك «سماح»." data-f="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريبة من المحل، وأصوّر صورتي للكارت. أول ما تأشّرين، الموبايل يسألچ «سماح».">حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل، وأصوّر صورتي للكارت. أول ما تأشّر، الموبايل يسألك «سماح».</small></span></label>
       <div class="perm-status" id="permStatus" aria-live="polite"></div>
       <div class="err" id="err1" role="alert"></div>
       <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
@@ -107,7 +108,8 @@
         <div class="photo-pick">
           <div class="pv" id="photoPv" aria-hidden="true">📷</div>
           <div class="stack" style="gap:8px">
-            <label class="btn ghost small" for="photoFile" data-m="اختار صورة" data-f="اختاري صورة">اختار صورة</label>
+            <button type="button" class="btn small" id="camBtn" hidden data-m="📷 صوّر هسه" data-f="📷 صوّري هسه">📷 صوّر هسه</button>
+            <label class="btn ghost small" for="photoFile" data-m="🖼️ اختار من المعرض" data-f="🖼️ اختاري من المعرض">🖼️ اختار من المعرض</label>
             <input type="file" id="photoFile" accept="image/jpeg,image/png" class="sr">
             <small class="muted" data-m="صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك." data-f="صورة لوجهچ واضحة، وتطلع بنص البوابة الذهبية بكارتچ.">صورة لوجهك واضحة، وتطلع بنص البوابة الذهبية بكارتك.</small>
           </div>
@@ -130,7 +132,7 @@
 <footer class="site">
   <div><span class="latin">CHA i ENJOY</span> <span>茶之己</span></div>
   <div id="addr">الموصل – سايدين الصديق، مقابل باب طب الأسنان</div>
-  <div>مفتوحين 24 ساعة • <a href="https://www.instagram.com/chaienjoy_mosul/" rel="noopener">@chaienjoy_mosul</a></div>
+  <div>مفتحين 24 ساعة • <a href="https://www.instagram.com/chaienjoy_mosul/" rel="noopener" dir="ltr">@chaienjoy_mosul</a></div>
 </footer>
 
 <script type="module" src="/js/join.js"></script>

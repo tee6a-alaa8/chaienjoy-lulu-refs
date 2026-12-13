@@ -56,7 +56,7 @@ test('join validates in her own words, then opens the card', async () => {
 
 test('brand info lists the Lulu family characters', async () => {
   const b = await (await fetch(`${base}/api/brand`)).json();
-  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'teta']);
+  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'teta', 'zain']);
   assert.ok(b.characters.some((c) => c.gender === 'm') && b.characters.some((c) => c.gender === 'f'));
   assert.equal(b.rewardName, 'كوب مجاني من اختيارك');
   assert.equal(b.stylize, false);

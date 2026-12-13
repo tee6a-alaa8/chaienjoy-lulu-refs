@@ -125,7 +125,7 @@
         <div class="templates" aria-label="أفكار جاهزة">
           <button type="button" data-t="☔ {name}، جو المطر يريدله هوت چوكليت. لولو [تنتظرك|تنتظرچ]">☔ جو المطر</button>
           <button type="button" data-t="🆕 نزل مشروب جديد! [تعال جرّبه|تعالي جرّبيه] قبل الكل">🆕 مشروب جديد</button>
-          <button type="button" data-t="🌙 [سهران|سهرانة]؟ إحنا مفتوحين 24 ساعة، [مر|مري] علينا">🌙 السهرانين</button>
+          <button type="button" data-t="🌙 [سهران|سهرانة]؟ إحنا مفتحين 24 ساعة، [مر|مري] علينا">🌙 السهرانين</button>
           <button type="button" data-t="📚 أيام الامتحانات: [ركّز|ركّزي] ويا مشروب[ك|چ] من CHA i ENJOY">📚 الامتحانات</button>
           <button type="button" data-t="🎯 {name}، باقي {left} بس وبعدها {reward} 🎁">🎯 قرّب على الكوب</button>
           <button type="button" data-t="🏆 سحب هذا الشهر بين كل اللي يزورونا! كل زيارة = فرصة. [تعال|تعالي] وخلي اسم[ك|چ] بالسحب">🏆 إعلان سحب</button>
@@ -153,6 +153,26 @@
           <div class="notif"><img src="/icons/icon-192.png" alt=""><div><div class="h"><b id="pvTitle">كارت الوفاء</b><span>هسه</span></div><p id="pvBody">اكتبوا الرسالة وشوفوها هنا</p></div></div>
         </div>
         <div class="card"><h3>آخر الرسائل</h3><ul class="list" id="msgList"></ul></div>
+        <div class="card stack" id="waCheckCard">
+          <h3>🔌 فحص ربط واتساب المحل</h3>
+          <p class="muted" style="font-size:14px;margin:0">يسأل Meta عن رقم المحل والاسم الظاهر والقالب، ويتأكد إن إشعاراتها توصل للسيرفر.</p>
+          <div><button type="button" class="btn ghost small" id="waCheckBtn">افحص الربط</button></div>
+          <p class="wa-sum" id="waSum" hidden></p>
+          <ul class="checks" id="waChecks"></ul>
+          <form id="waTestForm" class="stack" hidden>
+            <label for="waTestPhone" class="lbl">رسالة تجربة لرقمكم</label>
+            <div class="wa-test">
+              <input id="waTestPhone" type="tel" inputmode="tel" dir="ltr" placeholder="0777 599 7700" autocomplete="tel" required>
+              <button type="submit" class="btn small">ارسلوا التجربة</button>
+            </div>
+            <fieldset class="wa-g"><legend class="sr-only">بأي صيغة نكتب الرسالة؟</legend>
+              <label><input type="radio" name="waTestG" value="m" checked> بصيغة ولد</label>
+              <label><input type="radio" name="waTestG" value="f"> بصيغة بنت</label>
+            </fieldset>
+            <p class="muted" style="font-size:13px;margin:0">إذا الرقم مسجل بكارت، التجربة تروح بكارته (وبصيغته) وتبين بالسجل تحت.</p>
+          </form>
+          <p class="muted" id="waTestResult" role="status" style="margin:0"></p>
+        </div>
         <div class="card"><h3>📲 سجل واتساب المحل</h3><p class="muted" style="font-size:14px;margin:4px 0 8px" id="waStats"></p><ul class="list" id="waLog"></ul></div>
       </div>
     </div>

@@ -2,6 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { setup, person, ageLastStamp } from './helpers.js';
 
 process.env.WHATSAPP_VERIFY_TOKEN = 'verify-me';
@@ -31,14 +32,19 @@ WA.setWhatsAppTransportForTests(async (req) => {
   return { messages: [{ id: `wamid.${calls.length}` }] };
 });
 
-test('characters: nine Lulu family members, each with five stages', () => {
-  assert.equal(P.CHARACTERS.length, 9);
+test('characters: ten Lulu family members, each with five stages', () => {
+  assert.equal(P.CHARACTERS.length, 10);
+  for (const c of P.CHARACTERS) for (let s = 0; s < P.STAGES; s++) {
+    assert.ok(fs.existsSync(new URL(`../public${P.charImgPath(c.key, s)}`, import.meta.url)), `${c.key} stage ${s}`);
+    assert.ok(fs.existsSync(new URL(`../pass-assets/chars/${c.key}-${s}.png`, import.meta.url)), `${c.key} pass ${s}`);
+  }
   assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'f').map((c) => c.key), ['lulu', 'mom', 'teta', 'mimi', 'lin']);
-  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'm').map((c) => c.key), ['dad', 'leo', 'jiddo', 'bao']);
+  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'm').map((c) => c.key), ['dad', 'leo', 'zain', 'jiddo', 'bao']);
   assert.equal(P.charImgPath('mimi', 0), '/img/chars/mimi.webp');
   assert.equal(P.charImgPath('leo', 4), '/img/chars/leo-4.webp');
   assert.equal(P.charImgPath('nobody', 9), '/img/chars/lulu-4.webp');
-  assert.equal(P.defaultChar('m'), 'leo');
+  assert.equal(P.defaultChar('m'), 'zain');
+  assert.equal(P.charImgPath('zain', 4), '/img/chars/zain-4.webp');
   assert.equal(P.defaultChar('f'), 'lulu');
 });
 
@@ -376,6 +382,75 @@ test('WhatsApp webhook: verify, signature, stop/start, delivery status', async (
   assert.ok(WA.listWaMessages().some((m) => m.kind === 'inbound' && m.body === 'تشغيل'));
 });
 
+test('WhatsApp check: number, coexistence, limit, template, webhook; owner only', async () => {
+  const { config } = await import('../src/config.js');
+  const seen = [];
+  let fullFails = false;
+  let templates = [{ name: 'lulu_card_update', language: 'ar', status: 'APPROVED', category: 'MARKETING' }];
+  WA.setWhatsAppTransportForTests(async (req) => {
+    seen.push(req);
+    if (req.method === 'GET' && req.path.includes('message_templates')) return { data: templates };
+    if (req.method === 'GET' && req.path.endsWith('fields=name_status')) return { name_status: 'APPROVED' };
+    if (req.method === 'GET' && req.path.includes('is_on_biz_app')) {
+      if (fullFails) { const e = new Error('(#100) Tried accessing nonexisting field'); e.code = 100; throw e; }
+      return { display_phone_number: '+964 777 599 7700', verified_name: 'CHA i ENJOY', quality_rating: 'GREEN', code_verification_status: 'VERIFIED', platform_type: 'CLOUD_API', is_on_biz_app: true, whatsapp_business_manager_messaging_limit: 'TIER_250' };
+    }
+    if (req.method === 'GET') return { display_phone_number: '+964 777 599 7700', verified_name: 'CHA i ENJOY', quality_rating: 'YELLOW' };
+    if (req.path.endsWith('/media')) return { id: 'media-x' };
+    return { messages: [{ id: `wamid.t${seen.length}` }] };
+  });
+  config.whatsapp.wabaId = 'waba-1';
+  try {
+    let r = await WA.checkConnection();
+    assert.equal(r.configured, true);
+    assert.deepEqual(r.number, { display: '+964 777 599 7700', verifiedName: 'CHA i ENJOY', nameStatus: 'APPROVED', quality: 'GREEN', platform: 'CLOUD_API', onBizApp: true, codeVerification: 'VERIFIED', limit: 'TIER_250', limitCount: 250 });
+    assert.equal(r.template.status, 'APPROVED');
+    assert.ok(seen.some((x) => x.path === 'waba-1/message_templates?name=lulu_card_update&fields=name,status,language,category'));
+    // حساب ما يعرف الحقول الجديدة: نرجع للأساسيات بدون ما يفشل الفحص
+    fullFails = true; templates = [];
+    r = await WA.checkConnection();
+    assert.equal(r.numberError, null);
+    assert.equal(r.number.quality, 'YELLOW');
+    assert.equal(r.number.onBizApp, null);
+    assert.equal(r.template.status, 'MISSING');
+    // إشعارات Meta: التأكيد ووصول أول إشعار ينحفظون
+    await fetch(`${base}/wa/webhook?hub.mode=subscribe&hub.verify_token=verify-me&hub.challenge=7`);
+    await WA.handleWebhook({ entry: [] });
+    r = await WA.checkConnection();
+    assert.ok(r.webhook.verifiedAt);
+    assert.ok(r.webhook.lastAt);
+    // رسالة تجربة: رقم مو مسجل = بطاقة نموذجية بدون سجل، رقم مسجل = بكارته وبالسجل
+    seen.length = 0;
+    let t = await WA.sendTest({ phone: '0750 111 2233', gender: 'f' });
+    assert.equal(t.status, 'sent');
+    assert.equal(t.card, null);
+    const tpl = seen.find((x) => x.json?.type === 'template').json;
+    assert.equal(tpl.to, '9647501112233');
+    assert.match(tpl.template.components[1].parameters[1].text, /إذا وصلتچ هذي الرسالة/);
+    assert.equal(tpl.template.components[2].parameters[0].text, 'test');
+    const c = L.createCard(person({ name: 'صاحب المحل', gender: 'm', phone: '07709990000' }));
+    t = await WA.sendTest({ phone: '07709990000' });
+    assert.equal(t.card, c.code);
+    assert.equal(db.getDb().prepare("SELECT kind FROM wa_messages WHERE card_id = ? ORDER BY id DESC").get(c.id).kind, 'test');
+    assert.equal((await WA.sendTest({ phone: '123' })).reason, 'bad_phone');
+    // من لوحة التحكم: لصاحب المحل بس
+    assert.equal((await fetch(`${base}/api/admin/whatsapp/check`)).status, 401);
+    const owner = await login('999999');
+    const res = await fetch(`${base}/api/admin/whatsapp/check`, { headers: { cookie: owner } });
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).keys.appSecret, true);
+    const bad = await fetch(`${base}/api/admin/whatsapp/test`, json('POST', { phone: 'x' }, owner));
+    assert.equal(bad.status, 400);
+  } finally {
+    config.whatsapp.wabaId = null;
+    WA.setWhatsAppTransportForTests(async (req) => {
+      calls.push(req);
+      if (req.path.endsWith('/media')) return { id: `media-${calls.length}` };
+      return { messages: [{ id: `wamid.${calls.length}` }] };
+    });
+  }
+});
+
 test('cashier: gift points up to 100; owner: more points, WhatsApp to one customer, log, image', async () => {
   const cashier = await login('111111');
   const owner = await login('999999');
@@ -442,14 +517,14 @@ test('welcome on WhatsApp right after joining: thanks, confirmation, family, in 
   const msg = calls.find((c) => c.json).json;
   assert.equal(msg.to, '9647706667788');
   assert.deepEqual(msg.template.components[1].parameters.map((p) => p.text), ['شهد',
-    'تم تسجيلچ بنجاح 🎉 وصرتي رسمياً من عائلة CHA i ENJOY 🏮 شكراً لأنچ اخترتينا 💛 كارتچ جاهز: اجمعي 10 أختام وبعدها كوب مجاني من اختيارچ علينا 🎁 وهدية الانضمام 20 نقطة ⭐ صارت بكارتچ. ننتظرچ بأي وقت، مفتوحين 24 ساعة ☕']);
+    'تم تسجيلچ بنجاح 🎉 وصرتي رسمياً من عائلة CHA i ENJOY 🏮 شكراً لأنچ اخترتينا 💛 كارتچ جاهز: اجمعي 10 أختام وبعدها كوب مجاني من اختيارچ علينا 🎁 وهدية الانضمام 20 نقطة ⭐ صارت بكارتچ. ننتظرچ بأي وقت، مفتحين 24 ساعة ☕']);
   assert.equal(msg.template.components[2].parameters[0].text, token);
   const card = L.getCardByToken(token);
   assert.equal(card.wa_last_at, null); // الترحيب ما يحسب رسالة تسويقية
   assert.ok(db.getDb().prepare("SELECT 1 FROM card_messages WHERE card_id = ? AND kind = 'welcome'").get(card.id));
   // للولد بصيغة الولد
   const boy = L.createCard(person({ name: 'حسن', gender: 'm' }));
-  assert.equal(L.welcomeText(boy), 'تم تسجيلك بنجاح 🎉 وصرت رسمياً من عائلة CHA i ENJOY 🏮 شكراً لأنك اخترتنا 💛 كارتك جاهز: اجمع 10 أختام وبعدها كوب مجاني من اختيارك علينا 🎁 وهدية الانضمام 20 نقطة ⭐ صارت بكارتك. ننتظرك بأي وقت، مفتوحين 24 ساعة ☕');
+  assert.equal(L.welcomeText(boy), 'تم تسجيلك بنجاح 🎉 وصرت رسمياً من عائلة CHA i ENJOY 🏮 شكراً لأنك اخترتنا 💛 كارتك جاهز: اجمع 10 أختام وبعدها كوب مجاني من اختيارك علينا 🎁 وهدية الانضمام 20 نقطة ⭐ صارت بكارتك. ننتظرك بأي وقت، مفتحين 24 ساعة ☕');
   db.setSetting('wa_welcome', false);
   calls.length = 0;
   const res = await L.sendWelcome(boy);
@@ -465,7 +540,38 @@ test('Apple pass: gendered phrase near the shop, points, WhatsApp and designer c
   assert.equal(j.storeCard.auxiliaryFields.find((f) => f.key === 'points').value, '20 من 100');
   assert.equal(j.storeCard.secondaryFields.find((f) => f.key === 'stamps').label, 'الأختام');
   const back = Object.fromEntries(j.storeCard.backFields.map((f) => [f.key, f]));
-  assert.equal(back.maker.value, 'Omar A. Allayla · instagram.com/omar.a.allayla');
+  assert.equal(back.maker.value, 'Omar Alaa Al-layla · instagram.com/omar.a.allayla');
   assert.match(back.review.value, /قيّمينا على Google/);
   assert.match(back.how.value, /اجمعي 10 أختام وبعدها الكوب المجاني علينا وتختارينه من المنيو/);
+});
+
+test('birth year: stored with the date, age in the customer list and the export', async () => {
+  const now = new Date();
+  const y = now.getFullYear() - 24;
+  const c = L.createCard(person({ name: 'رسل', phone: '0770 404 1234', birthday: `${y}-3-9` }));
+  assert.equal(c.birthday, '03-09');
+  assert.equal(c.birth_year, y);
+  assert.equal(L.publicCard(c).birthYear, y);
+  const row = L.listCustomers({ all: true, q: 'رسل' })[0];
+  assert.equal(row.birthYear, y);
+  assert.equal(row.age, P.ageOf(y, '03-09'));
+  assert.ok(row.age === 23 || row.age === 24);
+  // سنة خارج المدى أو 29 شباط بسنة مو كبيسة: الميلاد ينحفظ بدون سنة
+  assert.equal(P.birthYearOf(`${now.getFullYear() - 5}-01-01`), null);
+  assert.equal(P.birthYearOf('1700-01-01'), null);
+  assert.equal(P.birthYearOf('2001-02-29'), null);
+  assert.equal(P.birthYearOf('2000-02-29'), 2000);
+  assert.equal(P.birthYearOf('03-09'), null);
+  assert.equal(P.ageOf(2000, '12-31', new Date(2026, 11, 30)), 25);
+  assert.equal(P.ageOf(2000, '12-31', new Date(2026, 11, 31)), 26);
+  const old = L.createCard(person({ name: 'قديم', phone: '0770 404 5678', birthday: '05-05' }));
+  assert.equal(old.birth_year, null);
+  // تضاف لاحقاً من صفحة الكارت ويا السنة
+  const late = L.createCard(person({ name: 'متأخر', phone: '0770 404 9999' }));
+  assert.equal(L.updateProfile(late, { birthday: `${y}-11-2` }).birth_year, y);
+  // الإكسل بيه سنة الميلاد والعمر
+  const cookie = await login(process.env.OWNER_PIN);
+  const csv = await (await fetch(`${base}/api/admin/export.csv`, { headers: { cookie } })).text();
+  assert.match(csv.split('\n')[0], /"سنة الميلاد","العمر"/);
+  assert.match(csv, new RegExp(`"رسل".*"03-09","${y}","${row.age}"`));
 });

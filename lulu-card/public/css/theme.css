@@ -11,6 +11,7 @@
 @font-face{font-family:Tajawal;font-weight:700;font-display:swap;src:url(../fonts/tajawal-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:Tajawal;font-weight:800;font-display:swap;src:url(../fonts/tajawal-latin-800-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2212}
 @font-face{font-family:Quicksand;font-weight:700;font-display:swap;src:url(../fonts/quicksand-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Bodoni Moda';font-weight:600;font-display:swap;src:url(../fonts/bodoni-moda-latin-600-normal.woff2) format('woff2')}
 @font-face{font-family:'Playfair Display';font-weight:600;font-display:swap;src:url(../fonts/playfair-display-latin-600-normal.woff2) format('woff2')}
 
 :root{
@@ -83,6 +84,7 @@ p{margin:0 0 10px}
 textarea.input{min-height:96px;resize:vertical;line-height:1.5}
 .input:focus{outline:none;border-color:var(--focus);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 22%,transparent)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:.9fr 1.35fr 1.05fr;gap:8px}
 details.more summary{cursor:pointer;color:var(--soft);font-size:15px;list-style:none}
 details.more summary::-webkit-details-marker{display:none}
 details.more summary::before{content:"＋ "}
@@ -386,11 +388,17 @@ dialog.evo::backdrop{background:#2a0806}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
 /* ----- توقيع المصمم ----- */
-.maker-row{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
-.maker{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;text-decoration:none;color:var(--soft);font-size:13px}
-.maker b{color:var(--ink);font-size:14px;letter-spacing:.2px}
-.maker .handle{color:var(--rust);font-weight:700}
-.maker:hover b{text-decoration:underline}
+.maker-row{margin-top:22px;display:flex;justify-content:center}
+.maker{display:inline-flex;flex-direction:column;align-items:center;gap:7px;color:var(--soft);font-family:Tajawal,system-ui,sans-serif}
+.maker-k{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:500;line-height:1}
+.maker-k::before,.maker-k::after{content:"";width:26px;height:1px;background:var(--gold-line,#C9A36A)}
+/* اسم المصمم: حروف كبيرة متباعدة بخط Bodoni مثل شعارات دور الأزياء */
+.maker-n{font-family:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;font-size:16px;font-weight:600;line-height:1.2;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);unicode-bidi:isolate;white-space:nowrap;padding-inline-start:.2em}
+.maker-rule{width:34px;height:1px;background:var(--gold-line,#C9A36A)}
+.maker-h{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:700;line-height:1;color:light-dark(var(--rust),#F2B27E);text-decoration:none;unicode-bidi:isolate;transition:background .2s,border-color .2s}
+.maker-h:hover{background:var(--field);border-color:currentColor}
+.maker-h:focus-visible{outline:2px solid var(--rust);outline-offset:2px}
+@media (max-width:360px){.maker-n{font-size:14px;letter-spacing:.14em}}
 
 .chars .chars-h{grid-column:1/-1;margin:4px 0 -2px;font-weight:800;font-size:14px;color:var(--soft)}
 .chars .chars-h:first-child{margin-top:0}
@@ -405,3 +413,34 @@ dialog.evo::backdrop{background:#2a0806}
 .perm-status .ps .st{font-weight:800;white-space:nowrap}
 .perm-status .ps.ok .st{color:var(--ok)}
 .perm-status .ps.no .st{color:var(--err)}
+
+/* فحص ربط الواتساب */
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.checks:empty{display:none}
+.checks li{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start;padding:10px 12px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.checks .st{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px}
+.checks .ok .st{background:light-dark(#e2f2e8,#16341f);color:var(--ok)}
+.checks .warn .st{background:light-dark(#fdf0d8,#3a2a0c);color:light-dark(#9a5b00,#ffc46b)}
+.checks .bad .st{background:light-dark(#fbe3e1,#3d1512);color:var(--err)}
+.checks .off .st{background:light-dark(#efe7dc,#2e1d12);color:var(--soft)}
+.checks b{display:block;font-size:15px}
+.checks small{display:block;color:var(--soft);font-size:13px;line-height:1.6;margin-top:2px}
+.wa-sum{margin:0;padding:10px 12px;border-radius:14px;font-weight:800}
+.wa-sum.ok{background:light-dark(#e2f2e8,#16341f);color:var(--ok)}
+.wa-sum.warn{background:light-dark(#fdf0d8,#3a2a0c);color:light-dark(#9a5b00,#ffc46b)}
+.wa-test{display:flex;gap:8px}
+.wa-test input{flex:1;min-width:0}
+.wa-g{border:0;margin:0;padding:0;display:flex;gap:16px;font-size:14px}
+
+/* ----- التصوير بالكاميرا ----- */
+dialog.cam{width:min(400px,94vw)}
+dialog.cam h2{margin:0 0 12px;font-size:19px}
+.cam-view{position:relative;aspect-ratio:1;border-radius:20px;overflow:hidden;background:#1A0F08}
+.cam-view video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-view video.mirror{transform:scaleX(-1)}
+.cam-ring{position:absolute;inset:11%;border-radius:50%;box-shadow:0 0 0 3px var(--gold),0 0 0 999px rgba(26,15,8,.38);pointer-events:none}
+.cam-msg{position:absolute;inset:0;margin:0;padding:18px;display:grid;place-content:center;gap:8px;text-align:center;color:#FFF8EE;background:rgba(26,15,8,.72);font-size:15px;line-height:1.7}
+.cam-msg .howto{text-align:start;color:#FFF8EE}
+.cam-tip{margin:10px 0 0;font-size:13px;text-align:center}
+.cam-btns{margin-top:12px;justify-content:center;gap:8px}
+.cam-btns .btn:first-child{flex:1}

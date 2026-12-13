@@ -1,14 +1,14 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker } from './common.js';
 import { ensureRole, logout } from './login.js';
-import { DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES } from '/shared/program.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES, defaultChar } from '/shared/program.js';
 
-const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
 const staffAvatar = (c, size = 40) => moonHtml(c.avatar?.kind === 'char' || !c.avatar
-  ? charImg(c.avatar?.key || (c.gender === 'm' ? 'leo' : 'lulu'), c.avatar?.stage || c.tierIndex || 0)
+  ? charImg(c.avatar?.key || defaultChar(c.gender), c.avatar?.stage || c.tierIndex || 0)
   : apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/photo.jpg?v=${c.avatar.v}`), { size });
 const tierOf = (key) => data?.stats.tiers.find((t) => t.key === key);
 const tierLabel = (key, gender) => {
@@ -192,7 +192,7 @@ $('#pvTime').textContent = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', m
 
 async function loadMessages() {
   const r = await api('/admin/messages');
-  $('#msgList').innerHTML = r.messages.length ? r.messages.slice(0, 8).map((m) => `<li><span><b>${esc(KIND[m.kind] || m.kind)}</b> · ${esc(m.body)}</span><span class="muted" style="font-size:13px;white-space:nowrap">${esc(fmtDate(m.at))} · ${esc(customersN(m.audience))}</span></li>`).join('')
+  $('#msgList').innerHTML = r.messages.length ? r.messages.slice(0, 8).map((m) => `<li><span><b>${esc(KIND[m.kind] || m.kind)}</b> · ${esc(m.body)}</span><span class="muted" style="font-size:13px;text-align:end;flex:none;max-width:38%">${esc(fmtDate(m.at))} · ${esc(customersN(m.audience))}</span></li>`).join('')
     : '<li class="muted">بعد ما انرسلت أي رسالة.</li>';
   return r.messages;
 }
@@ -241,10 +241,92 @@ async function loadWaLog() {
       ? `آخر 30 يوم: ${(l30.sent || 0) + (l30.delivered || 0) + (l30.read || 0)} انرسلت · ${l30.read || 0} انقرت · ${l30.failed || 0} فشلت · 🔕 ${r.stats.optOut} وقّفوها`
       : 'واتساب المحل مو مربوط بعد: الرسائل تنتظر الربط (شوف README). لهسه استخدموا القائمة الجاهزة.';
     box.innerHTML = r.log.length ? r.log.map((m) => `<li><span><b>${esc(KIND[m.kind] || m.kind)}</b> · ${esc(m.name || m.code)} ${m.gender === 'f' ? '👧' : '👦'}<br><span class="muted" style="font-size:13px">${esc((m.body || '').slice(0, 90))}</span></span>
-      <span class="muted" style="font-size:13px;white-space:nowrap;text-align:end">${esc(WA_STATUS[m.status] || m.status)}<br>${esc(fmtDateTime(m.at))}</span></li>`).join('')
+      <span class="muted" style="font-size:13px;text-align:end;flex:none;max-width:38%">${esc(WA_STATUS[m.status] || m.status)}<br>${esc(fmtDateTime(m.at))}</span></li>`).join('')
       : '<li class="muted">بعد ما انرسلت أي رسالة واتساب.</li>';
   } catch { box.innerHTML = '<li class="muted">ما گدرنا نجيب السجل.</li>'; }
 }
+
+// ---------- فحص ربط واتساب المحل ----------
+const QUALITY = { GREEN: ['ok', 'عالية 🟢'], YELLOW: ['warn', 'متوسطة 🟡: خففوا الرسائل التسويقية فترة'], RED: ['bad', 'واطئة 🔴: وقفوا الإرسال الجماعي فترة، وخلّوا الرسائل مفيدة'] };
+const TPL = {
+  APPROVED: ['ok', 'موافق عليه، وجاهز للإرسال'],
+  PENDING: ['warn', 'قيد المراجعة عند Meta (تاخذ لحد 24 ساعة)'],
+  IN_APPEAL: ['warn', 'بالاستئناف عند Meta'],
+  REJECTED: ['bad', 'مرفوض: عدّلوه من WhatsApp Manager وارسلوه للمراجعة من جديد'],
+  PAUSED: ['bad', 'موقوف مؤقتاً بسبب شكاوى الزبائن'],
+  DISABLED: ['bad', 'معطّل بسبب شكاوى متكررة'],
+  MISSING: ['bad', 'مو موجود بحسابكم: سوّوه من WhatsApp Manager بنفس الاسم واللغة'],
+};
+const NAME = {
+  APPROVED: ['ok', 'موافق عليه'], AVAILABLE_WITHOUT_REVIEW: ['ok', 'جاهز بدون مراجعة'],
+  PENDING_REVIEW: ['warn', 'قيد المراجعة عند Meta'], DECLINED: ['bad', 'مرفوض: غيّروه من WhatsApp Manager'],
+  EXPIRED: ['bad', 'شهادة الرقم منتهية'], NONE: ['bad', 'الرقم ما عنده شهادة اسم'],
+};
+const fmtN = (n) => Number(n).toLocaleString('en-US');
+function waCheckRows(r) {
+  const rows = [];
+  const row = (st, title, detail = '') => rows.push({ st, title, detail });
+  if (!r.configured) {
+    row('bad', 'مفاتيح Meta مو محطوطة بالسيرفر', 'لازم WHATSAPP_TOKEN و WHATSAPP_PHONE_NUMBER_ID. الخطوات بالـ README، قسم «واتساب المحل».');
+  } else if (r.numberError) {
+    row('bad', 'Meta ما قبلت الطلب', `${r.numberError}. غالباً التوكن منتهي أو رقم المعرّف (Phone number ID) غلط.`);
+  } else {
+    const n = r.number || {};
+    row(n.codeVerification && n.codeVerification !== 'VERIFIED' ? 'warn' : 'ok', `الرقم: ${n.display ? `\u2066${n.display}\u2069` : '؟'}`, n.verifiedName ? `الاسم الظاهر للزبائن: ${n.verifiedName}` : '');
+    const nm = NAME[n.nameStatus];
+    row(nm ? nm[0] : 'off', 'موافقة Meta على الاسم الظاهر', nm ? nm[1] : 'Meta ما رجعت حالة الاسم (هالخاصية تجريبية عندهم). شوفوها بـ WhatsApp Manager > Phone numbers.');
+    if (n.platform === 'CLOUD_API') {
+      row('ok', 'مربوط بـ Cloud API', n.onBizApp === true ? 'ويشتغل ويا تطبيق واتساب بزنس هم (coexistence): تكدرون تردون من التطبيق عادي.'
+        : n.onBizApp === false ? 'الرقم بالـ API بس، مو بتطبيق واتساب بزنس.' : '');
+    } else if (n.platform) row('bad', 'الرقم مو مسجّل بـ Cloud API', `نوع التسجيل: ${n.platform}`);
+    const q = QUALITY[n.quality];
+    row(q ? q[0] : 'off', 'جودة الرقم', q ? q[1] : 'ما تقيّمت بعد (تتقيّم بعد ما ترسلون رسائل).');
+    if (n.limitCount !== undefined) {
+      row('ok', 'حد الرسائل باليوم', n.limitCount === null ? 'بدون حد' : `تكدرون تبدون محادثة ويا ${fmtN(n.limitCount)} زبون باليوم.${n.limitCount < 2000 ? ' يرتفع لـ 2,000 إذا وثّقتوا النشاط التجاري عند Meta (Business verification).' : ''}`);
+    }
+  }
+  if (!r.keys?.wabaId) row('off', `القالب ${r.template.name}`, 'حطوا WHATSAPP_WABA_ID بالسيرفر حتى نشوف حالته هنا.');
+  else if (r.template.error) row('bad', `القالب ${r.template.name}`, r.template.error);
+  else if (r.configured) { const t = TPL[r.template.status] || ['warn', r.template.status || '؟']; row(t[0], `القالب ${r.template.name} (${r.template.language})`, t[1]); }
+  if (!r.keys?.appSecret) row('bad', 'إشعارات Meta (Webhook)', 'WHATSAPP_APP_SECRET ناقص، فالسيرفر يرفض إشعارات Meta: حالة الرسائل وكلمة «إيقاف» ما توصل.');
+  else if (r.webhook.lastAt) row('ok', 'إشعارات Meta توصل', `آخر إشعار ${relTime(r.webhook.lastAt)}.`);
+  else if (r.webhook.verifiedAt) row('warn', 'إشعارات Meta', 'الرابط متأكد، بس بعد ما وصل أي إشعار. ارسلوا رسالة تجربة وافحصوا مرة ثانية.');
+  else row('warn', 'إشعارات Meta', `بعد ما توصل. اربطوا ${location.origin}/wa/webhook بإعدادات تطبيق Meta، واشتركوا بـ messages.`);
+  const m = r.lastMessage;
+  if (m) {
+    const st = { read: 'ok', delivered: 'ok', sent: 'warn', failed: 'bad', skipped: 'off', received: 'ok' }[m.status] || 'off';
+    row(st, 'آخر رسالة', `${WA_STATUS[m.status] || m.status} · ${fmtDateTime(m.at)}${m.error ? ` · ${m.error}` : ''}`);
+  }
+  return rows;
+}
+async function waCheck() {
+  const btn = $('#waCheckBtn'); btn.disabled = true; btn.textContent = 'دا نفحص…';
+  try {
+    const r = await api('/admin/whatsapp/check');
+    const rows = waCheckRows(r);
+    const icon = { ok: '✓', warn: '!', bad: '✗', off: '–' };
+    $('#waChecks').innerHTML = rows.map((x) => `<li class="${x.st}"><span class="st" aria-hidden="true">${icon[x.st]}</span><span><b>${esc(x.title)}</b>${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span></li>`).join('');
+    const bad = rows.some((x) => x.st === 'bad'); const warn = rows.some((x) => x.st === 'warn');
+    const sum = $('#waSum'); sum.hidden = false;
+    sum.className = `wa-sum ${bad || warn ? 'warn' : 'ok'}`;
+    sum.textContent = (!r.configured ? 'واتساب المحل مو مربوط بعد' : bad ? 'باقي خطوات حتى يشتغل الواتساب' : warn ? 'مربوط، بس انتبهوا للملاحظات' : '✅ واتساب المحل مربوط وجاهز')
+      + (r.demo ? ' (نتيجة مثال بالتجربة)' : '');
+    $('#waTestForm').hidden = !r.configured;
+  } catch (err) { toast(err.message, 'err'); } finally { btn.disabled = false; btn.textContent = 'افحص مرة ثانية'; }
+}
+$('#waCheckBtn')?.addEventListener('click', waCheck);
+$('#waTestForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const out = $('#waTestResult'); out.textContent = 'دا نرسل…';
+  try {
+    const g = document.querySelector('input[name="waTestG"]:checked')?.value || 'm';
+    const r = await api('/admin/whatsapp/test', { method: 'POST', body: { phone: $('#waTestPhone').value, gender: g } });
+    out.textContent = r.status === 'sent'
+      ? `انرسلت ✅ ${r.mode === 'template' ? 'بالقالب المعتمد' : 'كرسالة عادية'}. إذا وصلت للموبايل، الربط شغّال. حالة «وصلت» تبين بالسجل لما توصل إشعارات Meta.`
+      : r.status === 'failed' ? `ما انرسلت ✗ ${r.reason || ''}` : r.reason === 'opt_out' ? 'هذا الرقم موقف رسائل الواتساب (كتب «إيقاف»). يكتب «تشغيل» حتى ترجع.' : `ما انرسلت: ${r.reason || ''}`;
+    loadWaLog();
+  } catch (err) { out.textContent = err.message; }
+});
 
 // ---------- الزبائن ----------
 let qTimer;
@@ -263,7 +345,7 @@ async function loadPeople() {
     <td class="tnum">${c.visits30}</td>
     <td>${esc(relTime(c.lastVisitAt))}</td>
     <td>${c.phoneIntl ? `<a class="num" href="https://wa.me/${esc(c.phoneIntl.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(c.phone)}</a>${c.waOptOut ? ' <span title="وقّف رسائل الواتساب">🔕</span>' : ''}` : '<span class="muted">—</span>'}</td>
-    <td>${esc(fmtBirthday(c.birthday)) || '<span class="muted">—</span>'}</td>
+    <td>${c.birthday ? `${esc(fmtBirthday(c.birthday, c.birthYear))}${c.age != null ? `<br><small class="muted">${c.age} سنة</small>` : ''}` : '<span class="muted">—</span>'}</td>
     <td>${c.location ? '<span title="فعّل الموقع">📍</span>' : ''}${c.review ? '<span title="فتح تقييم Google">✍️</span>' : ''}</td>
     <td><div class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">🎁 كوب</button>

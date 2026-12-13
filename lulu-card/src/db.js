@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS cards (
   token TEXT UNIQUE NOT NULL,       -- سر الكارت: رابط صفحة الزبون + توكن Apple
   name TEXT,
   birthday TEXT,                    -- MM-DD
+  birth_year INTEGER,               -- سنة الميلاد (اختيارية)
   phone TEXT,
   stamps INTEGER NOT NULL DEFAULT 0,
   rewards INTEGER NOT NULL DEFAULT 0,
@@ -189,7 +190,7 @@ export const DEFAULT_SETTINGS = {
   wa_enabled: true, // يشتغل لما تنضاف مفاتيح Meta بالسيرفر
   wa_welcome: true, // رسالة ترحيب أول ما يسجل الزبون: شكر + تأكيد التسجيل + صورة بطاقته
   // {gift} = سطر هدية الانضمام (النقاط) إذا موجودة
-  welcome_text: 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] رسمياً من عائلة CHA i ENJOY 🏮 شكراً [لأنك|لأنچ] [اخترتنا|اخترتينا] 💛 [كارتك|كارتچ] جاهز: [اجمع|اجمعي] {left} وبعدها {reward} علينا 🎁{gift} [ننتظرك|ننتظرچ] بأي وقت، مفتوحين 24 ساعة ☕',
+  welcome_text: 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] رسمياً من عائلة CHA i ENJOY 🏮 شكراً [لأنك|لأنچ] [اخترتنا|اخترتينا] 💛 [كارتك|كارتچ] جاهز: [اجمع|اجمعي] {left} وبعدها {reward} علينا 🎁{gift} [ننتظرك|ننتظرچ] بأي وقت، مفتحين 24 ساعة ☕',
   wa_auto: true, // الرسائل التلقائية (الميلاد، الاشتياق، قربت، الشهري) تروح واتساب هم
   wa_milestones: true, // الكوب المجاني والرتبة الجديدة توصل واتساب ويا صورة البطاقة
   wa_min_days: 3, // ما نرسل رسالة تسويقية لنفس الزبون أكثر من مرة كل كم يوم
@@ -231,6 +232,7 @@ const V2_COLUMNS = {
 // النسخة الثالثة: النقاط، الأذونات، تقييم Google، والواتساب
 const V3_COLUMNS = {
   points: 'INTEGER NOT NULL DEFAULT 0', total_points: 'INTEGER NOT NULL DEFAULT 0', notify_ok: 'TEXT', location_ok: 'TEXT',
+  birth_year: 'INTEGER',
   review_at: 'TEXT', wa_opt_out: 'INTEGER NOT NULL DEFAULT 0', wa_count: 'INTEGER NOT NULL DEFAULT 0', wa_last_at: 'TEXT', wa_inbound_at: 'TEXT',
 };
 function migrate(d) {

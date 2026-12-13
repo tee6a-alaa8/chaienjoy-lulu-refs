@@ -11,8 +11,9 @@ export const CHARACTERS = [
   { key: 'teta', name: 'تيتا', gender: 'f', line: 'بجاكيت الفاوانيا الذهبي' },
   { key: 'mimi', name: 'شيف ميمي', gender: 'f', line: 'الباندا شيفة الحلويات بالوردي، شريكة شيف باو' },
   { key: 'lin', name: 'لين', gender: 'f', line: 'بنت عم لولو، بالحجاب الوردي وزهر البرقوق' },
-  { key: 'dad', name: 'أبو لولو', gender: 'm', line: 'بجاكيت تانغ الحريري' },
+  { key: 'dad', name: 'عمر', gender: 'm', line: 'أبو لولو، بجاكيت تانغ الحريري' },
   { key: 'leo', name: 'ليو', gender: 'm', line: 'أخو لولو الكبير، بجاكيت التنين الأحمر' },
+  { key: 'zain', name: 'زين', gender: 'm', line: 'ابن عم لولو، شاب أنيق بالجاكيت الصيني الأسود وكوب البوبا' },
   { key: 'jiddo', name: 'جدو', gender: 'm', line: 'زوج تيتا وأستاذ الشاي، ويا إبريقه الطين' },
   { key: 'bao', name: 'شيف باو', gender: 'm', line: 'الباندا شيف المطبخ الصيني' },
 ];
@@ -25,10 +26,30 @@ export const charImgPath = (key, stage = 0) => {
   return `/img/chars/${k}${st ? `-${st}` : ''}.webp`;
 };
 // الشخصية الافتراضية حسب الجنس
-export const defaultChar = (gender) => (gender === 'm' ? 'leo' : 'lulu');
+// للولد: زين (شاب)، لأن أغلب الزبائن من عمر 18 إلى 34
+export const defaultChar = (gender) => (gender === 'm' ? 'zain' : 'lulu');
 
 // ---------- صانع البرنامج ----------
-export const MAKER = { name: 'Omar A. Allayla', handle: 'omar.a.allayla', url: 'https://instagram.com/omar.a.allayla' };
+// سنة الميلاد: من 10 سنين لحد 90 سنة. التاريخ ينكتب YYYY-MM-DD (السنة اختيارية بالـ API)
+export const birthYearRange = (now = new Date()) => ({ min: now.getFullYear() - 90, max: now.getFullYear() - 10 });
+const leapYear = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+export function birthYearOf(input, now = new Date()) {
+  const m = String(input ?? '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (!m) return null;
+  const y = Number(m[1]); const { min, max } = birthYearRange(now);
+  if (y < min || y > max) return null;
+  if (Number(m[2]) === 2 && Number(m[3]) === 29 && !leapYear(y)) return null;
+  return y;
+}
+// العمر بالسنين (md = MM-DD)
+export function ageOf(year, md, now = new Date()) {
+  if (!year) return null;
+  const [m, d] = String(md || '01-01').split('-').map(Number);
+  const before = now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d);
+  return now.getFullYear() - year - (before ? 1 : 0);
+}
+
+export const MAKER = { name: 'Omar Alaa Al-layla', handle: 'omar.a.allayla', url: 'https://www.instagram.com/omar.a.allayla/' };
 
 // ---------- الرتب: تنحسب من عدد الكروت اللي كمّلها الزبون (كل كارت = عدد أكواب الكارت) ----------
 // رتب خاصة بالولد (طريق التنين 🐉) ورتب خاصة بالبنات (طريق العنقاء 🦚)، ونفس العتبات والمميزات

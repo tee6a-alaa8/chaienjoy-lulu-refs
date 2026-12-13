@@ -19,7 +19,7 @@ const people = [
   ['بنين صلاح', 'f'], ['ريام فراس', 'f'], ['غدير منذر', 'f'], ['ليث مهند', 'm'], ['دانية بشار', 'f'], ['إسراء نزار', 'f'],
   ['أمنية عادل', 'f'], ['سجاد رائد', 'm'], ['رسل هاني', 'f'], ['زهراء قاسم', 'f'], ['حوراء ثامر', 'f'], ['يقين سعد', 'f'],
 ];
-const AVATARS = { f: ['lulu', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'bao', 'jiddo', 'dad'] };
+const AVATARS = { f: ['lulu', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'zain', 'bao', 'jiddo', 'dad'] };
 let seed = 11;
 const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
 const settings = getSettings();
@@ -34,7 +34,8 @@ const ins = db.prepare('INSERT INTO events (card_id, type, amount, staff, at) VA
 const visitPlan = [118, 72, 64, 38, 33, 31, 24, 21, 18, 16, 14, 12, 11, 10, 9, 9, 8, 7, 6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1, 0, 0, 0];
 
 people.forEach(([name, gender], i) => {
-  const bday = rnd() < 0.7 ? `${1 + Math.floor(rnd() * 12)}-${1 + Math.floor(rnd() * 28)}` : null;
+  const year = new Date().getFullYear() - 17 - Math.floor(rnd() * 18); // أغلب الزبائن من 18 لـ 34
+  const bday = rnd() < 0.7 ? `${year}-${1 + Math.floor(rnd() * 12)}-${1 + Math.floor(rnd() * 28)}` : null;
   const phone = `07${['70', '71', '72', '80', '81', '50'][i % 6]}${String(1000000 + Math.floor(rnd() * 8999999)).slice(0, 7)}`;
   const c = createCard({ name, birthday: bday, phone, gender, consent: true, avatar: `char:${AVATARS[gender][i % AVATARS[gender].length]}` });
   const visits = visitPlan[i];

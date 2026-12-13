@@ -1,9 +1,9 @@
 // صفحة التسجيل: أول مرة يمسح QR الكاونتر
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
-import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, isIOS, isStandalone } from './common.js';
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
 import { logoLockup } from './art.js';
-import { normalizePhone, offerLine, stampsWord, tierInfo } from '/shared/program.js';
+import { normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
 
 const params = new URLSearchParams(location.search);
 const ref = params.get('ref');
@@ -22,6 +22,8 @@ if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = `/card.htm
 
 for (let d = 1; d <= 31; d++) $('#bday-d').insertAdjacentHTML('beforeend', `<option value="${d}">${d}</option>`);
 MONTHS.forEach((m, i) => $('#bday-m').insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
+const YR = birthYearRange();
+for (let y = YR.max; y >= YR.min; y--) $('#bday-y').insertAdjacentHTML('beforeend', `<option value="${y}">${y}</option>`);
 
 // كل نص بيه data-m / data-f يتبدل حسب الجنس
 function applyGender() {
@@ -37,7 +39,9 @@ function applyGender() {
 function renderChars() {
   // شخصيات جنسه أول، وبعدين الباقي
   const list = [...brand.characters].sort((a, b) => (a.gender === gender ? 0 : 1) - (b.gender === gender ? 0 : 1));
-  if (!avatarKey || !list.some((c) => c.key === avatarKey)) avatarKey = list.find((c) => c.gender === (gender || 'f'))?.key || list[0]?.key;
+  // الاختيار الأول: زين للولد ولولو للبنت
+  const first = list.find((c) => c.key === defaultChar(gender || 'f')) || list.find((c) => c.gender === (gender || 'f')) || list[0];
+  if (!avatarKey || !list.some((c) => c.key === avatarKey)) avatarKey = first?.key;
   const item = (c) => `<label>
       <input type="radio" name="char" value="${esc(c.key)}" ${c.key === avatarKey ? 'checked' : ''}>
       <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span>
@@ -74,9 +78,10 @@ function validateStep1() {
   if (!gender) return 'گلّنا شلون نخاطبك: بنت لو ولد؟';
   if ($('#name').value.trim().length < 2) return g('اكتب اسمك حتى نعرف نخاطبك', 'اكتبي اسمچ حتى نعرف نخاطبچ');
   if (!normalizePhone($('#phone').value)) return g('رقم الواتساب مو صحيح. اكتبه هيج: 0770 123 4567', 'رقم الواتساب مو صحيح. اكتبيه هيج: 0770 123 4567');
-  const d = $('#bday-d').value; const m = $('#bday-m').value;
-  if ((d && !m) || (m && !d)) return g('اختار اليوم والشهر سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر سوا، أو خلّيهم فارغين');
+  const d = $('#bday-d').value; const m = $('#bday-m').value; const y = $('#bday-y').value;
+  if ((d || m || y) && !(d && m && y)) return g('اختار اليوم والشهر والسنة سوا، أو خلّيهم فارغين', 'اختاري اليوم والشهر والسنة سوا، أو خلّيهم فارغين');
   if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return `${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`;
+  if (d === '29' && m === '2' && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) return `سنة ${y} ما بيها 29 شباط 🙂`;
   if (!$('#consent').checked) return g('لازم توافق على حفظ رقمك حتى نراسلك بالهدايا', 'لازم توافقين على حفظ رقمچ حتى نراسلچ بالهدايا');
   if (!$('#permsOk').checked) return g('لازم توافق على الإشعارات والموقع: بيهم توصلك الهدايا والتذكيرات', 'لازم توافقين على الإشعارات والموقع: بيهم توصلچ الهدايا والتذكيرات');
   return null;
@@ -103,11 +108,12 @@ function renderPerms() {
       : howToHtml(kind, gender);
     return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
   };
-  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location');
+  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location')
+    + (perms.camera && perms.camera !== 'unsupported' ? row('📷', 'الكاميرا', perms.camera, 'camera') : '');
 }
 $('#permsOk').addEventListener('change', async (e) => {
   if (!e.target.checked) { renderPerms(); return; }
-  perms = { notify: 'pending', location: 'pending' }; renderPerms();
+  perms = { notify: 'pending', location: 'pending', camera: 'pending' }; renderPerms();
   perms = await requestPerms();
   renderPerms();
   err('#err1');
@@ -131,6 +137,15 @@ $('.tabs2').addEventListener('click', (e) => {
   renderPreview();
 });
 $('#chars').addEventListener('change', (e) => { if (e.target.name === 'char') { avatarKey = e.target.value; renderPreview(); } });
+// التصوير المباشر (إذا الموبايل بيه كاميرا والزبون سمح بيها)
+$('#camBtn').hidden = !cameraSupported();
+$('#camBtn').addEventListener('click', async () => {
+  const shot = await takePhoto(gender);
+  if (!shot) return;
+  photo = shot;
+  $('#photoPv').innerHTML = `<img src="${photo}" alt="">`;
+  renderPreview();
+});
 $('#photoFile').addEventListener('change', async (e) => {
   const file = e.target.files?.[0]; if (!file) return;
   try {
@@ -148,14 +163,14 @@ $('#join').addEventListener('submit', async (e) => {
   if (pick === 'photo' && !photo) { err('#err2', g('اختار صورة، أو اختار شخصية من عائلة لولو', 'اختاري صورة، أو اختاري شخصية من عائلة لولو')); return; }
   err('#err2');
   const btn = $('#go'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> لحظة…';
-  const d = $('#bday-d').value; const m = $('#bday-m').value;
+  const d = $('#bday-d').value; const m = $('#bday-m').value; const y = $('#bday-y').value;
   if (!perms || perms.notify === 'pending') perms = await requestPerms();
   try {
     const r = await api('/join', {
       method: 'POST',
       body: {
         name: $('#name').value, phone: $('#phone').value, gender, consent: true, ref,
-        birthday: d ? `${m}-${d}` : null,
+        birthday: d && m && y ? `${y}-${m}-${d}` : null,
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
         location: perms?.location === 'granted',

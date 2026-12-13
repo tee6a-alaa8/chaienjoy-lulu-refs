@@ -56,9 +56,43 @@ try {
   const stateOf = (name) => {
     if (name === 'geolocation') return ls.getItem('lulu_demo_geo') || 'prompt';
     if (name === 'notifications') return ({ granted: 'granted', denied: 'denied' })[ls.getItem('lulu_demo_perm')] || 'prompt';
+    if (name === 'camera') return ls.getItem('lulu_demo_cam') || 'prompt';
     return 'prompt';
   };
   Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async ({ name }) => ({ state: stateOf(name), onchange: null }) } });
+} catch { /* ignore */ }
+
+// ---------- كاميرا وهمية: صورة متحركة لشخصية من عائلة لولو بدل الكاميرا الحقيقية ----------
+try {
+  const fakeStream = () => {
+    const c = document.createElement('canvas'); c.width = 720; c.height = 720;
+    const ctx = c.getContext('2d');
+    const g = document.querySelector('input[name=gender]:checked')?.value;
+    const img = new Image(); img.src = `img/chars/${g === 'f' ? 'lulu' : g === 'm' ? 'zain' : 'bao'}.webp`;
+    let t = 0; let live = true;
+    const draw = () => {
+      if (!live) return;
+      t += 1;
+      const grd = ctx.createRadialGradient(360, 300, 60, 360, 360, 520);
+      grd.addColorStop(0, '#FFF1DC'); grd.addColorStop(1, '#C98A5B');
+      ctx.fillStyle = grd; ctx.fillRect(0, 0, 720, 720);
+      const s = 560 + Math.sin(t / 18) * 8;
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, 360 - s / 2, 380 - s / 2 + Math.sin(t / 25) * 6, s, s);
+      requestAnimationFrame(draw);
+    };
+    draw();
+    const stream = c.captureStream(24);
+    stream.getTracks().forEach((tr) => { const stop = tr.stop.bind(tr); tr.stop = () => { live = false; stop(); }; });
+    return stream;
+  };
+  const md = navigator.mediaDevices || {};
+  md.getUserMedia = async (want) => {
+    if (!want?.video) throw Object.assign(new Error('no video'), { name: 'NotFoundError' });
+    await new Promise((r) => setTimeout(r, 250));
+    ls.setItem('lulu_demo_cam', 'granted');
+    return fakeStream();
+  };
+  if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md, configurable: true });
 } catch { /* ignore */ }
 
 // ---------- رسالة صغيرة أسفل الشاشة ----------
@@ -181,7 +215,7 @@ window.LuluDemo = {
     });
   },
   reset() {
-    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo']) { try { ls.removeItem(k); } catch { /* ignore */ } }
+    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam']) { try { ls.removeItem(k); } catch { /* ignore */ } }
     for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^lulu_(stage|push)_/.test(k || '')) ls.removeItem(k); }
     location.reload();
   },

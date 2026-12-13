@@ -32,7 +32,7 @@ test('join needs a name, a WhatsApp number, how to address them, and consent', (
   // نفس الرقم مرة ثانية: الكارت موجود
   assert.throws(() => L.createCard(person({ phone: '+964 777 123 4567' })), (e) => e.code === 'phone_taken' && e.status === 409);
   const boy = L.createCard(person({ name: 'علي', gender: 'm' }));
-  assert.equal(boy.avatar, 'char:leo'); // الشخصية الافتراضية للولد: ليو
+  assert.equal(boy.avatar, 'char:zain'); // الشخصية الافتراضية للولد: زين
   const chosen = L.createCard(person({ name: 'حسن', gender: 'm', avatar: 'char:bao' }));
   assert.equal(chosen.avatar, 'char:bao');
 });

@@ -303,6 +303,16 @@ api.post('/admin/draw', owner, small, wrap(async (req, res) => {
 api.get('/admin/draws', owner, (req, res) => res.json({ draws: L.listDraws(10) }));
 api.get('/admin/whatsapp/log', owner, (req, res) => res.json({ log: WA.listWaMessages(req.query.limit || 40), stats: WA.waStats() }));
 
+// فحص ربط واتساب المحل: حالة الرقم والقالب عند Meta، وآخر إشعار وصل منها
+api.get('/admin/whatsapp/check', owner, wrap(async (req, res) => res.json(await WA.checkConnection())));
+// رسالة تجربة لرقم واحد (رقم صاحب المحل)
+api.post('/admin/whatsapp/test', owner, small, wrap(async (req, res) => {
+  if (!WA.waReady()) return res.status(400).json({ error: 'wa_not_configured', message: 'واتساب المحل مو مربوط بعد: لازم مفاتيح Meta بالسيرفر أول' });
+  const r = await WA.sendTest({ phone: req.body?.phone, gender: req.body?.gender });
+  if (r.reason === 'bad_phone') return res.status(400).json({ error: 'bad_phone', message: 'اكتب رقم واتساب عراقي صحيح، مثل 0777 599 7700' });
+  res.json(r);
+}));
+
 // رسالة واتساب لزبون واحد من رقم المحل (ويا صورة بطاقته)
 api.post('/admin/card/:code/whatsapp', owner, small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
@@ -430,10 +440,10 @@ api.get('/admin/export.csv', owner, (req, res) => {
   const tierName = (c) => { const t = (settings.tiers || DEFAULT_TIERS)[c.tierIndex] || DEFAULT_TIERS[c.tierIndex]; return t ? (c.gender === 'f' ? t.f : t.m) : c.tier; };
   const statusName = (k) => (STATUSES[k] ? STATUSES[k].label : k);
   const head = ['الكود', 'الاسم', 'الجنس', 'واتساب', 'الرتبة', 'الحالة', 'كروت مكتملة', 'مجموع الأكواب', 'الأختام الحالية', 'مجاني', 'النقاط الحالية', 'مجموع النقاط',
-    'الزيارات', 'زيارات آخر 30 يوم', 'آخر زيارة', 'الميلاد', 'تاريخ الانضمام', 'الإشعارات', 'الموقع', 'ضغط تقييم Google', 'أوقف الواتساب'];
+    'الزيارات', 'زيارات آخر 30 يوم', 'آخر زيارة', 'الميلاد', 'سنة الميلاد', 'العمر', 'تاريخ الانضمام', 'الإشعارات', 'الموقع', 'ضغط تقييم Google', 'أوقف الواتساب'];
   const yes = (b) => (b ? 'نعم' : '');
   const lines = rows.map((c) => [c.code, c.name, c.gender === 'f' ? 'أنثى' : c.gender === 'm' ? 'ذكر' : '', c.phoneIntl, tierName(c), statusName(c.status), c.cardsDone, c.totalStamps,
-    c.stamps, c.rewards, c.points, c.totalPoints, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.createdAt, yes(c.push), yes(c.location), yes(c.review), yes(c.waOptOut)].map(esc).join(','));
+    c.stamps, c.rewards, c.points, c.totalPoints, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.birthYear, c.age, c.createdAt, yes(c.push), yes(c.location), yes(c.review), yes(c.waOptOut)].map(esc).join(','));
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="cha-i-enjoy-loyalty.csv"' });
   res.send('﻿' + [head.map(esc).join(','), ...lines].join('\n'));
 });

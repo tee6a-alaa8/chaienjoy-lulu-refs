@@ -3,10 +3,12 @@
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
   gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, distanceM, mountMaker,
-  pushSupported, geoState, howToHtml, askNotify, notifyState,
+  pushSupported, geoState, howToHtml, askNotify, notifyState, takePhoto, cameraSupported,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
-import { stampsWord } from '/shared/program.js';
+import { stampsWord, birthYearRange } from '/shared/program.js';
+
+const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
 const params = new URLSearchParams(location.search);
 const token = params.get('t');
@@ -95,7 +97,8 @@ function avatarSection(card, brand, g) {
         <input type="radio" name="char" value="${esc(c.key)}" ${c.key === curKey ? 'checked' : ''}>
         <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b></label>`).join('')}</div>
       <div class="row">
-        <label class="btn ghost small" for="photoFile">📷 ${card.hasPhoto ? g('بدّل صورتك', 'بدّلي صورتچ') : g('حط صورتك', 'حطي صورتچ')}</label>
+        ${cameraSupported() ? `<button class="btn small" type="button" id="camShot">📷 ${g('صوّر', 'صوّري')}</button>` : ''}
+        <label class="btn ghost small" for="photoFile">🖼️ ${card.hasPhoto ? g('بدّل صورتك من المعرض', 'بدّلي صورتچ من المعرض') : g('حط صورة من المعرض', 'حطي صورة من المعرض')}</label>
         <input type="file" id="photoFile" accept="image/jpeg,image/png" class="sr">
         ${card.hasPhoto && card.avatar.kind === 'char' ? `<button class="btn ghost small" data-av="photo">${g('رجّع صورتي', 'رجّعي صورتي')}</button>` : ''}
         ${card.hasStyled && card.avatar.kind !== 'styled' ? `<button class="btn ghost small" data-av="styled">🏮 الصورة الصينية</button>` : ''}
@@ -411,8 +414,9 @@ function render({ pop = -1 } = {}) {
 
     ${!card.birthday ? `<section class="card stack">
       <h3>🎂 ${g('ضيف يوم ميلادك وخذ كوب هدية', 'ضيفي يوم ميلادچ وخذي كوب هدية')}</h3>
-      <div class="two"><select class="input" id="bd-d" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
-      <select class="input" id="bd-m" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select></div>
+      <div class="three"><select class="input" id="bd-d" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
+      <select class="input" id="bd-m" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
+      <select class="input num" id="bd-y" aria-label="السنة"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
       <button class="btn ghost" id="saveBd">احفظ</button>
     </section>` : ''}
 
@@ -440,7 +444,7 @@ function render({ pop = -1 } = {}) {
       <h3>${g('زياراتك', 'زياراتچ')}</h3>
       ${card.history.length ? `<ul class="list hist">${card.history.map((h) => `<li><span>${esc(histText(h, g, card.tiers))}</span><span>${esc(relTime(h.at))}</span></li>`).join('')}</ul>`
         : `<p class="muted" style="margin:0">${g('بعدك ما خذيت أي ختم. نشوفك قريب ☕', 'بعدچ ما خذيتي أي ختم. نشوفچ قريب ☕')}</p>`}
-      <p class="muted" style="font-size:13px;margin:10px 0 0">${card.birthday ? `${g('يوم ميلادك', 'يوم ميلادچ')}: ${esc(fmtBirthday(card.birthday))} • ` : ''}${g('عضو', 'عضوة')} من ${esc(fmtDate(card.createdAt))}</p>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">${card.birthday ? `${g('يوم ميلادك', 'يوم ميلادچ')}: ${esc(fmtBirthday(card.birthday, card.birthYear))} • ` : ''}${g('عضو', 'عضوة')} من ${esc(fmtDate(card.createdAt))}</p>
     </section>`;
 }
 
@@ -544,14 +548,24 @@ app.addEventListener('change', async (e) => {
   if (e.target.name === 'char') patchAvatar(`char:${e.target.value}`);
   if (e.target.id === 'photoFile') {
     const file = e.target.files?.[0]; if (!file) return;
-    const g = gx(state.card.gender);
-    busy = g('دا نرفع صورتك…', 'دا نرفع صورتچ…'); render();
-    try {
-      const photo = await resizeImage(file, 640);
-      const r = await api(`/card/${encodeURIComponent(token)}/photo`, { method: 'POST', body: { photo } });
-      state.card = r.card; toast(g('انحطت صورتك على الكارت 📷', 'انحطت صورتچ على الكارت 📷'), 'ok');
-    } catch (err) { toast(err.message, 'err'); }
-    busy = ''; render();
+    uploadPhoto(() => resizeImage(file, 640));
+  }
+});
+// يرفع الصورة (من المعرض أو من الكاميرا) ويحطها على الكارت
+async function uploadPhoto(getPhoto) {
+  const g = gx(state.card.gender);
+  busy = g('دا نرفع صورتك…', 'دا نرفع صورتچ…'); render();
+  try {
+    const photo = await getPhoto();
+    const r = await api(`/card/${encodeURIComponent(token)}/photo`, { method: 'POST', body: { photo } });
+    state.card = r.card; toast(g('انحطت صورتك على الكارت 📷', 'انحطت صورتچ على الكارت 📷'), 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+  busy = ''; render();
+}
+app.addEventListener('click', async (e) => {
+  if (e.target.closest('#camShot')) {
+    const shot = await takePhoto(state.card.gender);
+    if (shot) uploadPhoto(async () => shot);
   }
 });
 
@@ -582,10 +596,11 @@ app.addEventListener('click', async (e) => {
     else { await navigator.clipboard?.writeText(`${text} ${url}`); toast('انسخ الرابط ✅', 'ok'); }
   }
   if (t.id === 'saveBd') {
-    const d = $('#bd-d').value; const m = $('#bd-m').value;
-    if (!d || !m) { toast(g('اختار اليوم والشهر', 'اختاري اليوم والشهر'), 'err'); return; }
+    const d = $('#bd-d').value; const m = $('#bd-m').value; const y = $('#bd-y').value;
+    if (!d || !m || !y) { toast(g('اختار اليوم والشهر والسنة', 'اختاري اليوم والشهر والسنة'), 'err'); return; }
+    if (Number(d) > new Date(Number(y), Number(m), 0).getDate()) { toast(`${MONTHS[m - 1]} ${y} ما بيه ${d} يوم 🙂`, 'err'); return; }
     try {
-      await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { birthday: `${m}-${d}` } });
+      await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { birthday: `${y}-${m}-${d}` } });
       toast(g('انحفظ 🎂 عائلة لولو راح تتذكرك', 'انحفظ 🎂 عائلة لولو راح تتذكرچ'), 'ok');
       load();
     } catch (err) { toast(err.message, 'err'); }

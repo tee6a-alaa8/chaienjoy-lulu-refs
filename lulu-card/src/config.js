@@ -55,7 +55,8 @@ export const config = {
     appSecret: env.WHATSAPP_APP_SECRET || null,          // حتى نتأكد إن الرسائل الواصلة من Meta فعلاً
     template: env.WHATSAPP_TEMPLATE || 'lulu_card_update', // قالب تسويقي بصورة + {{1}} الاسم + {{2}} الرسالة + زر رابط
     templateLang: env.WHATSAPP_TEMPLATE_LANG || 'ar',
-    apiVersion: env.WHATSAPP_API_VERSION || 'v21.0',
+    wabaId: env.WHATSAPP_WABA_ID || null,               // رقم حساب الواتساب عند Meta (حتى نشوف حالة القالب)
+    apiVersion: env.WHATSAPP_API_VERSION || 'v27.0',
   },
   // تحويل الصورة الشخصية لطابع صيني ثلاثي الأبعاد (fal.ai)
   falKey: env.FAL_KEY || null,
@@ -87,7 +88,7 @@ export const BRAND = {
   whatsapp: '+9647775997700', // واتساب المحل: منه تطلع الرسائل للزبائن
   mapsUrl: 'https://maps.app.goo.gl/xkquB5N1zC4NjrH79',
   address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان',
-  hours: 'مفتوحين 24 ساعة',
+  hours: 'مفتحين 24 ساعة',
   menuUrl: 'https://chaienjoymosul.specter-iq.com',
   colors: { rust: '#A4471B', cream: '#FFF8EE', brown: '#4A2A17', gold: '#FFC46B' },
 };

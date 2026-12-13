@@ -7,7 +7,7 @@ import { daysAgoIso, normalizeBirthday, localParts } from './time.js';
 import {
   CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
-  tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord,
+  tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
 } from './shared/program.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
@@ -167,6 +167,7 @@ export function publicCard(card, settings = getSettings()) {
     gender: card.gender,
     phone: prettyPhone(card.phone),
     birthday: card.birthday,
+    birthYear: card.birth_year || null,
     avatar: avatarOf(card),
     hasPhoto: Boolean(card.photo_v),
     hasStyled: Boolean(card.styled_v),
@@ -257,9 +258,10 @@ export function createCard({ name, birthday, phone, gender, avatar, ref, consent
   const now = nowIso();
   const referrer = ref ? getCardByCode(ref) : null;
   const av = cleanAvatar(avatar) || `char:${defaultChar(v.gender)}`;
-  db.prepare(`INSERT INTO cards (id, code, token, name, birthday, phone, gender, avatar, referred_by, consent_at, created_at, updated_ms)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(id, newCode(), randomToken(18), v.name, normalizeBirthday(birthday), v.phone, v.gender, av, referrer?.id || null, now, now, Date.now());
+  const bd = normalizeBirthday(birthday);
+  db.prepare(`INSERT INTO cards (id, code, token, name, birthday, birth_year, phone, gender, avatar, referred_by, consent_at, created_at, updated_ms)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, newCode(), randomToken(18), v.name, bd, bd ? birthYearOf(birthday) : null, v.phone, v.gender, av, referrer?.id || null, now, now, Date.now());
   logEvent(id, 'join', 1);
   const settings = getSettings();
   if (settings.points_enabled) {
@@ -294,7 +296,7 @@ export function updateProfile(card, { name, birthday, phone, gender, avatar }) {
     if (card.birthday) throw new LoyaltyError('birthday_locked', 'تاريخ الميلاد محفوظ وما يتغير من هنا. إذا بيه غلط، الكاشير يگدر يصلحه.');
     const b = normalizeBirthday(birthday);
     if (!b) throw new LoyaltyError('bad_birthday', 'تاريخ الميلاد مو صحيح');
-    db.prepare('UPDATE cards SET birthday = ? WHERE id = ?').run(b, card.id);
+    db.prepare('UPDATE cards SET birthday = ?, birth_year = ? WHERE id = ?').run(b, birthYearOf(birthday), card.id);
     const settings = getSettings();
     if (settings.points_enabled) awardOnce(getCardById(card.id), 'birthday', settings);
   }
@@ -798,7 +800,7 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
   const wallet = new Set(db.prepare('SELECT DISTINCT card_id FROM apple_regs UNION SELECT card_id FROM google_objects').all().map((r) => r.card_id));
   const push = new Set(db.prepare('SELECT DISTINCT card_id FROM push_subs').all().map((r) => r.card_id));
   return rows.slice(0, lim).map((c) => ({
-    code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, phone: prettyPhone(c.phone), phoneIntl: c.phone,
+    code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, birthYear: c.birth_year || null, age: ageOf(c.birth_year, c.birthday), phone: prettyPhone(c.phone), phoneIntl: c.phone,
     avatar: avatarOf(c), stamps: c.stamps, rewards: c.rewards, cardsDone: c.cards_done, totalStamps: c.total_stamps,
     visits: c.visits, visits30: c.visits30, lastVisitAt: c.last_visit_at, createdAt: c.created_at, totalRedeemed: c.total_redeemed,
     tier: c.tierKey, tierIndex: c.tierIndex, status: c.statusKey, wallet: wallet.has(c.id), push: push.has(c.id),
