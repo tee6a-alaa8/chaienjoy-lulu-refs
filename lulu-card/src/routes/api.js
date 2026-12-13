@@ -9,7 +9,7 @@ import * as L from '../loyalty.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
-import { runAutomations } from '../automations.js';
+import { runAutomations, refreshAllWallets } from '../automations.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, renderText, textContext, genderize, MAKER, POINT_RULES } from '../shared/program.js';
 import {
   requireRole, roleForPin, setSession, clearSession, sessionRole, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
@@ -390,9 +390,12 @@ api.get('/admin/settings', owner, (req, res) => res.json({
   defaults: Object.fromEntries(Object.keys(EDITABLE).map((k) => [k, k === 'tiers' ? DEFAULT_TIERS : DEFAULT_SETTINGS[k]])),
 }));
 
+// الإعدادات اللي تنكتب داخل كارت المحفظة نفسه: إذا تغيرت نحدّث الكروت هسه، مو بعد كم يوم
+const WALLET_KEYS = ['latitude', 'longitude', 'nearby_enabled', 'nearby_phrases_m', 'nearby_phrases_f'];
 api.put('/admin/settings', owner, small, (req, res) => {
   const body = req.body || {};
   const errors = [];
+  const walletBefore = JSON.stringify(WALLET_KEYS.map((k) => getSettings()[k]));
   for (const [key, rule] of Object.entries(EDITABLE)) {
     if (!(key in body)) continue;
     const v = body[key];
@@ -436,7 +439,9 @@ api.put('/admin/settings', owner, small, (req, res) => {
     }
   }
   if (errors.length) return res.status(400).json({ error: 'invalid', fields: errors, message: 'بعض القيم مو صحيحة', settings: publicSettings() });
-  res.json({ settings: publicSettings() });
+  const walletChanged = JSON.stringify(WALLET_KEYS.map((k) => getSettings()[k])) !== walletBefore;
+  if (walletChanged) refreshAllWallets().catch((e) => console.warn('[wallet refresh]', e.message));
+  res.json({ settings: publicSettings(), walletRefresh: walletChanged });
 });
 
 // معاينة نص رسالة بالصيغتين (للولد وللبنت) قبل الإرسال

@@ -721,7 +721,7 @@ $('#settingsForm').addEventListener('submit', async (e) => {
   if ($('#presetsBox')) body.points_presets = $$('#presetsBox .presetrow').map((row) => ({ label: $('[data-k=label]', row).value, points: Number($('[data-k=points]', row).value) }));
   try {
     const r = await api('/admin/settings', { method: 'PUT', body });
-    toast('انحفظت الإعدادات ✅', 'ok');
+    toast(r.walletRefresh ? 'انحفظت الإعدادات ✅ وكروت المحفظة دا تتحدث بالموقع والجمل الجديدة' : 'انحفظت الإعدادات ✅', 'ok');
     showPhrase(r.settings);
     showWelcomePv(r.settings.welcome_text);
     loadStats();

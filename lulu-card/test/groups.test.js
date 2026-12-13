@@ -125,3 +125,35 @@ test('shop contact card for the customer: name, number, address', () => {
   assert.match(v, /TEL;TYPE=CELL:\+9647775997700/);
   assert.match(v, /ADR;TYPE=WORK:;;الموصل – سايدين الصديق، مقابل باب طب الأسنان;;;;/);
 });
+
+test('owner settings: moving the shop or changing nearby lines refreshes wallet cards right away', async () => {
+  const owner = await login('999999');
+  const s0 = db.getSettings();
+  // نفس القيم: ما يتحدث شي
+  let r = await fetch(`${base}/api/admin/settings`, json('PUT', { latitude: s0.latitude, longitude: s0.longitude }, owner));
+  assert.equal((await r.json()).walletRefresh, false);
+  // موقع جديد: يتحدث، وجملة القرب للبنات هم
+  r = await fetch(`${base}/api/admin/settings`, json('PUT', { latitude: '36.3901', longitude: '43.1502' }, owner));
+  let j = await r.json();
+  assert.equal(j.walletRefresh, true);
+  assert.equal(String(j.settings.latitude), '36.3901');
+  r = await fetch(`${base}/api/admin/settings`, json('PUT', { nearby_phrases_f: 'قريبة يا {name}؟ 🏮 تعالي' }, owner));
+  assert.equal((await r.json()).walletRefresh, true);
+  // تغيير ما يخص المحفظة: ما يتحدث
+  r = await fetch(`${base}/api/admin/settings`, json('PUT', { winback_days: 15 }, owner));
+  assert.equal((await r.json()).walletRefresh, false);
+  // رجّع الأصل
+  db.setSetting('latitude', s0.latitude); db.setSetting('longitude', s0.longitude); db.setSetting('nearby_phrases_f', s0.nearby_phrases_f); db.setSetting('winback_days', s0.winback_days);
+});
+
+test('refreshAllWallets: touches every card that is in a wallet, and only those', async () => {
+  const { refreshAllWallets } = await import('../src/automations.js');
+  const inWallet = L.createCard(person({ name: 'ورد' }));
+  const notInWallet = L.createCard(person({ name: 'سما' }));
+  exec('INSERT INTO google_objects (card_id, created_at) VALUES (?, ?) ON CONFLICT(card_id) DO NOTHING', inWallet.id, new Date().toISOString());
+  exec('UPDATE cards SET updated_ms = 1 WHERE id IN (?, ?)', inWallet.id, notInWallet.id);
+  await refreshAllWallets();
+  const ms = (id) => db.getDb().prepare('SELECT updated_ms FROM cards WHERE id = ?').get(id).updated_ms;
+  assert.ok(ms(inWallet.id) > 1);
+  assert.equal(ms(notInWallet.id), 1);
+});

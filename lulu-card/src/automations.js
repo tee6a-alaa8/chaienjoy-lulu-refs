@@ -107,16 +107,24 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
   if (s.nearby_enabled && idx !== Number(s.nearby_phrase_index)) {
     setSetting('nearby_phrase_index', idx);
     result.nearby.rotated = true;
-    const ids = db.prepare('SELECT DISTINCT card_id id FROM apple_regs UNION SELECT card_id id FROM google_objects').all();
-    for (const { id } of ids) {
-      db.prepare('UPDATE cards SET updated_ms = ? WHERE id = ?').run(Date.now(), id);
-      const card = db.prepare('SELECT * FROM cards WHERE id = ?').get(id);
-      if (!card) continue;
-      const r = await refreshWallets(card);
-      if (r.apple || r.google) result.nearby.refreshed++;
-    }
+    result.nearby.refreshed = await refreshAllWallets();
   }
   return result;
+}
+
+// يحدّث كل كروت المحافظ بصمت (بدون إشعار): بعد تبديل جملة القرب، أو لما يتغير موقع المحل أو جمل القرب بالإعدادات
+export async function refreshAllWallets() {
+  const db = getDb();
+  let refreshed = 0;
+  const ids = db.prepare('SELECT DISTINCT card_id id FROM apple_regs UNION SELECT card_id id FROM google_objects').all();
+  for (const { id } of ids) {
+    db.prepare('UPDATE cards SET updated_ms = ? WHERE id = ?').run(Date.now(), id);
+    const card = db.prepare('SELECT * FROM cards WHERE id = ?').get(id);
+    if (!card) continue;
+    const r = await refreshWallets(card);
+    if (r.apple || r.google) refreshed++;
+  }
+  return refreshed;
 }
 
 export function startScheduler() {

@@ -25,6 +25,7 @@ try { window.localStorage.getItem('x'); } catch {
   try { Object.defineProperty(window, 'localStorage', { value: memoryStorage(), configurable: true }); } catch { /* ignore */ }
 }
 const ls = (() => { try { window.localStorage.getItem('x'); return window.localStorage; } catch { return memoryStorage(); } })();
+let hostWhere = ls.getItem('lulu_demo_where') === 'far' ? 'far' : 'near'; // مكان الزبون بالتجربة (الصفحة الرئيسية تحفظه)
 
 // ---------- إشعارات وهمية (حتى زر "فعّل الإشعارات" يشتغل بالتجربة) ----------
 try {
@@ -43,13 +44,16 @@ try {
   Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
 } catch { /* ignore */ }
 
-// ---------- موقع وهمي: الزبون واقف يم المحل (حتى تبين رسالة «انت قريب» وخطوات الموافقة) ----------
+// ---------- موقع وهمي: الزبون يم المحل أو بعيد (زر بالصفحة الرئيسية يبدّل بينهم) ----------
 try {
-  const SHOP = { latitude: 36.385262, longitude: 43.152672 };
+  const NEAR = { latitude: 36.385262, longitude: 43.152672 }; // باب المحل
+  const FAR = { latitude: 36.3402, longitude: 43.1300 }; // حوالي 5 كم بعيد
+  // الشاشات تسأل الصفحة الرئيسية وين الزبون (حتى لو التخزين مو مشترك بينهم)
+  const where = async () => ((isFrame ? (await remoteHandle('GET', '/__demo/where'))[1]?.where : hostWhere) === 'far' ? FAR : NEAR);
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
-      getCurrentPosition(ok) { setTimeout(() => { ls.setItem('lulu_demo_geo', 'granted'); ok({ coords: { ...SHOP, accuracy: 25 }, timestamp: Date.now() }); }, 350); },
+      getCurrentPosition(ok) { setTimeout(async () => { ls.setItem('lulu_demo_geo', 'granted'); ok({ coords: { ...(await where()), accuracy: 25 }, timestamp: Date.now() }); }, 350); },
       watchPosition() { return 0; }, clearWatch() {},
     },
   });
@@ -175,6 +179,7 @@ const roleForPage = (name, file) => {
 };
 
 async function localHandle(method, path, body, role, from) {
+  if (path === '/__demo/where') return [200, { where: hostWhere }];
   const [status, data] = await engine.handle(method, path, body, role);
   const changed = method !== 'GET' && status < 400;
   if (changed) saveState();
@@ -212,6 +217,8 @@ window.addEventListener('message', (e) => {
 window.LuluDemo = {
   isHost,
   engine,
+  get where() { return hostWhere; },
+  setWhere(v) { hostWhere = v === 'far' ? 'far' : 'near'; try { ls.setItem('lulu_demo_where', hostWhere); } catch { /* ignore */ } },
   on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   serve(frames) {
     window.addEventListener('message', async (e) => {
@@ -224,7 +231,7 @@ window.LuluDemo = {
     });
   },
   reset() {
-    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam']) { try { ls.removeItem(k); } catch { /* ignore */ } }
+    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam', 'lulu_demo_where']) { try { ls.removeItem(k); } catch { /* ignore */ } }
     for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^lulu_(stage|push)_/.test(k || '')) ls.removeItem(k); }
     location.reload();
   },

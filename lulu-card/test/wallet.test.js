@@ -187,7 +187,9 @@ test('Google Wallet: signed save link with the loyalty class and her card', asyn
   assert.equal(obj.loyaltyPoints.balance.string, '0 / 10');
   assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌸 زهرة الشاي');
   assert.equal(obj.linksModuleData.uris[0].description, 'افتحي كارتچ');
-  assert.equal(obj.locations[0].latitude, 36.385262);
+  assert.equal(obj.merchantLocations[0].latitude, 36.385262);
+  assert.equal(obj.merchantLocations[0].longitude, 43.152672);
+  assert.equal(obj.locations, undefined);
   assert.equal((await fetch(`${base}/wallet/google/nope`, { redirect: 'manual' })).status, 404);
 
   // صورة الكارت لـ Google: رابط موقّع

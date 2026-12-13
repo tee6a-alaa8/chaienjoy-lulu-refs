@@ -75,8 +75,10 @@ export function loyaltyObject(card, settings = getSettings()) {
         { id: 'maker', uri: MAKER.url, description: `تصميم وتطوير: ${MAKER.name}` },
       ],
     },
+    // موقع المحل: Google Wallet يطلّع إشعار «قريب» لما الزبون يوكف يم المحل شوية (Google يحدد المسافة).
+    // الحقل القديم locations ما بقى يشتغل، والجديد هو merchantLocations.
     ...(settings.nearby_enabled && Number.isFinite(parseFloat(settings.latitude)) && Number.isFinite(parseFloat(settings.longitude)) ? {
-      locations: [{ latitude: parseFloat(settings.latitude), longitude: parseFloat(settings.longitude) }],
+      merchantLocations: [{ latitude: parseFloat(settings.latitude), longitude: parseFloat(settings.longitude) }],
     } : {}),
   };
 }
