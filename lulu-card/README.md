@@ -194,12 +194,35 @@ cd lulu-card
 npm install
 npm start            # http://localhost:3000
 npm run seed         # (اختياري) 36 زبون تجريبي بكل الرتب والحالات
-npm test             # 74 اختبار
+npm test             # 97 اختبار
 npm run assets       # يعيد رسم صور كارت المحفظة (الأكواب والأختام)
 npm run demo         # نسخة تجريبية تشتغل بالمتصفح بدون سيرفر (dist-demo/)
 ```
 
 أول تشغيل يطبع رمز الكاشير ورمز صاحب المحل. تكدرون تثبتونهم بـ `STAFF_PIN` و `OWNER_PIN`.
+- البيانات تنحفظ بمجلد `lulu-card/data`.
+- على اللابتوب، الإشعارات والموقع يشتغلون على `localhost` بس. من موبايل على نفس الواي فاي (`http://<IP اللابتوب>:3000`) الصفحات تفتح، بس الإشعارات والموقع يحتاجون رابط https.
+
+### على ويندوز (localhost)
+
+1. نزّلوا **Node.js** نسخة 22.13 أو أحدث (LTS) من nodejs.org، و **Git** من git-scm.com.
+2. افتحوا **Command Prompt** (مو PowerShell، حتى ما يطلع خطأ «running scripts is disabled») واكتبوا:
+   ```bat
+   git clone -b claude/stoic-faraday-6k83ca https://github.com/tee6a-alaa8/chaienjoy-lulu-refs.git
+   cd chaienjoy-lulu-refs\lulu-card
+   npm install
+   npm run seed
+   npm start
+   ```
+   - الريبو خاص، فأول مرة `git clone` يفتح نافذة تسجيل دخول GitHub. سجلوا بالحساب اللي عنده صلاحية على الريبو.
+   - `npm run seed` اختياري: يضيف 36 زبون تجريبي.
+3. افتحوا بالمتصفح:
+   - الزبون: `http://localhost:3000`
+   - الكاشير: `http://localhost:3000/staff`
+   - صاحب المحل: `http://localhost:3000/admin`
+   رمز الكاشير ورمز صاحب المحل يطلعون بنافذة Command Prompt أول ما يشتغل.
+4. للإيقاف: `Ctrl + C` بنفس النافذة. وللتشغيل مرة ثانية: `cd chaienjoy-lulu-refs\lulu-card` وبعدين `npm start`.
+5. لتحديث النسخة: `git pull` وبعدين `npm install`.
 - 8 محاولات غلط خلال 15 دقيقة توقف الدخول مؤقتاً.
 - رمز صاحب المحل يفتح صفحة الكاشير هم.
 
