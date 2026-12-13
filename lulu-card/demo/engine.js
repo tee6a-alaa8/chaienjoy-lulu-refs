@@ -786,6 +786,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       pointsPer: Math.max(10, Number(s.points_per_stamp) || 100), pointsEnabled: Boolean(s.points_enabled),
       withLocation: S.cards.filter((c) => c.location_ok).length,
       reviewClicks: S.cards.filter((c) => c.review_at).length,
+      reviewsDone: S.cards.filter((c) => pointsDone(c.id).has('review')).length,
       waSent: S.waMessages.filter((m) => ['sent', 'delivered', 'read'].includes(m.status) && m.at >= week).length,
       waOptOut: S.cards.filter((c) => c.wa_opt_out).length,
       statuses: Object.entries(STATUSES).map(([key, x]) => ({ key, ...x, n: count(key, 'statusKey') })),

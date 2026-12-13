@@ -102,8 +102,8 @@ function renderHome() {
       <div class="kpi"><div class="k">أكواب مجانية تنتظر</div><div class="v tnum">${s.rewardsWaiting}</div><div class="d">سبب حلو حتى يرجعون</div></div>
       <div class="kpi"><div class="k">عندنا رقمهم (واتساب)</div><div class="v tnum">${s.withPhone}</div><div class="d">يوصلهم إشعار: ${reach}</div></div>
       <div class="kpi"><div class="k">⭐ نقاط انجمعت</div><div class="v tnum">${s.pointsTotal}</div><div class="d">${s.pointsEnabled ? `كل ${s.pointsPer} نقطة = ختم هدية` : 'النقاط مطفية من الإعدادات'}</div></div>
-      <div class="kpi"><div class="k">✍️ داسوا على تقييم Google</div><div class="v tnum">${s.reviewClicks}</div><div class="d">📍 فعّلوا الموقع: ${s.withLocation}</div></div>
-      <div class="kpi"><div class="k">💬 واتساب هالأسبوع</div><div class="v tnum">${s.waSent}</div><div class="d">${ch.whatsapp ? `من رقم المحل · 🔕 وقّفوها: ${s.waOptOut}` : 'واتساب المحل مو مربوط بعد'}</div></div>
+      <div class="kpi"><div class="k">✍️ قيّموا على Google</div><div class="v tnum">${s.reviewsDone}</div><div class="d">داسوا الرابط: ${s.reviewClicks}<br>📍 فعّلوا الموقع: ${s.withLocation}</div></div>
+      <div class="kpi"><div class="k">💬 واتساب هالأسبوع</div><div class="v tnum">${s.waSent}</div><div class="d">${ch.whatsapp ? `من رقم المحل<br>🔕 ${s.waOptOut} وقّفوها` : 'واتساب المحل مو مربوط بعد'}</div></div>
     </div>
     <div class="grid2">
       <div class="card"><h3>الزيارات اليومية (آخر 14 يوم)</h3>${barChart(s.daily)}</div>

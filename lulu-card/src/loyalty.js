@@ -769,6 +769,8 @@ export function stats() {
     pointsPer: Math.max(10, Number(settings.points_per_stamp) || 100), pointsEnabled: Boolean(settings.points_enabled),
     withLocation: one('SELECT COUNT(*) n FROM cards WHERE location_ok IS NOT NULL').n,
     reviewClicks: one('SELECT COUNT(*) n FROM cards WHERE review_at IS NOT NULL').n,
+    // اللي ورّوا تقييمهم للكاشير وأخذوا النقاط
+    reviewsDone: one("SELECT COUNT(DISTINCT card_id) n FROM events WHERE type = 'points' AND staff = 'review'").n,
     waSent: one("SELECT COUNT(*) n FROM wa_messages WHERE status IN ('sent','delivered','read') AND at >= ?", week).n,
     waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').n,
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),

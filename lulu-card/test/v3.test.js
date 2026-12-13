@@ -175,6 +175,7 @@ test('Google review: the click gives no points; the cashier adds 20 once after s
   const way = () => L.publicCard(L.getCardById(c.id)).points.ways.find((w) => w.key === 'review');
   assert.equal(way().value, 20);
   assert.equal(way().done, false);
+  const reviewsBefore = L.stats().reviewsDone;
   // الكاشير شاف التقييم المنشور: +20 مرة وحدة
   const cashier = await login('111111');
   r = await fetch(`${base}/api/staff/card/${c.code}/review`, json('POST', {}, cashier));
@@ -189,6 +190,7 @@ test('Google review: the click gives no points; the cashier adds 20 once after s
   assert.equal(r.status, 409);
   assert.match((await r.json()).message, /أخذت نقاط التقييم من قبل/);
   assert.equal(L.getCardById(c.id).points, 40);
+  assert.equal(L.stats().reviewsDone, reviewsBefore + 1); // لوحة التحكم تحسب التقييمات المؤكدة بس
   // بدون تسجيل دخول ما يصير
   r = await fetch(`${base}/api/staff/card/${c.code}/review`, json('POST', {}));
   assert.equal(r.status, 401);
