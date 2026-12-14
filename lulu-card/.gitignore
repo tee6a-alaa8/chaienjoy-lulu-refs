@@ -4,3 +4,4 @@ certs/
 .env
 *.pkpass
 dist-demo/
+build-info.json

@@ -96,5 +96,11 @@ db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) 
 db.prepare("INSERT INTO messages (kind, body, segment, audience, delivered, at) VALUES ('winback', ?, 'auto', 5, 3, ?)")
   .run('🥺 اشتقنالك (جمل متعددة)', iso(1, 20));
 db.prepare('UPDATE cards SET offer_text = ?, offer_at = ? WHERE rowid % 3 = 0').run(offer, iso(3, 20));
+// آراء وطلبات تجريبية: وحدة للكل، وحدة لصاحب المحل بس، ووحدة انرد عليها
+const insFb = db.prepare('INSERT INTO feedback (card_id, kind, audience, body, status, reply, done_by, at, done_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const fbFor = (i) => all[i % all.length].id;
+insFb.run(fbFor(1), 'opinion', 'all', 'الهوت چوكليت كلش طيب 😍 بس الموسيقى شوية عالية بالطابق الثاني', 'new', null, null, iso(0, 10), null);
+insFb.run(fbFor(4), 'request', 'owner', 'ممكن تسوون مشروب بدون سكر للي يتبعون دايت؟', 'new', null, null, iso(1, 21), null);
+insFb.run(fbFor(6), 'request', 'all', 'ياريت يصير شاحن موبايل على الطاولات', 'done', 'أكيد! انضافت شواحن بالطابق الأول من هالأسبوع 🔌', 'owner', iso(4, 18), iso(3, 12));
 setSetting('last_auto_run', '');
 console.log(`✓ انضافوا ${people.length} زبون تجريبي`);

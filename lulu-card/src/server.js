@@ -3,6 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
+import { VERSION } from './version.js';
 import { api } from './routes/api.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
@@ -27,7 +28,7 @@ export function createApp() {
 
   // فحص الاستضافة (Railway وغيرها): السيرفر شغّال وقاعدة البيانات تجاوب
   app.get('/healthz', (req, res) => {
-    try { getDb().prepare('SELECT 1').get(); res.json({ ok: true }); } catch { res.status(503).json({ ok: false }); }
+    try { getDb().prepare('SELECT 1').get(); res.json({ ok: true, version: VERSION.version, builtAt: VERSION.builtAt, commit: VERSION.commit }); } catch { res.status(503).json({ ok: false }); }
   });
 
   // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
@@ -58,9 +59,10 @@ export function createApp() {
   app.use(express.static(path.join(ROOT, 'public'), {
     extensions: ['html'],
     setHeaders(res, file) {
-      if (file.endsWith('sw.js')) res.set('Cache-Control', 'no-cache');
-      else if (file.endsWith('.html')) res.set('Cache-Control', 'no-cache');
-      else res.set('Cache-Control', 'public, max-age=3600');
+      // الصفحات وملفات الكود (js/css) يتأكد منها المتصفح كل مرة (رد 304 خفيف إذا ما تغيّرت)،
+      // حتى كل نسخة جديدة توصل لكل الزبائن أول ما يفتحون الكارت. الصور والخطوط تبقى مخزّنة.
+      if (/\.(html|js|mjs|css|webmanifest|json)$/.test(file)) res.set('Cache-Control', 'no-cache');
+      else res.set('Cache-Control', 'public, max-age=86400');
     },
   }));
 
@@ -76,7 +78,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   vapidKeys();
   const p = pins();
   createApp().listen(config.port, () => {
-    console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port})`);
+    console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
     console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
     console.log(`  Apple Wallet: ${appleConfigured() ? 'مفعّل' : 'مو مفعّل (شوف README)'}   Google Wallet: ${googleConfigured() ? 'مفعّل' : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });

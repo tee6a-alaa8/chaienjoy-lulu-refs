@@ -128,6 +128,30 @@ CREATE TABLE IF NOT EXISTS wa_messages (
 );
 CREATE INDEX IF NOT EXISTS wa_messages_card ON wa_messages(card_id, at);
 CREATE INDEX IF NOT EXISTS wa_messages_waid ON wa_messages(wa_id);
+CREATE TABLE IF NOT EXISTS name_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- الزبون يطلب تصحيح اسمه، والاسم يتغير بس بعد موافقة صاحب المحل
+  card_id TEXT NOT NULL,
+  old_name TEXT,
+  new_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending', -- pending | approved | rejected | cancelled
+  at TEXT NOT NULL,
+  decided_at TEXT
+);
+CREATE INDEX IF NOT EXISTS name_requests_card ON name_requests(card_id, status);
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- رأي أو طلب من الزبون، يروح للكاشير وصاحب المحل أو لصاحب المحل بس
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL, -- opinion | request
+  audience TEXT NOT NULL, -- all (الكاشير وصاحب المحل) | owner (صاحب المحل بس)
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', -- new | done
+  reply TEXT,
+  done_by TEXT,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
+CREATE INDEX IF NOT EXISTS feedback_card ON feedback(card_id, at);
+CREATE INDEX IF NOT EXISTS feedback_status ON feedback(status, audience);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -166,6 +190,7 @@ export const DEFAULT_SETTINGS = {
   // رسالة القرب من المحل (Apple Wallet وصفحة الكارت): تتبدل كل كم يوم حتى تبقى جديدة.
   // قائمة للولد وقائمة للبنات: كلام وإطراء مختلف لكل واحد. (nearby_phrases القديمة احتياط)
   nearby_enabled: true,
+  nearby_radius_m: 50, // التذكير يطلع ضمن هالمسافة (متر) من باب المحل
   nearby_rotate_days: 3,
   nearby_phrases_m: [
     'يا ذوق الشاي {name} 茶 CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',

@@ -174,16 +174,59 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent);
 // كارت واحد، كارتين، 3 كروت، 11 كارت
 export const cardsWord = (n) => (n === 1 ? 'كارت واحد' : n === 2 ? 'كارتين' : n >= 3 && n <= 10 ? `${n} كروت` : `${n} كارت`);
 
-// توقيع المصمم بأسفل كل صفحة
-const IG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg>';
+// توقيع المصمم بأسفل كل صفحة، وتحته رقم الإصدار ووقت نزوله
+const IG = '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.4" cy="6.6" r="1.3" fill="currentColor"/></svg>';
 export const makerHtml = () => `<div class="maker">
   <span class="maker-k">تصميم وتطوير</span>
   <span class="maker-n" lang="en" dir="ltr">${esc(MAKER.name)}</span>
-  <span class="maker-rule" aria-hidden="true"></span>
-  <a class="maker-h" href="${esc(MAKER.url)}" target="_blank" rel="noopener" dir="ltr" aria-label="إنستغرام ${esc(MAKER.name)}: @${esc(MAKER.handle)}">${IG}@${esc(MAKER.handle)}</a></div>`;
+  <a class="maker-h" href="${esc(MAKER.url)}" target="_blank" rel="noopener" dir="ltr" aria-label="إنستغرام ${esc(MAKER.name)}: @${esc(MAKER.handle)}">${IG}@${esc(MAKER.handle)}</a>
+  <span class="maker-v" hidden></span></div>`;
 export function mountMaker(sel = 'footer.site') {
   const f = document.querySelector(sel);
   if (f && !f.querySelector('.maker')) f.insertAdjacentHTML('beforeend', `<div class="maker-row">${makerHtml()}</div>`);
+  watchVersion();
+}
+
+// ---------- الإصدار: نعرضه، ونعرف إذا نزلت نسخة جديدة والصفحة بعدها مفتوحة ----------
+const verFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Baghdad' });
+export const versionText = (v) => `الإصدار ${v.version} · نزل ${verFmt.format(new Date(v.builtAt))}`;
+let bootVersion = null;
+let watching = false;
+const fetchVersion = () => api('/version').catch(() => null);
+function fillVersion(v) {
+  for (const el of document.querySelectorAll('.maker-v')) {
+    el.textContent = versionText(v);
+    el.title = v.commit ? `${v.version} · ${v.commit}` : v.version;
+    el.hidden = false;
+  }
+}
+// الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
+const typing = () => [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
+  .some((e) => e.value && e.value !== e.defaultValue);
+function showUpdateBar(v) {
+  if (document.querySelector('.updbar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'updbar';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = `<span>✨ نزلت نسخة جديدة (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث</button>`;
+  bar.querySelector('button').addEventListener('click', () => location.reload());
+  document.body.append(bar);
+}
+async function checkVersion(reloadIfIdle) {
+  if (!bootVersion || document.visibilityState !== 'visible') return;
+  const v = await fetchVersion();
+  if (!v || v.id === bootVersion) return;
+  if (reloadIfIdle && !typing()) location.reload();
+  else showUpdateBar(v);
+}
+export function watchVersion() {
+  if (watching) return;
+  watching = true;
+  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); } });
+  // رجع للصفحة (من الخلفية أو من تطبيق ثاني): إذا نزلت نسخة جديدة نحمّلها
+  document.addEventListener('visibilitychange', () => checkVersion(true));
+  // صفحات تبقى مفتوحة طويلاً (الكاشير وصاحب المحل): نفحص كل 10 دقايق ونطلع شريط "حدّث"
+  setInterval(() => checkVersion(false), 600000);
 }
 
 // المسافة بالمتر بين نقطتين (حتى نعرف إذا الزبون قريب من المحل)

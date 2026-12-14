@@ -156,7 +156,7 @@ function characterBlock(card, settings) {
 export function publicCard(card, settings = getSettings()) {
   const per = perOf(settings);
   const history = getDb().prepare(
-    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired') ORDER BY id DESC LIMIT 15",
+    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired','name') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
   const board = settings.leaderboard_public
@@ -198,6 +198,8 @@ export function publicCard(card, settings = getSettings()) {
     giftCups: giftCupsOf(card),
     referralEnabled: Boolean(settings.referral_enabled),
     createdAt: card.created_at,
+    nameRequest: nameRequestView(pendingNameRequest(card.id)),
+    feedback: cardFeedback(card.id),
     history,
   };
 }
@@ -322,7 +324,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -477,18 +479,35 @@ function pointsSuffix(card, visitPoints, settings) {
 const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
-async function announcePoints(card, { points, reason, stamps, earned, rankUp }, settings = getSettings()) {
+// gift: نقاط هدية من الكاشير أو صاحب المحل. توصل إشعار دائماً، ويا السبب إذا انكتب (why)
+async function announcePoints(card, { points, reason, stamps, earned, rankUp, gift = false, why = '' }, settings = getSettings()) {
   const fresh = getCardById(card.id);
-  const f = fresh.gender === 'f';
+  const body = pointsBody(fresh, { points, reason, stamps, earned, rankUp, gift, why }, settings);
+  await sendToCard(fresh, earned || rankUp ? (rankUp ? 'rankup' : 'reward') : 'points', body, { setOffer: false, notify: Boolean(gift || stamps || earned || rankUp) });
+  return body;
+}
+
+export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift = false, why = '' }, settings = getSettings()) {
+  const f = card.gender === 'f';
   const per = Number(settings.points_per_stamp) || 100;
   const label = POINT_REASON[reason] || reason;
-  let body;
-  if (rankUp) body = stampMessage({ name: fresh.name, gender: fresh.gender, reward: rewardName(settings, fresh.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
-  else if (earned) body = `⭐ النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(settings, fresh.gender)} 🎁`;
-  else if (stamps) body = `⭐ ${label}: +${points} نقطة، وتعبى الكوب! انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - fresh.stamps)} على الكوب المجاني`;
-  else body = `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${fresh.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
-  await sendToCard(fresh, earned || rankUp ? (rankUp ? 'rankup' : 'reward') : 'points', body, { setOffer: false, notify: Boolean(stamps || earned || rankUp) });
-  return body;
+  const name = firstName(card.name);
+  // سطر الهدية: «زينب، انضافتلچ +50 نقطة ⭐ · السبب: …»
+  const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${points} نقطة ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
+  if (rankUp) {
+    const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(settings, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
+    return gift ? `${giftHead}. ${msg}` : msg;
+  }
+  if (earned) {
+    const msg = `النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(settings, card.gender)} 🎁`;
+    return gift ? `${giftHead}. ${msg}` : `⭐ ${msg}`;
+  }
+  if (stamps) {
+    const msg = `انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - card.stamps)} على الكوب المجاني`;
+    return gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${points} نقطة، وتعبى الكوب! ${msg}`;
+  }
+  if (gift) return `${giftHead}. ${f ? 'صار عندچ' : 'صار عندك'} ${card.points} من ${per}، ولما ${f ? 'تكملين' : 'تكمل'} ${per} ينضاف ختم هدية ☕`;
+  return `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
 }
 
 // رسالة الترحيب بعد التسجيل: شكر، تأكيد إن التسجيل نجح، وإنه صار من عائلة CHA i ENJOY (واتساب المحل ويا صورة بطاقته)
@@ -534,7 +553,8 @@ export async function reviewPoints(card) {
   markReviewClick(card);
   const award = awardOnce(getCardById(card.id), 'review', settings);
   if (!award) throw new LoyaltyError('review_done', card.gender === 'f' ? 'أخذت نقاط التقييم من قبل' : 'أخذ نقاط التقييم من قبل', 409);
-  await announcePoints(card, { ...award, reason: 'review' }, settings);
+  // الزبون ممكن طلع من المحل: نوصله إشعار
+  await announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, settings);
   return { card: getCardById(card.id), award };
 }
 
@@ -544,9 +564,9 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
   if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
-  const why = cleanText(reason, 60) || '🎁 هدية من CHA i ENJOY';
-  const r = addPointsRaw(card.id, n, why, staff || 'gift', settings);
-  const body = await announcePoints(card, { points: n, reason: why, ...r }, settings);
+  const why = cleanText(reason, 60);
+  const r = addPointsRaw(card.id, n, why || '🎁 هدية من CHA i ENJOY', staff || 'gift', settings);
+  const body = await announcePoints(card, { points: n, reason: why, ...r, gift: true, why }, settings);
   return { card: getCardById(card.id), ...r, body };
 }
 
@@ -871,9 +891,138 @@ export function stats() {
     reviewsDone: one("SELECT COUNT(DISTINCT card_id) n FROM events WHERE type = 'points' AND staff = 'review'").n,
     waSent: one("SELECT COUNT(*) n FROM wa_messages WHERE status IN ('sent','delivered','read') AND at >= ?", week).n,
     waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').n,
+    nameRequests: one("SELECT COUNT(*) n FROM name_requests WHERE status = 'pending'").n,
+    feedbackNew: one("SELECT COUNT(*) n FROM feedback WHERE status = 'new'").n,
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),
     daily,
   };
+}
+
+// ---------- تصحيح الاسم: الزبون يطلب، وصاحب المحل يوافق أو يرفض ----------
+export function pendingNameRequest(cardId) {
+  return getDb().prepare("SELECT * FROM name_requests WHERE card_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(cardId) || null;
+}
+const nameRequestView = (r) => (r ? { id: r.id, name: r.new_name, oldName: r.old_name, at: r.at } : null);
+
+export function requestNameChange(card, name) {
+  const fresh = getCardById(card.id);
+  const err = (code, msg, status) => customerError(fresh.gender, code, msg, status);
+  const n = cleanText(name, 40);
+  if (!n || n.length < 2) throw err('bad_name', '[اكتب|اكتبي] الاسم الصحيح (حرفين على الأقل)');
+  if (n === fresh.name) throw err('same_name', 'هذا نفس الاسم اللي على [كارتك|كارتچ] هسه');
+  const db = getDb();
+  const pending = pendingNameRequest(card.id);
+  // حتى ما يصير إزعاج: لحد 3 طلبات بالشهر (تعديل الطلب المنتظر ما ينحسب طلب جديد)
+  const recent = db.prepare('SELECT COUNT(*) n FROM name_requests WHERE card_id = ? AND at >= ?').get(card.id, daysAgoIso(30)).n;
+  if (!pending && recent >= 3) throw err('too_many_requests', '[طلبت|طلبتي] تصحيح الاسم أكثر من مرة هالشهر. [كلّم|كلّمي] الكاشير بالمحل', 429);
+  if (pending) db.prepare('UPDATE name_requests SET new_name = ?, at = ? WHERE id = ?').run(n, nowIso(), pending.id);
+  else db.prepare("INSERT INTO name_requests (card_id, old_name, new_name, status, at) VALUES (?, ?, ?, 'pending', ?)").run(card.id, fresh.name, n, nowIso());
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+export function cancelNameRequest(card) {
+  getDb().prepare("UPDATE name_requests SET status = 'cancelled', decided_at = ? WHERE card_id = ? AND status = 'pending'").run(nowIso(), card.id);
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+export function nameRequests({ limit = 100 } = {}) {
+  return getDb().prepare(`SELECT r.id, r.old_name, r.new_name, r.at, c.code, c.name, c.gender, c.phone, c.avatar, c.photo_v, c.styled_v, c.cards_done
+    FROM name_requests r JOIN cards c ON c.id = r.card_id WHERE r.status = 'pending' ORDER BY r.id LIMIT ?`).all(Math.min(Math.max(Number(limit) || 100, 1), 500))
+    .map((r) => ({ id: r.id, oldName: r.old_name, newName: r.new_name, at: r.at, code: r.code, name: r.name, gender: r.gender, phone: prettyPhone(r.phone), avatar: avatarOf(r) }));
+}
+
+// صاحب المحل يوافق (يتغير الاسم بالكارت والمحفظة) أو يرفض. بالحالتين يوصل الزبون إشعار
+export async function decideNameRequest(id, { approve, staff = 'owner' } = {}) {
+  const db = getDb();
+  const r = db.prepare('SELECT * FROM name_requests WHERE id = ?').get(Number(id));
+  if (!r) throw new LoyaltyError('not_found', 'الطلب مو موجود', 404);
+  if (r.status !== 'pending') throw new LoyaltyError('already_decided', 'هذا الطلب انحسم من قبل', 409);
+  const card = getCardById(r.card_id);
+  if (!card) throw new LoyaltyError('not_found', 'الكارت مو موجود', 404);
+  db.prepare('UPDATE name_requests SET status = ?, decided_at = ? WHERE id = ?').run(approve ? 'approved' : 'rejected', nowIso(), r.id);
+  const f = card.gender === 'f';
+  if (approve) {
+    db.prepare('UPDATE cards SET name = ?, updated_ms = ? WHERE id = ?').run(r.new_name, Date.now(), card.id);
+    logEvent(card.id, 'name', 1, staff);
+    const fresh = getCardById(card.id);
+    await sendToCard(fresh, 'name', `✅ ${f ? 'تصحّح اسمچ' : 'تصحّح اسمك'} على الكارت وصار «${r.new_name}». شكراً ${f ? 'إلچ' : 'إلك'} 💛`, { setOffer: false });
+    return { card: getCardById(card.id), approved: true };
+  }
+  touch(card.id);
+  await sendToCard(card, 'name', f
+    ? `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمچ على الكارت بيه غلط، كلّمي الكاشير بالمحل ويساعدچ 💛`
+    : `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمك على الكارت بيه غلط، كلّم الكاشير بالمحل ويساعدك 💛`, { setOffer: false });
+  return { card: getCardById(card.id), approved: false };
+}
+
+// ---------- آراء وطلبات الزبائن: الزبون يكتب من كارته، ويختار توصل للكاشير وصاحب المحل أو لصاحب المحل بس ----------
+export const FEEDBACK_KINDS = ['opinion', 'request'];
+export const FEEDBACK_AUDIENCES = ['all', 'owner'];
+// نص بأكثر من سطر: نشيل رموز التحكم ونخلي الأسطر (لحد سطرين فاضيين)
+function cleanMultiline(s, max) {
+  if (s == null) return null;
+  const t = String(s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t ? t.slice(0, max) : null;
+}
+const feedbackView = (r) => ({ id: r.id, kind: r.kind, audience: r.audience, body: r.body, status: r.status, reply: r.reply || null, at: r.at, doneAt: r.done_at || null });
+export function cardFeedback(cardId, limit = 5) {
+  return getDb().prepare('SELECT * FROM feedback WHERE card_id = ? ORDER BY id DESC LIMIT ?').all(cardId, limit).map(feedbackView);
+}
+
+export function sendFeedback(card, { kind, audience, body } = {}) {
+  const fresh = getCardById(card.id);
+  const err = (code, msg, status) => customerError(fresh.gender, code, msg, status);
+  if (!FEEDBACK_KINDS.includes(kind)) throw err('bad_kind', '[اختار|اختاري] رأي لو طلب');
+  if (!FEEDBACK_AUDIENCES.includes(audience)) throw err('bad_audience', '[اختار|اختاري] لمنو توصل الرسالة');
+  const text = cleanMultiline(body, 500);
+  if (!text || text.length < 3) throw err('bad_body', '[اكتب|اكتبي] [رأيك|رأيچ] لو [طلبك|طلبچ] (3 أحرف على الأقل)');
+  const db = getDb();
+  // حتى ما يصير إزعاج: لحد 5 رسائل باليوم لكل كارت
+  const today = db.prepare('SELECT COUNT(*) n FROM feedback WHERE card_id = ? AND at >= ?').get(card.id, daysAgoIso(1)).n;
+  if (today >= 5) throw err('too_many_feedback', '[دزيت|دزيتي] رسائل هواية اليوم. [جرّب|جرّبي] باچر، لو [كلّم|كلّمي] الكاشير بالمحل', 429);
+  db.prepare("INSERT INTO feedback (card_id, kind, audience, body, status, at) VALUES (?, ?, ?, ?, 'new', ?)").run(card.id, kind, audience, text, nowIso());
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+// الكاشير يشوف بس الرسائل اللي الزبون اختار توصل للكاشير وصاحب المحل. صاحب المحل يشوف الكل
+export function feedbackList({ role = 'cashier', status = 'new', limit = 100 } = {}) {
+  const where = [];
+  const args = [];
+  if (status === 'new' || status === 'done') { where.push('f.status = ?'); args.push(status); }
+  if (role !== 'owner') where.push("f.audience = 'all'");
+  const lim = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  return getDb().prepare(`SELECT f.*, c.code, c.name, c.gender, c.phone, c.avatar, c.photo_v, c.styled_v, c.cards_done
+    FROM feedback f JOIN cards c ON c.id = f.card_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY f.id DESC LIMIT ?`).all(...args, lim)
+    .map((r) => ({ ...feedbackView(r), doneBy: r.done_by || null, code: r.code, name: r.name, gender: r.gender, phone: prettyPhone(r.phone), avatar: avatarOf(r) }));
+}
+export function feedbackCount(role = 'cashier') {
+  return getDb().prepare(`SELECT COUNT(*) n FROM feedback WHERE status = 'new'${role === 'owner' ? '' : " AND audience = 'all'"}`).get().n;
+}
+
+// "تم": الكاشير يعلّم على رسائل الكاشير بس. صاحب المحل يكدر يرد، والرد يوصل للزبون إشعار
+export async function closeFeedback(id, { role = 'cashier', reply } = {}) {
+  const db = getDb();
+  const r = db.prepare('SELECT * FROM feedback WHERE id = ?').get(Number(id));
+  if (!r) throw new LoyaltyError('not_found', 'الرسالة مو موجودة', 404);
+  if (role !== 'owner' && r.audience !== 'all') throw new LoyaltyError('forbidden', 'هذي الرسالة لصاحب المحل بس', 403);
+  const text = role === 'owner' ? cleanText(reply, 300) : null;
+  if (r.status === 'done' && !text) throw new LoyaltyError('already_done', 'هذي الرسالة متعلّم عليها من قبل', 409);
+  db.prepare("UPDATE feedback SET status = 'done', done_by = ?, done_at = ?, reply = COALESCE(?, reply) WHERE id = ?")
+    .run(role, nowIso(), text, r.id);
+  const card = getCardById(r.card_id);
+  if (card) {
+    touch(card.id);
+    if (text) {
+      const f = card.gender === 'f';
+      const what = r.kind === 'request' ? (f ? 'طلبچ' : 'طلبك') : (f ? 'رأيچ' : 'رأيك');
+      await sendToCard(card, 'feedback', `💬 رد CHA i ENJOY على ${what}: ${text}`, { setOffer: false });
+    }
+  }
+  return feedbackView(db.prepare('SELECT * FROM feedback WHERE id = ?').get(r.id));
 }
 
 export function listCustomers({ q = '', limit = 50, all = false, segment = 'all', sort = 'recent' } = {}) {

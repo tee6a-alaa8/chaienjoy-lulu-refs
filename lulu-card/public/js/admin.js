@@ -2,10 +2,10 @@
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker } from './common.js';
 import { ensureRole, logout } from './login.js';
 import {
-  DEFAULT_TIERS, STATUSES, nearbyPhrase, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
+  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
 } from '/shared/program.js';
 
-const KIND = { gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -78,7 +78,8 @@ function barChart(daily) {
       ${i % 2 === 1 || i === days.length - 1 ? `<text x="${x + bw / 2}" y="${H - 8}" font-size="11" fill="var(--soft)" text-anchor="middle">${esc(label)}</text>` : ''}
     </g>`;
   }).join('');
-  const table = `<table class="sr"><caption>الزيارات اليومية</caption>${days.map((d, i) => `<tr><td>${d}</td><td>${vals[i]}</td></tr>`).join('')}</table>`;
+  // الجدول للقارئ الصوتي: داخل div مخفي، لأن الجدول نفسه ما ينقص عرضه ويوسّع الصفحة على الموبايل
+  const table = `<div class="sr"><table><caption>الزيارات اليومية</caption>${days.map((d, i) => `<tr><td>${d}</td><td>${vals[i]}</td></tr>`).join('')}</table></div>`;
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="الزيارات اليومية آخر 14 يوم">${grid}${bars}</svg><div class="tip"></div>${table}</div>`;
 }
 
@@ -96,6 +97,8 @@ function renderHome() {
   const s = data.stats; const ch = data.channels;
   const reach = s.withPush + s.withWallet + s.withGoogle;
   $('#tab-home').innerHTML = `
+    <div id="nameReqBox"></div>
+    <div id="fbBox"></div>
     <div class="kpis">
       <div class="kpi"><div class="k">زبائن الكارت</div><div class="v tnum">${s.customers}</div><div class="d">+${s.newThisWeek} هالأسبوع</div></div>
       <div class="kpi"><div class="k">أكواب هالأسبوع</div><div class="v tnum">${s.cupsThisWeek}</div><div class="d">${esc(visitsN(s.visitsThisWeek))}</div></div>
@@ -154,6 +157,8 @@ async function loadStats() {
   data = await api('/admin/stats');
   const waRow = $('#sendWaRow'); if (waRow) waRow.hidden = !data.channels.whatsapp;
   renderHome();
+  if (data.stats.nameRequests) loadNameRequests();
+  loadFeedback();
   const keep = (sel, def) => $(sel).value || def;
   const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
   $('#seg').innerHTML = segOptions(seg);
@@ -161,6 +166,84 @@ async function loadStats() {
   $('#dSeg').innerHTML = segOptions(dSeg);
   segHint();
 }
+
+// ---------- طلبات تصحيح الاسم: الاسم يتغير بس بعد موافقة صاحب المحل ----------
+function renderNameRequests(list) {
+  const box = $('#nameReqBox'); if (!box) return;
+  if (!list.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="card namereqs"><h3>✏️ طلبات تصحيح الاسم <span class="pill tnum">${list.length}</span></h3>
+    <p class="muted small" style="margin:0 0 8px">الزبون طلب يصحح اسمه على الكارت. إذا وافقتوا يتغير بالكارت والمحفظة ويوصله إشعار، وإذا رفضتوا يبقى الاسم القديم.</p>
+    <ul class="list">${list.map((r) => `<li class="namereq">
+      <span class="who2">${staffAvatar(r, 36)}<span><s class="muted"><bdi>${esc(r.oldName || '—')}</bdi></s> ← <b><bdi>${esc(r.newName)}</bdi></b>
+        <br><span class="muted num" style="font-size:12px">${esc(r.code)} · ${r.gender === 'f' ? '👧' : '👦'}${r.phone ? ` · ${esc(r.phone)}` : ''} · ${esc(relTime(r.at))}</span></span></span>
+      <span class="row" style="gap:6px;flex-wrap:nowrap"><button class="btn small" data-namereq="${r.id}" data-ok="1">✓ وافق</button><button class="btn small ghost" data-namereq="${r.id}" data-ok="0">✗ ارفض</button></span>
+    </li>`).join('')}</ul></div>`;
+}
+async function loadNameRequests() {
+  try { renderNameRequests((await api('/admin/name-requests')).requests); } catch { /* تبقى الأرقام */ }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-namereq]'); if (!b) return;
+  const approve = b.dataset.ok === '1';
+  const row = b.closest('li'); row?.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+  try {
+    const r = await api(`/admin/name-requests/${b.dataset.namereq}`, { method: 'POST', body: { approve } });
+    toast(approve ? `✅ تغيّر الاسم إلى «${r.card.name}»، ووصل${r.card.gender === 'f' ? 'ها' : 'ه'} إشعار` : 'انرفض الطلب، والاسم بقى مثل ما هو', 'ok');
+    renderNameRequests(r.requests);
+    if (data) data.stats.nameRequests = r.requests.length;
+  } catch (err) { toast(err.message, 'err'); row?.querySelectorAll('button').forEach((x) => { x.disabled = false; }); }
+});
+
+// ---------- آراء وطلبات الزبائن: صاحب المحل يشوف الكل، ويكدر يرد (الرد يوصل للزبون إشعار) ----------
+const FB_KIND = { opinion: '💭 رأي', request: '🙋 طلب' };
+let fbView = 'new';
+let fbItems = [];
+const fbDrafts = {}; // الردود اللي بعدها ما انرسلت، حتى ما تضيع إذا انرسمت الصفحة
+function renderFeedback(count) {
+  const box = $('#fbBox'); if (!box) return;
+  const items = fbItems;
+  box.innerHTML = `<div class="card stack fbqbox"><div class="row between" style="flex-wrap:wrap;gap:8px">
+      <h3 class="fbqtitle" style="font-size:18px">📬 آراء وطلبات الزبائن ${count ? `<span class="pill tnum">${count}</span>` : ''}</h3>
+      <div class="fbq-tabs" role="group" aria-label="عرض الرسائل"><button type="button" class="btn small ghost" data-fbview="new" aria-pressed="${fbView === 'new'}">الجديدة</button><button type="button" class="btn small ghost" data-fbview="done" aria-pressed="${fbView === 'done'}">المنتهية</button></div></div>
+    <p class="muted small" style="margin:0">الزبون يكتبها من كارته. «👥» يشوفها الكاشير هم، و«🔒» إلكم بس. إذا رديتوا، الرد يوصل للزبون إشعار ويطلع بكارته.</p>
+    ${items.length ? `<ul class="fbq">${items.map((f) => `<li class="${f.audience === 'owner' ? 'owner' : ''}${f.status === 'done' ? ' done' : ''}">
+      <div class="fbq-who">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'}${f.phone ? ` · <span class="num">${esc(f.phone)}</span>` : ''} · ${esc(relTime(f.at))}</div></div>
+        <span class="chip">${FB_KIND[f.kind] || ''}</span><span class="chip">${f.audience === 'owner' ? '🔒 إلكم بس' : '👥 الكل'}</span></div>
+      <p class="fbtext">${esc(f.body)}</p>
+      ${f.reply ? `<div class="note gold fbreply"><b>💬 ردكم:</b> <span>${esc(f.reply)}</span></div>` : ''}
+      ${f.status === 'done' && !f.reply ? `<div class="small muted">✓ ${f.doneBy === 'owner' ? 'علّمتوا عليها' : 'الكاشير علّم عليها'} ${esc(relTime(f.doneAt))}</div>` : ''}
+      ${f.reply ? '' : `<label class="sr" for="fbr-${f.id}">ردكم على ${esc(f.name || 'الزبون')}</label>
+      <textarea class="input" id="fbr-${f.id}" data-fbdraft="${f.id}" maxlength="300" rows="2" placeholder="${f.gender === 'f' ? 'اكتبوا ردكم إلها (اختياري)' : 'اكتبوا ردكم إله (اختياري)'}">${esc(fbDrafts[f.id] || '')}</textarea>
+      <div class="fbq-act"><button type="button" class="btn small" data-fbreply="${f.id}">💬 أرسل الرد</button>${f.status === 'new' ? `<button type="button" class="btn small ghost" data-fbdone="${f.id}">✓ تم بدون رد</button>` : ''}</div>`}
+    </li>`).join('')}</ul>` : `<p class="muted" style="margin:0">${fbView === 'new' ? 'ماكو رسائل جديدة 👌' : 'بعد ماكو رسائل منتهية.'}</p>`}
+  </div>`;
+}
+async function loadFeedback() {
+  try {
+    const r = await api(`/staff/feedback?status=${fbView}`);
+    fbItems = r.items;
+    if (data) data.stats.feedbackNew = r.count;
+    renderFeedback(r.count);
+  } catch { /* تبقى القائمة */ }
+}
+document.addEventListener('input', (e) => { const t = e.target.closest('[data-fbdraft]'); if (t) fbDrafts[t.dataset.fbdraft] = t.value; });
+document.addEventListener('click', async (e) => {
+  const v = e.target.closest('[data-fbview]');
+  if (v) { fbView = v.dataset.fbview; loadFeedback(); return; }
+  const b = e.target.closest('[data-fbreply],[data-fbdone]'); if (!b) return;
+  const id = b.dataset.fbreply || b.dataset.fbdone;
+  const reply = b.dataset.fbreply ? (fbDrafts[id] || '').trim() : '';
+  if (b.dataset.fbreply && !reply) { toast('اكتبوا الرد أول، لو اضغطوا «تم بدون رد»', 'err'); $(`#fbr-${id}`)?.focus(); return; }
+  const row = b.closest('li'); row?.querySelectorAll('button,textarea').forEach((x) => { x.disabled = true; });
+  try {
+    const r = await api(`/staff/feedback/${id}`, { method: 'POST', body: reply ? { reply } : {} });
+    delete fbDrafts[id];
+    const item = fbItems.find((x) => String(x.id) === String(id));
+    toast(reply ? `💬 انرسل الرد، ووصل${item?.gender === 'f' ? 'ها' : 'ه'} إشعار` : 'تمام ✓', 'ok');
+    if (data) data.stats.feedbackNew = r.count;
+    await loadFeedback();
+  } catch (err) { toast(err.message, 'err'); row?.querySelectorAll('button,textarea').forEach((x) => { x.disabled = false; }); }
+});
 
 // ---------- الرسائل ----------
 const msg = $('#msg');
@@ -605,8 +688,15 @@ async function loadSettings() {
           ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 12 جملة. وتكدرون تستخدمون {name}.', 130)}
           ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 12 جملة.', 130)}
           ${txt('nearby_rotate_days', 'كل كم يوم تتبدل الجملة؟', s.nearby_rotate_days, '', 'type="number" min="1" max="30" inputmode="numeric"')}
+          ${txt('nearby_radius_m', 'المسافة من باب المحل (متر)', nearRadius(s), 'التذكير يطلع لما يدخل الزبون ضمن هالمسافة. الافتراضي 50 متر (من 20 لحد 500).', 'type="number" min="20" max="500" inputmode="numeric"')}
           <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" dir="ltr"')}</div>
-          <small class="muted">الإحداثيات مأخوذة من رابط موقع المحل. التذكير يطلع من المحفظة (Apple و Google) على شاشة القفل، والموبايل هو اللي يقرر متى يطلّعه.</small>
+          <div class="nearbox stack">
+            <button type="button" class="btn small ghost" id="nearTest">📍 افحص المسافة من هذا الموبايل</button>
+            <div id="nearTestOut" role="status" aria-live="polite"></div>
+          </div>
+          <small class="muted">وين يطلع التذكير؟<br>
+            • <b>كارت الويب</b>: لما يكون الكارت مفتوح، أو الزبون يفتحه وهو قريب، يطلع إشعار على موبايله (إذا فعّل الإشعارات) وجملة القرب على الكارت. المتصفح ما يسمح يتابع الموقع والكارت مسكّر.<br>
+            • <b>Apple Wallet و Google Wallet</b>: يطلع على شاشة القفل والموبايل بالجيب، بس لازم تفعيلهم (شوف «حالة القنوات»)، والموبايل هو اللي يقرر متى يطلّعه.</small>
         </div>
         <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
           ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
@@ -706,6 +796,41 @@ async function showPhrase(s) {
   } catch { box.textContent = `${tm} · ${tf}`; }
 }
 
+// فحص المسافة من موبايل صاحب المحل: يقيس بعده عن الإحداثيات المكتوبة، ويطلّع إشعار تجربة إذا هو ضمن المسافة
+function nearTest(btn) {
+  const out = $('#nearTestOut');
+  const f = $('#settingsForm');
+  const shop = { lat: Number(f.elements.latitude.value), lng: Number(f.elements.longitude.value) };
+  const radius = nearRadius({ nearby_radius_m: f.elements.nearby_radius_m.value });
+  if (!Number.isFinite(shop.lat) || !Number.isFinite(shop.lng) || (!shop.lat && !shop.lng)) { out.innerHTML = '<span class="no">اكتبوا إحداثيات المحل أول</span>'; return; }
+  if (!('geolocation' in navigator)) { out.innerHTML = '<span class="no">هذا المتصفح ما يدعم الموقع</span>'; return; }
+  btn.disabled = true; out.textContent = 'دا نقيس الموقع… (أول مرة يسألكم المتصفح)';
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    btn.disabled = false;
+    const v = nearVerdict(pos.coords, shop, radius);
+    const lines = [`المسافة عن المحل: <b class="tnum">${v.distance} م</b> · دقة الموقع: ±${v.accuracy} م`];
+    if (v.accuracy > 60) lines.push('<span class="muted">الدقة ضعيفة. شغّلوا الموقع الدقيق (GPS) وجربوا برا المحل.</span>');
+    if (!v.near) { lines.push(`<span class="no">✗ برا المسافة (${radius} م). ما يطلع تذكير هنا.</span>`); out.innerHTML = lines.join('<br>'); return; }
+    lines.push(`<span class="ok">✓ ضمن ${radius} م: الزبون هنا يطلعله التذكير.</span>`);
+    let note = '';
+    try {
+      const perm = 'Notification' in window ? (Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission) : 'unsupported';
+      if (perm === 'granted' && 'serviceWorker' in navigator) {
+        await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.ready;
+        const phrase = nearbyPhrase(Object.fromEntries(['nearby_phrases_m', 'nearby_phrases_f', 'nearby_rotate_days'].map((k) => [k, k === 'nearby_rotate_days' ? f.elements[k].value : f.elements[k].value.split('\n').map((x) => x.trim()).filter(Boolean)])), Date.now(), 'm');
+        await reg.showNotification('📍 انت قريب من CHA i ENJOY (تجربة)', { body: phrase.replace(/\{name\}/g, '').trim() || 'مر علينا ☕', icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', lang: 'ar', dir: 'rtl', tag: 'nearby-test' });
+        note = 'وصلكم إشعار تجربة على هذا الموبايل 🔔';
+      } else note = 'الإشعارات مطفية بهذا المتصفح، فما طلع إشعار التجربة.';
+    } catch { note = 'المتصفح ما سمح بإشعار التجربة.'; }
+    lines.push(`<span class="muted">${note}</span>`);
+    out.innerHTML = lines.join('<br>');
+  }, (err) => {
+    btn.disabled = false;
+    out.innerHTML = `<span class="no">${err.code === 1 ? 'الموقع مرفوض بهذا المتصفح. اسمحوله من إعدادات الموقع وجربوا مرة ثانية.' : 'ما گدرنا نقيس الموقع. جربوا مرة ثانية برا المحل.'}</span>`;
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+
 function readTiers() {
   return $$('#tiersBox .tierrow').map((row, i) => ({
     m: $('[data-k=m]', row).value, f: $('[data-k=f]', row).value,
@@ -749,6 +874,7 @@ $('#settingsForm').addEventListener('click', async (e) => {
   }
   const rm = e.target.closest('[data-rmpreset]');
   if (rm) { rm.closest('.presetrow').replaceWith(); return; }
+  if (e.target.id === 'nearTest') { nearTest(e.target); return; }
   if (e.target.id !== 'runAuto') return;
   try {
     const r = await api('/admin/automations/run', { method: 'POST' });
@@ -759,6 +885,7 @@ $('#settingsForm').addEventListener('click', async (e) => {
 
 $('#logout').addEventListener('click', logout);
 
+mountMaker('#main');
 await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});

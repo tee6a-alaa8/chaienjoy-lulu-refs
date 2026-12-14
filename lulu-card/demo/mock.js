@@ -54,7 +54,13 @@ try {
     configurable: true,
     value: {
       getCurrentPosition(ok) { setTimeout(async () => { ls.setItem('lulu_demo_geo', 'granted'); ok({ coords: { ...(await where()), accuracy: 25 }, timestamp: Date.now() }); }, 350); },
-      watchPosition() { return 0; }, clearWatch() {},
+      // متابعة الموقع: كل 3 ثواني نرجع مكان الزبون (يم المحل أو بعيد، حسب الزر بالصفحة الرئيسية)
+      watchPosition(ok) {
+        const tick = async () => ok({ coords: { ...(await where()), accuracy: 12 }, timestamp: Date.now() });
+        setTimeout(tick, 400);
+        return setInterval(tick, 3000);
+      },
+      clearWatch(id) { clearInterval(id); },
     },
   });
   const stateOf = (name) => {

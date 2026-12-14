@@ -231,8 +231,42 @@ $('#panel').addEventListener('click', (e) => {
   if (b.id === 'next') { current = null; renderPanel(); window.scrollTo({ top: 0, behavior: 'smooth' }); $('#code').focus(); }
 });
 
+// ---------- آراء وطلبات الزبائن: الكاشير يشوف اللي للكاشير وصاحب المحل، ويعلّم عليها «تم» ----------
+const FB_KIND = { opinion: '💭 رأي', request: '🙋 طلب' };
+let fbSeen = null; // عدد الرسائل الجديدة بآخر مرة، حتى نبلّغ إذا وصلت رسالة جديدة
+function renderFeedback(items) {
+  $('#fbCount').hidden = !items.length; $('#fbCount').textContent = items.length;
+  $('#fbList').innerHTML = items.length ? `<ul class="fbq">${items.map((f) => `<li${f.audience === 'owner' ? ' class="owner"' : ''}>
+    <div class="fbq-who">${moonHtml(avatarFor(f), { size: 40 })}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'} · ${esc(relTime(f.at))}</div></div><span class="chip">${FB_KIND[f.kind] || ''}</span></div>
+    ${f.audience === 'owner' ? '<div class="small muted">🔒 لصاحب المحل بس</div>' : ''}
+    <p class="fbtext">${esc(f.body)}</p>
+    <div class="fbq-act"><button type="button" class="btn small" data-fbdone="${f.id}">✓ تم</button><button type="button" class="btn small ghost" data-fbopen="${esc(f.code)}">${f.gender === 'f' ? 'افتح كارتها' : 'افتح كارته'}</button></div>
+  </li>`).join('')}</ul>` : '<p class="muted" style="margin:0">ماكو رسائل جديدة 👌</p>';
+}
+async function loadFeedback() {
+  try {
+    const r = await api('/staff/feedback');
+    if (fbSeen !== null && r.items.length > fbSeen) toast('📬 وصلت رسالة جديدة من زبون', 'ok');
+    fbSeen = r.items.length;
+    renderFeedback(r.items);
+  } catch { /* نحاول بالمرة الجاية */ }
+}
+$('#fbBox').addEventListener('click', async (e) => {
+  if (e.target.closest('#fbRefresh')) { loadFeedback(); return; }
+  const open = e.target.closest('[data-fbopen]'); if (open) { lookup(open.dataset.fbopen); return; }
+  const b = e.target.closest('[data-fbdone]'); if (!b) return;
+  b.disabled = true;
+  try {
+    await api(`/staff/feedback/${b.dataset.fbdone}`, { method: 'POST', body: {} });
+    toast('تمام ✓ انشالت من القائمة', 'ok');
+    fbSeen = null; await loadFeedback();
+  } catch (err) { b.disabled = false; toast(err.message, 'err'); }
+});
+
 mountMaker('#main');
 const role = await ensureRole('cashier');
 $('#main').hidden = false;
 if (role === 'owner') $('#adminLink').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});
+loadFeedback();
+setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 60000);
