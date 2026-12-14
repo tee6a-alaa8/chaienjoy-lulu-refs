@@ -287,8 +287,8 @@ export function howToSteps(kind, gender) {
   if (kind === 'notify') {
     if (ios && !isStandalone()) {
       return [
-        `${open} رابط الكارت بـ Safari و${press} زر المشاركة <span aria-hidden="true">⎙</span> بالأسفل`,
-        `${pick} «إضافة إلى الشاشة الرئيسية» ← «إضافة»`,
+        `${open} رابط الكارت بـ Safari و${press} أيقونة القائمة <b aria-hidden="true">≡</b> داخل شريط العنوان (بالإصدارات الأقدم: زر المشاركة <span aria-hidden="true">⎙</span> مباشرةً)`,
+        `${pick} «مشاركة» ← «عرض المزيد» ← «إضافة إلى الشاشة الرئيسية»، وخلّي «فتح كتطبيق ويب» شغّال ← «إضافة» <span class="muted small" dir="ltr">(Share → View More → Add to Home Screen → Add)</span>`,
         `${open} الكارت من أيقونته بالشاشة الرئيسية، و${press} «${g('فعّل', 'فعّلي')}» يم الإشعارات ← «سماح»`,
       ];
     }
