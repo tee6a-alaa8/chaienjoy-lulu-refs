@@ -120,13 +120,13 @@ test('points: 100 points fill the next cup and add a bonus stamp; gifts from the
   let r = await L.giftPoints(c, { points: 50, reason: '📸 ستوري وتاك لحسابنا', staff: 'cashier' });
   assert.equal(r.card.points, 70);
   assert.equal(r.card.stamps, 0);
-  assert.match(r.body, /📸 ستوري وتاك لحسابنا: \+50 نقطة. عندچ 70 من 100/);
+  assert.match(r.body, /^زينب، انضافتلچ \+50 نقطة ⭐ · السبب: 📸 ستوري وتاك لحسابنا\. صار عندچ 70 من 100، ولما تكملين 100 ينضاف ختم هدية/);
   r = await L.giftPoints(r.card, { points: 45 });
   assert.equal(r.stamps, 1);
   assert.equal(r.card.stamps, 1);
   assert.equal(r.card.points, 15);
   assert.equal(r.card.total_points, 115);
-  assert.match(r.body, /وتعبى الكوب! انضاف إلچ ختم هدية ✨ باقي 9 أختام/);
+  assert.match(r.body, /انضافتلچ \+45 نقطة ⭐ هدية من CHA i ENJOY 🎁، وتعبى الكوب! انضاف إلچ ختم هدية ✨ باقي 9 أختام/);
   await assert.rejects(() => L.giftPoints(r.card, { points: 0 }), /من 1 إلى 1000/);
   // ختم النقاط يكمّل الكارت مثل أي ختم
   db.getDb().prepare('UPDATE cards SET stamps = 9, points = 90 WHERE id = ?').run(c.id);
@@ -259,7 +259,7 @@ test('API: permissions, card data for the interactive character, and the share i
   assert.ok(body.nearby.length > 5);
   assert.equal(body.brand.maker.handle, 'omar.a.allayla');
   assert.equal(body.brand.reviewUrl, 'https://share.google/XdlniHyhUIdYT2CyD');
-  assert.deepEqual(body.brand.shop, { lat: 36.385262, lng: 43.152672 });
+  assert.deepEqual(body.brand.shop, { lat: 36.385262, lng: 43.152672, radius: 50 });
   r = await fetch(`${base}/api/card/${c.token}/share.jpg?v=2`);
   assert.equal(r.headers.get('content-type'), 'image/jpeg');
   const buf = Buffer.from(await r.arrayBuffer());
