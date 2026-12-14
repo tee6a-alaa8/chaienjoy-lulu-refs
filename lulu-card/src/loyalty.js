@@ -156,7 +156,7 @@ function characterBlock(card, settings) {
 export function publicCard(card, settings = getSettings()) {
   const per = perOf(settings);
   const history = getDb().prepare(
-    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired') ORDER BY id DESC LIMIT 15",
+    "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired','name') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
   const board = settings.leaderboard_public
@@ -198,6 +198,7 @@ export function publicCard(card, settings = getSettings()) {
     giftCups: giftCupsOf(card),
     referralEnabled: Boolean(settings.referral_enabled),
     createdAt: card.created_at,
+    nameRequest: nameRequestView(pendingNameRequest(card.id)),
     history,
   };
 }
@@ -322,7 +323,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -477,18 +478,35 @@ function pointsSuffix(card, visitPoints, settings) {
 const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
-async function announcePoints(card, { points, reason, stamps, earned, rankUp }, settings = getSettings()) {
+// gift: نقاط هدية من الكاشير أو صاحب المحل. توصل إشعار دائماً، ويا السبب إذا انكتب (why)
+async function announcePoints(card, { points, reason, stamps, earned, rankUp, gift = false, why = '' }, settings = getSettings()) {
   const fresh = getCardById(card.id);
-  const f = fresh.gender === 'f';
+  const body = pointsBody(fresh, { points, reason, stamps, earned, rankUp, gift, why }, settings);
+  await sendToCard(fresh, earned || rankUp ? (rankUp ? 'rankup' : 'reward') : 'points', body, { setOffer: false, notify: Boolean(gift || stamps || earned || rankUp) });
+  return body;
+}
+
+export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift = false, why = '' }, settings = getSettings()) {
+  const f = card.gender === 'f';
   const per = Number(settings.points_per_stamp) || 100;
   const label = POINT_REASON[reason] || reason;
-  let body;
-  if (rankUp) body = stampMessage({ name: fresh.name, gender: fresh.gender, reward: rewardName(settings, fresh.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
-  else if (earned) body = `⭐ النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(settings, fresh.gender)} 🎁`;
-  else if (stamps) body = `⭐ ${label}: +${points} نقطة، وتعبى الكوب! انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - fresh.stamps)} على الكوب المجاني`;
-  else body = `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${fresh.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
-  await sendToCard(fresh, earned || rankUp ? (rankUp ? 'rankup' : 'reward') : 'points', body, { setOffer: false, notify: Boolean(stamps || earned || rankUp) });
-  return body;
+  const name = firstName(card.name);
+  // سطر الهدية: «زينب، انضافتلچ +50 نقطة ⭐ · السبب: …»
+  const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${points} نقطة ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
+  if (rankUp) {
+    const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(settings, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
+    return gift ? `${giftHead}. ${msg}` : msg;
+  }
+  if (earned) {
+    const msg = `النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(settings, card.gender)} 🎁`;
+    return gift ? `${giftHead}. ${msg}` : `⭐ ${msg}`;
+  }
+  if (stamps) {
+    const msg = `انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - card.stamps)} على الكوب المجاني`;
+    return gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${points} نقطة، وتعبى الكوب! ${msg}`;
+  }
+  if (gift) return `${giftHead}. ${f ? 'صار عندچ' : 'صار عندك'} ${card.points} من ${per}، ولما ${f ? 'تكملين' : 'تكمل'} ${per} ينضاف ختم هدية ☕`;
+  return `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
 }
 
 // رسالة الترحيب بعد التسجيل: شكر، تأكيد إن التسجيل نجح، وإنه صار من عائلة CHA i ENJOY (واتساب المحل ويا صورة بطاقته)
@@ -534,7 +552,8 @@ export async function reviewPoints(card) {
   markReviewClick(card);
   const award = awardOnce(getCardById(card.id), 'review', settings);
   if (!award) throw new LoyaltyError('review_done', card.gender === 'f' ? 'أخذت نقاط التقييم من قبل' : 'أخذ نقاط التقييم من قبل', 409);
-  await announcePoints(card, { ...award, reason: 'review' }, settings);
+  // الزبون ممكن طلع من المحل: نوصله إشعار
+  await announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, settings);
   return { card: getCardById(card.id), award };
 }
 
@@ -544,9 +563,9 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
   if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
-  const why = cleanText(reason, 60) || '🎁 هدية من CHA i ENJOY';
-  const r = addPointsRaw(card.id, n, why, staff || 'gift', settings);
-  const body = await announcePoints(card, { points: n, reason: why, ...r }, settings);
+  const why = cleanText(reason, 60);
+  const r = addPointsRaw(card.id, n, why || '🎁 هدية من CHA i ENJOY', staff || 'gift', settings);
+  const body = await announcePoints(card, { points: n, reason: why, ...r, gift: true, why }, settings);
   return { card: getCardById(card.id), ...r, body };
 }
 
@@ -871,9 +890,69 @@ export function stats() {
     reviewsDone: one("SELECT COUNT(DISTINCT card_id) n FROM events WHERE type = 'points' AND staff = 'review'").n,
     waSent: one("SELECT COUNT(*) n FROM wa_messages WHERE status IN ('sent','delivered','read') AND at >= ?", week).n,
     waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').n,
+    nameRequests: one("SELECT COUNT(*) n FROM name_requests WHERE status = 'pending'").n,
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),
     daily,
   };
+}
+
+// ---------- تصحيح الاسم: الزبون يطلب، وصاحب المحل يوافق أو يرفض ----------
+export function pendingNameRequest(cardId) {
+  return getDb().prepare("SELECT * FROM name_requests WHERE card_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1").get(cardId) || null;
+}
+const nameRequestView = (r) => (r ? { id: r.id, name: r.new_name, oldName: r.old_name, at: r.at } : null);
+
+export function requestNameChange(card, name) {
+  const fresh = getCardById(card.id);
+  const err = (code, msg, status) => customerError(fresh.gender, code, msg, status);
+  const n = cleanText(name, 40);
+  if (!n || n.length < 2) throw err('bad_name', '[اكتب|اكتبي] الاسم الصحيح (حرفين على الأقل)');
+  if (n === fresh.name) throw err('same_name', 'هذا نفس الاسم اللي على [كارتك|كارتچ] هسه');
+  const db = getDb();
+  const pending = pendingNameRequest(card.id);
+  // حتى ما يصير إزعاج: لحد 3 طلبات بالشهر (تعديل الطلب المنتظر ما ينحسب طلب جديد)
+  const recent = db.prepare('SELECT COUNT(*) n FROM name_requests WHERE card_id = ? AND at >= ?').get(card.id, daysAgoIso(30)).n;
+  if (!pending && recent >= 3) throw err('too_many_requests', '[طلبت|طلبتي] تصحيح الاسم أكثر من مرة هالشهر. [كلّم|كلّمي] الكاشير بالمحل', 429);
+  if (pending) db.prepare('UPDATE name_requests SET new_name = ?, at = ? WHERE id = ?').run(n, nowIso(), pending.id);
+  else db.prepare("INSERT INTO name_requests (card_id, old_name, new_name, status, at) VALUES (?, ?, ?, 'pending', ?)").run(card.id, fresh.name, n, nowIso());
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+export function cancelNameRequest(card) {
+  getDb().prepare("UPDATE name_requests SET status = 'cancelled', decided_at = ? WHERE card_id = ? AND status = 'pending'").run(nowIso(), card.id);
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+export function nameRequests({ limit = 100 } = {}) {
+  return getDb().prepare(`SELECT r.id, r.old_name, r.new_name, r.at, c.code, c.name, c.gender, c.phone, c.avatar, c.photo_v, c.styled_v, c.cards_done
+    FROM name_requests r JOIN cards c ON c.id = r.card_id WHERE r.status = 'pending' ORDER BY r.id LIMIT ?`).all(Math.min(Math.max(Number(limit) || 100, 1), 500))
+    .map((r) => ({ id: r.id, oldName: r.old_name, newName: r.new_name, at: r.at, code: r.code, name: r.name, gender: r.gender, phone: prettyPhone(r.phone), avatar: avatarOf(r) }));
+}
+
+// صاحب المحل يوافق (يتغير الاسم بالكارت والمحفظة) أو يرفض. بالحالتين يوصل الزبون إشعار
+export async function decideNameRequest(id, { approve, staff = 'owner' } = {}) {
+  const db = getDb();
+  const r = db.prepare('SELECT * FROM name_requests WHERE id = ?').get(Number(id));
+  if (!r) throw new LoyaltyError('not_found', 'الطلب مو موجود', 404);
+  if (r.status !== 'pending') throw new LoyaltyError('already_decided', 'هذا الطلب انحسم من قبل', 409);
+  const card = getCardById(r.card_id);
+  if (!card) throw new LoyaltyError('not_found', 'الكارت مو موجود', 404);
+  db.prepare('UPDATE name_requests SET status = ?, decided_at = ? WHERE id = ?').run(approve ? 'approved' : 'rejected', nowIso(), r.id);
+  const f = card.gender === 'f';
+  if (approve) {
+    db.prepare('UPDATE cards SET name = ?, updated_ms = ? WHERE id = ?').run(r.new_name, Date.now(), card.id);
+    logEvent(card.id, 'name', 1, staff);
+    const fresh = getCardById(card.id);
+    await sendToCard(fresh, 'name', `✅ ${f ? 'تصحّح اسمچ' : 'تصحّح اسمك'} على الكارت وصار «${r.new_name}». شكراً ${f ? 'إلچ' : 'إلك'} 💛`, { setOffer: false });
+    return { card: getCardById(card.id), approved: true };
+  }
+  touch(card.id);
+  await sendToCard(card, 'name', f
+    ? `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمچ على الكارت بيه غلط، كلّمي الكاشير بالمحل ويساعدچ 💛`
+    : `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمك على الكارت بيه غلط، كلّم الكاشير بالمحل ويساعدك 💛`, { setOffer: false });
+  return { card: getCardById(card.id), approved: false };
 }
 
 export function listCustomers({ q = '', limit = 50, all = false, segment = 'all', sort = 'recent' } = {}) {
