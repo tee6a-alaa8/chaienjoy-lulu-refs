@@ -10,6 +10,12 @@ let transport = null; // للاختبارات فقط
 
 export function setApnsTransportForTests(fn) { transport = fn; }
 
+// بعد ما تتغير الشهادة من لوحة التحكم: نسكّر الاتصال القديم حتى الجاي يستخدم الشهادة الجديدة
+export function resetApnsSession() {
+  try { session?.close(); } catch { /* ignore */ }
+  session = null;
+}
+
 function getSession() {
   if (session && !session.closed && !session.destroyed) return session;
   session = http2.connect(config.apple.apnsHost, {

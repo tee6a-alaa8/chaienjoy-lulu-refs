@@ -14,6 +14,7 @@ let transport = null; // للاختبارات: async ({ method, url, body }) => 
 let cachedToken = null;
 
 export function setGoogleTransportForTests(fn) { transport = fn; cachedToken = null; }
+export function resetGoogleToken() { cachedToken = null; }
 
 const b64url = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
 
@@ -126,10 +127,33 @@ async function accessToken() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
   });
-  const j = await res.json();
-  if (!res.ok) throw new Error(`google token ${res.status}`);
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`google token ${res.status}${j.error ? `: ${j.error}${j.error_description ? ` (${j.error_description})` : ''}` : ''}`);
   cachedToken = { value: j.access_token, exp: Date.now() + j.expires_in * 1000 };
   return cachedToken.value;
+}
+
+// فحص الاتصال ويا Google: ناخذ توكن، ونتأكد إن كلاس الكارت موجود (وإذا مو موجود نسويه).
+// هيچ نعرف إن المفتاح صحيح، وإن الـ Service Account مضاف بحساب الـ Issuer.
+export async function checkGoogleAccess() {
+  const fail = (r) => {
+    const msg = r.json?.error?.message ? String(r.json.error.message).slice(0, 200) : '';
+    if (r.status === 401) return { ok: false, code: 'auth', status: r.status, detail: msg };
+    if (r.status === 403) return { ok: false, code: 'permission', status: r.status, detail: msg };
+    if (r.status === 404) return { ok: false, code: 'issuer', status: r.status, detail: msg };
+    return { ok: false, code: 'http', status: r.status, detail: msg };
+  };
+  try {
+    const id = encodeURIComponent(classId());
+    const g = await request('GET', `${API}/loyaltyClass/${id}`);
+    if (g.status === 200) return { ok: true, created: false };
+    if (g.status !== 404) return fail(g);
+    const c = await request('POST', `${API}/loyaltyClass`, loyaltyClass());
+    if (c.status < 300) return { ok: true, created: true };
+    return fail(c);
+  } catch (e) {
+    return { ok: false, code: 'token', detail: String(e.message || e).slice(0, 200) };
+  }
 }
 
 // يحدّث كارت Google، وإذا أكو نص رسالة يطلع إشعار (Google يسمح بـ 3 إشعارات باليوم لكل كارت)

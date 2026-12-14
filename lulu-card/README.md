@@ -194,7 +194,7 @@ cd lulu-card
 npm install
 npm start            # http://localhost:3000
 npm run seed         # (اختياري) 36 زبون تجريبي بكل الرتب والحالات
-npm test             # 108 اختبار
+npm test             # 112 اختبار
 npm run assets       # يعيد رسم صور كارت المحفظة (الأكواب والأختام)
 npm run demo         # نسخة تجريبية تشتغل بالمتصفح بدون سيرفر (dist-demo/)
 ```
@@ -291,29 +291,39 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
 
 **موقع المحل** محطوط من رابط Google Maps مالتكم (`36.385262, 43.152672`، يعني Plus Code `95P3+433`، سايدين الصديق). منه يشتغل تذكير «قريب من المحل»، ويتعدل من الإعدادات.
 
-## تفعيل Apple Wallet
+## تفعيل Apple Wallet و Google Wallet (من لوحة التحكم ← 📲 المحافظ)
 
-بدونها كل شي يشتغل، بس زر Apple Wallet ما يطلع.
+كل شي يشتغل بدونهم، بس بالمحفظة الكارت يتحدث لوحده ويا كل ختم، ويطلع تذكير القرب من المحل والموبايل بالجيب. التفعيل كله من تبويب **📲 المحافظ** بلوحة صاحب المحل: ما تحتاجون Mac، ولا متغيرات Railway، ولا تدزون ملفات بالشات. السيرفر يحفظ المفاتيح بقاعدة البيانات على القرص (`/data`) وما ترجع بأي رد.
 
-1. اشتراك [Apple Developer Program](https://developer.apple.com/programs/) (99$ بالسنة).
-2. **Pass Type ID** (مثلاً `pass.com.chaienjoy.lulu`)، وشهادته كملف `.p12`.
-3. حوّلوها لـ PEM:
-   ```bash
-   openssl pkcs12 -in Certificates.p12 -clcerts -nokeys -out certs/signerCert.pem -legacy
-   openssl pkcs12 -in Certificates.p12 -nocerts -out certs/signerKey.pem -legacy
-   openssl x509 -inform der -in AppleWWDRCAG4.cer -out certs/wwdr.pem
-   ```
-4. عبّوا `APPLE_PASS_TYPE_ID` و `APPLE_TEAM_ID` والمسارات، أو `APPLE_*_BASE64`.
+### Apple Wallet (آيفون)
 
-الكارت يتحدث وحده كل ما ينضاف ختم أو توصل رسالة (APNs). الرسالة تطلع إشعار، والمحفظة تطلّع تذكير القرب من المحل. لا ترفعون مجلد `certs/` للريبو أبداً.
+1. **حساب مطوّر Apple:** سجّلوا ببرنامج [Apple Developer Program](https://developer.apple.com/programs/enroll/) (99$ بالسنة). الموافقة تاخذ من يوم لكم يوم. إذا رفض البطاقة، جرّبوا بطاقة Visa أو Mastercard دولية ثانية.
+2. **Pass Type ID:** من [Identifiers ← Pass Type IDs](https://developer.apple.com/account/resources/identifiers/add/passTypeId)، الوصف «CHA i ENJOY Card» والمعرّف `pass.com.chaienjoy.card`.
+3. **طلب الشهادة:** باللوحة اضغطوا «⬇️ نزّلوا طلب الشهادة (CSR)». ينزل ملف `CHAiENJOY.certSigningRequest`. السيرفر ولّد المفتاح الخاص وخلّاه عنده.
+4. **الشهادة:** من [Certificates ← +](https://developer.apple.com/account/resources/certificates/add) اختاروا **Pass Type ID Certificate** ← المعرّف ← ارفعوا ملف الطلب ← Download. ينزل `pass.cer`.
+5. **ارفعوا `pass.cer` باللوحة** واضغطوا «✓ تفعيل Apple Wallet». السيرفر يتأكد:
+   - إنها شهادة Pass Type ID، وياخذ منها الـ Pass Type ID والـ Team ID لوحده.
+   - إنها من نفس المفتاح اللي ولّده للطلب.
+   - إن Apple موقّعتها: ينزل شهادة Apple الوسيطة (WWDR G4) من apple.com ويتأكد منها. إذا ما گدر ينزلها، اللوحة تطلب ترفعونها بإيدكم من [Apple PKI](https://www.apple.com/certificateauthority/).
+   - ويجرب يوقّع كارت قبل ما يفعّل.
+6. **جرّبوه:** من آيفون افتحوا أي كارت واضغطوا «Add to Apple Wallet».
 
-## تفعيل Google Wallet
+- **عندكم ملف `.p12` من Mac؟** ارفعوه بنفس الخانة ويا كلمة سره.
+- **التجديد:** شهادة Apple صالحة سنة. اللوحة تبين كم يوم باقي، وتنبّه قبل 45 يوم. «🔄 تجديد الشهادة» ينزّل طلب جديد، والشهادة القديمة تبقى شغّالة لحد ما ترفعون الجديدة.
+- **بالمتغيرات بدل اللوحة:** إذا `APPLE_PASS_TYPE_ID` و `APPLE_TEAM_ID` و `APPLE_CERT_*` و `APPLE_KEY_*` و `APPLE_WWDR_*` كلها موجودة، هي تبقى الأساس، واللوحة تعرض حالتها بس.
 
-1. حساب [Google Wallet API](https://pay.google.com/business/console) (Issuer)، وطلب موافقة Google للإطلاق.
-2. Service account بصلاحية Wallet Object Issuer، ومفتاحه.
-3. عبّوا `GOOGLE_WALLET_ISSUER_ID` و `GOOGLE_WALLET_SA_EMAIL` و `GOOGLE_WALLET_SA_KEY_PATH` (أو `_BASE64`).
+### Google Wallet (أندرويد)
 
-**ملاحظة:** توفر Google Wallet بالعراق مو أكيد. إذا ما اشتغل، كارت الويب يغطي الأندرويد بالإشعارات.
+**أول شي جرّبوا:** نزّلوا تطبيق Google Wallet من Play Store بموبايل أندرويد بالعراق. توفره بالعراق مو مؤكد؛ إذا ما نزل أو گال «مو متوفر»، الزبائن يبقون على كارت الويب.
+
+1. **حساب Issuer:** من [Google Pay & Wallet Console](https://pay.google.com/business/console) ← Google Wallet API، كمّلوا معلومات المحل وانسخوا الـ **Issuer ID**.
+2. **مشروع Google Cloud:** [مشروع جديد](https://console.cloud.google.com/projectcreate)، وفعّلوا [Google Wallet API](https://console.cloud.google.com/apis/library/walletobjects.googleapis.com).
+3. **Service Account:** من [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts/create) سوّوا واحد، وبعدين Keys ← Add key ← **JSON**.
+4. **اربطوه:** بالـ Console ← Users ← Invite a user، إيميل الـ Service Account بصلاحية **Developer**.
+5. **باللوحة:** اكتبوا الـ Issuer ID وارفعوا ملف الـ JSON. السيرفر يفحص الاتصال ويسوي كلاس الكارت، وما يتفعّل إلا إذا نجح الفحص. إذا فشل، اللوحة تگول السبب (مثلاً الخطوة 4 ناقصة)، وبعد ما تصلحونه اضغطوا «🔎 افحص مرة ثانية». ملف غلط ما يطفي إعداد شغّال.
+6. **النشر لكل الزبائن:** قبل موافقة Google الكارت يطلع بكلمة TEST ONLY. بعد ما تجربونه، اطلبوا **Request publishing access** من نفس الـ Console.
+
+بالمتغيرات بدل اللوحة: `GOOGLE_WALLET_ISSUER_ID` و `GOOGLE_WALLET_SA_EMAIL` و `GOOGLE_WALLET_SA_KEY_PATH` (أو `_BASE64`).
 
 ### واتساب المجموعات (للي قلّ تواجدهم)
 
@@ -449,7 +459,7 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
 
 | وين | شنو يطلع | الشروط |
 |---|---|---|
-| **آيفون + Apple Wallet** | الكارت يطلع على **شاشة القفل** ويا جملة القرب، لما يكون ضمن مسافة الإعدادات (`maxDistance`، الافتراضي 50 متر) | الموقع مفعّل بالموبايل. الآيفون هو اللي يقرر متى يطلّعه، وهو اقتراح هادي على شاشة القفل، مو إشعار برنّة |
+| **آيفون + Apple Wallet** | الكارت يطلع على **شاشة القفل** ويا جملة القرب لما يقرب من المحل. المسافة يقررها الآيفون (حوالي 100 متر لكروت المحلات): ما ننزلها لـ 50، لأن كشف الموقع بالخلفية ما يميّز أقل من هيچ والتذكير راح يضيع | الموقع مفعّل بالموبايل، وبتفاصيل الكارت بالـ Wallet «اقتراح على شاشة القفل» شغّال. الآيفون هو اللي يقرر متى يطلّعه، وهو اقتراح هادي على شاشة القفل، مو إشعار برنّة |
 | **أندرويد + Google Wallet** | إشعار من Google Wallet لما يوكف يم المحل شوية، ويختفي لما يبتعد | تطبيق Google Wallet عنده إذن الموقع **«السماح طوال الوقت»** والموقع الدقيق، والإشعارات مفعّلة. Google هو اللي يحدد المسافة |
 | **كارت الويب** (بدون محفظة) | شريط «انت قريب من CHA i ENJOY» بالكارت، و**إشعار على الموبايل** (إذا فعّل الإشعارات)، مرة كل 4 ساعات بالكثير | لما الكارت مفتوح، أو يفتحه وهو ضمن 50 متر. الكارت يتابع الموقع طول ما هو مفتوح، فإذا مشى للمحل والكارت قدامه يطلعله وهو يوصل. المتصفح ما يسمح يتابع الموقع والكارت مسكّر أو الموبايل بالجيب |
 
@@ -504,6 +514,7 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
 | 1.2.0 | تذكير القرب 50 متر، إشعار نقاط الهدية، تصحيح الاسم، أزرار المحفظة |
 | 1.2.1 | تصليحات عرض لوحة التحكم على الموبايل |
 | 1.3.0 | الإصدار ووقت النزول بالأسفل، تحديث تلقائي للزبائن، «رأيك يهمنا» |
+| 1.4.0 | تبويب «📲 المحافظ»: تفعيل Apple Wallet و Google Wallet من لوحة التحكم، وشرح إعدادات تذكير القرب للزبون |
 
 ## نقاط الهدية
 
@@ -511,7 +522,7 @@ docker run -p 3000:3000 -v lulu-data:/data --env-file .env lulu-card
 
 ## أزرار المحفظة
 
-زر «إضافة إلى Apple Wallet» يطلع بالآيفون، و«إضافة إلى Google Wallet» بالأندرويد (والكمبيوتر يشوف الثنين). لحد ما تتفعّل المحفظة بالسيرفر (شوف «تفعيل Apple Wallet» و«تفعيل Google Wallet»)، الزر يشرح للزبون إنها قريباً ويعلّمه يحط الكارت على الشاشة الرئيسية. أول ما تتفعّل، نفس الزر يضيف الكارت للمحفظة.
+زر «إضافة إلى Apple Wallet» يطلع بالآيفون، و«إضافة إلى Google Wallet» بالأندرويد (والكمبيوتر يشوف الثنين). لحد ما تتفعّل المحفظة (لوحة التحكم ← 📲 المحافظ)، الزر يشرح للزبون إنها قريباً ويعلّمه يحط الكارت على الشاشة الرئيسية. أول ما تتفعّل، نفس الزر يضيف الكارت للمحفظة.
 
 ## الخصوصية
 

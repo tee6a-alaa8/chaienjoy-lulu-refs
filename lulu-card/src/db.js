@@ -156,6 +156,12 @@ CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+-- مفاتيح وشهادات المحافظ اللي تنرفع من لوحة صاحب المحل (ما تطلع بأي API)
+CREATE TABLE IF NOT EXISTS wallet_secrets (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;
 
 // الإعدادات الافتراضية (صاحب المحل يغيرها من لوحة التحكم)

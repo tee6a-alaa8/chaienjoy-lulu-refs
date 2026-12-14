@@ -1281,6 +1281,16 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
           baseUrl: 'https://card.example',
         }];
       }
+      // 📲 المحافظ: بالتجربة نعرضها مفعّلة (مثل أزرار الكارت)، ورفع الملفات بس بالنسخة الحقيقية
+      if (p === '/admin/wallet' && M === 'GET') {
+        const validTo = new Date(Date.now() + 330 * 86400000).toISOString();
+        return [200, {
+          https: true,
+          apple: { enabled: true, source: 'dashboard', passTypeId: 'pass.com.chaienjoy.card', teamId: 'DEMO123456', name: 'CHA i ENJOY', validTo, daysLeft: 330, installedAt: new Date().toISOString(), csrPending: false, csrAt: null },
+          google: { enabled: true, source: 'dashboard', issuerId: '3388000000022000000', email: 'chaienjoy-wallet@chaienjoy.iam.gserviceaccount.com', lastTest: { ok: true, created: false, at: new Date().toISOString() }, pending: null },
+        }];
+      }
+      if (seg[1] === 'wallet') throw new LoyaltyError('demo', 'بالنسخة التجريبية ما ننرفع شهادات. هذا يشتغل بالنسخة الحقيقية من لوحة التحكم ← 📲 المحافظ.', 400);
       if (p === '/admin/name-requests' && M === 'GET') return [200, { requests: nameRequestsList() }];
       if (seg[1] === 'name-requests' && seg.length === 3 && M === 'POST') {
         const r = decideNameRequest(seg[2], { approve: body?.approve === true });

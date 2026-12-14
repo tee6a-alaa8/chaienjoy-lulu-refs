@@ -13,6 +13,7 @@ import {
 import { localParts } from '../time.js';
 
 const DIR = path.join(ROOT, 'pass-assets');
+export const APPLE_MIN_RADIUS = 100;
 const STATIC = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png'];
 let staticFiles = null;
 
@@ -87,8 +88,10 @@ export function passJson(card, settings = getSettings()) {
     const phrase = renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings));
     if (phrase) {
       json.locations = [{ latitude: lat, longitude: lng, relevantText: phrase }];
-      // Apple ياخذ الأصغر بين هذا ومسافته الافتراضية: هيچ ما يطلع إلا لما يكون ضمن مسافة صاحب المحل
-      json.maxDistance = nearRadius(settings);
+      // Apple ياخذ الأصغر بين هذا ومسافته الافتراضية (حوالي 100 متر لكروت المحلات).
+      // ما ننزل تحت 100 متر: كشف الموقع بالخلفية بالآيفون ما يميّز أقل من هيچ، فالتذكير راح يضيع.
+      // مسافة صاحب المحل (50 متر افتراضياً) تبقى لكارت الويب اللي يقيس بالـ GPS وهو مفتوح.
+      json.maxDistance = Math.max(nearRadius(settings), APPLE_MIN_RADIUS);
     }
   }
   return json;

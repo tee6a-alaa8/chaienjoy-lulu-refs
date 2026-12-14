@@ -505,3 +505,35 @@ dialog.walletsoon ol.steps{margin:6px 0 0;padding-inline-start:22px;line-height:
 .fbq textarea.input{min-height:64px;font-size:16px}
 .fbq-tabs{display:flex;gap:8px;flex-wrap:wrap}
 .fbq-tabs button[aria-pressed="true"]{background:var(--lac);color:var(--gold-light);border-color:var(--lac)}
+
+/* 📲 المحافظ (لوحة صاحب المحل) */
+.wstate{display:inline-flex;align-items:center;gap:6px;width:fit-content;border-radius:999px;padding:4px 12px;font-size:14px;font-weight:800;
+  color:var(--err);background:color-mix(in srgb,var(--err) 9%,var(--card));border:1px solid color-mix(in srgb,var(--err) 30%,var(--line))}
+.wstate.on{color:var(--ok);background:color-mix(in srgb,var(--ok) 9%,var(--card));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
+.wsmall{font-size:14px;margin:0;line-height:1.7}
+.wsteps{margin:0;padding-inline-start:22px;display:grid;gap:12px;line-height:1.75;font-size:15px}
+.wsteps li::marker{font-weight:800;color:var(--rust)}
+.wsteps small{display:block;color:var(--soft);font-size:13px}
+.wsteps .btn.small{margin-block:4px}
+.wsteps a{color:var(--rust);font-weight:700}
+.wcode{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wcode code{background:color-mix(in srgb,var(--gold) 18%,var(--card));border-radius:8px;padding:2px 8px;font-size:14px;overflow-wrap:anywhere}
+.wfacts{margin:0;display:grid;gap:6px}
+.wfacts div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:6px}
+.wfacts dt{color:var(--soft);font-size:14px}
+.wfacts dd{margin:0;font-weight:700;font-size:14px;text-align:end;min-width:0}
+.wbreak{overflow-wrap:anywhere}
+.wgood{color:var(--ok);font-weight:700}
+.note.wbad{border-color:color-mix(in srgb,var(--err) 40%,var(--line));background:color-mix(in srgb,var(--err) 7%,var(--card));font-size:14px;line-height:1.7}
+.note.wwarn{border-color:color-mix(in srgb,var(--gold) 60%,var(--line));background:color-mix(in srgb,var(--gold) 12%,var(--card));line-height:1.7}
+.wdetail{display:block;color:var(--soft);overflow-wrap:anywhere;margin-top:4px}
+.wrapgap{flex-wrap:wrap;gap:8px}
+.btn.ghost.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 35%,var(--line))}
+.linkbtn.no{color:var(--err);font-weight:700}
+.wnear{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.wnear li{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.wnear .wn-i{font-size:22px;line-height:1;min-width:26px;text-align:center}
+.wnear li > div{display:grid;gap:6px;min-width:0}
+.wnear small{color:var(--soft);font-size:13px;line-height:1.7}
+#tab-wallet{display:grid;gap:16px}
+#tab-wallet[hidden]{display:none}
