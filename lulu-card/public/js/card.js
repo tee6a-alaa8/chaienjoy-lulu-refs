@@ -395,6 +395,18 @@ function feedbackSection(card, g) {
 }
 
 // زر المحفظة قبل ما يتفعّل بالسيرفر: نشرح إنها قريباً، وشنو يسوي لحد ذاك الوقت
+// حتى يطلع تذكير القرب من المحفظة والموبايل بالجيب: إعدادات بسيطة بالموبايل (تطلع بس إذا المحفظة مفعّلة)
+function walletNearHelp(channels, showApple, showGoogle, g) {
+  const apple = showApple && channels.apple; const google = showGoogle && channels.google;
+  if (!apple && !google) return '';
+  return `<details class="howto wnearhelp"><summary>📍 ${g('حتى يذكّرك', 'حتى يذكّرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} والموبايل بالجيب</summary><ol>
+    ${apple ? `<li><b>آيفون:</b> ${g('افتح', 'افتحي')} Wallet ← الكارت ← ••• ← «تفاصيل البطاقة»، و${g('خلي', 'خلّي')} «التحديثات التلقائية» و«السماح بالإشعارات» و«اقتراح على شاشة القفل» شغّالة.</li>
+    <li><b>آيفون:</b> ${g('خلي', 'خلّي')} خدمات الموقع شغّالة: الإعدادات ← الخصوصية والأمان ← خدمات الموقع.</li>` : ''}
+    ${google ? `<li><b>أندرويد:</b> ${g('خلي', 'خلّي')} إشعارات تطبيق Google Wallet شغّالة.</li>
+    <li><b>أندرويد:</b> الإعدادات ← التطبيقات ← Google Wallet ← الأذونات ← الموقع ← «السماح طوال الوقت»، و${g('شغّل', 'شغّلي')} «الموقع الدقيق».</li>` : ''}
+  </ol><p class="muted" style="margin:6px 0 0">الموبايل هو اللي يقرر متى يطلّع التذكير، فمرات يتأخر شوية.</p></details>`;
+}
+
 function walletSoon(kind) {
   const g = gx(state.card.gender);
   const name = kind === 'apple' ? 'Apple Wallet' : 'Google Wallet';
@@ -572,6 +584,7 @@ function render({ pop = -1 } = {}) {
       ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
       ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
       <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من CHA i ENJOY 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من CHA i ENJOY 🏮')}</p>
+      ${walletNearHelp(channels, showApple, showGoogle, g)}
       ${notifBlock(channels, g)}
       ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
     </section>

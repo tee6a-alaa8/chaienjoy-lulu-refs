@@ -4,6 +4,7 @@ import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
 import { VERSION } from './version.js';
+import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
@@ -13,6 +14,7 @@ import { startScheduler } from './automations.js';
 import { verifyWebhook, validSignature, handleWebhook } from './whatsapp.js';
 
 export function createApp() {
+  initWallets(); // المحافظ اللي انفعّلت من لوحة صاحب المحل (إذا البيئة ما مفعّلتها)
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -80,7 +82,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
     console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
-    console.log(`  Apple Wallet: ${appleConfigured() ? 'مفعّل' : 'مو مفعّل (شوف README)'}   Google Wallet: ${googleConfigured() ? 'مفعّل' : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
+    const ws = walletStatus(); const from = (x) => (x.source === 'env' ? ' (من المتغيرات)' : x.source === 'dashboard' ? ' (من لوحة التحكم)' : '');
+    console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
   startScheduler();
 }

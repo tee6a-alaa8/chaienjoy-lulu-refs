@@ -10,6 +10,7 @@ import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
 import { VERSION } from '../version.js';
+import * as WS from '../wallet/setup.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
@@ -481,6 +482,30 @@ api.put('/admin/settings', owner, small, (req, res) => {
   if (walletChanged) refreshAllWallets().catch((e) => console.warn('[wallet refresh]', e.message));
   res.json({ settings: publicSettings(), walletRefresh: walletChanged });
 });
+
+// ================= تفعيل المحافظ (Apple Wallet و Google Wallet) =================
+// الملفات توصل base64 داخل JSON. المفاتيح الخاصة ما ترجع بأي رد.
+const walletBody = express.json({ limit: '200kb' });
+const fileOf = (v) => (typeof v === 'string' && v ? Buffer.from(v.replace(/^data:[^,]*,/, ''), 'base64') : null);
+const setupRoute = (fn) => wrap(async (req, res) => {
+  try {
+    res.set('Cache-Control', 'no-store').json(await fn(req));
+  } catch (e) {
+    if (e instanceof WS.SetupError) return res.status(e.status).json({ error: e.code, message: e.message });
+    throw e;
+  }
+});
+api.get('/admin/wallet', owner, setupRoute(() => WS.walletStatus()));
+api.post('/admin/wallet/apple/csr', owner, small, setupRoute((req) => ({
+  csr: WS.appleCsr({ fresh: req.body?.fresh === true }), filename: 'CHAiENJOY.certSigningRequest', status: WS.walletStatus(),
+})));
+api.post('/admin/wallet/apple/cert', owner, walletBody, setupRoute((req) => WS.installAppleCert({
+  file: fileOf(req.body?.file), password: typeof req.body?.password === 'string' ? req.body.password : '', wwdrFile: fileOf(req.body?.wwdr),
+})));
+api.delete('/admin/wallet/apple', owner, setupRoute(() => WS.removeApple()));
+api.post('/admin/wallet/google', owner, walletBody, setupRoute((req) => WS.installGoogle({ issuerId: req.body?.issuerId, keyJson: req.body?.keyJson })));
+api.post('/admin/wallet/google/test', owner, setupRoute(() => WS.retestGoogle()));
+api.delete('/admin/wallet/google', owner, setupRoute(() => WS.removeGoogle()));
 
 // معاينة نص رسالة بالصيغتين (للولد وللبنت) قبل الإرسال
 api.post('/admin/preview', owner, small, (req, res) => {

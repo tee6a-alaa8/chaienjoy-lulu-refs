@@ -36,6 +36,7 @@ function showTab(name) {
   if (name === 'settings') loadSettings();
   if (name === 'send') { loadMessages(); loadWaLog(); preview(); loadWaGroups(); }
   if (name === 'contest') { loadBoard(); loadDraws(); }
+  if (name === 'wallet') loadWallet();
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
@@ -128,8 +129,8 @@ function renderHome() {
       <div class="card">
         <h3>حالة القنوات</h3>
         <ul class="list status">
-          <li><span>Apple Wallet (آيفون)</span>${ch.apple ? `<span class="ok">✓ مفعّل · ${s.withWallet}</span>` : '<span class="no">✗ يحتاج شهادة Apple</span>'}</li>
-          <li><span>Google Wallet (أندرويد)</span>${ch.google ? `<span class="ok">✓ مفعّل · ${s.withGoogle}</span>` : '<span class="no">✗ يحتاج حساب Google Wallet</span>'}</li>
+          <li><span>Apple Wallet (آيفون)</span>${ch.apple ? `<span class="ok">✓ مفعّل · ${s.withWallet}</span>` : '<button type="button" class="linkbtn no" data-goto="wallet">✗ فعّلوه من 📲 المحافظ</button>'}</li>
+          <li><span>Google Wallet (أندرويد)</span>${ch.google ? `<span class="ok">✓ مفعّل · ${s.withGoogle}</span>` : '<button type="button" class="linkbtn no" data-goto="wallet">✗ فعّلوه من 📲 المحافظ</button>'}</li>
           <li><span>إشعارات الويب</span><span class="ok">✓ مفعّل · ${s.withPush}</span></li>
           <li><span>واتساب المحل (07775997700)</span>${ch.whatsapp ? '<span class="ok">✓ مربوط</span>' : '<span class="no">✗ يحتاج WhatsApp Cloud API (شوف README)</span>'}</li>
           <li><span>تحويل الصورة للطابع الصيني</span>${ch.stylize ? '<span class="ok">✓ مفعّل</span>' : '<span class="no">✗ يحتاج مفتاح fal.ai</span>'}</li>
@@ -696,7 +697,7 @@ async function loadSettings() {
           </div>
           <small class="muted">وين يطلع التذكير؟<br>
             • <b>كارت الويب</b>: لما يكون الكارت مفتوح، أو الزبون يفتحه وهو قريب، يطلع إشعار على موبايله (إذا فعّل الإشعارات) وجملة القرب على الكارت. المتصفح ما يسمح يتابع الموقع والكارت مسكّر.<br>
-            • <b>Apple Wallet و Google Wallet</b>: يطلع على شاشة القفل والموبايل بالجيب، بس لازم تفعيلهم (شوف «حالة القنوات»)، والموبايل هو اللي يقرر متى يطلّعه.</small>
+            • <b>Apple Wallet و Google Wallet</b>: يطلع على شاشة القفل والموبايل بالجيب، بس لازم تفعيلهم من تبويب <button type="button" class="linkbtn" data-goto="wallet">📲 المحافظ</button>، والموبايل هو اللي يقرر متى يطلّعه.</small>
         </div>
         <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
           ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
@@ -883,6 +884,212 @@ $('#settingsForm').addEventListener('click', async (e) => {
   } catch (err) { toast(err.message, 'err'); }
 });
 
+// ---------- 📲 المحافظ: تفعيل Apple Wallet و Google Wallet ----------
+// كل شي من هنا: السيرفر يولّد طلب شهادة Apple ويحتفظ بالمفتاح، وانتم ترفعون الملفات اللي تنطيكم Apple و Google.
+const PASS_ID = 'pass.com.chaienjoy.card';
+let wallet = null;
+let appleRenew = false;
+const ext = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
+const copyChip = (v) => `<span class="wcode"><code dir="ltr">${esc(v)}</code><button type="button" class="linkbtn" data-copy="${esc(v)}">نسخ</button></span>`;
+const dayFmt = (iso) => (iso ? new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Baghdad' }).format(new Date(iso)) : '');
+const GOOGLE_WHY = {
+  permission: 'Google رفضت الطلب: الـ Service Account مو مضاف بحساب الـ Issuer، أو الـ Issuer ID مو مال نفس الحساب. سوّوا الخطوة 4 وتأكدوا من الرقم، وبعدين اضغطوا «افحص مرة ثانية».',
+  issuer: 'Google ما لكت حساب Issuer بهذا الرقم. انسخوا الـ Issuer ID مرة ثانية من Google Pay & Wallet Console.',
+  auth: 'Google ما قبلت المفتاح. نزّلوا مفتاح JSON جديد من Google Cloud وارفعوه.',
+  token: 'ما گدرنا ناخذ إذن من Google: يا المفتاح انمسح، يا Google Wallet API مو مفعّل بمشروع Google Cloud (الخطوة 2).',
+  http: 'Google ردّت بخطأ. جربوا بعد شوية، وإذا بقى، تأكدوا من الخطوات.',
+};
+
+async function loadWallet() {
+  try { wallet = await api('/admin/wallet'); renderWallet(); } catch (err) { toast(err.message, 'err'); }
+}
+
+function renderWallet() {
+  const w = wallet; if (!w) return;
+  $('#tab-wallet').innerHTML = `
+    ${w.https ? '' : '<div class="note wwarn">⚠️ رابط السيرفر مو https. المحافظ والإشعارات تحتاج رابط آمن (Railway ينطيه لوحده).</div>'}
+    <div class="grid2">
+      <section class="card stack" aria-labelledby="wAppleT">${appleBox(w.apple)}</section>
+      <section class="card stack" aria-labelledby="wGoogleT">${googleBox(w.google)}</section>
+    </div>
+    <section class="card stack" aria-labelledby="wNearT">${nearBox(w)}</section>`;
+}
+
+function stateLine(on, text) {
+  return `<span class="wstate ${on ? 'on' : ''}">${on ? '✓' : '✗'} ${text}</span>`;
+}
+
+function appleBox(a) {
+  const head = `<h3 id="wAppleT">Apple Wallet <small class="muted">(آيفون)</small></h3>`;
+  if (a.source === 'env') {
+    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}
+      ${appleFacts(a)}<small class="muted">حتى تغيّرونه من هنا، شيلوا متغيرات APPLE_ من Railway أول.</small>`;
+  }
+  if (a.enabled && !appleRenew) {
+    const soon = a.daysLeft != null && a.daysLeft < 45;
+    return `${head}${stateLine(true, 'مفعّل')}
+      ${appleFacts(a)}
+      ${soon ? `<div class="note wwarn">⏳ الشهادة تخلص بعد ${a.daysLeft} يوم. جدّدوها قبل حتى ما توقف التحديثات.</div>` : ''}
+      <p class="muted wsmall">جرّبوه: من آيفون افتحوا أي كارت واضغطوا «Add to Apple Wallet». الكارت يتحدث لوحده ويا كل ختم، ويطلع على شاشة القفل لما الزبون يقرب من المحل.</p>
+      <div class="row wrapgap">
+        <button type="button" class="btn small ghost" data-wact="renew">🔄 تجديد الشهادة</button>
+        <button type="button" class="btn small ghost danger" data-wact="apple-off">إيقاف Apple Wallet</button>
+      </div>`;
+  }
+  return `${head}${stateLine(false, appleRenew ? 'تجديد الشهادة' : 'مو مفعّل بعد')}
+    <p class="muted wsmall">الكارت ينضاف لتطبيق Wallet بالآيفون، يتحدث لوحده ويا كل ختم، ويطلع على شاشة القفل لما الزبون يقرب من CHA i ENJOY. ما تحتاجون Mac: السيرفر يسوي طلب الشهادة ويحتفظ بالمفتاح.</p>
+    <ol class="wsteps">
+      ${appleRenew ? '' : `<li><b>حساب مطوّر Apple</b> (99$ بالسنة): سجّلوا من ${ext('https://developer.apple.com/programs/enroll/', 'developer.apple.com/programs/enroll')} بالـ Apple ID مالتكم. الموافقة تاخذ من يوم لكم يوم.
+        <small>إذا رفض البطاقة، جرّبوا بطاقة Visa أو Mastercard دولية ثانية.</small></li>
+      <li><b>Pass Type ID</b>: افتحوا ${ext('https://developer.apple.com/account/resources/identifiers/add/passTypeId', 'Identifiers ← Pass Type IDs')}، بالوصف اكتبوا «CHA i ENJOY Card»، وبالمعرّف: ${copyChip(PASS_ID)} وبعدين Continue ← Register.</li>`}
+      <li><b>طلب الشهادة</b>: <button type="button" class="btn small" data-wact="csr">⬇️ نزّلوا طلب الشهادة (CSR)</button>
+        <small>${a.csrPending ? `انسوى ${esc(relTime(a.csrAt))}. نفس الملف إذا نزلتوه مرة ثانية.` : 'ينزل ملف CHAiENJOY.certSigningRequest. المفتاح الخاص يبقى بالسيرفر وما يطلع.'}</small></li>
+      <li><b>الشهادة من Apple</b>: افتحوا ${ext('https://developer.apple.com/account/resources/certificates/add', 'Certificates ← +')} واختاروا <b>Pass Type ID Certificate</b> ← Continue، اختاروا المعرّف ← Continue، ارفعوا ملف CHAiENJOY.certSigningRequest ← Continue ← <b>Download</b>. ينزل ملف <code dir="ltr">pass.cer</code>.</li>
+      <li><b>ارفعوا pass.cer هنا</b>:
+        <div class="field"><input class="input" type="file" id="wCertFile" accept=".cer,.crt,.pem,.p12,.der" aria-label="ملف الشهادة"></div>
+        <details class="howto"><summary>عندكم ملف .p12 من Mac؟</summary>
+          <div class="field" style="margin-top:6px"><label for="wP12Pass">كلمة سر ملف .p12</label><input class="input" type="password" id="wP12Pass" autocomplete="off" dir="ltr"></div></details>
+        <div class="field" id="wWwdrBox" hidden><label for="wWwdrFile">شهادة Apple الوسيطة (WWDR)</label><input class="input" type="file" id="wWwdrFile" accept=".cer,.crt,.pem">
+          <small>نزّلوها من ${ext('https://www.apple.com/certificateauthority/', 'apple.com/certificateauthority')}: «Worldwide Developer Relations - G4».</small></div>
+        <button type="button" class="btn block" data-wact="cert" style="margin-top:8px">✓ تفعيل Apple Wallet</button></li>
+    </ol>
+    ${appleRenew ? '<button type="button" class="btn small ghost" data-wact="renew-cancel">رجوع</button>' : ''}
+    <div id="wAppleOut" role="status" aria-live="polite"></div>`;
+}
+
+function appleFacts(a) {
+  return `<dl class="wfacts">
+    <div><dt>Pass Type ID</dt><dd dir="ltr">${esc(a.passTypeId || '—')}</dd></div>
+    <div><dt>Team ID</dt><dd dir="ltr">${esc(a.teamId || '—')}</dd></div>
+    ${a.validTo ? `<div><dt>الشهادة صالحة لحد</dt><dd>${esc(dayFmt(a.validTo))} <small class="muted">(باقي ${a.daysLeft} يوم)</small></dd></div>` : ''}
+  </dl>`;
+}
+
+function googleTest(t) {
+  if (!t) return '';
+  if (t.ok) return `<p class="wsmall wgood">✓ آخر فحص نجح ${esc(relTime(t.at))}${t.created ? ' (انسوى كلاس الكارت)' : ''}</p>`;
+  return `<div class="note wbad"><b>✗ الفحص ما نجح</b> ${esc(relTime(t.at))}<br>${esc(GOOGLE_WHY[t.code] || GOOGLE_WHY.http)}
+    ${t.detail ? `<br><small dir="ltr" class="wdetail">${esc(t.status ? `${t.status} · ` : '')}${esc(t.detail)}</small>` : ''}</div>`;
+}
+
+function googleBox(g) {
+  const head = '<h3 id="wGoogleT">Google Wallet <small class="muted">(أندرويد)</small></h3>';
+  const facts = `<dl class="wfacts"><div><dt>Issuer ID</dt><dd dir="ltr">${esc(g.issuerId || '—')}</dd></div><div><dt>Service Account</dt><dd dir="ltr" class="wbreak">${esc(g.email || '—')}</dd></div></dl>`;
+  if (g.source === 'env') {
+    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}${facts}${googleTest(g.lastTest)}
+      <button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>`;
+  }
+  const pending = g.pending ? `<div class="stack"><b class="wsmall">آخر ملف رفعتوه (${esc(g.pending.issuerId)}):</b>${googleTest(g.pending.lastTest)}
+      <button type="button" class="btn small" data-wact="gtest">🔎 افحص مرة ثانية</button></div>` : '';
+  if (g.enabled) {
+    return `${head}${stateLine(true, 'مفعّل')}${facts}${googleTest(g.lastTest)}${pending}
+      <p class="muted wsmall">جرّبوه: من أندرويد افتحوا أي كارت واضغطوا «Add to Google Wallet». قبل موافقة Google على النشر، الكارت يطلع بكلمة TEST ONLY.</p>
+      <div class="row wrapgap">
+        ${g.pending ? '' : '<button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>'}
+        <button type="button" class="btn small ghost danger" data-wact="google-off">إيقاف Google Wallet</button>
+      </div>
+      <details class="howto"><summary>تغيير المفتاح أو الحساب</summary>${googleForm()}</details>`;
+  }
+  return `${head}${stateLine(false, 'مو مفعّل بعد')}
+    <p class="muted wsmall">نفس الكارت لموبايلات الأندرويد: ينحفظ بتطبيق Google Wallet، يتحدث ويا كل ختم، و Google يطلّع تذكير لما الزبون يكون يم المحل.</p>
+    <div class="note wwarn wsmall">توفر Google Wallet بالعراق مو مؤكد. قبل كلشي، جرّبوا تنزلون تطبيق <b>Google Wallet</b> من Play Store بموبايل أندرويد بالعراق. إذا ما نزل أو گال «مو متوفر ببلدك»، الزبائن يبقون على كارت الويب.</div>
+    ${pending}
+    <ol class="wsteps">
+      <li><b>حساب Issuer</b>: افتحوا ${ext('https://pay.google.com/business/console', 'Google Pay & Wallet Console')} بحساب Google مال المحل، ادخلوا <b>Google Wallet API</b> وكمّلوا معلومات المحل. انسخوا الـ <b>Issuer ID</b> (رقم طويل).</li>
+      <li><b>مشروع Google Cloud</b>: سوّوا ${ext('https://console.cloud.google.com/projectcreate', 'مشروع جديد')} (مثلاً chaienjoy-wallet)، وبعدين ${ext('https://console.cloud.google.com/apis/library/walletobjects.googleapis.com', 'فعّلوا Google Wallet API')} بزر Enable.</li>
+      <li><b>Service Account</b>: من ${ext('https://console.cloud.google.com/iam-admin/serviceaccounts/create', 'Service Accounts ← Create')} سوّوا واحد باسم chaienjoy-wallet ← Done. افتحوه ← <b>Keys</b> ← Add key ← Create new key ← <b>JSON</b>. ينزل ملف ‎.json.</li>
+      <li><b>اربطوه بالـ Issuer</b>: ارجعوا لـ Google Pay & Wallet Console ← <b>Users</b> ← Invite a user، الصقوا إيميل الـ Service Account (ينتهي بـ iam.gserviceaccount.com) واختاروا <b>Developer</b>.</li>
+      <li><b>ارفعوهم هنا</b>:${googleForm()}</li>
+      <li><b>النشر لكل الزبائن</b>: بعد ما تجربون الكارت بموبايلكم، اطلبوا <b>Request publishing access</b> من نفس الـ Console. قبل الموافقة، الكارت يطلع بكلمة TEST ONLY.</li>
+    </ol>`;
+}
+
+function googleForm() {
+  return `<div class="stack" style="margin-top:8px">
+    <div class="field"><label for="wIssuer">Issuer ID</label><input class="input tnum" id="wIssuer" inputmode="numeric" dir="ltr" autocomplete="off" placeholder="3388000000022…"></div>
+    <div class="field"><label for="wKeyFile">ملف مفتاح الـ Service Account (‎.json)</label><input class="input" type="file" id="wKeyFile" accept=".json,application/json"></div>
+    <button type="button" class="btn block" data-wact="google">✓ تفعيل وفحص Google Wallet</button>
+    <div id="wGoogleOut" role="status" aria-live="polite"></div></div>`;
+}
+
+function nearBox(w) {
+  const s = data?.stats || {};
+  const row = (icon, title, on, okText, offText, how) => `<li><span class="wn-i" aria-hidden="true">${icon}</span>
+    <div><b>${title}</b> ${stateLine(on, on ? okText : offText)}<small>${how}</small></div></li>`;
+  return `<h3 id="wNearT">📍 تذكير القرب من المحل: منو يوصله ومتى</h3>
+    <ul class="wnear">
+      ${row('📱', 'آيفون ويا Apple Wallet', w.apple.enabled, `شغّال · ${s.withWallet ?? 0} كارت`, 'يحتاج تفعيل Apple Wallet',
+        'يطلع على شاشة القفل والموبايل بالجيب لما يقرب من باب المحل. iOS هو اللي يقرر المسافة (تقريباً لحد 100 متر) والوقت، فمرات يتأخر شوية. الزبون لازم يكون مفعّل الموقع لتطبيق Wallet.')}
+      ${row('🤖', 'أندرويد ويا Google Wallet', w.google.enabled, `شغّال · ${s.withGoogle ?? 0} كارت`, 'يحتاج تفعيل Google Wallet',
+        'Google يطلّع إشعار لما الزبون يكون يم المحل ويبقى شوية. Google يقرر المسافة والنص، والزبون لازم يكون مفعّل الإشعارات والموقع لـ Google Wallet.')}
+      ${row('🌐', 'كارت الويب (كل الموبايلات)', true, `شغّال · ${s.withPush ?? 0} مفعّلين الإشعارات`, '',
+        'يطلع إشعار وجملة القرب بس لما يكون الكارت مفتوح، أو يفتحه وهو قريب. المتصفح ما يسمح يتابع الموقع والكارت مسكّر.')}
+    </ul>
+    <small class="muted">الجملة اللي تطلع، والمسافة، وموقع المحل تتغير من ${'<button type="button" class="linkbtn" data-goto="settings">الإعدادات ← 📍 لما يكون قريب من المحل</button>'}. وأي تغيير يوصل لكل الكروت بالمحافظ لوحده.</small>`;
+}
+
+const fileB64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
+  r.onerror = () => reject(new Error('ما گدرنا نقرأ الملف'));
+  r.readAsDataURL(file);
+});
+
+$('#tab-wallet').addEventListener('click', async (e) => {
+  const cp = e.target.closest('[data-copy]');
+  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('انسخ ✓', 'ok'); } catch { toast(cp.dataset.copy); } return; }
+  const b = e.target.closest('[data-wact]'); if (!b) return;
+  const act = b.dataset.wact;
+  if (act === 'renew' || act === 'renew-cancel') { appleRenew = act === 'renew'; renderWallet(); return; }
+  b.disabled = true;
+  try {
+    if (act === 'csr') {
+      const r = await api('/admin/wallet/apple/csr', { method: 'POST', body: { fresh: appleRenew && !wallet.apple.csrPending } });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([r.csr], { type: 'application/pkcs10' }));
+      a.download = r.filename; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      wallet = { ...wallet, apple: r.status.apple }; renderWallet();
+      toast('نزل طلب الشهادة ✓ ارفعوه بموقع Apple', 'ok');
+    } else if (act === 'cert') {
+      const f = $('#wCertFile').files[0];
+      if (!f) { toast('اختاروا ملف pass.cer أول', 'err'); return; }
+      const wf = $('#wWwdrFile')?.files[0];
+      const out = $('#wAppleOut'); out.textContent = '⏳ دا نتأكد من الشهادة ونجرب نوقّع كارت…';
+      try {
+        wallet = await api('/admin/wallet/apple/cert', { method: 'POST', body: { file: await fileB64(f), password: $('#wP12Pass')?.value || '', wwdr: wf ? await fileB64(wf) : undefined } });
+        appleRenew = false; renderWallet(); confetti();
+        toast('🎉 Apple Wallet صار مفعّل', 'ok');
+      } catch (err) {
+        out.innerHTML = `<div class="note wbad">${esc(err.message)}</div>`;
+        if (err.body?.error === 'wwdr_needed' || err.body?.error === 'wwdr_mismatch') $('#wWwdrBox').hidden = false;
+        if (err.body?.error === 'p12_password') $('#wP12Pass')?.closest('details')?.setAttribute('open', '');
+      }
+    } else if (act === 'google') {
+      const issuerId = $('#wIssuer').value.trim(); const f = $('#wKeyFile').files[0];
+      if (!issuerId) { toast('اكتبوا الـ Issuer ID', 'err'); $('#wIssuer').focus(); return; }
+      if (!f) { toast('اختاروا ملف المفتاح (.json)', 'err'); return; }
+      const out = $('#wGoogleOut'); out.textContent = '⏳ دا نفحص الاتصال ويا Google…';
+      try {
+        const before = wallet.google.enabled;
+        wallet = await api('/admin/wallet/google', { method: 'POST', body: { issuerId, keyJson: await f.text() } });
+        renderWallet();
+        if (wallet.google.pending) toast('انحفظ، بس فحص Google ما نجح. شوفوا السبب تحت', 'err');
+        else { if (!before) confetti(); toast('🎉 Google Wallet صار مفعّل', 'ok'); }
+      } catch (err) { out.innerHTML = `<div class="note wbad">${esc(err.message)}</div>`; }
+    } else if (act === 'gtest') {
+      wallet = await api('/admin/wallet/google/test', { method: 'POST' });
+      renderWallet();
+      toast(wallet.google.enabled && !wallet.google.pending ? '✓ الاتصال ويا Google شغّال' : 'الفحص ما نجح. شوفوا السبب', wallet.google.enabled && !wallet.google.pending ? 'ok' : 'err');
+    } else if (act === 'apple-off' || act === 'google-off') {
+      const apple = act === 'apple-off';
+      if (!await confirmDialog(apple ? 'إيقاف Apple Wallet؟' : 'إيقاف Google Wallet؟', 'الكروت اللي انضافت تبقى عند الزبائن بس ما تتحدث، والزر يختفي من الكروت. تكدرون تفعّلونه مرة ثانية.', { ok: 'إيقاف' })) return;
+      wallet = await api(apple ? '/admin/wallet/apple' : '/admin/wallet/google', { method: 'DELETE' });
+      renderWallet(); toast('انوقف', 'ok');
+    }
+  } catch (err) { toast(err.message, 'err'); } finally { if (b.isConnected) b.disabled = false; }
+});
+
 $('#logout').addEventListener('click', logout);
 
 mountMaker('#main');
@@ -891,4 +1098,4 @@ $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
-if (['send', 'people', 'contest', 'settings', 'poster'].includes(start)) showTab(start);
+if (['send', 'people', 'contest', 'wallet', 'settings', 'poster'].includes(start)) showTab(start);
