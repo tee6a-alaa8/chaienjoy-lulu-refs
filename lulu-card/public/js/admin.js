@@ -78,7 +78,8 @@ function barChart(daily) {
       ${i % 2 === 1 || i === days.length - 1 ? `<text x="${x + bw / 2}" y="${H - 8}" font-size="11" fill="var(--soft)" text-anchor="middle">${esc(label)}</text>` : ''}
     </g>`;
   }).join('');
-  const table = `<table class="sr"><caption>الزيارات اليومية</caption>${days.map((d, i) => `<tr><td>${d}</td><td>${vals[i]}</td></tr>`).join('')}</table>`;
+  // الجدول للقارئ الصوتي: داخل div مخفي، لأن الجدول نفسه ما ينقص عرضه ويوسّع الصفحة على الموبايل
+  const table = `<div class="sr"><table><caption>الزيارات اليومية</caption>${days.map((d, i) => `<tr><td>${d}</td><td>${vals[i]}</td></tr>`).join('')}</table></div>`;
   return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="الزيارات اليومية آخر 14 يوم">${grid}${bars}</svg><div class="tip"></div>${table}</div>`;
 }
 

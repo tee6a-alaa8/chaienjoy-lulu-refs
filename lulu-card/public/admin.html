@@ -39,7 +39,7 @@
   .notif .h span{font-weight:400;color:#6b6b70}
   .notif p{margin:2px 0 0;font-size:14px;line-height:1.35;word-break:break-word}
   .counter{font-size:13px;color:var(--soft);text-align:left}
-  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+  .tablewrap{position:relative;overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--card)}
   table{border-collapse:collapse;width:100%;font-size:15px;min-width:720px}
   th,td{padding:10px 12px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
   th{font-size:13px;color:var(--soft);font-weight:700;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
@@ -70,7 +70,7 @@
   .hintcodes{display:flex;flex-wrap:wrap;gap:6px}
   .hintcodes button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;font-size:13px;cursor:pointer;font-family:inherit}
   .walist{max-height:420px;overflow:auto}
-  .wagroups{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(310px,1fr))}
+  .wagroups{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr))}
   .wg{border:1px solid var(--line,#e8dccb);border-radius:16px;padding:12px;background:#fffdf9;display:grid;gap:10px}
   .wg-hd{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
   .wg-side{border-top:1px dashed var(--line,#e8dccb);padding-top:10px;display:grid;gap:8px}

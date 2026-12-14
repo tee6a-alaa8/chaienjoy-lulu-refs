@@ -278,7 +278,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayGift: birthdayGiftOf(card, localParts().ymd),
       giftCups: giftCupsOf(card),
-      referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at, history,
+      referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at,
+      nameRequest: nameRequestView(pendingNameRequest(card.id)), history,
     };
   }
 
@@ -300,7 +301,6 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       lastVisitAt: card.last_visit_at, lastStampAt: lastStamp(card.id),
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card), createdAt: card.created_at,
-      nameRequest: nameRequestView(pendingNameRequest(card.id)),
     };
   }
 

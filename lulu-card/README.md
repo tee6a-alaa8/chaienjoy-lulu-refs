@@ -194,7 +194,7 @@ cd lulu-card
 npm install
 npm start            # http://localhost:3000
 npm run seed         # (اختياري) 36 زبون تجريبي بكل الرتب والحالات
-npm test             # 102 اختبار
+npm test             # 104 اختبار
 npm run assets       # يعيد رسم صور كارت المحفظة (الأكواب والأختام)
 npm run demo         # نسخة تجريبية تشتغل بالمتصفح بدون سيرفر (dist-demo/)
 ```
