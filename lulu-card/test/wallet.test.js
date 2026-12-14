@@ -59,7 +59,6 @@ test('pass.json: Chinese lacquer colours, gendered fields, barcode, web service,
   assert.equal(j.locations[0].latitude, 36.385262);
   assert.equal(j.locations[0].longitude, 43.152672);
   assert.doesNotMatch(j.locations[0].relevantText, /\[|\]|\{|\}/);
-  assert.equal(j.maxDistance, 50); // التذكير ضمن 50 م من باب المحل
   assert.equal(field(j, 'headerFields', 'tier').label, 'رتبتچ');
   assert.equal(field(j, 'headerFields', 'tier').value, '🌸 زهرة الشاي');
   assert.equal(field(j, 'secondaryFields', 'stamps').value, '0 من 10');

@@ -10,7 +10,7 @@ import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
-import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
+import { DEFAULT_TIERS, STATUSES, nearbyPhrase, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
   requireRole, roleForPin, setSession, clearSession, sessionRole, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
 } from '../auth.js';
@@ -33,7 +33,7 @@ function brandInfo(settings = getSettings()) {
     characters: L.CHARACTERS,
     stylize: P.stylizeAvailable(),
     reviewUrl: settings.review_url || null,
-    shop: settings.latitude && settings.longitude ? { lat: Number(settings.latitude), lng: Number(settings.longitude), radius: nearRadius(settings) } : null,
+    shop: settings.latitude && settings.longitude ? { lat: Number(settings.latitude), lng: Number(settings.longitude) } : null,
     pointsEnabled: Boolean(settings.points_enabled),
     maker: MAKER,
   };
@@ -78,22 +78,10 @@ api.get('/card/:token', (req, res) => {
 api.patch('/card/:token', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const { name, birthday, phone, gender, avatar } = req.body || {};
-  // الاسم ما يتغير مباشرة: يصير طلب ينتظر موافقة صاحب المحل
-  if (name !== undefined) L.requestNameChange(card, name);
-  const updated = L.updateProfile(L.getCardById(card.id), { birthday, phone, gender, avatar });
-  if (avatar !== undefined || gender !== undefined) refreshWallets(updated).catch(() => {});
+  const updated = L.updateProfile(card, { name, birthday, phone, gender, avatar });
+  if (avatar !== undefined || name !== undefined || gender !== undefined) refreshWallets(updated).catch(() => {});
   res.json({ card: L.publicCard(updated) });
 }));
-
-// تصحيح الاسم: الزبون يطلب، والاسم يتغير بعد موافقة صاحب المحل
-api.post('/card/:token/name', small, (req, res) => {
-  const card = cardOr404(req, res); if (!card) return;
-  res.status(201).json({ card: L.publicCard(L.requestNameChange(card, req.body?.name)) });
-});
-api.delete('/card/:token/name', (req, res) => {
-  const card = cardOr404(req, res); if (!card) return;
-  res.json({ card: L.publicCard(L.cancelNameRequest(card)) });
-});
 
 api.delete('/card/:token', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -350,12 +338,6 @@ api.post('/admin/card/:code/whatsapp', owner, small, wrap(async (req, res) => {
   res.json(r);
 }));
 
-api.get('/admin/name-requests', owner, (req, res) => res.json({ requests: L.nameRequests() }));
-api.post('/admin/name-requests/:id', owner, small, wrap(async (req, res) => {
-  const r = await L.decideNameRequest(req.params.id, { approve: req.body?.approve === true, staff: 'owner' });
-  res.json({ approved: r.approved, card: L.staffCard(r.card), requests: L.nameRequests() });
-}));
-
 api.post('/admin/card/:code/points', owner, small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.giftPoints(card, { points: req.body?.points, reason: req.body?.reason, staff: 'owner' });
@@ -374,7 +356,7 @@ const EDITABLE = {
   birthday_gift_type: 'enum:none,cup,discount,custom', birthday_discount: 'int:5:100', birthday_gift_text: 'text', birthday_gift_days: 'int:1:30',
   winback_enabled: 'bool', winback_days: 'int:3:90', winback_texts_m: 'lines', winback_texts_f: 'lines',
   nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
-  nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30', nearby_radius_m: 'int:20:500',
+  nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
   gift_days_rankup: 'int:1:90', gift_days_monthly: 'int:1:90', gift_days_owner: 'int:1:90', gift_days_draw: 'int:1:90', gift_lastday_enabled: 'bool',
@@ -410,7 +392,7 @@ api.get('/admin/settings', owner, (req, res) => res.json({
 }));
 
 // الإعدادات اللي تنكتب داخل كارت المحفظة نفسه: إذا تغيرت نحدّث الكروت هسه، مو بعد كم يوم
-const WALLET_KEYS = ['latitude', 'longitude', 'nearby_enabled', 'nearby_radius_m', 'nearby_phrases_m', 'nearby_phrases_f'];
+const WALLET_KEYS = ['latitude', 'longitude', 'nearby_enabled', 'nearby_phrases_m', 'nearby_phrases_f'];
 api.put('/admin/settings', owner, small, (req, res) => {
   const body = req.body || {};
   const errors = [];

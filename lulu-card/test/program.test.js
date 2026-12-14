@@ -105,20 +105,3 @@ test('the nearby phrase rotates every few days', () => {
   assert.equal(P.nearbyPhrase(settings, 0), P.nearbyPhrase(settings, 2 * day));
   assert.equal(P.nearbyPhrase({ nearby_phrases: [] }), '');
 });
-
-test('near the shop: within 50 m counts (with a small GPS margin), 65 m does not, and leaving needs 30 m more', async () => {
-  const P = await import('../src/shared/program.js');
-  const shop = { lat: 36.385262, lng: 43.152672 };
-  const at = (m, accuracy) => ({ latitude: shop.lat + m / 111320, longitude: shop.lng, accuracy });
-  assert.equal(P.nearVerdict(at(0, 10), shop, 50).near, true);
-  assert.equal(P.nearVerdict(at(48, 5), shop, 50).near, true);
-  assert.equal(P.nearVerdict(at(58, 20), shop, 50).near, true); // خطأ GPS لحد ربع المسافة
-  assert.equal(P.nearVerdict(at(65, 20), shop, 50).near, false);
-  assert.equal(P.nearVerdict(at(70, 500), shop, 50).near, false); // دقة ضعيفة ما توسّع أكثر من 12 م
-  assert.equal(P.nearVerdict(at(200, 10), shop, 50).near, false);
-  assert.equal(P.nearVerdict(at(75, 10), shop, 50, true).near, true); // بعده قريب لحد ما يبتعد
-  assert.equal(P.nearVerdict(at(100, 10), shop, 50, true).near, false);
-  assert.equal(P.nearVerdict(at(48, 5), shop, 50).distance, 48);
-  assert.equal(P.nearRadius({}), 50);
-  assert.equal(P.nearRadius({ nearby_radius_m: '80' }), 80);
-});

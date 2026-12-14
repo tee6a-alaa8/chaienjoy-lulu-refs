@@ -7,7 +7,7 @@ import { config, BRAND, ROOT } from '../config.js';
 import { getSettings, activeGiftCupRows } from '../db.js';
 import { stripPng } from './strip.js';
 import {
-  tierInfo, progressLine, tierLine, nearbyPhrase, nearRadius, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER, birthdayGiftOf,
+  tierInfo, progressLine, tierLine, nearbyPhrase, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER, birthdayGiftOf,
   giftCupView,
 } from '../shared/program.js';
 import { localParts } from '../time.js';
@@ -85,11 +85,7 @@ export function passJson(card, settings = getSettings()) {
   // رسالة القرب من المحل: تطلع على شاشة القفل لما يكون قريب (iOS يقرر الوقت). العبارة تتبدل كل كم يوم.
   if (settings.nearby_enabled && Number.isFinite(lat) && Number.isFinite(lng)) {
     const phrase = renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings));
-    if (phrase) {
-      json.locations = [{ latitude: lat, longitude: lng, relevantText: phrase }];
-      // Apple ياخذ الأصغر بين هذا ومسافته الافتراضية: هيچ ما يطلع إلا لما يكون ضمن مسافة صاحب المحل
-      json.maxDistance = nearRadius(settings);
-    }
+    if (phrase) json.locations = [{ latitude: lat, longitude: lng, relevantText: phrase }];
   }
   return json;
 }
