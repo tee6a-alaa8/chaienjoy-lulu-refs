@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import * as esbuild from 'esbuild';
 import { DEFAULT_SETTINGS } from '../src/db.js';
 import { BRAND } from '../src/config.js';
+import { VERSION } from '../src/version.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const pub = path.join(root, 'public');
@@ -45,6 +46,8 @@ const seed = {
     .map((m) => ({ kind: m.kind, body: m.body, segment: m.segment, audience: m.audience, delivered: m.delivered, ago: ago(m.at) })),
   waMessages: db.prepare('SELECT card_id, kind, body, variant, mode, status, error, at FROM wa_messages ORDER BY id').all()
     .map((m) => ({ card_id: m.card_id, kind: m.kind, body: m.body, variant: m.variant, mode: m.mode, status: m.status, error: m.error, ago: ago(m.at) })),
+  feedback: db.prepare('SELECT card_id, kind, audience, body, status, reply, done_by, at, done_at FROM feedback ORDER BY id').all()
+    .map(({ at: a, done_at: d, ...f }) => ({ ...f, ago: ago(a), done_ago: ago(d) })),
 };
 db.close();
 fs.rmSync(tmp, { recursive: true, force: true });
@@ -59,7 +62,7 @@ const sharedPlugin = {
 await esbuild.build({
   entryPoints: [path.join(root, 'demo/mock.js')],
   bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none',
-  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed) }, plugins: [sharedPlugin],
+  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed), __DEMO_VERSION__: JSON.stringify({ ...VERSION, id: `${VERSION.version}+demo` }) }, plugins: [sharedPlugin],
 });
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)

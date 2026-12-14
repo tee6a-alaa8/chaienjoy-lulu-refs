@@ -138,6 +138,20 @@ CREATE TABLE IF NOT EXISTS name_requests (
   decided_at TEXT
 );
 CREATE INDEX IF NOT EXISTS name_requests_card ON name_requests(card_id, status);
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- رأي أو طلب من الزبون، يروح للكاشير وصاحب المحل أو لصاحب المحل بس
+  card_id TEXT NOT NULL,
+  kind TEXT NOT NULL, -- opinion | request
+  audience TEXT NOT NULL, -- all (الكاشير وصاحب المحل) | owner (صاحب المحل بس)
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', -- new | done
+  reply TEXT,
+  done_by TEXT,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
+CREATE INDEX IF NOT EXISTS feedback_card ON feedback(card_id, at);
+CREATE INDEX IF NOT EXISTS feedback_status ON feedback(status, audience);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

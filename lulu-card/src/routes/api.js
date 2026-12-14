@@ -9,6 +9,7 @@ import * as L from '../loyalty.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
+import { VERSION } from '../version.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
@@ -49,6 +50,8 @@ const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control'
 
 // ================= الزبون =================
 api.get('/brand', (req, res) => res.json(brandInfo()));
+// رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
+api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json(VERSION));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
@@ -89,6 +92,12 @@ api.patch('/card/:token', small, wrap(async (req, res) => {
 api.post('/card/:token/name', small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   res.status(201).json({ card: L.publicCard(L.requestNameChange(card, req.body?.name)) });
+});
+// رأي أو طلب من الزبون: للكاشير وصاحب المحل (all) أو لصاحب المحل بس (owner)
+api.post('/card/:token/feedback', rateLimit({ windowMs: 3600000, max: 20 }), small, (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const b = req.body || {};
+  res.status(201).json({ card: L.publicCard(L.sendFeedback(card, { kind: b.kind, audience: b.audience, body: b.body })) });
 });
 api.delete('/card/:token/name', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -351,6 +360,16 @@ api.post('/admin/card/:code/whatsapp', owner, small, wrap(async (req, res) => {
 }));
 
 api.get('/admin/name-requests', owner, (req, res) => res.json({ requests: L.nameRequests() }));
+
+// آراء وطلبات الزبائن: الكاشير يشوف اللي للكاشير، وصاحب المحل يشوف الكل ويكدر يرد
+api.get('/staff/feedback', requireRole('cashier'), (req, res) => {
+  const status = ['new', 'done', 'all'].includes(req.query.status) ? req.query.status : 'new';
+  res.set('Cache-Control', 'private, no-store').json({ items: L.feedbackList({ role: req.role, status }), count: L.feedbackCount(req.role), role: req.role });
+});
+api.post('/staff/feedback/:id', requireRole('cashier'), small, wrap(async (req, res) => {
+  const item = await L.closeFeedback(req.params.id, { role: req.role, reply: req.body?.reply });
+  res.json({ item, count: L.feedbackCount(req.role) });
+}));
 api.post('/admin/name-requests/:id', owner, small, wrap(async (req, res) => {
   const r = await L.decideNameRequest(req.params.id, { approve: req.body?.approve === true, staff: 'owner' });
   res.json({ approved: r.approved, card: L.staffCard(r.card), requests: L.nameRequests() });

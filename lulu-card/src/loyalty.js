@@ -199,6 +199,7 @@ export function publicCard(card, settings = getSettings()) {
     referralEnabled: Boolean(settings.referral_enabled),
     createdAt: card.created_at,
     nameRequest: nameRequestView(pendingNameRequest(card.id)),
+    feedback: cardFeedback(card.id),
     history,
   };
 }
@@ -323,7 +324,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -891,6 +892,7 @@ export function stats() {
     waSent: one("SELECT COUNT(*) n FROM wa_messages WHERE status IN ('sent','delivered','read') AND at >= ?", week).n,
     waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').n,
     nameRequests: one("SELECT COUNT(*) n FROM name_requests WHERE status = 'pending'").n,
+    feedbackNew: one("SELECT COUNT(*) n FROM feedback WHERE status = 'new'").n,
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),
     daily,
   };
@@ -953,6 +955,74 @@ export async function decideNameRequest(id, { approve, staff = 'owner' } = {}) {
     ? `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمچ على الكارت بيه غلط، كلّمي الكاشير بالمحل ويساعدچ 💛`
     : `ما انقبل تغيير الاسم إلى «${r.new_name}». إذا اسمك على الكارت بيه غلط، كلّم الكاشير بالمحل ويساعدك 💛`, { setOffer: false });
   return { card: getCardById(card.id), approved: false };
+}
+
+// ---------- آراء وطلبات الزبائن: الزبون يكتب من كارته، ويختار توصل للكاشير وصاحب المحل أو لصاحب المحل بس ----------
+export const FEEDBACK_KINDS = ['opinion', 'request'];
+export const FEEDBACK_AUDIENCES = ['all', 'owner'];
+// نص بأكثر من سطر: نشيل رموز التحكم ونخلي الأسطر (لحد سطرين فاضيين)
+function cleanMultiline(s, max) {
+  if (s == null) return null;
+  const t = String(s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+    .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return t ? t.slice(0, max) : null;
+}
+const feedbackView = (r) => ({ id: r.id, kind: r.kind, audience: r.audience, body: r.body, status: r.status, reply: r.reply || null, at: r.at, doneAt: r.done_at || null });
+export function cardFeedback(cardId, limit = 5) {
+  return getDb().prepare('SELECT * FROM feedback WHERE card_id = ? ORDER BY id DESC LIMIT ?').all(cardId, limit).map(feedbackView);
+}
+
+export function sendFeedback(card, { kind, audience, body } = {}) {
+  const fresh = getCardById(card.id);
+  const err = (code, msg, status) => customerError(fresh.gender, code, msg, status);
+  if (!FEEDBACK_KINDS.includes(kind)) throw err('bad_kind', '[اختار|اختاري] رأي لو طلب');
+  if (!FEEDBACK_AUDIENCES.includes(audience)) throw err('bad_audience', '[اختار|اختاري] لمنو توصل الرسالة');
+  const text = cleanMultiline(body, 500);
+  if (!text || text.length < 3) throw err('bad_body', '[اكتب|اكتبي] [رأيك|رأيچ] لو [طلبك|طلبچ] (3 أحرف على الأقل)');
+  const db = getDb();
+  // حتى ما يصير إزعاج: لحد 5 رسائل باليوم لكل كارت
+  const today = db.prepare('SELECT COUNT(*) n FROM feedback WHERE card_id = ? AND at >= ?').get(card.id, daysAgoIso(1)).n;
+  if (today >= 5) throw err('too_many_feedback', '[دزيت|دزيتي] رسائل هواية اليوم. [جرّب|جرّبي] باچر، لو [كلّم|كلّمي] الكاشير بالمحل', 429);
+  db.prepare("INSERT INTO feedback (card_id, kind, audience, body, status, at) VALUES (?, ?, ?, ?, 'new', ?)").run(card.id, kind, audience, text, nowIso());
+  touch(card.id);
+  return getCardById(card.id);
+}
+
+// الكاشير يشوف بس الرسائل اللي الزبون اختار توصل للكاشير وصاحب المحل. صاحب المحل يشوف الكل
+export function feedbackList({ role = 'cashier', status = 'new', limit = 100 } = {}) {
+  const where = [];
+  const args = [];
+  if (status === 'new' || status === 'done') { where.push('f.status = ?'); args.push(status); }
+  if (role !== 'owner') where.push("f.audience = 'all'");
+  const lim = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  return getDb().prepare(`SELECT f.*, c.code, c.name, c.gender, c.phone, c.avatar, c.photo_v, c.styled_v, c.cards_done
+    FROM feedback f JOIN cards c ON c.id = f.card_id ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY f.id DESC LIMIT ?`).all(...args, lim)
+    .map((r) => ({ ...feedbackView(r), doneBy: r.done_by || null, code: r.code, name: r.name, gender: r.gender, phone: prettyPhone(r.phone), avatar: avatarOf(r) }));
+}
+export function feedbackCount(role = 'cashier') {
+  return getDb().prepare(`SELECT COUNT(*) n FROM feedback WHERE status = 'new'${role === 'owner' ? '' : " AND audience = 'all'"}`).get().n;
+}
+
+// "تم": الكاشير يعلّم على رسائل الكاشير بس. صاحب المحل يكدر يرد، والرد يوصل للزبون إشعار
+export async function closeFeedback(id, { role = 'cashier', reply } = {}) {
+  const db = getDb();
+  const r = db.prepare('SELECT * FROM feedback WHERE id = ?').get(Number(id));
+  if (!r) throw new LoyaltyError('not_found', 'الرسالة مو موجودة', 404);
+  if (role !== 'owner' && r.audience !== 'all') throw new LoyaltyError('forbidden', 'هذي الرسالة لصاحب المحل بس', 403);
+  const text = role === 'owner' ? cleanText(reply, 300) : null;
+  if (r.status === 'done' && !text) throw new LoyaltyError('already_done', 'هذي الرسالة متعلّم عليها من قبل', 409);
+  db.prepare("UPDATE feedback SET status = 'done', done_by = ?, done_at = ?, reply = COALESCE(?, reply) WHERE id = ?")
+    .run(role, nowIso(), text, r.id);
+  const card = getCardById(r.card_id);
+  if (card) {
+    touch(card.id);
+    if (text) {
+      const f = card.gender === 'f';
+      const what = r.kind === 'request' ? (f ? 'طلبچ' : 'طلبك') : (f ? 'رأيچ' : 'رأيك');
+      await sendToCard(card, 'feedback', `💬 رد CHA i ENJOY على ${what}: ${text}`, { setOffer: false });
+    }
+  }
+  return feedbackView(db.prepare('SELECT * FROM feedback WHERE id = ?').get(r.id));
 }
 
 export function listCustomers({ q = '', limit = 50, all = false, segment = 'all', sort = 'recent' } = {}) {

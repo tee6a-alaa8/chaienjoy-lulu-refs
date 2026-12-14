@@ -122,6 +122,7 @@ export function stateFromSeed(seed, now = Date.now()) {
     draws: [],
     giftCups: [],
     waMessages: (seed.waMessages || []).map((m, i) => ({ ...m, id: i + 1, at: at(m.ago) })),
+    feedback: (seed.feedback || []).map((f, i) => ({ ...f, id: i + 1, at: at(f.ago), done_at: at(f.done_ago) })),
   };
 }
 
@@ -129,6 +130,7 @@ export function stateFromSeed(seed, now = Date.now()) {
 export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}, stylize = null, baseUrl = '' } = {}) {
   const S = state;
   S.nameRequests = S.nameRequests || []; // تجربة محفوظة من قبل هذي الميزة
+  S.feedback = S.feedback || [];
   S.waMessages = S.waMessages || [];
   S.seq.wa = Math.max(S.seq.wa || 1, ...S.waMessages.map((m) => m.id + 1), 1);
   S.seq.event = Math.max(S.seq.event, ...S.events.map((e) => e.id + 1), 1);
@@ -279,7 +281,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       birthdayGift: birthdayGiftOf(card, localParts().ymd),
       giftCups: giftCupsOf(card),
       referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at,
-      nameRequest: nameRequestView(pendingNameRequest(card.id)), history,
+      nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
     };
   }
 
@@ -302,6 +304,52 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card), createdAt: card.created_at,
     };
+  }
+
+  // ---------- آراء وطلبات الزبائن (نفس src/loyalty.js) ----------
+  const FEEDBACK_KINDS = ['opinion', 'request'];
+  const FEEDBACK_AUDIENCES = ['all', 'owner'];
+  function cleanMultiline(s, max) {
+    if (s == null) return null;
+    const t = String(s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ')
+      .split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return t ? t.slice(0, max) : null;
+  }
+  const feedbackView = (r) => ({ id: r.id, kind: r.kind, audience: r.audience, body: r.body, status: r.status, reply: r.reply || null, at: r.at, doneAt: r.done_at || null });
+  const cardFeedback = (cardId, limit = 5) => S.feedback.filter((f) => f.card_id === cardId).sort((a, b) => b.id - a.id).slice(0, limit).map(feedbackView);
+  function sendFeedback(card, { kind, audience, body } = {}) {
+    const err = (code, msg, status) => customerError(card.gender, code, msg, status);
+    if (!FEEDBACK_KINDS.includes(kind)) throw err('bad_kind', '[اختار|اختاري] رأي لو طلب');
+    if (!FEEDBACK_AUDIENCES.includes(audience)) throw err('bad_audience', '[اختار|اختاري] لمنو توصل الرسالة');
+    const text = cleanMultiline(body, 500);
+    if (!text || text.length < 3) throw err('bad_body', '[اكتب|اكتبي] [رأيك|رأيچ] لو [طلبك|طلبچ] (3 أحرف على الأقل)');
+    const today = S.feedback.filter((f) => f.card_id === card.id && f.at >= daysAgoIso(1)).length;
+    if (today >= 5) throw err('too_many_feedback', '[دزيت|دزيتي] رسائل هواية اليوم. [جرّب|جرّبي] باچر، لو [كلّم|كلّمي] الكاشير بالمحل', 429);
+    S.feedback.push({ id: (S.feedback.at(-1)?.id || 0) + 1, card_id: card.id, kind, audience, body: text, status: 'new', reply: null, done_by: null, at: nowIso(), done_at: null });
+    return card;
+  }
+  function feedbackList({ role = 'cashier', status = 'new' } = {}) {
+    return S.feedback.filter((f) => (status === 'all' || f.status === status) && (role === 'owner' || f.audience === 'all'))
+      .sort((a, b) => b.id - a.id).slice(0, 100).map((f) => {
+        const c = S.cards.find((x) => x.id === f.card_id);
+        return c ? { ...feedbackView(f), doneBy: f.done_by || null, code: c.code, name: c.name, gender: c.gender, phone: prettyPhone(c.phone), avatar: avatarOf(c) } : null;
+      }).filter(Boolean);
+  }
+  const feedbackCount = (role = 'cashier') => S.feedback.filter((f) => f.status === 'new' && (role === 'owner' || f.audience === 'all')).length;
+  function closeFeedback(id, { role = 'cashier', reply } = {}) {
+    const r = S.feedback.find((x) => x.id === Number(id));
+    if (!r) throw new LoyaltyError('not_found', 'الرسالة مو موجودة', 404);
+    if (role !== 'owner' && r.audience !== 'all') throw new LoyaltyError('forbidden', 'هذي الرسالة لصاحب المحل بس', 403);
+    const text = role === 'owner' ? cleanText(reply, 300) : null;
+    if (r.status === 'done' && !text) throw new LoyaltyError('already_done', 'هذي الرسالة متعلّم عليها من قبل', 409);
+    r.status = 'done'; r.done_by = role; r.done_at = nowIso(); if (text) r.reply = text;
+    const card = S.cards.find((c) => c.id === r.card_id);
+    if (card && text) {
+      const f = card.gender === 'f';
+      const what = r.kind === 'request' ? (f ? 'طلبچ' : 'طلبك') : (f ? 'رأيچ' : 'رأيك');
+      sendToCard(card, 'feedback', `💬 رد CHA i ENJOY على ${what}: ${text}`, { setOffer: false });
+    }
+    return feedbackView(r);
   }
 
   // ---------- تصحيح الاسم (نفس src/loyalty.js): الزبون يطلب، وصاحب المحل يوافق أو يرفض ----------
@@ -959,6 +1007,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       waSent: S.waMessages.filter((m) => ['sent', 'delivered', 'read'].includes(m.status) && m.at >= week).length,
       waOptOut: S.cards.filter((c) => c.wa_opt_out).length,
       nameRequests: S.nameRequests.filter((r) => r.status === 'pending').length,
+      feedbackNew: S.feedback.filter((f) => f.status === 'new').length,
       statuses: Object.entries(STATUSES).map(([key, x]) => ({ key, ...x, n: count(key, 'statusKey') })),
       daily: Object.keys(daily).sort().map((d) => ({ d, n: daily[d] })),
     };
@@ -1111,6 +1160,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const q = (k) => url.searchParams.get(k);
 
     if (p === '/brand') return [200, brandInfo()];
+    // رقم الإصدار (بالتجربة: وقت بناء النسخة التجريبية)
+    if (p === '/version') return [200, typeof __DEMO_VERSION__ !== 'undefined' ? __DEMO_VERSION__ : { version: 'demo', builtAt: new Date().toISOString(), commit: '', id: 'demo' }];
     if (p === '/join' && M === 'POST') {
       const c = createCard(body || {});
       if (body?.location === true) grantPermission(c, 'location');
@@ -1133,12 +1184,14 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       }
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
       if (seg[2] === 'name' && seg.length === 3 && M === 'DELETE') return [200, { card: publicCard(cancelNameRequest(card)) }];
+      if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
       if (seg.length === 2 && M === 'DELETE') {
         S.cards = S.cards.filter((c) => c.id !== card.id);
         S.events = S.events.filter((e) => e.card_id !== card.id);
         S.cardMessages = S.cardMessages.filter((m) => m.card_id !== card.id);
         S.giftCups = S.giftCups.filter((g) => g.card_id !== card.id);
         S.nameRequests = S.nameRequests.filter((r) => r.card_id !== card.id);
+        S.feedback = S.feedback.filter((f) => f.card_id !== card.id);
         return [200, { ok: true }];
       }
       if (seg[2] === 'photo' && seg.length === 3 && M === 'POST') return [200, { card: publicCard(savePhoto(card, body?.photo)) }];
@@ -1174,6 +1227,16 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       need('cashier');
       const card = byPhone(q('phone'));
       return card ? [200, { card: staffCard(card) }] : notFound('ما لكينا كارت بهذا الرقم');
+    }
+    if (p === '/staff/feedback' && M === 'GET') {
+      need('cashier');
+      const status = ['new', 'done', 'all'].includes(q('status')) ? q('status') : 'new';
+      return [200, { items: feedbackList({ role, status }), count: feedbackCount(role), role }];
+    }
+    if (seg[0] === 'staff' && seg[1] === 'feedback' && seg.length === 3 && M === 'POST') {
+      need('cashier');
+      const item = closeFeedback(seg[2], { role, reply: body?.reply });
+      return [200, { item, count: feedbackCount(role) }];
     }
     if (seg[0] === 'staff' && seg[1] === 'card') {
       need('cashier');

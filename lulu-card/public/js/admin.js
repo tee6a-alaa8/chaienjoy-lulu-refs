@@ -5,7 +5,7 @@ import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
 } from '/shared/program.js';
 
-const KIND = { name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -98,6 +98,7 @@ function renderHome() {
   const reach = s.withPush + s.withWallet + s.withGoogle;
   $('#tab-home').innerHTML = `
     <div id="nameReqBox"></div>
+    <div id="fbBox"></div>
     <div class="kpis">
       <div class="kpi"><div class="k">زبائن الكارت</div><div class="v tnum">${s.customers}</div><div class="d">+${s.newThisWeek} هالأسبوع</div></div>
       <div class="kpi"><div class="k">أكواب هالأسبوع</div><div class="v tnum">${s.cupsThisWeek}</div><div class="d">${esc(visitsN(s.visitsThisWeek))}</div></div>
@@ -157,6 +158,7 @@ async function loadStats() {
   const waRow = $('#sendWaRow'); if (waRow) waRow.hidden = !data.channels.whatsapp;
   renderHome();
   if (data.stats.nameRequests) loadNameRequests();
+  loadFeedback();
   const keep = (sel, def) => $(sel).value || def;
   const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
   $('#seg').innerHTML = segOptions(seg);
@@ -190,6 +192,57 @@ document.addEventListener('click', async (e) => {
     renderNameRequests(r.requests);
     if (data) data.stats.nameRequests = r.requests.length;
   } catch (err) { toast(err.message, 'err'); row?.querySelectorAll('button').forEach((x) => { x.disabled = false; }); }
+});
+
+// ---------- آراء وطلبات الزبائن: صاحب المحل يشوف الكل، ويكدر يرد (الرد يوصل للزبون إشعار) ----------
+const FB_KIND = { opinion: '💭 رأي', request: '🙋 طلب' };
+let fbView = 'new';
+let fbItems = [];
+const fbDrafts = {}; // الردود اللي بعدها ما انرسلت، حتى ما تضيع إذا انرسمت الصفحة
+function renderFeedback(count) {
+  const box = $('#fbBox'); if (!box) return;
+  const items = fbItems;
+  box.innerHTML = `<div class="card stack fbqbox"><div class="row between" style="flex-wrap:wrap;gap:8px">
+      <h3 class="fbqtitle" style="font-size:18px">📬 آراء وطلبات الزبائن ${count ? `<span class="pill tnum">${count}</span>` : ''}</h3>
+      <div class="fbq-tabs" role="group" aria-label="عرض الرسائل"><button type="button" class="btn small ghost" data-fbview="new" aria-pressed="${fbView === 'new'}">الجديدة</button><button type="button" class="btn small ghost" data-fbview="done" aria-pressed="${fbView === 'done'}">المنتهية</button></div></div>
+    <p class="muted small" style="margin:0">الزبون يكتبها من كارته. «👥» يشوفها الكاشير هم، و«🔒» إلكم بس. إذا رديتوا، الرد يوصل للزبون إشعار ويطلع بكارته.</p>
+    ${items.length ? `<ul class="fbq">${items.map((f) => `<li class="${f.audience === 'owner' ? 'owner' : ''}${f.status === 'done' ? ' done' : ''}">
+      <div class="fbq-who">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'}${f.phone ? ` · <span class="num">${esc(f.phone)}</span>` : ''} · ${esc(relTime(f.at))}</div></div>
+        <span class="chip">${FB_KIND[f.kind] || ''}</span><span class="chip">${f.audience === 'owner' ? '🔒 إلكم بس' : '👥 الكل'}</span></div>
+      <p class="fbtext">${esc(f.body)}</p>
+      ${f.reply ? `<div class="note gold fbreply"><b>💬 ردكم:</b> <span>${esc(f.reply)}</span></div>` : ''}
+      ${f.status === 'done' && !f.reply ? `<div class="small muted">✓ ${f.doneBy === 'owner' ? 'علّمتوا عليها' : 'الكاشير علّم عليها'} ${esc(relTime(f.doneAt))}</div>` : ''}
+      ${f.reply ? '' : `<label class="sr" for="fbr-${f.id}">ردكم على ${esc(f.name || 'الزبون')}</label>
+      <textarea class="input" id="fbr-${f.id}" data-fbdraft="${f.id}" maxlength="300" rows="2" placeholder="${f.gender === 'f' ? 'اكتبوا ردكم إلها (اختياري)' : 'اكتبوا ردكم إله (اختياري)'}">${esc(fbDrafts[f.id] || '')}</textarea>
+      <div class="fbq-act"><button type="button" class="btn small" data-fbreply="${f.id}">💬 أرسل الرد</button>${f.status === 'new' ? `<button type="button" class="btn small ghost" data-fbdone="${f.id}">✓ تم بدون رد</button>` : ''}</div>`}
+    </li>`).join('')}</ul>` : `<p class="muted" style="margin:0">${fbView === 'new' ? 'ماكو رسائل جديدة 👌' : 'بعد ماكو رسائل منتهية.'}</p>`}
+  </div>`;
+}
+async function loadFeedback() {
+  try {
+    const r = await api(`/staff/feedback?status=${fbView}`);
+    fbItems = r.items;
+    if (data) data.stats.feedbackNew = r.count;
+    renderFeedback(r.count);
+  } catch { /* تبقى القائمة */ }
+}
+document.addEventListener('input', (e) => { const t = e.target.closest('[data-fbdraft]'); if (t) fbDrafts[t.dataset.fbdraft] = t.value; });
+document.addEventListener('click', async (e) => {
+  const v = e.target.closest('[data-fbview]');
+  if (v) { fbView = v.dataset.fbview; loadFeedback(); return; }
+  const b = e.target.closest('[data-fbreply],[data-fbdone]'); if (!b) return;
+  const id = b.dataset.fbreply || b.dataset.fbdone;
+  const reply = b.dataset.fbreply ? (fbDrafts[id] || '').trim() : '';
+  if (b.dataset.fbreply && !reply) { toast('اكتبوا الرد أول، لو اضغطوا «تم بدون رد»', 'err'); $(`#fbr-${id}`)?.focus(); return; }
+  const row = b.closest('li'); row?.querySelectorAll('button,textarea').forEach((x) => { x.disabled = true; });
+  try {
+    const r = await api(`/staff/feedback/${id}`, { method: 'POST', body: reply ? { reply } : {} });
+    delete fbDrafts[id];
+    const item = fbItems.find((x) => String(x.id) === String(id));
+    toast(reply ? `💬 انرسل الرد، ووصل${item?.gender === 'f' ? 'ها' : 'ه'} إشعار` : 'تمام ✓', 'ok');
+    if (data) data.stats.feedbackNew = r.count;
+    await loadFeedback();
+  } catch (err) { toast(err.message, 'err'); row?.querySelectorAll('button,textarea').forEach((x) => { x.disabled = false; }); }
 });
 
 // ---------- الرسائل ----------
@@ -832,6 +885,7 @@ $('#settingsForm').addEventListener('click', async (e) => {
 
 $('#logout').addEventListener('click', logout);
 
+mountMaker('#main');
 await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});

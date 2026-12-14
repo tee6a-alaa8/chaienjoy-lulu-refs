@@ -1,5 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { setup, person, tinyPng } from './helpers.js';
 
 await setup();
@@ -57,7 +58,25 @@ test('join validates in her own words, then opens the card', async () => {
 test('health check answers for the hosting platform', async () => {
   const r = await fetch(`${base}/healthz`);
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { ok: true });
+  const h = await r.json();
+  assert.equal(h.ok, true);
+  assert.equal(h.version, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url))).version);
+  assert.ok(!Number.isNaN(Date.parse(h.builtAt)));
+});
+
+test('version: number and release time for the footer, never cached; code files are always rechecked', async () => {
+  const r = await fetch(`${base}/api/version`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const v = await r.json();
+  assert.match(v.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(!Number.isNaN(Date.parse(v.builtAt)));
+  assert.ok(v.id.startsWith(`${v.version}+`));
+  // ملفات الكود تنفحص كل مرة حتى النسخة الجديدة توصل لكل الزبائن أول ما يفتحون الكارت
+  for (const f of ['/js/card.js', '/js/common.js', '/css/theme.css', '/card.html']) {
+    assert.equal((await fetch(`${base}${f}`)).headers.get('cache-control'), 'no-cache', f);
+  }
+  assert.match((await fetch(`${base}/img/shop.webp`)).headers.get('cache-control'), /max-age/);
 });
 
 test('brand info lists the Lulu family characters', async () => {

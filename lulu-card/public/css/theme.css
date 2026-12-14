@@ -402,18 +402,20 @@ dialog.evo::backdrop{background:#2a0806}
 @keyframes fadein{to{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
-/* ----- توقيع المصمم ----- */
-.maker-row{margin-top:22px;display:flex;justify-content:center}
-.maker{display:inline-flex;flex-direction:column;align-items:center;gap:7px;color:var(--soft);font-family:Tajawal,system-ui,sans-serif}
-.maker-k{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:500;line-height:1}
-.maker-k::before,.maker-k::after{content:"";width:26px;height:1px;background:var(--gold-line,#C9A36A)}
-/* اسم المصمم: حروف كبيرة متباعدة بخط Bodoni مثل شعارات دور الأزياء */
-.maker-n{font-family:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;font-size:16px;font-weight:600;line-height:1.2;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);unicode-bidi:isolate;white-space:nowrap;padding-inline-start:.2em}
-.maker-rule{width:34px;height:1px;background:var(--gold-line,#C9A36A)}
-.maker-h{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:700;line-height:1;color:light-dark(var(--rust),#F2B27E);text-decoration:none;unicode-bidi:isolate;transition:background .2s,border-color .2s}
-.maker-h:hover{background:var(--field);border-color:currentColor}
+/* ----- توقيع المصمم ورقم الإصدار: صغير وهادي بأسفل الصفحة ----- */
+.maker-row{margin-top:20px;display:flex;justify-content:center}
+.maker{display:inline-flex;flex-direction:column;align-items:center;gap:5px;color:var(--soft);font-family:Tajawal,system-ui,sans-serif}
+.maker-k{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:500;line-height:1;letter-spacing:.02em;opacity:.85}
+.maker-k::before,.maker-k::after{content:"";width:18px;height:1px;background:var(--gold-line,#C9A36A)}
+/* الاسم: حروف كبيرة متباعدة بخط Bodoni، بحجم صغير مثل توقيع دور التصميم */
+.maker-n{font-family:'Bodoni Moda','Didot','Bodoni 72',Georgia,serif;font-size:12px;font-weight:600;line-height:1.2;letter-spacing:.24em;text-transform:uppercase;color:var(--ink);unicode-bidi:isolate;white-space:nowrap;padding-inline-start:.24em}
+.maker-h{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;border-radius:6px;font-size:11px;font-weight:500;line-height:1;letter-spacing:.02em;color:light-dark(var(--rust),#F2B27E);text-decoration:none;unicode-bidi:isolate;opacity:.9}
+.maker-h:hover{text-decoration:underline;text-underline-offset:3px;opacity:1}
 .maker-h:focus-visible{outline:2px solid var(--rust);outline-offset:2px}
-@media (max-width:360px){.maker-n{font-size:14px;letter-spacing:.14em}}
+.maker-v{margin-top:6px;padding-top:7px;border-top:1px solid var(--line);font-size:10.5px;font-weight:500;line-height:1.3;color:var(--soft);font-variant-numeric:tabular-nums;text-align:center;opacity:.85}
+/* شريط "نزلت نسخة جديدة" */
+.updbar{position:fixed;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:520px;margin-inline:auto;padding:10px 12px 10px 14px;border-radius:14px;background:var(--brown);color:var(--cream);box-shadow:0 8px 24px rgb(0 0 0 / .25);font-size:14px;font-weight:700}
+.updbar .btn{background:var(--cream);color:var(--brown);border-color:transparent}
 
 .chars .chars-h{grid-column:1/-1;margin:4px 0 -2px;font-weight:800;font-size:14px;color:var(--soft)}
 .chars .chars-h:first-child{margin-top:0}
@@ -476,3 +478,30 @@ dialog.walletsoon ol.steps{margin:6px 0 0;padding-inline-start:22px;line-height:
 .namereqs h3{display:flex;align-items:center;gap:8px}
 .namereq{align-items:center;flex-wrap:wrap}
 .namefix h3 bdi{font-weight:800}
+/* ----- رأيك يهمنا ----- */
+.fbset{border:0;margin:0;padding:0;min-width:0}
+.fbset legend{padding:0;margin-bottom:8px;font-weight:700;font-size:15px}
+.fbbox .segmented label{min-height:48px;font-size:15px;padding:6px 8px;text-align:center}
+.fbsend .btn{min-width:120px}
+.fbto label{flex-direction:column;gap:2px;line-height:1.25}
+.fbto label small{font-weight:600;font-size:12.5px;color:var(--soft)}
+.fbhead{margin:6px 0 0;font-size:15px}
+.fblist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fblist li{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--field);display:grid;gap:6px}
+.fbtext{margin:0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}
+.fbdone{color:var(--ok);font-weight:700}
+.fbreply{margin:0;padding:8px 10px;font-size:15px;overflow-wrap:anywhere}
+/* قائمة الآراء والطلبات عند الكاشير وصاحب المحل */
+.fbqtitle{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
+.fbq{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.fbq>li{border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--field);display:grid;gap:8px;min-width:0}
+.fbq>li.owner{border-color:color-mix(in srgb,var(--lac) 45%,var(--line))}
+.fbq>li.done{opacity:.85}
+.fbq-who{display:flex;align-items:center;gap:10px;min-width:0}
+.fbq-who .moon{flex:none}
+.fbq-who .meta{flex:1;min-width:0}
+.fbq-who .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbq-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fbq textarea.input{min-height:64px;font-size:16px}
+.fbq-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.fbq-tabs button[aria-pressed="true"]{background:var(--lac);color:var(--gold-light);border-color:var(--lac)}

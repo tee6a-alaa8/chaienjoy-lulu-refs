@@ -21,6 +21,8 @@ let lineIdx = 0; // جملة الشخصية الحالية
 let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
 let notifPerm = 'Notification' in window ? Notification.permission : 'unsupported'; // حالة إذن الإشعارات
 let nearWatch = null; // متابعة الموقع وهو فاتح الكارت
+// مسودة «رأيك يهمنا»: تبقى محفوظة إذا انرسم الكارت من جديد (الكارت يتحدث كل 8 ثواني)
+const fb = { kind: 'opinion', to: 'all', body: '' };
 const NEAR_GAP_MS = 4 * 3600 * 1000; // إشعار القرب: مرة وحدة كل 4 ساعات بالكثير
 const SHOP_WA = '9647775997700'; // واتساب المحل
 
@@ -369,6 +371,29 @@ function nameSection(card, g) {
       </div></details></section>`;
 }
 
+// «رأيك يهمنا»: رأي لو طلب، يوصل للكاشير وصاحب المحل، لو لصاحب المحل بس
+const FB_KIND = { opinion: '💭 رأي', request: '🙋 طلب' };
+function feedbackSection(card, g) {
+  const list = card.feedback || [];
+  const radio = (name, value, label, cur) => `<label><input type="radio" name="${name}" value="${value}"${cur === value ? ' checked' : ''}>${label}</label>`;
+  return `<section class="card stack fbbox" id="fbBox">
+    <h3>💬 ${g('رأيك يهمنا', 'رأيچ يهمنا')}</h3>
+    <p class="muted small" style="margin:0">${g('عندك رأي، فكرة، لو طلب؟ اكتبه هنا ويوصل للمحل مباشرة.', 'عندچ رأي، فكرة، لو طلب؟ اكتبيه هنا ويوصل للمحل مباشرة.')}</p>
+    <fieldset class="fbset"><legend>${g('شنو تريد ترسل؟', 'شنو تريدين ترسلين؟')}</legend>
+      <div class="segmented">${radio('fbKind', 'opinion', '💭 رأي', fb.kind)}${radio('fbKind', 'request', '🙋 طلب', fb.kind)}</div></fieldset>
+    <fieldset class="fbset"><legend>لمنو توصل؟</legend>
+      <div class="segmented fbto">${radio('fbTo', 'all', '<b>👥 للكل</b><small>حتى الكاشير يشوفها</small>', fb.to)}${radio('fbTo', 'owner', '<b>🔒 خاص</b><small>صاحب المحل بس</small>', fb.to)}</div></fieldset>
+    <label class="sr" for="fbBody">${g('اكتب رسالتك', 'اكتبي رسالتچ')}</label>
+    <textarea class="input" id="fbBody" maxlength="500" rows="3" placeholder="${fb.kind === 'request' ? g('مثلاً: أريد مشروب بدون سكر يصير بالمنيو…', 'مثلاً: أريد مشروب بدون سكر يصير بالمنيو…') : g('شنو عجبك، وشنو نگدر نحسّن؟', 'شنو عجبچ، وشنو نگدر نحسّن؟')}"></textarea>
+    <div class="row between fbsend"><small class="muted tnum" id="fbCount">${fb.body.length} / 500</small><button class="btn" id="fbSend">${g('أرسل', 'أرسلي')} ✉️</button></div>
+    ${list.length ? `<h4 class="fbhead">${g('رسائلك', 'رسائلچ')}</h4><ul class="fblist">${list.map((f) => `<li>
+      <div class="row between"><span class="chip">${FB_KIND[f.kind] || ''} · ${f.audience === 'owner' ? '🔒 صاحب المحل' : '👥 الكل'}</span><span class="muted small">${esc(relTime(f.at))}</span></div>
+      <p class="fbtext">${esc(f.body)}</p>
+      <div class="small ${f.status === 'done' ? 'fbdone' : 'muted'}">${f.status === 'done' ? '✓ انشافت، شكراً إلك' : '⏳ وصلت للمحل'}</div>
+      ${f.reply ? `<div class="note gold fbreply"><b>💬 رد CHA i ENJOY:</b> <span>${esc(f.reply)}</span></div>` : ''}</li>`).join('')}</ul>` : ''}
+  </section>`;
+}
+
 // زر المحفظة قبل ما يتفعّل بالسيرفر: نشرح إنها قريباً، وشنو يسوي لحد ذاك الوقت
 function walletSoon(kind) {
   const g = gx(state.card.gender);
@@ -565,6 +590,7 @@ function render({ pop = -1 } = {}) {
     </section>` : ''}
 
     ${nameSection(card, g)}
+    ${feedbackSection(card, g)}
 
     ${card.referralEnabled ? `<section class="card">
       <h3>💛 ${g('ادعُ صديقك', 'ادعي صديقتچ')}</h3>
@@ -593,6 +619,8 @@ function render({ pop = -1 } = {}) {
         : `<p class="muted" style="margin:0">${g('بعدك ما خذيت أي ختم. نشوفك قريب ☕', 'بعدچ ما خذيتي أي ختم. نشوفچ قريب ☕')}</p>`}
       <p class="muted" style="font-size:13px;margin:10px 0 0">${card.birthday ? `${g('يوم ميلادك', 'يوم ميلادچ')}: ${esc(fmtBirthday(card.birthday, card.birthYear))} • ` : ''}${g('عضو', 'عضوة')} من ${esc(fmtDate(card.createdAt))}</p>
     </section>`;
+  // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
+  const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
 }
 
 async function load({ quiet = false } = {}) {
@@ -609,11 +637,13 @@ async function load({ quiet = false } = {}) {
       else if (c.stamps > prev.stamps) { pop = c.stamps - 1; toast(c.stamps - prev.stamps > 1 ? `${stampsWord(c.stamps - prev.stamps)} جديدة ☕` : 'ختم جديد ☕', 'ok'); }
       else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
       if (prev.nameRequest && !c.nameRequest && prev.name !== c.name) toast(`✅ ${g('تصحّح اسمك', 'تصحّح اسمچ')}: ${c.name}`, 'ok');
+      const oldReplies = new Set((prev.feedback || []).filter((f) => f.reply).map((f) => f.id));
+      if ((c.feedback || []).some((f) => f.reply && !oldReplies.has(f.id))) toast(`💬 ${g('وصلك رد من', 'وصلچ رد من')} CHA i ENJOY`, 'ok');
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
       || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
       || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
-      || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest);
+      || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback);
     if (!quiet || changed) render({ pop });
     if (!document.querySelector('dialog.welcome')) checkEvolution();
   } catch (err) {
@@ -695,6 +725,8 @@ async function patchAvatar(avatar) {
 
 app.addEventListener('change', async (e) => {
   if (e.target.name === 'char') patchAvatar(`char:${e.target.value}`);
+  if (e.target.name === 'fbKind') { fb.kind = e.target.value; const t = $('#fbBody'); if (t) t.placeholder = fb.kind === 'request' ? 'مثلاً: أريد مشروب بدون سكر يصير بالمنيو…' : gx(state.card.gender)('شنو عجبك، وشنو نگدر نحسّن؟', 'شنو عجبچ، وشنو نگدر نحسّن؟'); }
+  if (e.target.name === 'fbTo') fb.to = e.target.value;
   if (e.target.id === 'photoFile') {
     const file = e.target.files?.[0]; if (!file) return;
     uploadPhoto(() => resizeImage(file, 640));
@@ -711,6 +743,11 @@ async function uploadPhoto(getPhoto) {
   } catch (err) { toast(err.message, 'err'); }
   busy = ''; render();
 }
+app.addEventListener('input', (e) => {
+  if (e.target.id !== 'fbBody') return;
+  fb.body = e.target.value;
+  const n = $('#fbCount'); if (n) n.textContent = `${fb.body.length} / 500`;
+});
 app.addEventListener('click', async (e) => {
   if (e.target.closest('#camShot')) {
     const shot = await takePhoto(state.card.gender);
@@ -741,6 +778,16 @@ app.addEventListener('click', async (e) => {
       const r = await api(`/card/${encodeURIComponent(token)}/name`, { method: 'POST', body: { name } });
       state.card = r.card; render();
       toast(g('انرسل طلبك ✅ ينتظر موافقة صاحب المحل', 'انرسل طلبچ ✅ ينتظر موافقة صاحب المحل'), 'ok');
+    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
+  }
+  if (t.id === 'fbSend') {
+    if (fb.body.trim().length < 3) { toast(g('اكتب رسالتك أول (3 أحرف على الأقل)', 'اكتبي رسالتچ أول (3 أحرف على الأقل)'), 'err'); $('#fbBody')?.focus(); return; }
+    t.disabled = true;
+    try {
+      const r = await api(`/card/${encodeURIComponent(token)}/feedback`, { method: 'POST', body: { kind: fb.kind, audience: fb.to, body: fb.body } });
+      fb.body = '';
+      state.card = r.card; render();
+      toast(`${fb.kind === 'request' ? g('وصل طلبك', 'وصل طلبچ') : g('وصل رأيك', 'وصل رأيچ')} ${fb.to === 'owner' ? 'لصاحب المحل' : 'للمحل'} 💛 ${g('شكراً إلك', 'شكراً إلچ')}`, 'ok');
     } catch (err) { t.disabled = false; toast(err.message, 'err'); }
   }
   if (t.id === 'nameCancel') {

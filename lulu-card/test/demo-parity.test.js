@@ -69,3 +69,36 @@ test('demo parity: a name request made in the demo shows on the card, and the ow
   assert.equal(body.card.name, 'علي حسين');
   assert.equal(body.card.nameRequest, null);
 });
+
+test('demo parity: feedback works the same as the server (cashier sees «all» only, owner replies)', async () => {
+  const c = L.createCard(person({ name: 'نور علي', gender: 'f' }));
+  const engine = demoFromServer();
+  let [status, body] = await engine.handle('POST', `/api/card/${c.token}/feedback`, { kind: 'opinion', audience: 'all', body: 'المكان حلو' }, null);
+  assert.equal(status, 201);
+  assert.equal(body.card.feedback[0].status, 'new');
+  [status] = await engine.handle('POST', `/api/card/${c.token}/feedback`, { kind: 'request', audience: 'owner', body: 'مشروب بدون سكر' }, null);
+  assert.equal(status, 201);
+
+  // نفس الحقول اللي يرجعها السيرفر
+  const s = L.createCard(person({ name: 'سارة', gender: 'f' }));
+  L.sendFeedback(L.getCardByToken(s.token), { kind: 'opinion', audience: 'all', body: 'تجربة الحقول' });
+  const serverItem = L.feedbackList({ role: 'owner' })[0];
+  [, body] = await engine.handle('GET', '/api/staff/feedback', undefined, 'cashier');
+  assert.deepEqual(missing(serverItem, body.items[0]), [], 'fields the demo feedback item is missing');
+  assert.deepEqual(missing(body.items[0], serverItem), [], 'fields only the demo feedback item has');
+  assert.equal(body.items.length, 1, 'the cashier sees only the message sent to everyone');
+  assert.equal(body.count, 1);
+
+  [, body] = await engine.handle('GET', '/api/staff/feedback', undefined, 'owner');
+  assert.equal(body.items.length, 2);
+  const ownerOnly = body.items.find((f) => f.audience === 'owner');
+  [status] = await engine.handle('POST', `/api/staff/feedback/${ownerOnly.id}`, {}, 'cashier');
+  assert.equal(status, 403);
+  [status, body] = await engine.handle('POST', `/api/staff/feedback/${ownerOnly.id}`, { reply: 'أكيد، قريباً' }, 'owner');
+  assert.equal(status, 200);
+  assert.equal(body.item.reply, 'أكيد، قريباً');
+  [, body] = await engine.handle('GET', `/api/card/${c.token}`, undefined, null);
+  assert.equal(body.card.feedback.find((f) => f.audience === 'owner').reply, 'أكيد، قريباً');
+  [, body] = await engine.handle('GET', '/api/admin/stats', undefined, 'owner');
+  assert.equal(body.stats.feedbackNew, 1);
+});
