@@ -2,11 +2,11 @@
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
-  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, mountMaker,
-  pushSupported, geoState, howToHtml, howToSteps, askNotify, notifyState, takePhoto, cameraSupported,
+  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, distanceM, mountMaker,
+  pushSupported, geoState, howToHtml, askNotify, notifyState, takePhoto, cameraSupported,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
-import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
+import { stampsWord, birthYearRange, shopVcard } from '/shared/program.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -20,8 +20,7 @@ let nearHere = false; // الزبون قريب من المحل هسه (من مو
 let lineIdx = 0; // جملة الشخصية الحالية
 let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
 let notifPerm = 'Notification' in window ? Notification.permission : 'unsupported'; // حالة إذن الإشعارات
-let nearWatch = null; // متابعة الموقع وهو فاتح الكارت
-const NEAR_GAP_MS = 4 * 3600 * 1000; // إشعار القرب: مرة وحدة كل 4 ساعات بالكثير
+const NEAR_M = 350; // نعتبره قريب إذا ضمن هالمسافة من المحل
 const SHOP_WA = '9647775997700'; // واتساب المحل
 
 $('#logo').innerHTML = logoLockup({ size: 0.9 });
@@ -40,7 +39,6 @@ function histText(h, g, tiers) {
     case 'reward': return h.amount > 1 ? `${h.amount} أكواب مجانية صارت جاهزة 🎉` : 'كوب مجاني صار جاهز 🎉';
     case 'redeem': return g('استلمت كوبك المجاني 💛', 'استلمتي كوبچ المجاني 💛');
     case 'rankup': { const t = tiers[h.amount]; return t ? `${g('صرت', 'صرتي')} ${t.emoji} ${t.name} 🎊` : 'رتبة جديدة 🎊'; }
-    case 'name': return '✏️ تصحّح الاسم على الكارت';
     default: return '';
   }
 }
@@ -350,95 +348,17 @@ function checkEvolution() {
   if (prev !== null && Number(prev) < st) showEvolution(Number(prev));
 }
 
-// تصحيح الاسم: يصير طلب، ويتغير بعد موافقة صاحب المحل
-function nameSection(card, g) {
-  const req = card.nameRequest;
-  const head = `<h3>✏️ ${g('اسمك على الكارت', 'اسمچ على الكارت')}: <bdi>${esc(card.name || '—')}</bdi></h3>`;
-  if (req) {
-    return `<section class="card stack namefix">${head}
-      <div class="note gold" role="status">⏳ ${g('طلبك', 'طلبچ')} لتصحيحه إلى «<bdi>${esc(req.name)}</bdi>» ينتظر موافقة صاحب المحل. أول ما يوافق ${g('يوصلك', 'يوصلچ')} إشعار.</div>
-      <button class="linkbtn" id="nameCancel">${g('ألغِ الطلب', 'ألغي الطلب')}</button></section>`;
-  }
-  return `<section class="card stack namefix">${head}
-    <details><summary>${g('الاسم بيه غلط؟ اطلب تصحيحه', 'الاسم بيه غلط؟ اطلبي تصحيحه')}</summary>
-      <div class="stack" style="margin-top:10px">
-        <label for="newName">${g('اكتب الاسم الصحيح', 'اكتبي الاسم الصحيح')}</label>
-        <input class="input" id="newName" maxlength="40" autocomplete="name" value="${esc(card.name || '')}">
-        <button class="btn ghost" id="nameReq">${g('أرسل الطلب', 'أرسلي الطلب')}</button>
-        <small class="muted">${g('الاسم يتغير بعد موافقة صاحب المحل، ويوصلك إشعار.', 'الاسم يتغير بعد موافقة صاحب المحل، ويوصلچ إشعار.')}</small>
-      </div></details></section>`;
-}
-
-// زر المحفظة قبل ما يتفعّل بالسيرفر: نشرح إنها قريباً، وشنو يسوي لحد ذاك الوقت
-function walletSoon(kind) {
-  const g = gx(state.card.gender);
-  const name = kind === 'apple' ? 'Apple Wallet' : 'Google Wallet';
-  const home = isStandalone() ? '' : isIOS() ? howToSteps('notify', state.card.gender).slice(0, 2)
-    : [`${g('اضغط', 'اضغطي')} ⋮ بأعلى Chrome`, `${g('اختار', 'اختاري')} «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق» ← «تثبيت»`];
-  const d = document.createElement('dialog');
-  d.className = 'walletsoon';
-  d.innerHTML = `<h2><span class="wicon">${kind === 'apple' ? APPLE_ICON : GOOGLE_ICON}</span> ${name} قريباً 🏮</h2>
-    <p>${g(`عائلة لولو دا تجهز كارتك حتى ينضاف لـ ${name} بضغطة، ويطلعلك على شاشة القفل لما تكون قريب من المحل. أول ما يجهز، نفس هذا الزر يضيفه.`, `عائلة لولو دا تجهز كارتچ حتى ينضاف لـ ${name} بضغطة، ويطلعلچ على شاشة القفل لما تكونين قريبة من المحل. أول ما يجهز، نفس هذا الزر يضيفه.`)}</p>
-    ${home ? `<p class="muted">${g('لحد ذاك الوقت، حط الكارت على الشاشة الرئيسية حتى يبقى يمك:', 'لحد ذاك الوقت، حطي الكارت على الشاشة الرئيسية حتى يبقى يمچ:')}</p>
-    <ol class="steps">${home.map((s) => `<li>${s}</li>`).join('')}</ol>` : ''}
-    <div class="row" style="margin-top:14px">${installEvent ? `<button class="btn gold" value="install">📲 ${g('حطه على الشاشة الرئيسية', 'حطيه على الشاشة الرئيسية')}</button>` : ''}<button class="btn${installEvent ? ' ghost' : ''}" value="ok">تمام</button></div>`;
-  document.body.append(d);
-  d.addEventListener('click', (e) => { const v = e.target.closest('button')?.value; if (v) d.close(v); });
-  d.addEventListener('close', () => {
-    if (d.returnValue === 'install' && installEvent) { installEvent.prompt(); installEvent = null; render(); }
-    d.remove();
-  });
-  d.showModal();
-}
-
-// الموقع: لما الزبون يدخل ضمن مسافة صاحب المحل (50 م افتراضياً) نطلّعله جملة القرب على الكارت، وإشعار على الموبايل
-function onPosition(pos) {
-  const shop = state?.brand?.shop; if (!shop) return;
-  const v = nearVerdict(pos.coords, shop, shop.radius || 50, nearHere);
-  if (v.near === nearHere) return;
-  nearHere = v.near;
-  render();
-  if (nearHere) nearNotify();
-}
-
+// الموقع: إذا الزبون قريب من المحل نطلّعله جملة الترحيب
 function checkNearby({ ask = false } = {}) {
   const shop = state.brand.shop;
   if (!shop || !('geolocation' in navigator)) return Promise.resolve(false);
   return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition((pos) => { onPosition(pos); startNearWatch(); resolve(true); },
-      () => resolve(false), { enableHighAccuracy: true, timeout: ask ? 20000 : 10000, maximumAge: 30000 });
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const near = distanceM({ lat: pos.coords.latitude, lng: pos.coords.longitude }, shop) <= NEAR_M;
+      if (near !== nearHere) { nearHere = near; render(); }
+      resolve(true);
+    }, () => resolve(false), { enableHighAccuracy: false, timeout: ask ? 15000 : 8000, maximumAge: 300000 });
   });
-}
-
-// يتابع الموقع طول ما الكارت مفتوح قدامه (المتصفح يوقفها لما يطلع من الكارت، ونرجعها لما يرجع)
-function startNearWatch() {
-  if (nearWatch !== null || !state?.brand?.shop || !state.nearby || !('geolocation' in navigator)) return;
-  if (document.visibilityState !== 'visible') return;
-  nearWatch = navigator.geolocation.watchPosition(onPosition, () => {}, { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
-}
-function stopNearWatch() {
-  if (nearWatch === null) return;
-  try { navigator.geolocation.clearWatch(nearWatch); } catch { /* ignore */ }
-  nearWatch = null;
-}
-
-// إشعار القرب على الموبايل (مرة كل 4 ساعات، حتى ما يزعجه وهو جالس بالمحل)
-async function nearNotify() {
-  const key = `lulu_near_${token}`;
-  if (Date.now() - (Number(localStorage.getItem(key)) || 0) < NEAR_GAP_MS) return;
-  localStorage.setItem(key, String(Date.now()));
-  try { navigator.vibrate?.([120, 60, 120]); } catch { /* ignore */ }
-  if (!pushSupported() || Notification.permission !== 'granted') return;
-  const g = gx(state.card.gender);
-  try {
-    await navigator.serviceWorker.register('/sw.js');
-    const reg = await navigator.serviceWorker.ready;
-    await reg.showNotification(`📍 ${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY`, {
-      body: state.nearby || g('مر علينا، كوبك ينتظرك ☕', 'مري علينا، كوبچ ينتظرچ ☕'),
-      icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', lang: 'ar', dir: 'rtl',
-      tag: 'nearby', renotify: true, data: { url: `/card.html?t=${token}` },
-    });
-  } catch { /* المتصفح ما سمح: تبقى الجملة على الكارت */ }
 }
 
 async function quietNearbyCheck() {
@@ -490,12 +410,8 @@ function render({ pop = -1 } = {}) {
   $('#sub').textContent = `${card.tier.emoji} ${card.tier.name} · ${card.status.emoji} ${card.status.label}`;
   document.title = `${card.programName} – CHA i ENJOY`;
   const isNew = params.get('new') === '1' && card.visits === 0;
-  // أزرار المحفظة: الآيفون يشوف Apple Wallet، الأندرويد يشوف Google Wallet، والكمبيوتر يشوف الثنين.
-  // إذا المحفظة بعدها مو مفعّلة بالسيرفر، الزر يشرح إنها قريباً (walletSoon)
-  const android = /Android/i.test(navigator.userAgent);
-  const showApple = !android;
-  const showGoogle = !isIOS();
-  const tok = encodeURIComponent(token);
+  const showApple = channels.apple && (isIOS() || /Macintosh/.test(navigator.userAgent));
+  const showGoogle = channels.google && !isIOS();
   const shareUrl = `${state.joinUrl}?ref=${encodeURIComponent(card.code)}`;
 
   app.innerHTML = `
@@ -544,9 +460,9 @@ function render({ pop = -1 } = {}) {
     ${pointsSection(card, g)}
 
     <section class="stack">
-      ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
-      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
-      <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من CHA i ENJOY 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من CHA i ENJOY 🏮')}</p>
+      ${showApple ? `<a class="btn apple block wbtn" href="/wallet/pass/${encodeURIComponent(token)}">${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
+      ${showGoogle ? `<a class="btn google block wbtn" href="/wallet/google/${encodeURIComponent(token)}">${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
+      ${showApple || showGoogle ? `<p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من CHA i ENJOY 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من CHA i ENJOY 🏮')}</p>` : ''}
       ${notifBlock(channels, g)}
       ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
     </section>
@@ -563,8 +479,6 @@ function render({ pop = -1 } = {}) {
       <select class="input num" id="bd-y" aria-label="السنة (اختيارية)"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
       <button class="btn ghost" id="saveBd">احفظ</button>
     </section>` : ''}
-
-    ${nameSection(card, g)}
 
     ${card.referralEnabled ? `<section class="card">
       <h3>💛 ${g('ادعُ صديقك', 'ادعي صديقتچ')}</h3>
@@ -608,12 +522,10 @@ async function load({ quiet = false } = {}) {
       else if (c.rewards > prev.rewards) { confetti(); toast(`مبروك 🎉 ${c.rewardName} جاهز!`, 'ok'); }
       else if (c.stamps > prev.stamps) { pop = c.stamps - 1; toast(c.stamps - prev.stamps > 1 ? `${stampsWord(c.stamps - prev.stamps)} جديدة ☕` : 'ختم جديد ☕', 'ok'); }
       else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
-      if (prev.nameRequest && !c.nameRequest && prev.name !== c.name) toast(`✅ ${g('تصحّح اسمك', 'تصحّح اسمچ')}: ${c.name}`, 'ok');
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
       || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
-      || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
-      || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest);
+      || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms);
     if (!quiet || changed) render({ pop });
     if (!document.querySelector('dialog.welcome')) checkEvolution();
   } catch (err) {
@@ -719,8 +631,6 @@ app.addEventListener('click', async (e) => {
 });
 
 app.addEventListener('click', async (e) => {
-  const wl = e.target.closest('[data-wallet]');
-  if (wl) { e.preventDefault(); walletSoon(wl.dataset.wallet); return; }
   if (e.target.closest('[data-perm],[data-review],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
@@ -734,18 +644,6 @@ app.addEventListener('click', async (e) => {
   }
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
-  if (t.id === 'nameReq') {
-    const name = $('#newName').value.trim();
-    t.disabled = true;
-    try {
-      const r = await api(`/card/${encodeURIComponent(token)}/name`, { method: 'POST', body: { name } });
-      state.card = r.card; render();
-      toast(g('انرسل طلبك ✅ ينتظر موافقة صاحب المحل', 'انرسل طلبچ ✅ ينتظر موافقة صاحب المحل'), 'ok');
-    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
-  }
-  if (t.id === 'nameCancel') {
-    try { const r = await api(`/card/${encodeURIComponent(token)}/name`, { method: 'DELETE' }); state.card = r.card; render(); toast('انلغى الطلب', 'ok'); } catch (err) { toast(err.message, 'err'); }
-  }
   if (t.dataset.av) patchAvatar(t.dataset.av);
   if (t.id === 'rmPhoto') {
     const ok = await confirmDialog(g('تمسح صورتك؟', 'تمسحين صورتچ؟'), g('ترجع شخصية من عائلة لولو على كارتك.', 'ترجع شخصية من عائلة لولو على كارتچ.'), { ok: 'إي، امسحها', cancel: 'لا' });
@@ -803,8 +701,6 @@ else {
   quietNearbyCheck();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون
   setInterval(() => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); }, 8000);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (!busy) load({ quiet: true }); quietNearbyCheck(); } else stopNearWatch();
-  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); });
   if (pushSupported() && Notification.permission === 'granted') navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

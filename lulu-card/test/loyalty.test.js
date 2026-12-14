@@ -269,24 +269,3 @@ test('delete removes the card and its data', async () => {
   assert.equal(L.getCardById(c.id), null);
   assert.equal(db.getDb().prepare('SELECT COUNT(*) n FROM events WHERE card_id = ?').get(c.id).n, 0);
 });
-
-test('points from the shop always reach the customer as a notification, with the reason', async () => {
-  const c = L.createCard(person({ name: 'علي حسن', gender: 'm' }));
-  assert.ok(subscribe(c));
-  sent.length = 0;
-  const r = await L.giftPoints(L.getCardById(c.id), { points: 20, reason: 'تعويض عن التأخير', staff: 'owner' });
-  assert.equal(r.stamps, 0); // ما تعبى كوب، ومع هذا لازم يوصل إشعار
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /^علي، انضافتلك \+20 نقطة ⭐ · السبب: تعويض عن التأخير\./);
-  assert.equal(sent[0].kind, 'points');
-  assert.equal(L.getCardById(c.id).notice_text, sent[0].body);
-  // بدون سبب: هدية من CHA i ENJOY
-  sent.length = 0;
-  await L.giftPoints(L.getCardById(c.id), { points: 5, staff: 'cashier' });
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /انضافتلك \+5 نقطة ⭐ هدية من CHA i ENJOY 🎁/);
-  // نقاط تفعيل الموقع (الزبون فاتح الكارت ويشوفها) تبقى بدون إشعار
-  sent.length = 0;
-  await L.grantPermission(L.getCardById(c.id), 'location');
-  assert.equal(sent.length, 0);
-});

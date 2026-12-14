@@ -491,23 +491,6 @@ export function nearbyPhrase(settings, now = Date.now(), gender = 'm') {
   return i < 0 ? '' : list[i];
 }
 
-// مسافة تذكير القرب (متر) من إعدادات صاحب المحل. الافتراضي 50
-export const nearRadius = (settings) => Math.min(500, Math.max(20, Math.trunc(Number(settings?.nearby_radius_m)) || 50));
-
-// الزبون قريب من المحل؟ المسافة ضمن radius متر، ونسمح بخطأ الـ GPS لحد ربع المسافة بالكثير
-// (50 م = لحد 62 م إذا الدقة ضعيفة). حتى يطلع من «قريب» لازم يبتعد 30 م زيادة، حتى ما يرمش التذكير على الحد.
-export function nearVerdict(coords, shop, radius = 50, wasNear = false) {
-  const R = 6371000; const rad = (x) => (x * Math.PI) / 180;
-  const lat = Number(coords.latitude); const lng = Number(coords.longitude);
-  const dLat = rad(shop.lat - lat); const dLng = rad(shop.lng - lng);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat)) * Math.cos(rad(shop.lat)) * Math.sin(dLng / 2) ** 2;
-  const distance = 2 * R * Math.asin(Math.sqrt(h));
-  const accuracy = Math.max(0, Number(coords.accuracy) || 0);
-  const slack = Math.min(accuracy, radius / 4);
-  const near = distance - slack <= radius + (wasNear ? 30 : 0);
-  return { distance: Math.round(distance), accuracy: Math.round(accuracy), near };
-}
-
 // ---------- النقاط: تعبّي الكوب الجاي شوية شوية، ولما يتعبى ينضاف ختم هدية ----------
 // once: تنحسب مرة وحدة بس لكل زبون
 export const POINT_RULES = [
