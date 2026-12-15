@@ -7,39 +7,39 @@
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/css/theme.css">
 <style>
-  @page{size:A5 portrait;margin:0}
+  @page{size:A4 portrait;margin:0}
   body{background:#e9dccb;display:grid;place-items:center;min-height:100vh;padding:20px}
-  .poster{width:148mm;height:210mm;background:var(--cream);color:var(--brown);border-radius:6mm;overflow:hidden;display:grid;grid-template-rows:max-content 1fr max-content;box-shadow:0 20px 50px -20px rgba(74,42,23,.5);position:relative}
-  .poster::after{content:"";position:absolute;inset:3mm;border:.5mm solid color-mix(in srgb,var(--gold2) 70%,transparent);border-radius:4mm;pointer-events:none}
-  .top{background:var(--lac-grad);color:var(--cream);position:relative;padding:7mm 9mm 0;text-align:center;overflow:hidden}
+  .poster{min-width:0;width:210mm;height:297mm;background:var(--cream);color:var(--brown);border-radius:8.51mm;overflow:hidden;display:grid;grid-template-rows:max-content 1fr max-content;box-shadow:0 20px 50px -20px rgba(74,42,23,.5);position:relative}
+  .poster::after{content:"";position:absolute;inset:4.26mm;border:.71mm solid color-mix(in srgb,var(--gold2) 70%,transparent);border-radius:5.68mm;pointer-events:none}
+  .top{background:var(--lac-grad);color:var(--cream);position:relative;padding:9.93mm 12.77mm 0;text-align:center;overflow:hidden}
   .top::before{content:"";position:absolute;inset:0;background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px}
   .top>*{position:relative}
-  .top h1{font-size:12mm;line-height:1;margin:2.5mm 0 1.5mm;color:var(--gold-light)}
-  .top p{font-size:4.8mm;margin:0 0 2mm;font-weight:800}
-  .fam{display:flex;justify-content:center;align-items:flex-end;gap:1mm;margin-top:1mm}
-  .fam img{height:21mm;width:auto;filter:drop-shadow(0 2mm 2mm rgba(40,10,5,.4));margin-bottom:-1mm}
-  .fam img.big{height:27mm}
-  .mid{display:grid;justify-items:center;align-content:center;text-align:center;padding:4mm 10mm 0;gap:3mm}
-  .mid .scan{font-size:6.6mm;font-weight:800;line-height:1.25}
-  .row2{display:grid;grid-template-columns:auto 1fr;gap:5mm;align-items:center;width:100%}
-  .qrbox{background:#fff;border-radius:5mm;padding:3mm;border:1.2mm solid var(--gold2);box-shadow:0 0 0 1mm var(--cream),0 0 0 1.5mm var(--lac)}
-  .qrbox img{width:46mm;height:46mm;display:block}
-  .steps{display:grid;gap:2.2mm;text-align:right;font-size:4mm;font-weight:700}
-  .steps div{display:flex;gap:2.5mm;align-items:center}
-  .steps b{flex:none;width:7mm;height:7mm;border-radius:50%;background:var(--lac-grad);color:var(--gold-light);display:grid;place-items:center;font-size:4mm}
+  .top h1{font-size:17.03mm;line-height:1;margin:3.55mm 0 2.13mm;color:var(--gold-light)}
+  .top p{font-size:6.81mm;margin:0 0 2.84mm;font-weight:800}
+  .fam{display:flex;justify-content:center;align-items:flex-end;gap:1.42mm;margin-top:1.42mm}
+  .fam img{height:29.8mm;width:auto;filter:drop-shadow(0 2.84mm 2.84mm rgba(40,10,5,.4));margin-bottom:-1.42mm}
+  .fam img.big{height:38.31mm}
+  .mid{min-width:0;max-width:100%;display:grid;justify-items:center;align-content:center;text-align:center;padding:5.68mm 14.19mm 0;gap:4.26mm}
+  .mid .scan{font-size:9.36mm;font-weight:800;line-height:1.25}
+  .row2{display:grid;grid-template-columns:auto 1fr;gap:7.09mm;align-items:center;width:100%}
+  .qrbox{background:#fff;border-radius:7.09mm;padding:4.26mm;border:1.7mm solid var(--gold2);box-shadow:0 0 0 1.42mm var(--cream),0 0 0 2.13mm var(--lac)}
+  .qrbox img{width:65.27mm;height:65.27mm;display:block}
+  .steps{display:grid;gap:3.12mm;text-align:right;font-size:5.68mm;font-weight:700}
+  .steps div{display:flex;gap:3.55mm;align-items:center}
+  .steps b{flex:none;width:9.93mm;height:9.93mm;border-radius:50%;background:var(--lac-grad);color:var(--gold-light);display:grid;place-items:center;font-size:5.68mm}
   .seals{width:100%}
-  .strip{background:var(--lac-grad);border-radius:4mm;padding:2.5mm 3mm;display:grid;grid-template-columns:1fr auto;gap:2mm;align-items:center;position:relative;overflow:hidden}
+  .strip{background:var(--lac-grad);border-radius:5.68mm;padding:3.55mm 4.26mm;display:grid;grid-template-columns:1fr auto;gap:2.84mm;align-items:center;position:relative;overflow:hidden}
   .strip::before{content:"";position:absolute;inset:0;background-image:var(--clouds);background-size:140px 110px}
   .strip>*{position:relative}
-  .strip .g{display:grid;grid-template-columns:repeat(10,1fr);gap:.6mm}
+  .strip .g{display:grid;grid-template-columns:repeat(10,1fr);gap:.85mm}
   .strip .g svg{width:100%;height:auto}
-  .strip .gift{border-inline-start:.5mm solid var(--gold2);padding-inline-start:2mm;color:var(--gold-light);font-size:3mm;font-weight:800;display:grid;justify-items:center;gap:.5mm}
-  .strip .gift svg{width:10mm;height:auto}
-  .perks{display:flex;gap:1.5mm;justify-content:center;flex-wrap:nowrap}
-  .perks span{background:color-mix(in srgb,var(--gold) 40%,var(--cream));color:var(--brown);border:.3mm solid var(--gold2);border-radius:99px;padding:1mm 2.4mm;font-weight:800;font-size:3.3mm;white-space:nowrap}
-  .bottom{padding:3.5mm 9mm 6.5mm;text-align:center;font-size:3.6mm;color:#7a5440;display:grid;gap:1mm;justify-items:center}
+  .strip .gift{border-inline-start:.71mm solid var(--gold2);padding-inline-start:2.84mm;color:var(--gold-light);font-size:4.26mm;font-weight:800;display:grid;justify-items:center;gap:.71mm}
+  .strip .gift svg{width:14.19mm;height:auto}
+  .perks{display:flex;gap:2.4mm;justify-content:center;flex-wrap:wrap;max-width:100%}
+  .perks span{max-width:100%;background:color-mix(in srgb,var(--gold) 40%,var(--cream));color:var(--brown);border:.43mm solid var(--gold2);border-radius:99px;padding:1.42mm 3.41mm;font-weight:800;font-size:4.68mm;white-space:nowrap}
+  .bottom{padding:4.97mm 12.77mm 9.22mm;text-align:center;font-size:5.11mm;color:#7a5440;display:grid;gap:1.42mm;justify-items:center}
   .noprint{margin-top:16px;text-align:center}
-  @media print{body{background:none;padding:0;display:block}.poster{border-radius:0;box-shadow:none}.noprint{display:none}}
+  @media print{html,body{margin:0;padding:0;background:none;display:block;min-height:0;width:210mm;height:297mm;overflow:hidden}.poster{border-radius:0;box-shadow:none;break-inside:avoid;page-break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint{display:none}}
 </style>
 </head>
 <body>
