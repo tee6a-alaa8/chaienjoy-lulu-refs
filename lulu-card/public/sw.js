@@ -16,6 +16,18 @@ self.addEventListener('push', (event) => {
   };
   // إشعارات الأختام تحل محل بعض (حتى ما تتكدس)
   if (data.kind === 'stamp' || data.kind === 'reward') { options.tag = 'stamp'; options.renotify = true; }
+  // رسالة جديدة لصاحب المحل أو الكاشير: صوت واهتزاز، وتبقى على الشاشة لحد ما ينضغط عليها
+  if (data.sound) {
+    options.silent = false;
+    options.vibrate = [220, 90, 220, 90, 420];
+    options.requireInteraction = true;
+    options.tag = data.tag || 'staff-msg';
+    options.renotify = true;
+  } else {
+    options.vibrate = [120, 60, 120];
+  }
+  // تحديث جديد للتطبيق: الإشعار يفتح الكارت ويطلع بانر «شنو الجديد»
+  if (data.kind === 'update') { options.tag = 'app-update'; options.renotify = true; }
   event.waitUntil(self.registration.showNotification(title, options));
 });
 

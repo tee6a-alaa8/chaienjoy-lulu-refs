@@ -86,7 +86,7 @@ test('owner gift: valid for the owner-set days, the message says until when, and
   assert.equal(g.card.giftCups[0].left, 'باقي 3 أيام');
   assert.ok(L.getCardById(c.id).offer_text.endsWith(`⏳ صالح لحد ${P.dayLabel(g.until)}`));
 
-  r = await fetch(`${base}/api/staff/card/${c.code}/redeem`, json('POST', {}, cashier));
+  r = await fetch(`${base}/api/staff/card/${c.code}/redeem`, json('POST', { orderNo: '2001' }, cashier));
   const red = await r.json();
   assert.equal(red.giftCup.label, '🎁 هدية من CHA i ENJOY');
   assert.deepEqual(red.card.giftCups, []);

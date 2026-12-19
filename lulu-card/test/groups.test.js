@@ -110,10 +110,10 @@ test('cashier API: sees the birthday gift with its last day and marks it used on
   const gift = (await r.json()).card.birthdayGift;
   assert.equal(gift.text, 'خصم 20% على الطلب');
   assert.equal(gift.left, 'باقي 5 أيام');
-  r = await fetch(`${base}/api/staff/card/${c.code}/birthday-gift`, json('POST', {}, cashier));
+  r = await fetch(`${base}/api/staff/card/${c.code}/birthday-gift`, json('POST', { orderNo: '3001' }, cashier));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).card.birthdayGift, null);
-  r = await fetch(`${base}/api/staff/card/${c.code}/birthday-gift`, json('POST', {}, cashier));
+  r = await fetch(`${base}/api/staff/card/${c.code}/birthday-gift`, json('POST', { orderNo: '3002' }, cashier));
   assert.equal(r.status, 400);
   r = await fetch(`${base}/api/card/${L.getCardById(c.id).token}`);
   assert.equal((await r.json()).card.birthdayGift, null);

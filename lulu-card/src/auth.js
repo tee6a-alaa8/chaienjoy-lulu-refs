@@ -1,11 +1,12 @@
 // دخول الكاشير وصاحب المحل بالرمز (PIN) + كوكي موقّع.
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { secretSetting, randomToken } from './db.js';
+import { secretSetting, randomToken, getSetting } from './db.js';
+import { getStaff, verifyStaffPin, touchLogin } from './staff.js';
 
 const COOKIE = 'lc_session';
-const ROLES = { cashier: 1, owner: 2 };
-const SESSION_DAYS = { cashier: 1, owner: 1 };
+const ROLES = { cashier: 1, manager: 2, owner: 3 };
+const SESSION_DAYS = { cashier: 1, manager: 1, owner: 1 };
 
 const sixDigits = () => String(crypto.randomInt(0, 1000000)).padStart(6, '0');
 
@@ -26,16 +27,23 @@ function safeEqual(a, b) {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
-export function roleForPin(pin) {
+// الدخول بالرمز: صاحب المحل، أو موظف برمزه الخاص، أو (إذا بعده مفعّل) رمز الكاشير المشترك القديم
+export function loginWithPin(pin) {
   const p = pins();
-  if (safeEqual(pin, p.owner)) return 'owner';
-  if (safeEqual(pin, p.cashier)) return 'cashier';
+  const given = String(pin ?? '').trim();
+  if (safeEqual(given, p.owner)) return { role: 'owner', id: 0, name: 'صاحب المحل' };
+  const member = verifyStaffPin(given);
+  if (member) { touchLogin(member.id); return { role: member.role, id: member.id, name: member.name }; }
+  if (getSetting('legacy_cashier_enabled') !== false && safeEqual(given, p.cashier)) return { role: 'cashier', id: 0, name: 'كاشير' };
   return null;
 }
+// رموز محجوزة (حتى ما يختار موظف رمز يساوي رمز صاحب المحل أو الرمز المشترك)
+export const reservedPins = () => { const p = pins(); return [p.owner, p.cashier]; };
 
-export function setSession(res, role) {
-  const exp = Date.now() + SESSION_DAYS[role] * 86400000;
-  const value = `${role}.${exp}`;
+export function setSession(res, who) {
+  const user = typeof who === 'string' ? { role: who, id: 0 } : who;
+  const exp = Date.now() + SESSION_DAYS[user.role] * 86400000;
+  const value = `${user.role}.${Number(user.id) || 0}.${exp}`;
   res.cookie(COOKIE, `${value}.${sign(value)}`, {
     httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', expires: new Date(exp),
   });
@@ -52,19 +60,27 @@ function readCookie(req, name) {
   return null;
 }
 
-export function sessionRole(req) {
+// المستخدم الحالي من الكوكي: { role, id, name }. الموظف المعطّل أو المحذوف جلسته تنتهي فوراً
+export function sessionUser(req) {
   const v = readCookie(req, COOKIE);
   if (!v) return null;
-  const [role, exp, sig] = v.split('.');
-  if (!ROLES[role] || !sig || !safeEqual(sig, sign(`${role}.${exp}`)) || Number(exp) < Date.now()) return null;
-  return role;
+  const [role, id, exp, sig] = v.split('.');
+  if (!ROLES[role] || !sig || !safeEqual(sig, sign(`${role}.${id}.${exp}`)) || Number(exp) < Date.now()) return null;
+  const sid = Number(id) || 0;
+  if (role === 'owner') return { role, id: 0, name: 'صاحب المحل' };
+  if (!sid) return { role, id: 0, name: 'كاشير' };
+  const m = getStaff(sid);
+  if (!m || !m.active || m.role !== role) return null;
+  return { role, id: m.id, name: m.name };
 }
+export const sessionRole = (req) => sessionUser(req)?.role || null;
 
 export function requireRole(min) {
   return (req, res, next) => {
-    const role = sessionRole(req);
-    if (!role || ROLES[role] < ROLES[min]) return res.status(401).json({ error: 'auth', message: 'لازم تسجل دخول' });
-    req.role = role;
+    const user = sessionUser(req);
+    if (!user || ROLES[user.role] < ROLES[min]) return res.status(401).json({ error: 'auth', message: 'لازم تسجل دخول' });
+    req.role = user.role;
+    req.user = user;
     next();
   };
 }

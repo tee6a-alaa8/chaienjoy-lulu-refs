@@ -282,6 +282,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       giftCups: giftCupsOf(card),
       referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at,
       nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
+      occupation: card.occupation || null, instagram: card.instagram || null, profileMissing: profileMissing(card),
+      isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s), surveyDue: surveyDue(card, s),
     };
   }
 
@@ -302,8 +304,32 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       visits: card.visits,
       lastVisitAt: card.last_visit_at, lastStampAt: lastStamp(card.id),
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
-      birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card), createdAt: card.created_at,
+      birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
+      occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
+      orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
+  }
+
+  // الشغل والانستا + الموظف + رضا الزبون (نفس src/loyalty.js)
+  function profileMissing(card) {
+    const m = [];
+    if (!card.occupation) m.push('occupation');
+    if (!card.birthday) m.push('birthday');
+    return m;
+  }
+  function staffCupState(card, s2 = settings()) {
+    if (!card.is_staff) return null;
+    const perDay = Math.max(1, Number(s2.staff_cup_per_day) || 1);
+    const discount = Math.min(100, Math.max(1, Number(s2.staff_cup_discount) || 50));
+    const today = localParts().ymd;
+    const usedToday = state.events.filter((e) => e.card_id === card.id && e.type === 'staff_cup' && localParts(new Date(e.at)).ymd === today).length;
+    return { discount, perDay, usedToday, available: usedToday < perDay };
+  }
+  function surveyDue(card, s2 = settings()) {
+    if (s2.survey_enabled === false) return false;
+    if (card.total_stamps < 3 && card.visits < 2) return false;
+    const every = Math.max(7, Number(s2.survey_every_days) || 30);
+    return !card.survey_at || Date.parse(card.survey_at) < Date.now() - every * 86400000;
   }
 
   // ---------- آراء وطلبات الزبائن (نفس src/loyalty.js) ----------

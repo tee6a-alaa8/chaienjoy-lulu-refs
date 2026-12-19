@@ -3,6 +3,7 @@ import path from 'node:path';
 import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
+import { seedStaff } from './staff.js';
 import { VERSION } from './version.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
@@ -77,6 +78,7 @@ export function createApp() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
   openDb();
+  seedStaff();
   vapidKeys();
   const p = pins();
   createApp().listen(config.port, () => {
