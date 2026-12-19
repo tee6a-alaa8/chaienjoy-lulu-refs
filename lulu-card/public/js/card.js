@@ -7,6 +7,7 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
+import { initSeason, placeHats, playIntro } from './xmas.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -130,7 +131,7 @@ function heroSection(card, g) {
       <div class="hero-stage" id="heroStage">
         <span class="aura" aria-hidden="true"></span>
         <span class="orbit" aria-hidden="true">${BRAND_ICONS.map((k) => `<i>${brandIcon(k, '#FFD98A', 14)}</i>`).join('')}</span>
-        <button class="hero-char" id="heroChar" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
+        <button class="hero-char" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
           <img src="${esc(charImg(ch.key, st))}" alt="" width="176" height="176">
         </button>
       </div>
@@ -352,6 +353,34 @@ function checkEvolution() {
   if (prev !== null && Number(prev) < st) showEvolution(Number(prev));
 }
 
+// كمّل معلوماتك: للزبائن القدام (شغل، ستوري على الانستا)، وللجدد اللي ما كتبوها
+const OCC = [['student', '🎓 طالب / طالبة'], ['employee', '💼 موظف / موظفة'], ['self', '🛠 عمل حر'], ['other', 'غير ذلك']];
+function profileSection(card, g) {
+  const needOcc = (card.profileMissing || []).includes('occupation');
+  if (!needOcc && card.instagram) return '';
+  return `<section class="card stack profbox" id="profBox">
+    <h3>📝 ${g('كمّل معلوماتك', 'كمّلي معلوماتچ')}</h3>
+    <p class="muted small" style="margin:0">${g('دقيقة وحدة، وتوصلك عروض تناسبك، ونقاط زيادة لما تنشر ستوري من CHA i ENJOY 📸', 'دقيقة وحدة، وتوصلچ عروض تناسبچ، ونقاط زيادة لما تنشرين ستوري من CHA i ENJOY 📸')}</p>
+    ${needOcc ? `<div class="field"><label for="pfOcc">${g('شغلك', 'شغلچ')}</label><select class="input" id="pfOcc"><option value="">—</option>${OCC.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>` : ''}
+    ${!card.instagram ? `<div class="field"><label for="pfIg">${g('حسابك بالانستا', 'حسابچ بالانستا')} <small class="muted">(${g('اختياري', 'اختياري')})</small></label><input class="input" id="pfIg" dir="ltr" style="text-align:right" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="@username"></div>` : ''}
+    <button class="btn" id="pfSave">${g('احفظ', 'احفظي')} ✅</button>
+  </section>`;
+}
+
+// رأيك بنا (كل فترة): نجوم + شنو عجبك + شنو نضيف. الجواب يوصل لصاحب المحل بس
+const sv = { rating: 0, liked: '', suggestion: '' };
+function surveySection(card, g) {
+  if (!card.surveyDue) return '';
+  return `<section class="card stack svybox" id="svyBox">
+    <h3>💛 ${g('شلون كانت تجربتك وياها؟', 'شلون كانت تجربتچ وياها؟')}</h3>
+    <p class="muted small" style="margin:0">${g('رأيك يوصل لصاحب المحل مباشرة، ونشتغل عليه حتى يصير المكان أحلى إلك.', 'رأيچ يوصل لصاحب المحل مباشرة، ونشتغل عليه حتى يصير المكان أحلى إلچ.')}</p>
+    <div class="stars" role="radiogroup" aria-label="التقييم">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star${sv.rating >= n ? ' on' : ''}" data-star="${n}" role="radio" aria-checked="${sv.rating === n}" aria-label="${n} من 5">★</button>`).join('')}</div>
+    <input class="input" id="svLiked" maxlength="200" placeholder="${g('شنو عجبك؟ (اختياري)', 'شنو عجبچ؟ (اختياري)')}" value="${esc(sv.liked)}">
+    <textarea class="input" id="svSug" maxlength="400" rows="2" placeholder="${g('شنو تحب نضيف للمقهى أو للكارت؟ (اختياري)', 'شنو تحبين نضيف للمقهى أو للكارت؟ (اختياري)')}">${esc(sv.suggestion)}</textarea>
+    <div class="row"><button class="btn" id="svSend">${g('أرسل', 'أرسلي')} ✉️</button><button class="linkbtn" id="svSkip">${g('بعدين', 'بعدين')}</button></div>
+  </section>`;
+}
+
 // تصحيح الاسم: يصير طلب، ويتغير بعد موافقة صاحب المحل
 function nameSection(card, g) {
   const req = card.nameRequest;
@@ -536,7 +565,7 @@ function render({ pop = -1 } = {}) {
   const shareUrl = `${state.joinUrl}?ref=${encodeURIComponent(card.code)}`;
 
   app.innerHTML = `
-    <section class="ccard" aria-label="كارت الوفاء">
+    <section class="ccard" aria-label="كارت الوفاء"><span class="glare" aria-hidden="true"></span>
       <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${card.tier.emoji} ${esc(card.tier.name)} <span class="zh">${card.tier.zh}</span></span></div>
       <div class="cbody">
         <div>${moonHtml(avatarSrc(card.avatar, token), { size: 86, alt: g('صورة كارتك', 'صورة كارتچ') })}<div class="cname">${esc(first || '')}</div></div>
@@ -602,6 +631,8 @@ function render({ pop = -1 } = {}) {
       <button class="btn ghost" id="saveBd">احفظ</button>
     </section>` : ''}
 
+    ${profileSection(card, g)}
+    ${surveySection(card, g)}
     ${nameSection(card, g)}
     ${feedbackSection(card, g)}
 
@@ -634,8 +665,11 @@ function render({ pop = -1 } = {}) {
     </section>`;
   // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
   const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
+  placeHats(app);
 }
 
+let introShown = false;
+initSeason();
 async function load({ quiet = false } = {}) {
   try {
     const prev = state?.card;
@@ -656,8 +690,10 @@ async function load({ quiet = false } = {}) {
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
       || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
       || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
-      || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback);
+      || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback)
+      || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet || changed) render({ pop });
+    if (!prev && !introShown && params.get('new') !== '1' && !params.get('nointro')) { introShown = true; playIntro({ name: c.name, gender: c.gender, force: params.get('scene') }); }
     if (!document.querySelector('dialog.welcome')) checkEvolution();
   } catch (err) {
     if (err.status === 404) {
@@ -784,6 +820,28 @@ app.addEventListener('click', async (e) => {
   }
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
+  if (t.id === 'pfSave') {
+    const body = {};
+    if ($('#pfOcc')?.value) body.occupation = $('#pfOcc').value;
+    if ($('#pfIg')?.value.trim()) body.instagram = $('#pfIg').value.trim();
+    if (!Object.keys(body).length) { toast(g('اختار شغلك أو اكتب حسابك أول', 'اختاري شغلچ أو اكتبي حسابچ أول'), 'err'); return; }
+    t.disabled = true;
+    try { const r = await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body }); state.card = r.card; render(); toast(g('انحفظت معلوماتك 💛', 'انحفظت معلوماتچ 💛'), 'ok'); }
+    catch (err) { t.disabled = false; toast(err.message, 'err'); }
+  }
+  if (t.dataset.star) { sv.rating = Number(t.dataset.star); sv.liked = $('#svLiked')?.value || ''; sv.suggestion = $('#svSug')?.value || ''; render(); }
+  if (t.id === 'svSkip') {
+    try { const r = await api(`/card/${encodeURIComponent(token)}/survey/skip`, { method: 'POST', body: {} }); state.card = r.card; render(); } catch { /* */ }
+  }
+  if (t.id === 'svSend') {
+    if (!sv.rating) { toast(g('اختار عدد النجوم أول ⭐', 'اختاري عدد النجوم أول ⭐'), 'err'); return; }
+    t.disabled = true;
+    try {
+      const r = await api(`/card/${encodeURIComponent(token)}/survey`, { method: 'POST', body: { rating: sv.rating, liked: $('#svLiked')?.value, suggestion: $('#svSug')?.value } });
+      Object.assign(sv, { rating: 0, liked: '', suggestion: '' }); state.card = r.card; render();
+      toast(g('شكراً إلك، رأيك وصل 💛', 'شكراً إلچ، رأيچ وصل 💛'), 'ok');
+    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
+  }
   if (t.id === 'nameReq') {
     const name = $('#newName').value.trim();
     t.disabled = true;

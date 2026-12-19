@@ -362,11 +362,11 @@ test('Friday message: a different phrase each Friday, once a day, in the custome
   assert.equal(r.friday, undefined);
 });
 
-test('release announcement: nothing on first run, one notification per new version, and the version feed carries «what is new»', async () => {
+test('release announcement: existing customers are told on the first deploy, one notification per new version, and the version feed carries «what is new»', async () => {
   const { announceRelease, WHATS_NEW } = await import('../src/release.js');
   db.setSetting('announce_version', null);
   let r = await announceRelease();
-  assert.equal(r.sent, false); assert.equal(r.reason, 'first-run');
+  assert.equal(r.sent, true); // فيه زبائن ولا إصدار مسجل: نعلمهم
   assert.equal(db.getSettings().announce_version, WHATS_NEW.version);
   r = await announceRelease();
   assert.equal(r.reason, 'same');

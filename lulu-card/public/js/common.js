@@ -203,12 +203,22 @@ function fillVersion(v) {
 // الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
 const typing = () => [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
   .some((e) => e.value && e.value !== e.defaultValue);
+// «شنو الجديد»: مرة وحدة لكل نسخة، للزبون اللي فات قبل. أول زيارة بس نسجل النسخة بدون ما نزعجه
+function showWhatsNew(v) {
+  const w = v.whatsNew; if (!w || !document.querySelector('#app') || document.querySelector('dialog.newdlg')) return;
+  let seen = null;
+  try { seen = localStorage.getItem('lulu_seen_news'); localStorage.setItem('lulu_seen_news', w.version); } catch { return; }
+  if (seen === null || seen === w.version) return;
+  const d = document.createElement('dialog'); d.className = 'newdlg';
+  d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(w.title)}</h2><ul>${w.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul><button class="btn block" value="ok">تمام، يلا 💛</button></form>`;
+  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+}
 function showUpdateBar(v) {
   if (document.querySelector('.updbar')) return;
   const bar = document.createElement('div');
   bar.className = 'updbar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = `<span>✨ نزلت نسخة جديدة (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث</button>`;
+  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث وشوف الجديد</button>`;
   bar.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(bar);
 }
@@ -222,7 +232,7 @@ async function checkVersion(reloadIfIdle) {
 export function watchVersion() {
   if (watching) return;
   watching = true;
-  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); } });
+  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); showWhatsNew(v); } });
   // رجع للصفحة (من الخلفية أو من تطبيق ثاني): إذا نزلت نسخة جديدة نحمّلها
   document.addEventListener('visibilitychange', () => checkVersion(true));
   // صفحات تبقى مفتوحة طويلاً (الكاشير وصاحب المحل): نفحص كل 10 دقايق ونطلع شريط "حدّث"
