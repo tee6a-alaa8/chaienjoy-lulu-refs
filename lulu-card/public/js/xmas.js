@@ -133,10 +133,10 @@ const SCENES = [
     { k: 'mom', img: 'sweets-mom', x: 17, s: 1.0, enter: 'left', d: 250 }, { k: 'leo', img: 'sweets-leo', x: 39, s: .9, enter: 'drop', d: 600 },
     { k: 'mimi', img: 'sweets-mimi', x: 61, s: .9, enter: 'rise', d: 450 }, { k: 'lin', img: 'sweets-lin', x: 83, s: .98, enter: 'right', d: 800 }],
     lines: [
-      { w: 0, at: 800, m: 'إكلير بالفستق والشوكولا… إلك يا {name} 🍫', f: 'إكلير بالفستق والشوكولا… إلچ يا {name} 🍫' },
-      { w: 2, at: 2400, m: 'دونات وردية؟ أكيد! 🍩', f: 'دونات وردية؟ أكيد! 🍩' },
-      { w: 1, at: 3900, m: 'ماكرون بكل الألوان 🌈', f: 'ماكرون بكل الألوان 🌈' },
-      { w: 3, at: 5300, m: 'اختار حلوتك ويا مشروبك 💛', f: 'اختاري حلوتچ ويا مشروبچ 💛' }] },
+      { w: 0, at: 800, m: 'كيكة ماتيلدا بالشوكولا… إلك يا {name} 🍫', f: 'كيكة ماتيلدا بالشوكولا… إلچ يا {name} 🍫' },
+      { w: 2, at: 2400, m: 'بيتزا الكوكيز؟ أول گطعة إلي! 🍪', f: 'بيتزا الكوكيز؟ أول گطعة إلي! 🍪' },
+      { w: 1, at: 3900, m: 'ثلاث كوكيز… وكلها إلي 😍', f: 'ثلاث كوكيز… وكلها إلي 😍' },
+      { w: 3, at: 5300, m: 'لوتس طازة… اختار حلوتك ويا مشروبك 💛', f: 'لوتس طازة… اختاري حلوتچ ويا مشروبچ 💛' }] },
   { id: 'dumplings', sky: 'warm', props: ['steam'], cast: [
     { k: 'bao', img: 'dumplings-bao', x: 20, s: 1.0, enter: 'rise', d: 300 }, { k: 'dad', img: 'dumplings-dad', x: 42, s: 1.0, enter: 'right', d: 550 },
     { k: 'noor', img: 'dumplings-noor', x: 63, s: .96, enter: 'left', d: 400 }, { k: 'zain', img: 'dumplings-zain', x: 84, s: 1.0, enter: 'drop', d: 800 }],
