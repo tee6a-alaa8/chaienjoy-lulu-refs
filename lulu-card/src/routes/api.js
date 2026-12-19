@@ -374,7 +374,7 @@ api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
   segments: L.segmentCounts(),
   segmentNames: L.SEGMENTS,
-  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable(), whatsapp: WA.waReady() },
+  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, vapidPublicKey: vapidKeys().publicKey, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable(), whatsapp: WA.waReady() },
   whatsapp: WA.waStats(),
   baseUrl: config.baseUrl,
 }));
