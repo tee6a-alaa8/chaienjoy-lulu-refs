@@ -353,6 +353,37 @@ function checkEvolution() {
   if (prev !== null && Number(prev) < st) showEvolution(Number(prev));
 }
 
+// كود الكارت يفتح بعد ما الزبون يوافق على الإشعارات والموقع (زر واحد يفعّلهم). الآيفون من المتصفح: الإشعارات تحتاج الشاشة الرئيسية، فنطلب الموقع بس ونشرح الباقي
+function gateState(card) {
+  const ch = state.channels; const iosNoPush = isIOS() && !isStandalone();
+  const canPush = Boolean(ch.vapidPublicKey) && (pushSupported() || iosNoPush);
+  const needN = canPush && !card.perms.notify; const needL = Boolean(state.brand.shop) && !card.perms.location;
+  const skipped = (() => { try { return localStorage.getItem(`lulu_gate_skip_${token}`) === '1'; } catch { return false; } })();
+  return { needN, needL, iosNoPush, canNotifyNow: needN && !iosNoPush && notifPerm !== 'denied', locked: (needN || needL) && !skipped };
+}
+let justUnlocked = false;
+let gateTries = 0;
+function codeGate(card, g) {
+  const st = gateState(card); if (!st.locked) return '';
+  const denied = (st.needN && !st.iosNoPush && notifPerm === 'denied') || (st.needL && geoPerm === 'denied');
+  const todo = [st.needN ? `🔔 ${g('الإشعارات', 'الإشعارات')}` : '', st.needL ? `📍 ${g('الموقع', 'الموقع')}` : ''].filter(Boolean).join(' + ');
+  return `<section class="card codegate" id="codeGate" aria-labelledby="gateT">
+    <div class="gate-lock" aria-hidden="true"><span>🔒</span><b class="num">••••••</b></div>
+    <div class="stack">
+      <h3 id="gateT">${g('فعّل', 'فعّلي')} ${todo} ${g('حتى ينفتح كودك', 'حتى ينفتح كودچ')}</h3>
+      <p class="muted small" style="margin:0">${g('حتى توصلك الهدايا ويذكّرك الكارت لما تكون قريب من المحل. اضغط الزر، والموبايل يسألك «سماح»: اضغط سماح، وهذا كل شي ✅', 'حتى توصلچ الهدايا ويذكّرچ الكارت لما تكونين قريبة من المحل. اضغطي الزر، والموبايل يسألچ «سماح»: اضغطي سماح، وهذا كل شي ✅')}</p>
+      ${st.needN && st.iosNoPush ? `<div class="note gold small">${g('بالآيفون الإشعارات تشتغل بعد ما تحط الكارت على الشاشة الرئيسية. شوف الخطوات تحت 👇', 'بالآيفون الإشعارات تشتغل بعد ما تحطين الكارت على الشاشة الرئيسية. شوفي الخطوات تحت 👇')}</div>${howToHtml('notify', card.gender, { open: true })}` : ''}
+      ${denied ? `<div class="note gold small">${g('انرفضت من قبل. فعّلها من إعدادات المتصفح للموقع وارجع', 'انرفضت من قبل. فعّليها من إعدادات المتصفح للموقع وارجعي')}</div>${st.needN && notifPerm === 'denied' ? howToHtml('notify', card.gender, { open: true }) : ''}${st.needL && geoPerm === 'denied' ? howToHtml('location', card.gender, { open: true }) : ''}` : ''}
+      <button class="btn block" id="gateGo">${g('فعّل وافتح الكود', 'فعّلي وافتحي الكود')} 🔓</button>
+      ${gateTries >= 2 ? `<button class="linkbtn" id="gateSkip">${g('ما تشتغل عندي؟ افتح الكود', 'ما تشتغل عندچ؟ افتحي الكود')}</button>` : ''}
+    </div></section>`;
+}
+function unlockedNote(g) {
+  if (!justUnlocked || isStandalone()) return '';
+  return `<div class="note gold unlocked" role="status"><b>✅ ${g('انفتح كودك!', 'انفتح كودچ!')}</b> ${g('آخر خطوة: حط الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.', 'آخر خطوة: حطي الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.')}
+    ${installEvent ? `<button class="btn gold small" id="install">📲 ${g('أضفه هسه', 'أضيفيه هسه')}</button>` : (isIOS() ? howToHtml('notify', state.card.gender, { open: true }) : '')}</div>`;
+}
+
 // كمّل معلوماتك: للزبائن القدام (شغل، ستوري على الانستا)، وللجدد اللي ما كتبوها
 const OCC = [['student', '🎓 طالب / طالبة'], ['employee', '💼 موظف / موظفة'], ['self', '🛠 عمل حر'], ['other', 'غير ذلك']];
 function profileSection(card, g) {
@@ -421,6 +452,16 @@ function feedbackSection(card, g) {
       <div class="small ${f.status === 'done' ? 'fbdone' : 'muted'}">${f.status === 'done' ? '✓ انشافت، شكراً إلك' : '⏳ وصلت للمحل'}</div>
       ${f.reply ? `<div class="note gold fbreply"><b>💬 رد CHA i ENJOY:</b> <span>${esc(f.reply)}</span></div>` : ''}</li>`).join('')}</ul>` : ''}
   </section>`;
+}
+
+// إذا Google Wallet طلّع خطأ عند الزبون: أسباب شائعة وحلول سريعة، والكارت يبقى شغّال بدونه
+function googleHelp(g) {
+  return `<details class="gwhelp"><summary>${g('طلع خطأ بـ Google Wallet؟', 'طلع خطأ بـ Google Wallet؟')}</summary>
+    <ol class="small" style="margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px">
+      <li>${g('تأكد إن تطبيق «Google Wallet» (المحفظة) مثبت ومحدّث من متجر Play، وافتحه مرة وحدة وسجّل دخولك.', 'تأكدي إن تطبيق «Google Wallet» (المحفظة) مثبت ومحدّث من متجر Play، وافتحيه مرة وحدة وسجّلي دخولچ.')}</li>
+      <li>${g('اضغط الزر مرة ثانية، وخلّ نفس حساب Google اللي بالتطبيق.', 'اضغطي الزر مرة ثانية، وخلّي نفس حساب Google اللي بالتطبيق.')}</li>
+      <li>${g('إذا استمر الخطأ، لا تشيل هم: اضغط «حط الكارت على الشاشة الرئيسية» بالأعلى، وتوصلك كل الإشعارات والتذكير بنفس الطريقة 💛', 'إذا استمر الخطأ، لا تشيلين هم: اضغطي «حطي الكارت على الشاشة الرئيسية» بالأعلى، وتوصلچ كل الإشعارات والتذكير بنفس الطريقة 💛')}</li>
+    </ol></details>`;
 }
 
 // زر المحفظة قبل ما يتفعّل بالسيرفر: نشرح إنها قريباً، وشنو يسوي لحد ذاك الوقت
@@ -594,14 +635,16 @@ function render({ pop = -1 } = {}) {
 
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
-    <section class="card qr">
+    ${codeGate(card, g)}
+    ${unlockedNote(g)}
+    ${gateState(card).locked ? '' : `<section class="card qr">
       <img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="132" height="132">
       <div>
         <div class="muted" style="font-size:14px">${g('ورّي هذا للكاشير قبل ما تدفع', 'ورّي هذا للكاشير قبل ما تدفعين')}</div>
         <div class="code num">${esc(card.code)}</div>
         <div class="muted" style="font-size:14px">كل مشروب = ختم واحد</div>
       </div>
-    </section>
+    </section>`}
 
     ${card.offer ? `<section class="note rust"><div class="row between"><b>🏮 عرض عائلة لولو</b><span class="muted" style="font-size:13px">${esc(fmtDate(card.offer.at))}</span></div>
       <p style="margin:6px 0 0">${esc(card.offer.text)}</p></section>` : ''}
@@ -614,6 +657,7 @@ function render({ pop = -1 } = {}) {
       ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
       <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من CHA i ENJOY 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من CHA i ENJOY 🏮')}</p>
       ${walletNearHelp(channels, showApple, showGoogle, g)}
+      ${showGoogle && channels.google ? googleHelp(g) : ''}
       ${notifBlock(channels, g)}
       ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
     </section>
@@ -666,10 +710,30 @@ function render({ pop = -1 } = {}) {
   // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
   const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
   placeHats(app);
+  startTalking();
 }
 
 let introShown = false;
 initSeason();
+// الشخصية تحچي وياك لوحدها كل كم ثانية (جملة جديدة وقفزة صغيرة)، والضغط عليها يحچي فوراً ويطلع قلوب
+let talkTimer = 0;
+function startTalking() {
+  if (talkTimer || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  talkTimer = setInterval(() => {
+    if (document.hidden || !state || document.querySelector('dialog[open], .intro')) return;
+    const lines = state.card.character.lines; const el = $('#bubbleText'); const ch = $('#heroChar'); if (!el || !ch) return;
+    lineIdx = (lineIdx + 1) % lines.length; el.textContent = lines[lineIdx];
+    ch.classList.remove('hop'); void ch.offsetWidth; ch.classList.add('hop');
+  }, 9000);
+}
+function hearts(btn) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 5; i++) {
+    const h = document.createElement('span'); h.className = 'heart'; h.textContent = ['💛', '☕', '✨', '❤️', '⭐'][i % 5];
+    h.style.cssText = `left:${20 + Math.random() * 60}%;--dx:${(Math.random() - 0.5) * 60}px;animation-delay:${i * 70}ms`;
+    btn.append(h); setTimeout(() => h.remove(), 1600);
+  }
+}
 async function load({ quiet = false } = {}) {
   try {
     const prev = state?.card;
@@ -816,10 +880,24 @@ app.addEventListener('click', async (e) => {
     const el = $('#bubbleText'); if (el) el.textContent = lines[lineIdx];
     $('#bubble')?.setAttribute('aria-live', 'polite');
     const ch = $('#heroChar'); ch?.classList.remove('hop'); void ch?.offsetWidth; ch?.classList.add('hop');
+    if (t.id === 'heroChar') hearts(t);
     return;
   }
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
+  if (t.id === 'gateSkip') { try { localStorage.setItem(`lulu_gate_skip_${token}`, '1'); } catch { /* */ } render(); }
+  if (t.id === 'gateGo') {
+    t.disabled = true; gateTries++;
+    const st = gateState(state.card);
+    try {
+      if (st.needN && !st.iosNoPush) { const r = await subscribePush({ ask: true }); if (r.award) toast(`🔔 +${r.award.points} نقطة ⭐`, 'ok'); }
+      if (st.needL) await askLocation();
+    } catch (err) { toast(err.message || 'ما تفعّل', 'err'); }
+    [geoPerm, notifPerm] = await Promise.all([geoState(), notifyState()]);
+    await load({ quiet: true });
+    if (!gateState(state.card).locked) { justUnlocked = true; confetti(); render(); toast(g('انفتح كودك 🔓', 'انفتح كودچ 🔓'), 'ok'); }
+    else { render(); toast(g('بعد ما كملنا: لازم توافق على الإشعارات والموقع حتى ينفتح الكود', 'بعد ما كملنا: لازم توافقين على الإشعارات والموقع حتى ينفتح الكود'), 'err'); }
+  }
   if (t.id === 'pfSave') {
     const body = {};
     if ($('#pfOcc')?.value) body.occupation = $('#pfOcc').value;

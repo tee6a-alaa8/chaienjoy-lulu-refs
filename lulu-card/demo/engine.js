@@ -1204,10 +1204,14 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         }];
       }
       if (seg.length === 2 && M === 'PATCH') {
-        const { name, ...rest } = body || {};
+        const { name, occupation, instagram, ...rest } = body || {};
         if (name !== undefined) requestNameChange(card, name); // الاسم يحتاج موافقة صاحب المحل
+        if (occupation) card.occupation = String(occupation).slice(0, 20);
+        if (instagram) card.instagram = String(instagram).replace(/^@/, '').replace(/[^\w.]/g, '').slice(0, 30);
         return [200, { card: publicCard(updateProfile(card, rest)) }];
       }
+      if (seg[2] === 'survey' && seg.length === 3 && M === 'POST') { card.survey_at = new Date().toISOString(); return [201, { card: publicCard(card) }]; }
+      if (seg[2] === 'survey' && seg[3] === 'skip' && M === 'POST') { card.survey_at = new Date().toISOString(); return [200, { card: publicCard(card) }]; }
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
       if (seg[2] === 'name' && seg.length === 3 && M === 'DELETE') return [200, { card: publicCard(cancelNameRequest(card)) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
@@ -1367,7 +1371,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/preview') return [200, preview(body?.text)];
       if (p === '/admin/automations/run') return [200, runAutomations()];
     }
-    return [404, { error: 'not_found', message: 'مو موجود' }];
+    return [404, { error: 'not_found', message: 'هذي الميزة تشتغل بالنسخة الحقيقية بس، مو بالتجربة' }];
   }
 
   const asError = (err) => {
