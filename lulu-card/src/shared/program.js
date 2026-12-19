@@ -208,6 +208,8 @@ export const waLink = (phone, text = '') => `https://wa.me/${String(phone || '')
 
 // ---------- رسائل الإشعارات (نفسها بالسيرفر والنسخة التجريبية) ----------
 // ctx: { name, gender, left, reward, tierInfo }
+const STAMP_PRAISE_M = ['اختيارك رائع 👌', 'ذوقك على أصوله ✨', 'كوب يليق بيك ☕', 'زبون يشرّف المكان 🌟', 'مشروبك أحلى بوجودك 💛', 'فنجانك مضبوط 👏', 'يا سلام على ذوقك 🍵'];
+const STAMP_PRAISE_F = ['اختيارچ رائع 👌', 'ذوقچ على أصوله ✨', 'كوب يليق بيچ ☕', 'زبونة تشرّف المكان 🌟', 'مشروبچ أحلى بوجودچ 💛', 'فنجانچ مضبوط 👏', 'يا سلام على ذوقچ 🍵'];
 export function stampMessage({ name, gender, left, reward, earned, rankUp, rankGift, giftUntil }) {
   const f = gender === 'f';
   const who = firstName(name);
@@ -218,7 +220,9 @@ export function stampMessage({ name, gender, left, reward, earned, rankUp, rankG
   if (earned) return `مبروك${who ? ` يا ${who}` : ''} 🎉 ${reward} جاهز! ${f ? 'اختاري مشروبچ' : 'اختار مشروبك'} من المنيو وورّي الكارت للكاشير`;
   if (left === 1) return `ختم جديد ☕ باقي ختم واحد بس وبعدها ${reward} ${f ? 'إلچ' : 'إلك'} 🎁`;
   if (left === 2) return `ختم جديد ☕ باقي ختمين بس وبعدها ${reward} 🔥`;
-  return `ختم جديد ☕ باقي ${stampsWord(left)} وبعدها ${reward}`;
+  // باقي الأختام: جملة مدح بالمشروبات تتبدل حسب عدد الأختام، حتى ما تتكرر الجملة نفسها
+  const praise = (f ? STAMP_PRAISE_F : STAMP_PRAISE_M)[Number(left) % STAMP_PRAISE_M.length];
+  return `ختم جديد ☕ ${praise} باقي ${stampsWord(left)} وبعدها ${reward}`;
 }
 
 // سياق النصوص لكارت واحد: نستخدمه بالرسائل الجماعية والتلقائية ورسالة القرب
@@ -290,6 +294,44 @@ export const NUDGE_TEXTS_F = [
   'البطلات ما يوقفن قبل خط النهاية يا {name} 🏮 باقي {left} على {reward}',
 ];
 
+// ---------- رسالة الجمعة: كل جمعة جملة مختلفة (صاحب المحل يكدر يعدلها) ----------
+export const FRIDAY_TEXTS_M = [
+  'جمعة مباركة يا {name} 🕌☀️ اليوم يستاهل كوب يليق بيك. باقي {left} على {reward} ☕',
+  'صباح الجمعة الحلو يا {name} 🌿 فنجان هادي، ولمّة حلوة، وعائلة لولو تنتظرك بـ CHA i ENJOY 🏮',
+  'يا {name}، الجمعة بدون كوب شاي ما تكتمل 🫖 مر علينا، ومفتحين 24 ساعة',
+  'جمعتك طيبة يا {name} 💛 خذ إجازتك مع مشروبك المفضل، وكل زيارة تقربك من {reward} 🎁',
+  '{name}، الجمعة هذي لمّتك علينا ☕✨ اجمع أصحابك، وكل واحد بختمه، وكلكم تفوزون بكوب مجاني قريب',
+  'الجمعة هي يوم الراحة، وراحتك الحقيقية بكوب من اختيارك يا {name} 🍵 نشوفك؟',
+];
+export const FRIDAY_TEXTS_F = [
+  'جمعة مباركة يا {name} 🕌☀️ اليوم يستاهل كوب يليق بيچ. باقي {left} على {reward} ☕',
+  'صباح الجمعة الحلو يا {name} 🌿 فنجان هادي، ولمّة حلوة، وعائلة لولو تنتظرچ بـ CHA i ENJOY 🏮',
+  'يا {name}، الجمعة بدون كوب شاي ما تكتمل 🫖 مري علينا، ومفتحين 24 ساعة',
+  'جمعتچ طيبة يا {name} 💛 خذي إجازتچ مع مشروبچ المفضل، وكل زيارة تقربچ من {reward} 🎁',
+  '{name}، الجمعة هذي لمّتچ علينا ☕✨ اجمعي صديقاتچ، وكل وحدة بختمها، وكلكن تفزن بكوب مجاني قريب',
+  'الجمعة هي يوم الراحة، وراحتچ الحقيقية بكوب من اختيارچ يا {name} 🍵 نشوفچ؟',
+];
+
+// ---------- جمل مدح بالمشروبات: للختم، وللتذكير، وللتشجيع ----------
+export const DRINK_PRAISE_M = [
+  'ذوقك رفيع يا {name} ☕ اللي يختار مشروبه بعناية يستاهل أحلى كوب. باقي {left} على {reward}',
+  'يا {name}، أنت ما تشرب قهوة، أنت تصنع لحظتك 🌟 {left} وكوبك المجاني عندنا',
+  'مشروبك اليوم قصة نجاح صغيرة يا {name} 🏆 كمّل، باقي {left} على {reward}',
+  'كل رشفة معك لها طعم خاص يا {name} 🍵 زبون مثلك يخلي المكان أحلى. باقي {left}',
+  'قهوتك ما تنتظر الصدفة يا {name} ☕ أنت تعرف شنو تحب، وإحنا نحب نخدمك. باقي {left} على {reward}',
+  'اللي يحب الشاي الأصيل يعرف قيمة الصبر يا {name} 🫖 وصبرك قرّبك: باقي {left} على {reward}',
+];
+export const DRINK_PRAISE_F = [
+  'ذوقچ رفيع يا {name} ☕ اللي تختار مشروبها بعناية تستاهل أحلى كوب. باقي {left} على {reward}',
+  'يا {name}، أنتِ ما تشربين قهوة، أنتِ تصنعين لحظتچ 🌟 {left} وكوبچ المجاني عندنا',
+  'مشروبچ اليوم قصة نجاح صغيرة يا {name} 🏆 كمّلي، باقي {left} على {reward}',
+  'كل رشفة وياچ لها طعم خاص يا {name} 🍵 زبونة مثلچ تخلي المكان أحلى. باقي {left}',
+  'قهوتچ ما تنتظر الصدفة يا {name} ☕ تعرفين شنو تحبين، وإحنا نحب نخدمچ. باقي {left} على {reward}',
+  'اللي تحب الشاي الأصيل تعرف قيمة الصبر يا {name} 🫖 وصبرچ قرّبچ: باقي {left} على {reward}',
+];
+export const fridayPhrase = (s, card, seed) => pickPhrase(phraseList(s, 'friday_texts', card.gender, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F), `${card.id || card.code}:${seed}`);
+export const drinkPraise = (s, card, seed) => pickPhrase(card.gender === 'f' ? DRINK_PRAISE_F : DRINK_PRAISE_M, `${card.id || card.code}:${seed}`);
+
 // يختار جملة من القائمة: كل زبون جملة، وتتبدل حسب المناسبة (seed)
 export function pickPhrase(list, seed) {
   const pool = (Array.isArray(list) ? list : []).filter((p) => String(p).trim());
@@ -305,7 +347,13 @@ export function phraseList(settings, key, gender, fallbackM, fallbackF) {
   return list.length ? list : (gender === 'f' ? fallbackF : fallbackM);
 }
 export const winbackPhrase = (s, card, seed) => pickPhrase(phraseList(s, 'winback_texts', card.gender, WINBACK_TEXTS_M, WINBACK_TEXTS_F), `${card.id || card.code}:${seed}`);
-export const nudgePhrase = (s, card, seed) => pickPhrase(phraseList(s, 'nudge_texts', card.gender, NUDGE_TEXTS_M, NUDGE_TEXTS_F), `${card.id || card.code}:${seed}`);
+// جمل التذكير: إذا صاحب المحل ما غيّرها نضيف إلها جمل مدح المشروبات حتى تتنوع أكثر
+export function nudgePhrase(s, card, seed) {
+  const f = card.gender === 'f';
+  const base = phraseList(s, 'nudge_texts', card.gender, NUDGE_TEXTS_M, NUDGE_TEXTS_F);
+  const untouched = JSON.stringify(base) === JSON.stringify(f ? NUDGE_TEXTS_F : NUDGE_TEXTS_M);
+  return pickPhrase(untouched ? [...base, ...(f ? DRINK_PRAISE_F : DRINK_PRAISE_M)] : base, `${card.id || card.code}:${seed}`);
+}
 
 // ---------- واتساب المجموعات: نص واحد يوصل لكل واحد لحاله (قائمة بث من واتساب المحل) ----------
 // بدون اسم، لأن نفس الرسالة تروح للكل. للبنات جمل وللشباب جمل، وتتبدل كل يوم.
@@ -518,7 +566,8 @@ export const POINT_RULES = [
   { key: 'review', emoji: '✍️', once: true, label: 'تقييم وتعليق على Google (ورّيه للكاشير)' },
   { key: 'streak', emoji: '🔥', once: false, label: '{streak} زيارات بأسبوع واحد' },
   { key: 'quiet', emoji: '🌙', once: false, label: 'زيارة بساعات الهدوء ({quiet})' },
-  { key: 'gift', emoji: '🎁', once: false, label: 'هدايا المحل: مسابقات، ستوري وتاك، ومناسبات' },
+  { key: 'story', emoji: '📸', once: false, label: 'ستوري حلو واحترافي على الانستا يذكرنا: +5 (الكاشير أو صاحب المحل يشوفه ويقرر)' },
+  { key: 'gift', emoji: '🎁', once: false, label: 'هدايا المحل: مسابقات ومناسبات' },
 ];
 export const pointRule = (k) => POINT_RULES.find((r) => r.key === k) || null;
 // "من 2 لـ 5 العصر"

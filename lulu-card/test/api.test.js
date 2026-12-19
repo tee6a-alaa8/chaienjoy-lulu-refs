@@ -183,20 +183,20 @@ test('cashier finds a customer by WhatsApp number and gets a ready WhatsApp link
 
 test('stamp through the API, duplicate guard, ten cups, rank-up', async () => {
   const { cookie } = await login('111111');
-  let r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', { count: 2 }, cookie));
+  let r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', { count: 2, orderNo: '1001' }, cookie));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).card.stamps, 2);
-  r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', {}, cookie));
+  r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', { orderNo: '1002' }, cookie));
   assert.equal(r.status, 409);
   const body = await r.json();
   assert.equal(body.error, 'recent_stamp');
   assert.equal(typeof body.seconds, 'number');
-  r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', { force: true, count: 8 }, cookie));
+  r = await fetch(`${base}/api/staff/card/${card.code}/stamp`, json('POST', { force: true, count: 8, orderNo: '1003' }, cookie));
   const done = await r.json();
   assert.equal(done.earned, 1);
   assert.equal(done.rankUp.key, 'leaf');
   assert.equal(done.card.tier.key, 'leaf');
-  r = await fetch(`${base}/api/staff/card/${card.code}/redeem`, json('POST', {}, cookie));
+  r = await fetch(`${base}/api/staff/card/${card.code}/redeem`, json('POST', { orderNo: '1004' }, cookie));
   assert.equal((await r.json()).card.rewards, 0);
 });
 

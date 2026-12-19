@@ -124,6 +124,22 @@ export const gx = (gender) => (m, f) => (gender === 'f' ? f : m);
 export const apiImg = (path) => (globalThis.LULU_API_IMG ? globalThis.LULU_API_IMG(path) : path);
 // الشخصية بطورها (0 = البداية … 4 = الإمبراطور/الإمبراطورة)
 export const charImg = (key, stage = 0) => charImgPath(key, stage);
+// الشخصية كاملة (من الراس للرجل) بنفس الطور
+export const fullCharImg = (key, stage = 0) => charImgPath(key, stage).replace(/\/([^/]+)$/, '/full/$1');
+// شخصية كاملة ثلاثية الأبعاد صغيرة، للكاشير ولوحة صاحب المحل
+export function figureHtml(key, stage = 0, { h = 120 } = {}) {
+  return `<span class="fig3d" style="height:${h}px"><img src="${esc(fullCharImg(key, stage))}" data-fb="${esc(charImg(key, stage))}" alt="" height="${h}" loading="lazy"></span>`;
+}
+// إذا صورة كاملة ما موجودة، نرجع لصورة الشخصية العادية بدل صورة مكسورة
+if (typeof document !== 'undefined') {
+  document.addEventListener('error', (e) => {
+    const im = e.target;
+    if (im?.tagName !== 'IMG' || !im.dataset?.fb || im.src.endsWith(im.dataset.fb)) return;
+    im.closest('.xfull')?.classList.remove('xfull');
+    im.closest('.fig3d')?.classList.add('fbk');
+    im.src = im.dataset.fb;
+  }, true);
+}
 
 // مصدر صورة الكارت: شخصية من عائلة لولو أو صورة الزبون (أو صورته بالطابع الصيني)
 export function avatarSrc(avatar, token) {
@@ -203,12 +219,22 @@ function fillVersion(v) {
 // الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
 const typing = () => [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
   .some((e) => e.value && e.value !== e.defaultValue);
+// «شنو الجديد»: مرة وحدة لكل نسخة، للزبون اللي فات قبل. أول زيارة بس نسجل النسخة بدون ما نزعجه
+function showWhatsNew(v) {
+  const w = v.whatsNew; if (!w || !document.querySelector('#app') || document.querySelector('dialog.newdlg')) return;
+  let seen = null;
+  try { seen = localStorage.getItem('lulu_seen_news'); localStorage.setItem('lulu_seen_news', w.version); } catch { return; }
+  if (seen === null || seen === w.version) return;
+  const d = document.createElement('dialog'); d.className = 'newdlg';
+  d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(w.title)}</h2><ul>${w.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul><button class="btn block" value="ok">تمام، يلا 💛</button></form>`;
+  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+}
 function showUpdateBar(v) {
   if (document.querySelector('.updbar')) return;
   const bar = document.createElement('div');
   bar.className = 'updbar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = `<span>✨ نزلت نسخة جديدة (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث</button>`;
+  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث وشوف الجديد</button>`;
   bar.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(bar);
 }
@@ -222,7 +248,7 @@ async function checkVersion(reloadIfIdle) {
 export function watchVersion() {
   if (watching) return;
   watching = true;
-  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); } });
+  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); showWhatsNew(v); } });
   // رجع للصفحة (من الخلفية أو من تطبيق ثاني): إذا نزلت نسخة جديدة نحمّلها
   document.addEventListener('visibilitychange', () => checkVersion(true));
   // صفحات تبقى مفتوحة طويلاً (الكاشير وصاحب المحل): نفحص كل 10 دقايق ونطلع شريط "حدّث"
@@ -371,3 +397,37 @@ export function howToSteps(kind, gender) {
 }
 export const howToHtml = (kind, gender, { open = false } = {}) => `<details class="howto"${open ? ' open' : ''}><summary>شلون أفعّلها؟</summary>
   <ol>${howToSteps(kind, gender).map((s) => `<li>${s}</li>`).join('')}</ol></details>`;
+
+// ---------- تنبيه الرسائل الجديدة للكاشير وصاحب المحل: نغمة + اهتزاز + إشعار حتى والصفحة مغلقة ----------
+let audioCtx = null;
+// المتصفح يمنع الصوت لحد ما المستخدم يلمس الشاشة: نجهّز الصوت عند أول لمسة
+export function primeAudio() {
+  const go = () => { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { audioCtx ||= new C(); audioCtx.resume?.(); } } catch { /* بدون صوت */ } };
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, go, { once: true, passive: true }));
+}
+export function chime() {
+  try {
+    navigator.vibrate?.([200, 90, 200]);
+    if (!audioCtx) return;
+    audioCtx.resume?.();
+    const t = audioCtx.currentTime;
+    [[784, 0], [988, 0.17], [1319, 0.34], [1568, 0.52]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.4, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.55);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t + d); o.stop(t + d + 0.6);
+    });
+  } catch { /* بدون صوت */ }
+}
+const b64Bytes = (b64) => { const s = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(b64).length / 4) * 4, '=')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+// يفعّل إشعارات الرسائل على هذا الجهاز (لازم من ضغطة زر)
+export async function enableStaffPush(vapidPublicKey) {
+  if (!pushSupported()) return { ok: false, reason: isIOS() && !isStandalone() ? 'ios-install' : 'unsupported' };
+  const perm = await askNotify();
+  if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'denied' : 'dismissed' };
+  await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Bytes(vapidPublicKey) });
+  await api('/staff/push', { method: 'POST', body: { subscription: sub.toJSON() } });
+  return { ok: true };
+}

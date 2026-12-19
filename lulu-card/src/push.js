@@ -53,3 +53,39 @@ export async function sendWebPush(cardId, payload) {
   }
   return ok;
 }
+
+// ---------- إشعارات الموظفين وصاحب المحل (رسائل الزبائن الجديدة) ----------
+// نخزن اشتراك الجهاز مع دوره: owner | manager | cashier. الرسالة الخاصة بصاحب المحل ما توصل غير لأجهزته.
+export function saveStaffSubscription({ role, staffId = 0 }, sub) {
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return false;
+  const clean = { endpoint: sub.endpoint, expirationTime: sub.expirationTime ?? null, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } };
+  getDb().prepare(`INSERT INTO staff_push (endpoint, role, staff_id, sub_json, created_at) VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(endpoint) DO UPDATE SET role = excluded.role, staff_id = excluded.staff_id, sub_json = excluded.sub_json`)
+    .run(clean.endpoint, role, Number(staffId) || 0, JSON.stringify(clean), nowIso());
+  return true;
+}
+export function removeStaffSubscription(endpoint) {
+  getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(String(endpoint || ''));
+}
+export const staffPushCount = () => getDb().prepare('SELECT COUNT(*) n FROM staff_push').get().n;
+
+// roles: الأدوار اللي توصلها الرسالة. يرجّع كم جهاز وصله الإشعار
+export async function notifyStaff(roles, payload) {
+  const list = [...roles];
+  if (!list.length) return 0;
+  const subs = getDb().prepare(`SELECT endpoint, sub_json FROM staff_push WHERE role IN (${list.map(() => '?').join(',')})`).all(...list);
+  if (!subs.length) return 0;
+  vapidKeys();
+  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 86400, urgency: 'high' }));
+  let ok = 0;
+  for (const s of subs) {
+    try {
+      await send(JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true }));
+      ok++;
+    } catch (err) {
+      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint);
+      else console.warn('[push] staff failed', err?.statusCode || err?.message);
+    }
+  }
+  return ok;
+}

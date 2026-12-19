@@ -3,6 +3,8 @@ import path from 'node:path';
 import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
+import { seedStaff } from './staff.js';
+import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
@@ -51,7 +53,13 @@ export function createApp() {
   app.use('/w', welcomeRouter); // بطاقة الترحيب اللي ينحط رابطها برسالة الواتساب
 
   // روابط قصيرة
-  app.get('/c/:token', (req, res) => res.redirect(302, `/card.html?t=${encodeURIComponent(req.params.token)}`));
+  app.get('/c/:token', (req, res) => {
+    // نخلي الخيارات الثانية (مثل ?scene= أو ?nointro=) ويا الرابط
+    const q = new URLSearchParams();
+    q.set('t', req.params.token);
+    for (const [k, v] of Object.entries(req.query)) if (k !== 't' && typeof v === 'string' && /^[a-z]{1,12}$/.test(k)) q.set(k, v.slice(0, 40));
+    res.redirect(302, `/card.html?${q}`);
+  });
   app.get('/staff', (req, res) => res.redirect(302, '/staff.html'));
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
@@ -77,6 +85,7 @@ export function createApp() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
   openDb();
+  seedStaff();
   vapidKeys();
   const p = pins();
   createApp().listen(config.port, () => {
@@ -86,4 +95,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
   startScheduler();
+  announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
 }

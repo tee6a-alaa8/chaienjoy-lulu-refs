@@ -1,5 +1,6 @@
 // منطق كارت الوفاء: التسجيل، الأختام، الكوب المجاني، الرتب، التصنيفات، الدعوات، السحوبات، والرسائل.
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { getDb, getSettings, nowIso, randomToken, activeGiftCupRows } from './db.js';
 import { deliver } from './notify.js';
 import { sendWhatsApp, waWanted } from './whatsapp.js';
@@ -48,9 +49,37 @@ function touch(cardId) {
   getDb().prepare('UPDATE cards SET updated_ms = ? WHERE id = ?').run(Date.now(), cardId);
 }
 
-function logEvent(cardId, type, amount = 1, staff = null) {
-  getDb().prepare('INSERT INTO events (card_id, type, amount, staff, at) VALUES (?, ?, ?, ?, ?)')
-    .run(cardId, type, amount, staff, nowIso());
+// منو سوّى العملية (موظف + رقم الطلب): يتمرر بدون ما نغير توقيع كل دالة
+const actorStore = new AsyncLocalStorage();
+export const withActor = (actor, fn) => actorStore.run(actor || {}, fn);
+const actorNow = () => actorStore.getStore() || {};
+
+export function logEvent(cardId, type, amount = 1, staff = null) {
+  const a = actorNow();
+  getDb().prepare('INSERT INTO events (card_id, type, amount, staff, at, order_no, staff_id, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(cardId, type, amount, staff, nowIso(), a.orderNo || null, a.id > 0 ? a.id : null, a.note || null);
+}
+
+// رقم الطلب (من الوصل): نحوّل الأرقام العربية، ونقبل حروف وأرقام وشرطة فقط
+const ARABIC_DIGITS = { '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9', '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9' };
+export function cleanOrderNo(s) {
+  const t = String(s ?? '').replace(/[٠-٩۰-۹]/g, (d) => ARABIC_DIGITS[d]).toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16);
+  return t || null;
+}
+// شاشة الكاشير تمرر strict: بدون رقم طلب ما يمشي الختم أو الصرف. نفس الرقم ما ينعاد لنفس العملية خلال 24 ساعة
+function claimOrder(type) {
+  const a = actorNow();
+  if (!a.strict) return null;
+  const no = cleanOrderNo(a.orderNo);
+  if (!no) {
+    if (getSettings().require_order_no === false) return null;
+    throw new LoyaltyError('order_required', 'اكتب رقم الطلب (من الوصل) أول');
+  }
+  a.orderNo = no;
+  if (getDb().prepare('SELECT 1 FROM events WHERE order_no = ? AND type = ? AND at >= ?').get(no, type, daysAgoIso(1))) {
+    throw new LoyaltyError('order_used', `رقم الطلب ${no} انسجل من قبل. تأكد من الوصل`, 409);
+  }
+  return no;
 }
 
 // ---------- القراءة ----------
@@ -183,6 +212,7 @@ export function publicCard(card, settings = getSettings()) {
     tiers: tiersFrom(settings).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
     points: settings.points_enabled ? pointsBlock(card, settings) : null,
     perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+    requirePerms: settings.require_perms !== false,
     reviewUrl: settings.review_url || null,
     character: characterBlock(card, settings),
     whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -200,6 +230,12 @@ export function publicCard(card, settings = getSettings()) {
     createdAt: card.created_at,
     nameRequest: nameRequestView(pendingNameRequest(card.id)),
     feedback: cardFeedback(card.id),
+    occupation: card.occupation || null,
+    instagram: card.instagram || null,
+    profileMissing: profileMissing(card),
+    isStaff: Boolean(card.is_staff),
+    staffCup: staffCupState(card, settings),
+    surveyDue: surveyDue(card, settings),
     history,
   };
 }
@@ -237,6 +273,12 @@ export function staffCard(card, settings = getSettings()) {
     birthdayToday: card.birthday === md,
     birthdayGift: birthdayGiftOf(card, localParts().ymd),
     giftCups: giftCupsOf(card),
+    occupation: card.occupation || null,
+    instagram: card.instagram || null,
+    permsMissing: missingPerms(card, settings),
+    isStaff: Boolean(card.is_staff),
+    staffCup: staffCupState(card, settings),
+    orderRequired: settings.require_order_no !== false,
     createdAt: card.created_at,
   };
 }
@@ -258,8 +300,10 @@ export function validateJoin({ name, phone, gender, consent } = {}) {
   return { name: n, phone: p, gender: g };
 }
 
-export function createCard({ name, birthday, phone, gender, avatar, ref, consent } = {}) {
+export function createCard({ name, birthday, phone, gender, avatar, ref, consent, occupation, instagram } = {}) {
   const v = validateJoin({ name, phone, gender, consent });
+  const occ = cleanOccupation(occupation);
+  const ig = cleanInstagram(instagram);
   const db = getDb();
   const id = crypto.randomUUID();
   const now = nowIso();
@@ -270,6 +314,7 @@ export function createCard({ name, birthday, phone, gender, avatar, ref, consent
               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, newCode(), randomToken(18), v.name, bd, bd ? birthYearOf(birthday) : null, v.phone, v.gender, av, referrer?.id || null, now, now, Date.now());
   logEvent(id, 'join', 1);
+  if (occ || ig) db.prepare('UPDATE cards SET occupation = ?, instagram = ?, profile_at = ? WHERE id = ?').run(occ, ig, occ ? now : null, id);
   const settings = getSettings();
   if (settings.points_enabled) {
     awardOnce(getCardById(id), 'welcome', settings);
@@ -278,8 +323,9 @@ export function createCard({ name, birthday, phone, gender, avatar, ref, consent
   return getCardById(id);
 }
 
-export function updateProfile(card, { name, birthday, phone, gender, avatar }) {
+export function updateProfile(card, { name, birthday, phone, gender, avatar, occupation, instagram }) {
   const db = getDb();
+  if (occupation !== undefined || instagram !== undefined) setExtras(card, { occupation, instagram });
   if (name !== undefined) {
     const n = cleanText(name, 40);
     if (!n || n.length < 2) throw new LoyaltyError('bad_name', 'الاسم قصير');
@@ -324,7 +370,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback', 'surveys']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -363,7 +409,10 @@ function applyStamps(cardId, count, type, staff) {
 export async function addStamps(card, { count = 1, staff = null, force = false } = {}) {
   const n = Math.trunc(Number(count));
   if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
+  const miss = missingPerms(card);
+  if (miss.length) throw permsError(card, miss);
   const db = getDb();
+  claimOrder('stamp');
   const last = db.prepare("SELECT at FROM events WHERE card_id = ? AND type = 'stamp' ORDER BY id DESC LIMIT 1").get(card.id);
   if (last && !force) {
     const secs = Math.round((Date.now() - Date.parse(last.at)) / 1000);
@@ -397,7 +446,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false }
     db.prepare('UPDATE cards SET referral_paid = 1 WHERE id = ?').run(updated.id);
     const referrer = getCardById(updated.referred_by);
     if (referrer) {
-      const r1 = applyStamps(referrer.id, 1, 'bonus', 'referral');
+      const r1 = withActor({}, () => applyStamps(referrer.id, 1, 'bonus', 'referral'));
       const r = getCardById(referrer.id);
       const rf = r.gender === 'f';
       // "صديقك/صديقتك/صديقچ/صديقتچ": جنس الصديق + جنس صاحب الكارت
@@ -525,8 +574,25 @@ export async function sendWelcome(card) {
   return sendToCard(fresh, 'welcome', welcomeText(fresh), { setOffer: false, notify: false });
 }
 
+// شنو ناقص حتى يشتغل الحساب: الإشعارات والموقع (الموظفين معفيين)
+export function missingPerms(card, settings = getSettings()) {
+  if (settings.require_perms === false || card.is_staff) return [];
+  const hasShop = Boolean(settings.latitude && settings.longitude);
+  return [!card.notify_ok ? 'notify' : '', hasShop && !card.location_ok ? 'location' : ''].filter(Boolean);
+}
+export function permsError(card, missing) {
+  const f = card.gender === 'f';
+  const what = missing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و');
+  return new LoyaltyError('perms_needed', `${f ? 'الزبونة ما فعّلت' : 'الزبون ما فعّل'} ${what}. خلّي${f ? 'ها تفتح كارتها وتضغط' : 'ه يفتح كارته ويضغط'} «فعّل وافتح الكود»، وبعدها ينحط الختم.`, 409, { missing });
+}
+
 // الزبون وافق على الإشعارات أو الموقع (من صفحة الكارت)
+// notify_na: موبايله ما يدعم الإشعارات أبداً (متصفح قديم): نعتبره مكمّل بدون نقاط الإشعارات
 export async function grantPermission(card, kind) {
+  if (kind === 'notify_na') {
+    if (!card.notify_ok) getDb().prepare('UPDATE cards SET notify_ok = ?, updated_ms = ? WHERE id = ?').run(`na:${nowIso()}`, Date.now(), card.id);
+    return { card: getCardById(card.id), award: null };
+  }
   const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
   if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
   const db = getDb();
@@ -571,6 +637,7 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
 }
 
 export async function redeem(card, { staff = null } = {}) {
+  claimOrder('redeem');
   expireGiftCups({ cardId: card.id });
   const current = getCardById(card.id);
   if (current.rewards < 1) throw new LoyaltyError('no_reward', 'ما عنده كوب مجاني حالياً');
@@ -622,6 +689,7 @@ export function expireGiftCups({ cardId = null, today = localParts().ymd } = {})
 export async function useBirthdayGift(card, { staff = null } = {}) {
   const gift = birthdayGiftOf(card, localParts().ymd);
   if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
+  claimOrder('bday_used');
   getDb().prepare('UPDATE cards SET bday_gift_used_at = ?, updated_ms = ? WHERE id = ?').run(nowIso(), Date.now(), card.id);
   logEvent(card.id, 'bday_used', 1, staff);
   const updated = getCardById(card.id);
@@ -685,6 +753,8 @@ export const SEGMENTS = {
   points_near: '⭐ نقاطهم قربت تعبّي الكوب',
   no_notify: '🔕 ما فعّلوا الإشعارات',
   no_review: '✍️ ما قيّمونا على Google بعد',
+  students: '🎓 الطلاب',
+  staff: '🧑‍🍳 الموظفين',
 };
 
 // كل الزبائن ويا حالتهم ورتبتهم (حساب واحد لكل القائمة)
@@ -721,6 +791,8 @@ export function segmentCards(segment = 'all') {
     }
     case 'no_notify': return cards.filter((c) => !c.notify_ok);
     case 'no_review': return cards.filter((c) => !c.review_at && c.visits >= 1);
+    case 'students': return cards.filter((c) => c.occupation === 'student');
+    case 'staff': return cards.filter((c) => c.is_staff);
     default:
       if (seg.startsWith('tier:')) return cards.filter((c) => c.tierKey === seg.slice(5));
       return cards.filter((c) => c.statusKey === seg);
@@ -1050,13 +1122,219 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
     visits: c.visits, visits30: c.visits30, lastVisitAt: c.last_visit_at, createdAt: c.created_at, totalRedeemed: c.total_redeemed,
     tier: c.tierKey, tierIndex: c.tierIndex, status: c.statusKey, wallet: wallet.has(c.id), push: push.has(c.id),
     points: c.points, totalPoints: c.total_points, review: Boolean(c.review_at), location: Boolean(c.location_ok), waOptOut: Boolean(c.wa_opt_out),
+    occupation: c.occupation || null, instagram: c.instagram || null, isStaff: Boolean(c.is_staff), notify: Boolean(c.notify_ok), hasPhoto: Boolean(c.photo_v),
   }));
 }
 
 export function listMessages(limit = 30) {
   return getDb().prepare(
-    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly') AND audience > 0 ORDER BY id DESC LIMIT ?",
+    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
   ).all(limit);
 }
 
 export { CHARACTERS };
+
+// ================= الإصدار 1.5: حسابات الموظفين، رقم الطلب، المراجعة، تعديل الحسابات =================
+export const OCCUPATIONS = { student: 'طالب / طالبة', employee: 'موظف / موظفة', self: 'عمل حر', other: 'غير ذلك' };
+
+export function cleanOccupation(s) {
+  if (s == null || s === '') return null;
+  if (!OCCUPATIONS[s]) throw new LoyaltyError('bad_occupation', 'اختار الشغل من القائمة');
+  return s;
+}
+// حساب الانستا (اختياري): نقبل @name أو الرابط، ونرجّع الاسم بدون @
+export function cleanInstagram(s) {
+  const t = String(s ?? '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  if (!t) return null;
+  if (!/^[A-Za-z0-9._]{1,30}$/.test(t)) throw new LoyaltyError('bad_instagram', 'حساب الانستا مو صحيح. اكتبه مثل: chaienjoy_mosul');
+  return t.toLowerCase();
+}
+// الزبون يكمّل معلوماته (مهنة، انستا). المهنة تحدد إذا يوصله عروض الطلاب
+export function setExtras(card, { occupation, instagram } = {}) {
+  const db = getDb();
+  const occ = occupation === undefined ? undefined : cleanOccupation(occupation);
+  const ig = instagram === undefined ? undefined : cleanInstagram(instagram);
+  if (occ !== undefined) db.prepare('UPDATE cards SET occupation = ?, profile_at = ? WHERE id = ?').run(occ, nowIso(), card.id);
+  if (ig !== undefined) db.prepare('UPDATE cards SET instagram = ? WHERE id = ?').run(ig, card.id);
+  touch(card.id);
+  return getCardById(card.id);
+}
+// شنو ناقص من معلومات الزبون (للزبائن القدماء): تظهر لهم ملاحظة يكملونها
+export function profileMissing(card) {
+  const m = [];
+  if (!card.occupation) m.push('occupation');
+  if (!card.birthday) m.push('birthday');
+  return m;
+}
+
+// سجل العمليات الحساسة (حذف، تعديل، هدايا يدوية)
+export function audit(actor, action, card, detail = '') {
+  getDb().prepare('INSERT INTO audit (at, actor, action, card_code, detail) VALUES (?, ?, ?, ?, ?)')
+    .run(nowIso(), String(actor || ''), action, card?.code || null, String(detail || '').slice(0, 300));
+}
+export const auditList = (limit = 100) => getDb().prepare('SELECT id, at, actor, action, card_code AS code, detail FROM audit ORDER BY id DESC LIMIT ?')
+  .all(Math.min(Math.max(Number(limit) || 100, 1), 500));
+
+// ---------- كوب الموظف: خصم على كوب واحد باليوم، برقم الوصل ----------
+export function staffCupState(card, settings = getSettings()) {
+  if (!card.is_staff) return null;
+  const perDay = Math.max(1, Number(settings.staff_cup_per_day) || 1);
+  const discount = Math.min(100, Math.max(1, Number(settings.staff_cup_discount) || 50));
+  const today = localParts().ymd;
+  const rows = getDb().prepare("SELECT at FROM events WHERE card_id = ? AND type = 'staff_cup' AND at >= ?").all(card.id, daysAgoIso(2));
+  const usedToday = rows.filter((r) => localParts(new Date(r.at)).ymd === today).length;
+  return { discount, perDay, usedToday, available: usedToday < perDay };
+}
+export function useStaffCup(card, { staff = null } = {}) {
+  const fresh = getCardById(card.id);
+  if (!fresh?.is_staff) throw new LoyaltyError('not_staff', 'هذا الكارت مو كارت موظف', 403);
+  const st = staffCupState(fresh);
+  if (!st.available) throw new LoyaltyError('staff_cup_used', 'هذا الموظف سحب كوبه اليوم من قبل', 409);
+  claimOrder('staff_cup');
+  logEvent(fresh.id, 'staff_cup', 1, staff);
+  touch(fresh.id);
+  return { card: getCardById(fresh.id), discount: st.discount, receipt: actorNow().orderNo || null, at: nowIso() };
+}
+// صاحب المحل يحدد مين من المسجلين موظف
+export function setStaffFlag(card, on, { by = 'owner' } = {}) {
+  getDb().prepare('UPDATE cards SET is_staff = ?, staff_at = ? WHERE id = ?').run(on ? 1 : 0, on ? nowIso() : null, card.id);
+  audit(by, on ? 'staff_on' : 'staff_off', card, card.name);
+  touch(card.id);
+  return getCardById(card.id);
+}
+export const staffCustomers = () => getDb().prepare('SELECT * FROM cards WHERE is_staff = 1 ORDER BY name').all()
+  .map((c) => ({ code: c.code, name: c.name, avatar: avatarOf(c), phone: prettyPhone(c.phone), cup: staffCupState(c) }));
+
+// ---------- تعديلات صاحب المحل على حساب زبون ----------
+export function adminSetName(card, name, { by = 'owner' } = {}) {
+  const n = cleanText(name, 40);
+  if (!n || n.length < 2) throw new LoyaltyError('bad_name', 'الاسم قصير');
+  getDb().prepare('UPDATE cards SET name = ? WHERE id = ?').run(n, card.id);
+  logEvent(card.id, 'name', 1, by);
+  audit(by, 'rename', card, `${card.name} → ${n}`);
+  touch(card.id);
+  return getCardById(card.id);
+}
+export function adminDeleteCard(card, { by = 'owner', reason = '' } = {}) {
+  audit(by, 'delete', card, `${card.name} · ${String(card.phone || '').slice(-4)}${reason ? ` · ${cleanText(reason, 80)}` : ''}`);
+  deleteCard(card);
+}
+// ختم هدية من صاحب المحل بدون رقم طلب (يتسجل بالمراجعة باسم الهدية)
+export async function ownerGiftStamps(card, { count = 1, note = '', by = 'owner' } = {}) {
+  const n = Math.trunc(Number(count));
+  if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام من 1 إلى 10');
+  const why = cleanText(note, 80);
+  return withActor({ ...actorNow(), strict: false, orderNo: null, note: why ? `هدية: ${why}` : 'هدية من صاحب المحل' }, async () => {
+    const { earned, rankUp } = applyStamps(card.id, n, 'bonus', 'gift');
+    audit(by, 'gift_stamps', card, `${n}${why ? ` · ${why}` : ''}`);
+    const updated = getCardById(card.id);
+    const settings = getSettings();
+    const f = updated.gender === 'f';
+    const body = `🎁 ${firstName(updated.name)}، عائلة لولو ${f ? 'ضافتلچ' : 'ضافتلك'} ${stampsWord(n)} هدية${why ? ` (${why})` : ''}!`
+      + (earned ? ` وصار ${f ? 'عندچ' : 'عندك'} ${rewardName(settings, updated.gender)} 🎉` : '');
+    await sendToCard(updated, rankUp ? 'rankup' : 'gift', body, { setOffer: false });
+    return { card: getCardById(card.id), earned, rankUp };
+  });
+}
+// رسالة أو إشعار خاص لزبون واحد من صاحب المحل
+export async function notifyOne(card, text, { whatsapp = false } = {}) {
+  const body = cleanText(text, 300);
+  if (!body) throw new LoyaltyError('empty', 'اكتب الرسالة أول');
+  const fresh = getCardById(card.id);
+  const rendered = renderText(body, textContext(fresh, getSettings()));
+  const result = await sendToCard(fresh, 'direct', rendered, { setOffer: true, whatsapp: Boolean(whatsapp) });
+  audit('owner', 'direct_message', fresh, rendered.slice(0, 120));
+  return { card: getCardById(card.id), result };
+}
+// نقاط ستوري الانستا: صاحب المحل أو الكاشير يشوف الستوري ويمنح النقاط (مرة كل 3 أيام)
+export const STORY_POINTS = 5;
+export async function storyPoints(card, { staff = null } = {}) {
+  const settings = getSettings();
+  if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
+  if (!card.instagram) throw new LoyaltyError('no_instagram', 'هذا الزبون ما ضاف حساب الانستا');
+  // ستوري حلو واحترافي = 5 نقاط بس (ثابتة، حسب طلب صاحب المحل)
+  const n = STORY_POINTS;
+  if (getDb().prepare("SELECT 1 FROM events WHERE card_id = ? AND type = 'points' AND staff = 'story' AND at >= ?").get(card.id, daysAgoIso(3))) {
+    throw new LoyaltyError('story_recent', 'هذا الزبون أخذ نقاط ستوري قبل أقل من 3 أيام', 409);
+  }
+  const why = '📸 ستوري على الانستا';
+  const r = addPointsRaw(card.id, n, 'story', 'story', settings);
+  const body = await announcePoints(card, { points: n, reason: 'story', ...r, gift: true, why }, settings);
+  audit(staff || 'owner', 'story_points', card, `${n} · @${card.instagram}`);
+  return { card: getCardById(card.id), ...r, body, points: n };
+}
+
+// ---------- سجل الأختام والأكواب المجانية (للمراجعة) ----------
+const REVIEW_TYPES = {
+  stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', bonus: 'ختم/كوب هدية', points: 'نقاط',
+};
+export function reviewList({ type = 'all', staffId = null, from = null, to = null, q = '', limit = 200, core = false } = {}) {
+  const kinds = core ? ['stamp', 'redeem', 'staff_cup', 'bday_used'] : Object.keys(REVIEW_TYPES); // core: عمليات الكاشير فقط (بدون النقاط والهدايا)
+  const where = [`e.type IN (${kinds.map(() => '?').join(',')})`];
+  const args = [...kinds];
+  if (REVIEW_TYPES[type]) { where.push('e.type = ?'); args.push(type); }
+  if (Number(staffId) > 0) { where.push('e.staff_id = ?'); args.push(Number(staffId)); }
+  if (from) { where.push('e.at >= ?'); args.push(`${String(from).slice(0, 10)}T00:00:00`); }
+  if (to) { where.push('e.at <= ?'); args.push(`${String(to).slice(0, 10)}T23:59:59.999Z`); }
+  const term = cleanOrderNo(q);
+  if (String(q).trim() && term) { where.push('e.order_no LIKE ?'); args.push(`%${term}%`); }
+  const lim = Math.min(Math.max(Number(limit) || 200, 1), 1000);
+  const rows = getDb().prepare(`SELECT e.id, e.type, e.amount, e.staff, e.staff_id, e.order_no, e.note, e.at, c.code, c.name, c.gender, s.name AS staff_name
+    FROM events e JOIN cards c ON c.id = e.card_id LEFT JOIN staff s ON s.id = e.staff_id
+    WHERE ${where.join(' AND ')} ORDER BY e.id DESC LIMIT ?`).all(...args, lim);
+  return rows.map((r) => ({
+    id: r.id, type: r.type, typeName: REVIEW_TYPES[r.type], amount: r.amount, orderNo: r.order_no || null, note: r.note || null, at: r.at,
+    by: r.staff_name || (r.staff === 'owner' ? 'صاحب المحل' : r.staff === 'gift' ? 'هدية' : r.staff === 'cashier' ? 'كاشير' : r.staff || '—'),
+    byId: r.staff_id || null, code: r.code, name: r.name, gender: r.gender,
+  }));
+}
+// ملخص لمسؤول المحل: كل موظف شنو سوّى اليوم وبآخر 7 أيام + ملاحظات (ختم بدون رقم طلب، أختام هواية بنفس الساعة)
+export function teamSummary() {
+  const db = getDb();
+  const today = localParts().ymd;
+  const rows = db.prepare(`SELECT e.type, e.at, e.staff_id, e.order_no, e.amount FROM events e
+    WHERE e.type IN ('stamp','redeem','staff_cup','bday_used') AND e.at >= ?`).all(daysAgoIso(7));
+  const names = new Map(db.prepare('SELECT id, name, role FROM staff').all().map((r) => [r.id, r]));
+  const per = new Map();
+  const bucket = (id) => { if (!per.has(id)) per.set(id, { id, name: names.get(id)?.name || (id ? 'محذوف' : 'بدون اسم'), role: names.get(id)?.role || null, today: { stamp: 0, redeem: 0, staff_cup: 0, bday_used: 0 }, week: { stamp: 0, redeem: 0, staff_cup: 0, bday_used: 0 }, noOrder: 0 }); return per.get(id); };
+  for (const r of rows) {
+    const b = bucket(r.staff_id || 0);
+    b.week[r.type] += r.type === 'stamp' ? r.amount : 1;
+    if (localParts(new Date(r.at)).ymd === today) b.today[r.type] += r.type === 'stamp' ? r.amount : 1;
+    if (!r.order_no) b.noOrder++;
+  }
+  return [...per.values()].sort((a, b) => (b.week.stamp + b.week.redeem) - (a.week.stamp + a.week.redeem));
+}
+
+// ---------- رضا الزبون: سؤال كل فترة، والجواب يوصل لصاحب المحل ----------
+export function surveyDue(card, settings = getSettings()) {
+  if (!settings.survey_enabled) return false;
+  if (card.total_stamps < 3 && card.visits < 2) return false; // بعده جديد، ما نزعجه
+  const every = Math.max(7, Number(settings.survey_every_days) || 30);
+  return !card.survey_at || Date.parse(card.survey_at) < Date.now() - every * 86400000;
+}
+export function skipSurvey(card) {
+  getDb().prepare('UPDATE cards SET survey_at = ? WHERE id = ?').run(nowIso(), card.id);
+  return getCardById(card.id);
+}
+export function submitSurvey(card, { rating, liked = '', suggestion = '' } = {}) {
+  const fresh = getCardById(card.id);
+  const r = Math.trunc(Number(rating));
+  if (!(r >= 1 && r <= 5)) throw customerError(fresh.gender, 'bad_rating', '[اختار|اختاري] تقييم من 1 إلى 5 نجوم');
+  const l = cleanMultiline(liked, 300);
+  const sg = cleanMultiline(suggestion, 400);
+  const db = getDb();
+  db.prepare('INSERT INTO surveys (card_id, rating, liked, suggestion, at) VALUES (?, ?, ?, ?, ?)').run(card.id, r, l, sg, nowIso());
+  db.prepare('UPDATE cards SET survey_at = ? WHERE id = ?').run(nowIso(), card.id);
+  // يوصل لصاحب المحل مثل أي رسالة من زبون
+  const body = `⭐ تقييم ${r}/5${l ? `\nعجبه: ${l}` : ''}${sg ? `\nيقترح: ${sg}` : ''}`;
+  db.prepare("INSERT INTO feedback (card_id, kind, audience, body, status, at) VALUES (?, 'opinion', 'owner', ?, 'new', ?)").run(card.id, body, nowIso());
+  touch(card.id);
+  return { card: getCardById(card.id), body };
+}
+export function surveyStats() {
+  const db = getDb();
+  const all = db.prepare('SELECT COUNT(*) n, AVG(rating) avg FROM surveys').get();
+  const last = db.prepare('SELECT s.rating, s.liked, s.suggestion, s.at, c.name, c.code FROM surveys s JOIN cards c ON c.id = s.card_id ORDER BY s.id DESC LIMIT 20').all();
+  return { count: all.n, average: all.avg ? Math.round(all.avg * 10) / 10 : null, last };
+}

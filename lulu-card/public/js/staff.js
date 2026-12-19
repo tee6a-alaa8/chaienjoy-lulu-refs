@@ -1,11 +1,14 @@
 // صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
-import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker } from './common.js';
+import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout } from './login.js';
 import { stampsWord } from '/shared/program.js';
 
 let current = null;
 let qty = 1;
+let me = { role: null, id: 0, name: null, orderRequired: true, team: [] };
+let orderNo = ''; // رقم الطلب من الوصل: لازم قبل الختم والصرف
+const OCC = { student: '🎓 طالب', employee: '💼 موظف', self: '🛠️ عمل حر', other: '' };
 let stream = null;
 let scanning = false;
 
@@ -35,13 +38,14 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
   p.hidden = false;
   p.innerHTML = `
     <div class="who" style="align-items:center">
-      ${moonHtml(avatarFor(c), { size: 76 })}
+      ${c.avatar.kind === 'char' ? figureHtml(c.avatar.key, c.avatar.stage || 0, { h: 118 }) : moonHtml(avatarFor(c), { size: 76 })}
       <div class="meta">
         <h2>${c.name ? esc(c.name) : 'زبون بدون اسم'}</h2>
         <div class="chips">
           <span class="chip">${c.gender === 'f' ? '👧 بنت' : '👦 ولد'}</span>
           <span class="chip" style="border-color:${esc(c.tier.color)}">${c.tier.emoji} ${esc(c.tier.name)}</span>
           <span class="chip">${c.status.emoji} ${esc(c.status.label)}</span>
+          ${OCC[c.occupation] ? `<span class="chip">${OCC[c.occupation]}</span>` : ''}
           ${c.waOptOut ? `<span class="chip" title="${h('وقّف', 'وقّفت')} رسائل الواتساب">🔕 واتساب موقوف</span>` : ''}
         </div>
         <div class="muted" style="font-size:14px">كود <b class="num">${esc(c.code)}</b> · ${c.visits ? `${esc(visitsN(c.visits))} · آخر زيارة ${esc(relTime(c.lastVisitAt))}` : `أول زيارة ${h('إله', 'إلها')} 🎉`}${c.phone ? ` · <span class="num">${esc(c.phone)}</span>` : ''}</div>
@@ -51,6 +55,8 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('باركله', 'باركلها')}، و${h('شخصيته', 'شخصيتها')} تطورت ✨${rankUp.gift ? ` · و${h('انضافله', 'انضافلها')} كوب هدية 🎁` : ''}</div>` : ''}
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
+    ${c.permsMissing?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
+      <span style="font-size:14px">${h('خلّيه يفتح كارته ويضغط', 'خلّيها تفتح كارتها وتضغط')} «فعّل وافتح الكود» ويوافق على السماح. بعدها افتح الكارت مرة ثانية وضيف الختم.</span></div>` : ''}
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
       <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}
@@ -63,17 +69,28 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     <details class="more"><summary>${h('مميزاته', 'مميزاتها')} (${c.tier.emoji} ${esc(c.tier.name)}) · ${c.cardsDone ? `${h('كمّل', 'كمّلت')} ${esc(cardsWord(c.cardsDone))}` : 'بأول كارت'}</summary>
       <ul class="perks2">${c.tier.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     ${pointsBox(c, h)}
+    ${c.instagram ? `<div class="igrow"><span>📸 <a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" dir="ltr">@${esc(c.instagram)}</a></span>
+      <button type="button" class="btn small ghost" id="story">${h('نشر', 'نشرت')} ستوري حلو؟ +5</button></div>` : ''}
+    ${c.isStaff ? `<div class="note gold staffcup"><div><b>🧑‍🍳 ${h('موظف', 'موظفة')} بالمحل</b><br><span class="muted" style="font-size:14px">كوب واحد باليوم بخصم ${c.staffCup.discount}%: ${c.staffCup.available ? 'ما سحب كوبه اليوم' : `<b>${h('سحب', 'سحبت')} كوب${h('ه', 'ها')} اليوم</b>`}</span></div>
+      <button type="button" class="btn small gold" id="staffCup" ${c.staffCup.available ? '' : 'disabled'}>☕ كوب ${c.staffCup.discount}%</button></div>` : ''}
+    <label class="orderbox">
+      <span class="label" style="font-weight:800">🧾 رقم الطلب (من الوصل)${c.orderRequired ? ' <b style="color:var(--rust)">*</b>' : ''}</span>
+      <input class="input num" id="orderNo" inputmode="numeric" autocomplete="off" maxlength="16" dir="ltr" placeholder="مثال: 1042" value="${esc(orderNo)}" style="text-align:center;font-size:22px;font-weight:800">
+      <span class="muted small">🕒 الوقت والتاريخ ينكتبون تلقائي: <b class="tnum" id="clock"></b> · الموظف: <b>${esc(me.name || '')}</b></span>
+    </label>
     <div class="row between">
       <span class="label" style="font-weight:700">عدد المشروبات</span>
       <div class="stepper"><button type="button" data-q="-1" aria-label="أقل">−</button><output id="qty" class="tnum">${qty}</output><button type="button" data-q="1" aria-label="أكثر">+</button></div>
     </div>
     <div class="actions">
-      <button class="btn" id="stamp">☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
+      <button class="btn" id="stamp" ${c.permsMissing?.length ? 'disabled title="الحساب مو مفعّل"' : ''}>☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
       <button class="btn gold" id="redeem" ${c.rewards ? '' : 'disabled'}>🎁 اصرف ${esc(c.rewardName)}${c.rewards > 1 ? ` (${h('عنده', 'عندها')} ${c.rewards})` : ''}</button>
       ${c.phone && !c.waOptOut ? `<button class="btn wa" id="wa">💬 ${h('ارسله', 'ارسلها')} رابط الكارت على الواتساب</button>` : ''}
       ${!c.waOptOut ? `<a class="btn ghost" id="waImg" href="${esc(apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/wa-image.jpg?kind=${lastKind}&v=${Date.now() % 5}`))}" target="_blank" rel="noopener">🖼️ صورة ${h('كارته', 'كارتها')} للواتساب</a>` : ''}
       <button class="btn ghost" id="next">الزبون التالي ←</button>
     </div>`;
+
+  tickClock();
 }
 
 async function lookup(raw) {
@@ -89,11 +106,12 @@ async function lookup(raw) {
 }
 
 async function stamp(force = false) {
+  if (!needOrder()) return;
   const btn = $('#stamp'); btn.disabled = true;
   try {
-    const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force } });
+    const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force, orderNo } });
     const before = current.stamps; const n = qty;
-    current = r.card; qty = 1;
+    current = r.card; qty = 1; orderNo = '';
     const h = gx(current.gender);
     lastKind = r.rankUp ? 'rankup' : r.earned ? 'reward' : 'broadcast';
     renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + n) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
@@ -105,35 +123,71 @@ async function stamp(force = false) {
     if (err.status === 409 && err.body.error === 'recent_stamp') {
       const ok = await confirmDialog('ختم مكرر؟', err.message, { ok: 'إي، ضيف', cancel: 'لا' });
       if (ok) return stamp(true);
-    } else toast(err.message, 'err');
+    } else { toast(err.message, 'err'); orderError(err); }
     renderPanel();
   }
 }
 
+// رقم الطلب ناقص أو مكرر: نرجع المؤشر على خانته
+function orderError(err) {
+  if (err?.body?.error === 'order_required' || err?.body?.error === 'order_used') setTimeout(() => { const f = $('#orderNo'); f?.focus(); f?.classList.add('shake'); }, 60);
+}
+// يمنع الضغط بدون رقم الطلب قبل ما نكلم السيرفر
+function needOrder() {
+  if (current?.orderRequired && !String(orderNo).trim()) {
+    toast('اكتب رقم الطلب من الوصل أول 🧾', 'err'); orderError({ body: { error: 'order_required' } }); return false;
+  }
+  return true;
+}
+const tickClock = () => { const el = $('#clock'); if (el) el.textContent = fmtDateTime(new Date().toISOString()); };
+setInterval(tickClock, 1000);
+
+async function staffCup() {
+  if (!needOrder()) return;
+  const h = gx(current.gender);
+  const ok = await confirmDialog('☕ كوب الموظف', `خصم ${current.staffCup.discount}% على كوب واحد ل${h('هذا الموظف', 'هذي الموظفة')}. رقم الوصل: ${orderNo || '—'}. تأكد إن ${h('الموظف', 'الموظفة')} حاضر${h('', 'ة')} ويطلب بنفسه.`, { ok: 'إي، سجّل الكوب', cancel: 'لا' });
+  if (!ok) return;
+  try {
+    const r = await api(`/staff/card/${current.code}/staff-cup`, { method: 'POST', body: { orderNo } });
+    current = r.card; orderNo = ''; renderPanel();
+    toast(`☕ انسجل كوب الموظف بخصم ${r.discount}% · وصل ${r.receipt || '—'} · ${fmtDateTime(r.at)}`, 'ok');
+  } catch (err) { toast(err.message, 'err'); orderError(err); }
+}
+async function storyPts() {
+  const ok = await confirmDialog('📸 نقاط الستوري (+5)', `افتح ستوري ${current.instagram ? `@${current.instagram}` : ''} وتأكد إنه ينشر CHA i ENJOY ويسوي منشن، وإنه حلو واحترافي (صورة واضحة، بيه المشروب أو المحل). إذا عادي أو مو واضح، لا تضيف. النقاط +5 مرة كل 3 أيام.`, { ok: 'إي، حلو واحترافي +5', cancel: 'لا' });
+  if (!ok) return;
+  try {
+    const r = await api(`/staff/card/${current.code}/story`, { method: 'POST' });
+    current = r.card; renderPanel(); toast('📸 انضافت +5 نقاط ستوري ⭐', 'ok');
+  } catch (err) { toast(err.message, 'err'); }
+}
+
 async function redeem() {
+  if (!needOrder()) return;
   const h = gx(current.gender);
   const ok = await confirmDialog(`صرف ${current.rewardName}`, `تأكد إن ${h('الزبون استلم كوبه', 'الزبونة استلمت كوبها')} المجاني هسه.`, { ok: 'إي، صرفته', cancel: 'رجوع' });
   if (!ok) return;
   try {
-    const r = await api(`/staff/card/${current.code}/redeem`, { method: 'POST' });
-    current = r.card; renderPanel();
+    const r = await api(`/staff/card/${current.code}/redeem`, { method: 'POST', body: { orderNo } });
+    current = r.card; orderNo = ''; renderPanel();
     toast(r.giftCup ? `بالعافية 💛 انصرف ${r.giftCup.label}` : 'بالعافية 💛 انصرف الكوب المجاني', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
 // هدية الميلاد: الكاشير ينطيها ويأشّرها (مرة وحدة، وقبل ما تنتهي)
 async function useBirthdayGift() {
+  if (!needOrder()) return;
   const h = gx(current.gender); const gift = current.birthdayGift;
   const ok = await confirmDialog('هدية الميلاد 🎂', `${gift.text}. تأكد إن ${h('الزبون استلمها', 'الزبونة استلمتها')} هسه، لأنها تنحسب مرة وحدة.`, { ok: 'إي، انطيتها', cancel: 'رجوع' });
   if (!ok) return;
   try {
-    const r = await api(`/staff/card/${current.code}/birthday-gift`, { method: 'POST' });
-    current = r.card; renderPanel();
+    const r = await api(`/staff/card/${current.code}/birthday-gift`, { method: 'POST', body: { orderNo } });
+    current = r.card; orderNo = ''; renderPanel();
     toast('بالعافية 🎂 انحسبت هدية الميلاد', 'ok');
-  } catch (err) { toast(err.message, 'err'); }
+  } catch (err) { toast(err.message, 'err'); orderError(err); }
 }
 
-// هدية نقاط جاهزة (مثل ستوري وتاك لحسابنا)
+// هدية نقاط جاهزة (مثل الفوز بمسابقة)
 async function giftPreset(p) {
   if (!p) return;
   const h = gx(current.gender);
@@ -217,12 +271,15 @@ $('#phoneForm').addEventListener('submit', async (e) => {
   } catch (err) { toast(err.message, 'err'); }
 });
 $('#logout').addEventListener('click', logout);
+$('#panel').addEventListener('input', (e) => { if (e.target.id === 'orderNo') { orderNo = e.target.value; e.target.classList.remove('shake'); } });
 $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.q) { qty = Math.min(10, Math.max(1, qty + Number(b.dataset.q))); renderPanel(); }
   if (b.dataset.preset) giftPreset(current.pointPresets[Number(b.dataset.preset)]);
   if (b.id === 'reviewPts') reviewPts();
   if (b.id === 'stamp') stamp();
+  if (b.id === 'staffCup') staffCup();
+  if (b.id === 'story') storyPts();
   if (b.id === 'redeem') redeem();
   if (b.id === 'bdayGift') useBirthdayGift();
   if (b.id === 'wa') {
@@ -246,7 +303,8 @@ function renderFeedback(items) {
 async function loadFeedback() {
   try {
     const r = await api('/staff/feedback');
-    if (fbSeen !== null && r.items.length > fbSeen) toast('📬 وصلت رسالة جديدة من زبون', 'ok');
+    if (fbSeen !== null && r.items.length > fbSeen) { chime(); toast('📬 وصلت رسالة جديدة من زبون', 'ok'); }
+    document.title = r.items.length ? `(${r.items.length}) الكاشير – كارت الوفاء` : 'الكاشير – كارت الوفاء';
     fbSeen = r.items.length;
     renderFeedback(r.items);
   } catch { /* نحاول بالمرة الجاية */ }
@@ -263,10 +321,76 @@ $('#fbBox').addEventListener('click', async (e) => {
   } catch (err) { b.disabled = false; toast(err.message, 'err'); }
 });
 
+// ---------- مين على الجهاز: اسم الموظف، وتبديله برمزه الخاص ----------
+function renderWho() {
+  const chip = $('#whoami');
+  chip.hidden = !me.name;
+  chip.textContent = `👤 ${me.name || ''}${me.role === 'manager' ? ' · مسؤول المحل' : me.role === 'owner' ? ' · صاحب المحل' : ''}`;
+  $('#switchBtn').hidden = !me.team?.length || me.role === 'owner';
+  $('#reviewBox').hidden = !(me.role === 'manager' || me.role === 'owner');
+  $('#adminLink').hidden = me.role !== 'owner';
+}
+async function refreshMe() {
+  me = { ...me, ...(await api('/staff/me')) };
+  renderWho(); if (current) renderPanel();
+}
+function switchStaff() {
+  const d = document.createElement('dialog');
+  let pick = null;
+  d.innerHTML = `<h2>تبديل الموظف</h2><p class="muted">اختار اسمك واكتب رمزك الخاص. كل ختم ينسجل باسم اللي سواه.</p>
+    <div class="team">${me.team.map((m) => `<button type="button" class="btn ghost small" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
+    <input class="input num" id="swPin" type="password" inputmode="numeric" maxlength="8" placeholder="رمزك" aria-label="رمز الموظف" style="text-align:center;font-size:22px">
+    <div class="row" style="margin-top:14px"><button class="btn" id="swOk" type="button">تأكيد</button><button class="btn ghost" value="no" type="button" id="swNo">إلغاء</button></div>`;
+  document.body.append(d);
+  const done = () => { d.close(); d.remove(); };
+  d.addEventListener('click', async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.id) { pick = Number(t.dataset.id); d.querySelectorAll('.team .btn').forEach((b) => b.classList.toggle('on', b === t)); $('#swPin', d).focus(); }
+    if (t.id === 'swNo') done();
+    if (t.id === 'swOk') {
+      if (!pick) { toast('اختار اسمك أول', 'err'); return; }
+      try {
+        const r = await api('/staff/switch', { method: 'POST', body: { id: pick, pin: $('#swPin', d).value } });
+        orderNo = ''; await refreshMe(); done(); toast(`أهلاً ${r.name} 👋`, 'ok');
+        loadFeedback(); loadReview();
+      } catch (err) { toast(err.message, 'err'); $('#swPin', d).value = ''; $('#swPin', d).focus(); }
+    }
+  });
+  d.showModal();
+}
+$('#switchBtn').addEventListener('click', switchStaff);
+
+// ---------- مراجعة الفريق (مسؤول المحل وصاحب المحل) ----------
+const TYPE_ICON = { stamp: '☕', redeem: '🎁', staff_cup: '🧑‍🍳', bday_used: '🎂' };
+async function loadReview() {
+  if ($('#reviewBox').hidden) return;
+  try {
+    const r = await api('/staff/team-review');
+    const rows = r.team.map((t) => `<tr><td>${esc(t.name)}</td><td class="tnum">${t.today.stamp}</td><td class="tnum">${t.today.redeem + t.today.staff_cup}</td><td class="tnum">${t.week.stamp}</td><td class="tnum">${t.week.redeem + t.week.staff_cup}</td><td class="tnum" style="${t.noOrder ? 'color:var(--rust);font-weight:800' : ''}">${t.noOrder}</td></tr>`).join('');
+    $('#rvBody').innerHTML = `<div style="overflow:auto"><table class="rvtable"><thead><tr><th>الموظف</th><th>أختام اليوم</th><th>أكواب اليوم</th><th>أختام الأسبوع</th><th>أكواب الأسبوع</th><th>بدون رقم طلب</th></tr></thead><tbody>${rows || '<tr><td colspan="6" class="muted">ماكو حركات بعد</td></tr>'}</tbody></table></div>
+      <ul class="rvlist">${r.list.slice(0, 15).map((x) => `<li><span>${TYPE_ICON[x.type] || '•'} ${esc(x.typeName)}${x.type === 'stamp' ? ` ×${x.amount}` : ''}</span><b>${esc(x.name || '—')}</b><span class="muted">${x.orderNo ? `🧾 ${esc(x.orderNo)}` : 'بدون رقم طلب'} · ${esc(x.by)}</span><span class="muted tnum">${esc(fmtDateTime(x.at))}</span></li>`).join('')}</ul>`;
+  } catch (err) { $('#rvBody').innerHTML = `<p class="muted" style="margin:0">${esc(err.message)}</p>`; }
+}
+$('#rvRefresh').addEventListener('click', loadReview);
+
+// ---------- إشعارات الرسائل (صوت واهتزاز حتى والصفحة مقفولة) ----------
+async function setupPush() {
+  const btn = $('#pushBtn');
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') { enableStaffPush(me.vapidPublicKey).catch(() => {}); return; }
+  btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    const r = await enableStaffPush(me.vapidPublicKey).catch(() => ({ ok: false, reason: 'unsupported' }));
+    if (r.ok) { btn.hidden = true; toast('🔔 تمام: توصلكم الرسائل الجديدة بصوت', 'ok'); }
+    else toast(r.reason === 'ios-install' ? 'بالآيفون: ضيفوا الصفحة للشاشة الرئيسية أول (مشاركة ← إضافة إلى الشاشة الرئيسية)' : r.reason === 'denied' ? 'الإشعارات مرفوضة. فعّلوها من إعدادات المتصفح' : 'هذا المتصفح ما يدعم الإشعارات', 'err');
+  });
+}
+
+primeAudio();
 mountMaker('#main');
-const role = await ensureRole('cashier');
+await ensureRole('cashier');
 $('#main').hidden = false;
-if (role === 'owner') $('#adminLink').hidden = false;
+await refreshMe();
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});
-loadFeedback();
-setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 60000);
+loadFeedback(); loadReview(); setupPush();
+setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 25000);

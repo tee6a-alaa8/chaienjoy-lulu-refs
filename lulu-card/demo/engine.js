@@ -271,6 +271,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       tiers: tiersFrom(s).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
       points: s.points_enabled ? pointsBlock(card, s) : null,
       perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+      requirePerms: s.require_perms !== false,
       reviewUrl: s.review_url || null,
       character: characterBlock(card, s),
       whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -282,6 +283,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       giftCups: giftCupsOf(card),
       referralEnabled: Boolean(s.referral_enabled), createdAt: card.created_at,
       nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
+      occupation: card.occupation || null, instagram: card.instagram || null, profileMissing: profileMissing(card),
+      isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s), surveyDue: surveyDue(card, s),
     };
   }
 
@@ -302,8 +305,33 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       visits: card.visits,
       lastVisitAt: card.last_visit_at, lastStampAt: lastStamp(card.id),
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
-      birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card), createdAt: card.created_at,
+      birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
+      occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
+      permsMissing: (s.require_perms === false || card.is_staff) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean),
+      orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
+  }
+
+  // الشغل والانستا + الموظف + رضا الزبون (نفس src/loyalty.js)
+  function profileMissing(card) {
+    const m = [];
+    if (!card.occupation) m.push('occupation');
+    if (!card.birthday) m.push('birthday');
+    return m;
+  }
+  function staffCupState(card, s2 = settings()) {
+    if (!card.is_staff) return null;
+    const perDay = Math.max(1, Number(s2.staff_cup_per_day) || 1);
+    const discount = Math.min(100, Math.max(1, Number(s2.staff_cup_discount) || 50));
+    const today = localParts().ymd;
+    const usedToday = state.events.filter((e) => e.card_id === card.id && e.type === 'staff_cup' && localParts(new Date(e.at)).ymd === today).length;
+    return { discount, perDay, usedToday, available: usedToday < perDay };
+  }
+  function surveyDue(card, s2 = settings()) {
+    if (s2.survey_enabled === false) return false;
+    if (card.total_stamps < 3 && card.visits < 2) return false;
+    const every = Math.max(7, Number(s2.survey_every_days) || 30);
+    return !card.survey_at || Date.parse(card.survey_at) < Date.now() - every * 86400000;
   }
 
   // ---------- آراء وطلبات الزبائن (نفس src/loyalty.js) ----------
@@ -669,6 +697,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
   const sendWelcome = (card) => sendToCard(card, 'welcome', welcomeText(card), { setOffer: false, notify: false });
   function grantPermission(card, kind) {
+    if (kind === 'notify_na') { if (!card.notify_ok) card.notify_ok = `na:${nowIso()}`; return { card, award: null }; }
     const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
     if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
     if (!card[col]) card[col] = nowIso();
@@ -1178,10 +1207,14 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         }];
       }
       if (seg.length === 2 && M === 'PATCH') {
-        const { name, ...rest } = body || {};
+        const { name, occupation, instagram, ...rest } = body || {};
         if (name !== undefined) requestNameChange(card, name); // الاسم يحتاج موافقة صاحب المحل
+        if (occupation) card.occupation = String(occupation).slice(0, 20);
+        if (instagram) card.instagram = String(instagram).replace(/^@/, '').replace(/[^\w.]/g, '').slice(0, 30);
         return [200, { card: publicCard(updateProfile(card, rest)) }];
       }
+      if (seg[2] === 'survey' && seg.length === 3 && M === 'POST') { card.survey_at = new Date().toISOString(); return [201, { card: publicCard(card) }]; }
+      if (seg[2] === 'survey' && seg[3] === 'skip' && M === 'POST') { card.survey_at = new Date().toISOString(); return [200, { card: publicCard(card) }]; }
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
       if (seg[2] === 'name' && seg.length === 3 && M === 'DELETE') return [200, { card: publicCard(cancelNameRequest(card)) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
@@ -1341,7 +1374,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/preview') return [200, preview(body?.text)];
       if (p === '/admin/automations/run') return [200, runAutomations()];
     }
-    return [404, { error: 'not_found', message: 'مو موجود' }];
+    return [404, { error: 'not_found', message: 'هذي الميزة تشتغل بالنسخة الحقيقية بس، مو بالتجربة' }];
   }
 
   const asError = (err) => {

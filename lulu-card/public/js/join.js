@@ -174,6 +174,8 @@ $('#join').addEventListener('submit', async (e) => {
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
         location: perms?.location === 'granted',
+        occupation: $('#occupation').value || null,
+        instagram: $('#instagram').value.trim() || null,
       },
     });
     localStorage.setItem('lulu_card', r.token);

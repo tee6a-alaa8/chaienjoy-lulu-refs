@@ -34,7 +34,7 @@ welcomeRouter.get('/:token', limit, (req, res) => {
   const title = `${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${first}` : ''} بعائلة CHA i ENJOY`;
   res.type('html').send(page({
     title,
-    og: { title, description: 'بطاقة الترحيب بكارت الوفاء – CHA i ENJOY 茶之己', image: img, url: `${config.baseUrl}/w/${t}` },
+    og: { title, description: 'بطاقة الترحيب بكارت الوفاء – CHA i ENJOY 茶乙已', image: img, url: `${config.baseUrl}/w/${t}` },
     body: `<h1>${esc(title)} 🏮</h1>
       <p class="muted">${g('هذي بطاقة الترحيب مالتك. حمّلها وخليها ذكرى، أو شاركها بالستوري', 'هذي بطاقة الترحيب مالتچ. حمّليها وخليها ذكرى، أو شاركيها بالستوري')} ✨</p>
       <img class="wcard" src="/w/${t}/card.jpg" alt="${g('بطاقة الترحيب مالتك', 'بطاقة الترحيب مالتچ')}" width="1200" height="628">

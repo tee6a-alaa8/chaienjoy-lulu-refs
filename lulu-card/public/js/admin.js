@@ -1,11 +1,11 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker } from './common.js';
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
 import { ensureRole, logout } from './login.js';
 import {
-  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
+  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
 
-const KIND = { feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { friday: '🕌 رسالة الجمعة', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -37,6 +37,7 @@ function showTab(name) {
   if (name === 'send') { loadMessages(); loadWaLog(); preview(); loadWaGroups(); }
   if (name === 'contest') { loadBoard(); loadDraws(); }
   if (name === 'wallet') loadWallet();
+  if (name === 'team') loadTeam();
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
@@ -198,6 +199,7 @@ document.addEventListener('click', async (e) => {
 // ---------- آراء وطلبات الزبائن: صاحب المحل يشوف الكل، ويكدر يرد (الرد يوصل للزبون إشعار) ----------
 const FB_KIND = { opinion: '💭 رأي', request: '🙋 طلب' };
 let fbView = 'new';
+let fbCountSeen = null;
 let fbItems = [];
 const fbDrafts = {}; // الردود اللي بعدها ما انرسلت، حتى ما تضيع إذا انرسمت الصفحة
 function renderFeedback(count) {
@@ -222,6 +224,8 @@ function renderFeedback(count) {
 async function loadFeedback() {
   try {
     const r = await api(`/staff/feedback?status=${fbView}`);
+    if (fbView === 'new' && fbCountSeen !== null && r.count > fbCountSeen) { chime(); toast('📬 وصلت رسالة جديدة من زبون', 'ok'); }
+    if (fbView === 'new') { fbCountSeen = r.count; document.title = r.count ? `(${r.count}) لوحة التحكم` : 'لوحة التحكم'; }
     fbItems = r.items;
     if (data) data.stats.feedbackNew = r.count;
     renderFeedback(r.count);
@@ -505,7 +509,7 @@ async function loadPeople() {
   $('#csv').href = `/api/admin/export.csv?segment=${encodeURIComponent(seg)}`;
   const r = await api(`/admin/customers?q=${encodeURIComponent($('#q').value.trim())}&segment=${encodeURIComponent(seg)}&sort=${sort}&limit=300`);
   $('#people').innerHTML = r.customers.length ? r.customers.map((c) => `<tr>
-    <td><div class="who2">${staffAvatar(c, 36)}<div><b>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</b><div class="muted num" style="font-size:12px">${esc(c.code)} · ${c.gender === 'f' ? '👧' : '👦'}</div></div></div></td>
+    <td><div class="who2">${staffAvatar(c, 36)}<div><b>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</b><div class="muted num" style="font-size:12px">${esc(c.code)} · ${c.gender === 'f' ? '👧' : '👦'}${c.isStaff ? ' · 🧑‍🍳 موظف' : ''}${c.occupation === 'student' ? ' · 🎓' : ''}${c.instagram ? ` · @${esc(c.instagram)}` : ''}</div></div></div></td>
     <td>${tierLabel(c.tier, c.gender)}</td>
     <td>${statusLabel(c.status)}</td>
     <td class="tnum">${c.cardsDone}</td>
@@ -520,6 +524,7 @@ async function loadPeople() {
     <td><div class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">🎁 كوب</button>
       ${data.stats.pointsEnabled ? `<button class="btn small ghost" data-pts="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">⭐ نقاط</button>` : ''}
+      <button class="btn small ghost" data-manage="${esc(c.code)}">⚙️ إدارة</button>
       ${data.channels.whatsapp && c.phone && !c.waOptOut ? `<button class="btn small ghost" data-wa1="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">💬</button>` : ''}
     </div></td>
   </tr>`).join('') : '<tr><td colspan="13" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
@@ -543,7 +548,8 @@ function formDialog(title, fields, okText) {
 }
 
 $('#people').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-gift],[data-pts],[data-wa1]'); if (!b) return;
+  const b = e.target.closest('[data-gift],[data-pts],[data-wa1],[data-manage]'); if (!b) return;
+  if (b.dataset.manage) return manageCard(b.dataset.manage);
   const who = b.dataset.name || b.dataset.gift || b.dataset.pts || b.dataset.wa1;
   const him = b.dataset.g === 'f' ? 'يوصلها' : 'يوصله';
   if (b.dataset.gift) {
@@ -667,6 +673,21 @@ async function loadSettings() {
           <div class="two">${txt('gift_days_rankup', '🎊 كوب الترقية (يوم)', s.gift_days_rankup, '', 'type="number" min="1" max="90" inputmode="numeric"')}${txt('gift_days_monthly', '👑 هدية الإمبراطور الشهرية (يوم)', s.gift_days_monthly, '', 'type="number" min="1" max="90" inputmode="numeric"')}</div>
           <div class="two">${txt('gift_days_owner', '🎁 هدية منكم لزبون (يوم)', s.gift_days_owner, '', 'type="number" min="1" max="90" inputmode="numeric"')}${txt('gift_days_draw', '🎉 جائزة السحب (يوم)', s.gift_days_draw, '', 'type="number" min="1" max="90" inputmode="numeric"')}</div>
           ${sw('gift_lastday_enabled', 'تذكير للزبون باليوم الأخير: «اليوم آخر يوم لهديتك»', s.gift_lastday_enabled)}
+        </div>
+        <div class="card stack"><h3>🧑‍🍳 الكاشير والموظفين</h3>
+          ${sw('require_order_no', 'رقم الطلب إجباري على الكاشير قبل الختم والصرف 🧾', s.require_order_no)}
+          ${sw('require_perms', 'الحساب يشتغل بس بعد تفعيل الإشعارات والموقع (الكاشير ما يكدر يختم قبلها) 🔔📍', s.require_perms !== false)}
+          ${sw('legacy_cashier_enabled', 'رمز الكاشير المشترك القديم يبقى شغال (اطفوه بعد ما تعطون كل موظف رمزه)', s.legacy_cashier_enabled)}
+          <div class="two">${txt('staff_cup_discount', 'خصم كوب الموظف %', s.staff_cup_discount, '', 'type="number" min="5" max="100" inputmode="numeric"')}${txt('staff_cup_per_day', 'كم كوب باليوم؟', s.staff_cup_per_day, '', 'type="number" min="1" max="5" inputmode="numeric"')}</div>
+          <small class="muted">كوب الموظف للي تحددونهم من «الزبائن ← إدارة ← موظف». رمز كل موظف تسوونه من تبويب «👥 الفريق والمراجعة».</small>
+        </div>
+        <div class="card stack"><h3>📬 رضا الزبائن والجمعة والتحديثات</h3>
+          ${sw('survey_enabled', 'نسأل الزبون كل فترة عن رضاه وشنو نضيف (الجواب يوصلكم بس)', s.survey_enabled)}
+          ${txt('survey_every_days', 'كل كم يوم نسأله؟', s.survey_every_days, '', 'type="number" min="7" max="180" inputmode="numeric"')}
+          ${sw('friday_enabled', '🕌 رسالة الجمعة لكل الزبائن (جملة مختلفة كل أسبوع)', s.friday_enabled)}
+          ${area('friday_texts_m', '👦 جمل الجمعة للولد (كل سطر جملة)', lines('friday_texts_m'), 'تتبدل كل جمعة. تكدرون تستخدمون {name} و{left} و{reward}.', 120)}
+          ${area('friday_texts_f', '👧 جمل الجمعة للبنات (كل سطر جملة)', lines('friday_texts_f'), '', 120)}
+          ${sw('announce_updates', '✨ إشعار «نزل تحديث جديد» للزبائن بعد كل تحديث', s.announce_updates)}
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
           ${sw('birthday_enabled', 'إشعار تهنئة بيوم ميلاد الزبون', s.birthday_enabled)}
@@ -1098,4 +1119,215 @@ $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
-if (['send', 'people', 'contest', 'wallet', 'settings', 'poster'].includes(start)) showTab(start);
+if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team'].includes(start)) showTab(start);
+
+// ---------- 👥 الفريق والمراجعة ----------
+const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
+const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة' };
+let teamBusy = false;
+async function loadTeam() {
+  const el = $('#tab-team');
+  if (teamBusy) return; teamBusy = true;
+  try {
+    const f = window.__teamFilter || { type: 'all', staff: '', from: '', to: '', q: '' };
+    const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+    const [st, rv] = await Promise.all([api('/admin/staff'), api(`/admin/review?${qs}`)]);
+    const staffOpts = `<option value="">كل الموظفين</option>${st.staff.map((m) => `<option value="${m.id}" ${String(f.staff) === String(m.id) ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}`;
+    const typeOpts = Object.entries({ all: 'كل العمليات', stamp: 'ختم', redeem: 'كوب مجاني', staff_cup: 'كوب موظف', bday_used: 'هدية ميلاد', bonus: 'ختم/كوب هدية', points: 'نقاط' })
+      .map(([k, v]) => `<option value="${k}" ${f.type === k ? 'selected' : ''}>${v}</option>`).join('');
+    el.innerHTML = `
+      <div class="card stack">
+        <div class="between"><h3>👥 فريق الكاشير</h3><span class="muted">${st.staff.length} من ${st.max}</span></div>
+        <p class="muted" style="margin:0">لكل شخص رمز سري خاص. الموظف يفتح الكاشير برمزه، وكل ختم ينسجل باسمه ورقم الطلب ووقته. الرمز ينعرض مرة وحدة بس، فانسخوه وسلّموه للشخص.</p>
+        <div class="tablewrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>الرمز</th><th>آخر دخول</th><th></th></tr></thead><tbody>
+          ${st.staff.map((m) => `<tr${m.active ? '' : ' style="opacity:.5"'}>
+            <td><b>${esc(m.name)}</b>${m.active ? '' : ' <small class="muted">(موقوف)</small>'}</td>
+            <td>${ROLE_NAME[m.role] || m.role}</td>
+            <td>${m.hasPin ? '✅ محدد' : '<span class="muted">ماكو رمز</span>'}</td>
+            <td>${m.lastLoginAt ? esc(relTime(m.lastLoginAt)) : '<span class="muted">—</span>'}</td>
+            <td><div class="row" style="gap:6px;flex-wrap:wrap">
+              <button class="btn small ghost" data-spin="${m.id}" data-n="${esc(m.name)}">🔑 رمز</button>
+              <button class="btn small ghost" data-sren="${m.id}" data-n="${esc(m.name)}">✏️ الاسم</button>
+              <button class="btn small ghost" data-sact="${m.id}" data-on="${m.active ? 1 : 0}">${m.active ? '⏸ إيقاف' : '▶️ تشغيل'}</button>
+            </div></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="row">
+          <button class="btn ghost" id="sGen">🎲 توليد رموز لكل الفريق</button>
+          ${st.staff.length < st.max ? '<button class="btn ghost" id="sAdd">➕ إضافة موظف</button>' : ''}
+        </div>
+        <div id="sPins" class="stack"></div>
+        ${st.legacyCashier ? '<p class="muted" style="margin:0">⚠️ رمز الكاشير المشترك القديم بعده شغال. بعد ما تسلّمون كل واحد رمزه، اطفوه من «الإعدادات ← الكاشير والموظفين».</p>' : ''}
+      </div>
+
+      <div class="card stack">
+        <h3>📋 مراجعة الأختام والأكواب المجانية</h3>
+        <div class="two">
+          <div class="field"><label>النوع</label><select class="input" id="rvType">${typeOpts}</select></div>
+          <div class="field"><label>الموظف</label><select class="input" id="rvStaff">${staffOpts}</select></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>من تاريخ</label><input class="input" type="date" id="rvFrom" value="${esc(f.from)}"></div>
+          <div class="field"><label>لحد تاريخ</label><input class="input" type="date" id="rvTo" value="${esc(f.to)}"></div>
+        </div>
+        <div class="field"><label>رقم الطلب</label><input class="input tnum" id="rvQ" value="${esc(f.q)}" placeholder="دوروا برقم الطلب" inputmode="numeric"></div>
+        <div class="tablewrap"><table><thead><tr><th>العملية</th><th>الزبون</th><th>الطلب</th><th>الموظف</th><th>الوقت</th></tr></thead><tbody>
+          ${rv.list.length ? rv.list.map((r) => `<tr>
+            <td>${esc(r.typeName)}${r.type === 'stamp' && r.amount > 1 ? ` ×${r.amount}` : ''}${r.note ? `<br><small class="muted">${esc(r.note)}</small>` : ''}</td>
+            <td>${esc(r.name || '—')}<br><small class="muted num">${esc(r.code)}</small></td>
+            <td class="tnum">${r.orderNo ? esc(r.orderNo) : '<span class="muted">—</span>'}</td>
+            <td>${esc(r.by)}</td>
+            <td class="tnum" style="white-space:nowrap">${esc(fmtDateTime(r.at))}</td></tr>`).join('') : '<tr><td colspan="5" class="muted" style="text-align:center;padding:18px">ماكو عمليات بهذا الفلتر</td></tr>'}
+        </tbody></table></div>
+      </div>
+
+      <div class="card stack">
+        <h3>📊 شغل كل موظف (اليوم / 7 أيام)</h3>
+        <div class="tablewrap"><table><thead><tr><th>الموظف</th><th>أختام اليوم</th><th>أكواب اليوم</th><th>أختام الأسبوع</th><th>أكواب الأسبوع</th><th>بدون رقم طلب</th></tr></thead><tbody>
+          ${rv.team.length ? rv.team.map((t) => `<tr><td><b>${esc(t.name)}</b></td><td class="tnum">${t.today.stamp}</td><td class="tnum">${t.today.redeem + t.today.staff_cup}</td><td class="tnum">${t.week.stamp}</td><td class="tnum">${t.week.redeem + t.week.staff_cup}</td><td class="tnum">${t.noOrder ? `<b style="color:var(--danger,#b3261e)">${t.noOrder}</b>` : '0'}</td></tr>`).join('') : '<tr><td colspan="6" class="muted" style="text-align:center;padding:18px">ماكو نشاط هذا الأسبوع</td></tr>'}
+        </tbody></table></div>
+      </div>
+
+      <div class="card stack">
+        <h3>💬 رأي الزبائن${rv.surveys.count ? ` · ${rv.surveys.count} جواب${rv.surveys.average ? ` · المعدل ${rv.surveys.average} ⭐` : ''}` : ''}</h3>
+        ${rv.surveys.last.length ? rv.surveys.last.map((s) => `<div class="msg"><b>${'⭐'.repeat(s.rating)}</b> <small class="muted">${esc(s.name || '')} · ${esc(relTime(s.at))}</small>${s.liked ? `<div>👍 ${esc(s.liked)}</div>` : ''}${s.suggestion ? `<div>💡 ${esc(s.suggestion)}</div>` : ''}</div>`).join('') : '<p class="muted" style="margin:0">لحد هسه ماكو أجوبة. الزبون ينسأل كل فترة تحددونها من الإعدادات.</p>'}
+      </div>
+
+      <div class="card stack">
+        <h3>🧾 سجل تغييرات صاحب المحل</h3>
+        ${rv.audit.length ? `<div class="tablewrap"><table><tbody>${rv.audit.map((a) => `<tr><td class="tnum">${esc(fmtDateTime(a.at))}</td><td>${esc(AUDIT_NAME[a.action] || a.action)}</td><td class="num">${esc(a.code || '')}</td><td>${esc(a.detail || '')}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">ماكو تغييرات بعد.</p>'}
+      </div>`;
+  } catch (err) { el.innerHTML = `<div class="card"><p>${esc(err.message)}</p></div>`; }
+  finally { teamBusy = false; }
+}
+function teamFilterRead() {
+  window.__teamFilter = { type: $('#rvType').value, staff: $('#rvStaff').value, from: $('#rvFrom').value, to: $('#rvTo').value, q: $('#rvQ').value.trim() };
+  loadTeam();
+}
+let teamQ;
+$('#tab-team').addEventListener('change', (e) => { if (e.target.closest('#rvType,#rvStaff,#rvFrom,#rvTo')) teamFilterRead(); });
+$('#tab-team').addEventListener('input', (e) => { if (e.target.id === 'rvQ') { clearTimeout(teamQ); teamQ = setTimeout(teamFilterRead, 400); } });
+const showPins = (box, pins) => {
+  box.innerHTML = `<div class="card" style="background:var(--cream-2,#fff3de)"><b>🔑 الرموز الجديدة (تنعرض مرة وحدة بس، انسخوها هسه):</b>
+    <ul style="margin:8px 0 0;padding-inline-start:18px">${pins.map((p) => `<li><b>${esc(p.name)}</b> ← <span class="tnum" style="font-size:20px;letter-spacing:2px"><b>${esc(p.pin)}</b></span></li>`).join('')}</ul></div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+$('#tab-team').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.id === 'sGen') {
+      const ok = await confirmDialog('توليد رموز للكل', 'نسوي رمز جديد لكل واحد من الفريق، والرموز القديمة تتغير. تكملون؟', { ok: 'إي، ولّد', cancel: 'لا' });
+      if (!ok) return;
+      const r = await api('/admin/staff/pins/generate', { method: 'POST', body: {} });
+      await loadTeam(); showPins($('#sPins'), r.pins);
+    } else if (b.id === 'sAdd') {
+      const f = await formDialog('➕ إضافة موظف', `<div class="field"><label for="nsN">الاسم</label><input class="input" id="nsN" name="name" maxlength="30" required></div>`, 'أضف');
+      if (!f) return;
+      await api('/admin/staff', { method: 'POST', body: { name: f.name, role: 'cashier' } }); toast('انضاف ✅ سوّوله رمز من زر 🔑', 'ok'); loadTeam();
+    } else if (b.dataset.spin) {
+      const f = await formDialog(`🔑 رمز ${b.dataset.n}`, `<div class="field"><label for="spP">رمز من 4 إلى 8 أرقام (اتركوه فاضي نسوّي رمز عشوائي)</label><input class="input tnum" id="spP" name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="off"></div>`, 'احفظ الرمز');
+      if (!f) return;
+      const r = await api(`/admin/staff/${b.dataset.spin}/pin`, { method: 'POST', body: { pin: f.pin } });
+      await loadTeam(); showPins($('#sPins'), [{ name: r.member.name, pin: r.pin }]);
+    } else if (b.dataset.sren) {
+      const f = await formDialog(`✏️ اسم ${b.dataset.n}`, `<div class="field"><label for="srN">الاسم</label><input class="input" id="srN" name="name" maxlength="30" value="${esc(b.dataset.n)}" required></div>`, 'احفظ');
+      if (!f) return;
+      await api(`/admin/staff/${b.dataset.sren}`, { method: 'PATCH', body: { name: f.name } }); toast('تغيّر الاسم', 'ok'); loadTeam();
+    } else if (b.dataset.sact) {
+      const on = b.dataset.on === '1';
+      await api(`/admin/staff/${b.dataset.sact}`, { method: 'PATCH', body: { active: !on } }); toast(on ? 'انوقف حسابه' : 'رجع شغّال', 'ok'); loadTeam();
+    }
+  } catch (err) { toast(err.message, 'err'); }
+});
+
+// ---------- ⚙️ إدارة حساب زبون (اسم، صورة، موظف، رسالة خاصة، حذف) ----------
+async function manageCard(code) {
+  let r;
+  try { r = await api(`/admin/card/${code}`); } catch (err) { return toast(err.message, 'err'); }
+  const c = r.card;
+  const d = document.createElement('dialog');
+  d.className = 'wide';
+  const occ = (v) => `<option value="${v[0]}" ${c.occupation === v[0] ? 'selected' : ''}>${v[1]}</option>`;
+  d.innerHTML = `<div class="stack">
+    <div class="between"><h2 style="margin:0">⚙️ ${esc(c.name || 'بدون اسم')} <small class="muted num">${esc(c.code)}</small></h2><button class="btn small ghost" data-x>✕</button></div>
+    <div class="row" style="align-items:flex-start;gap:12px">
+      ${r.hasPhoto ? `<div class="stack" style="align-items:center"><img src="/api/admin/card/${esc(c.code)}/photo.jpg" alt="صورة الزبون" width="96" height="96" style="border-radius:16px;object-fit:cover;background:#eee"><button class="btn small ghost" data-rmphoto>🗑 حذف الصورة</button></div>` : `<div class="stack" style="align-items:center;width:110px">${figureHtml(c.avatar?.key || defaultChar(c.gender), c.avatar?.stage || c.tierIndex || 0, { h: 150 })}<span class="muted small" style="text-align:center">${esc(characterByKey(c.avatar?.key || defaultChar(c.gender))?.name || '')} · ماكو صورة شخصية</span></div>`}
+      <div class="stack" style="flex:1;min-width:200px">
+        <div class="field"><label>الاسم</label><input class="input" id="mgName" maxlength="40" value="${esc(c.name || '')}"></div>
+        <div class="two">
+          <div class="field"><label>الشغل</label><select class="input" id="mgOcc"><option value="">—</option>${[['student', 'طالب/ة 🎓'], ['employee', 'موظف/ة'], ['self', 'عمل حر'], ['other', 'غير ذلك']].map(occ).join('')}</select></div>
+          <div class="field"><label>انستغرام</label><input class="input" id="mgIg" maxlength="30" dir="ltr" value="${esc(c.instagram || '')}" placeholder="بدون @"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="mgStaff" ${c.isStaff ? 'checked' : ''}> 🧑‍🍳 هذا الشخص موظف (يستحق كوب الموظف بالسعر المخفّض)</label>
+        <button class="btn" data-save>💾 احفظ التعديل</button>
+      </div>
+    </div>
+    <hr>
+    <div class="row" style="flex-wrap:wrap">
+      <button class="btn ghost" data-gstamps>🎁 أختام هدية</button>
+      <button class="btn ghost" data-msg>🔔 رسالة خاصة له</button>
+      ${c.instagram ? '<button class="btn ghost" data-story>📸 ستوري حلو واحترافي (+5)</button>' : ''}
+    </div>
+    <hr>
+    <details><summary style="color:var(--danger,#b3261e);cursor:pointer">🚫 حذف الحساب (مخالفة)</summary>
+      <div class="stack" style="margin-top:8px">
+        <small class="muted">يتحذف الكارت وكل نقاطه وأختامه وصورته ويصير ما يرجع. اكتبوا الكود <b class="num">${esc(c.code)}</b> للتأكيد.</small>
+        <div class="two"><input class="input num" id="mgConfirm" placeholder="الكود" dir="ltr" autocomplete="off"><input class="input" id="mgWhy" maxlength="80" placeholder="السبب (يبقى بالسجل)"></div>
+        <button class="btn" style="background:var(--danger,#b3261e)" data-del>حذف نهائي</button>
+      </div></details>
+  </div>`;
+  document.body.append(d);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.hasAttribute('data-x')) return d.close();
+      if (b.hasAttribute('data-save')) {
+        await api(`/admin/card/${code}`, { method: 'PATCH', body: { name: $('#mgName', d).value, occupation: $('#mgOcc', d).value, instagram: $('#mgIg', d).value, isStaff: $('#mgStaff', d).checked } });
+        toast('انحفظ ✅', 'ok'); d.close(); loadPeople();
+      } else if (b.hasAttribute('data-rmphoto')) {
+        if (!(await confirmDialog('حذف الصورة', 'نحذف الصورة الشخصية لهذا الزبون؟', { ok: 'إي، احذف', cancel: 'لا' }))) return;
+        await api(`/admin/card/${code}/photo`, { method: 'DELETE' }); toast('انحذفت الصورة', 'ok'); d.close(); manageCard(code);
+      } else if (b.hasAttribute('data-gstamps')) {
+        const f = await formDialog('🎁 أختام هدية', `<div class="field"><label for="gsN">كم ختم؟</label><input class="input tnum" id="gsN" name="count" type="number" min="1" max="10" value="1" required inputmode="numeric"></div><div class="field"><label for="gsT">ملاحظة (تبقى بالسجل)</label><input class="input" id="gsT" name="note" maxlength="80" placeholder="مثلاً: تعويض عن طلب متأخر"></div>`, 'أضف');
+        if (!f) return;
+        const r2 = await api(`/admin/card/${code}/stamps`, { method: 'POST', body: { count: Number(f.count), note: f.note } });
+        toast(`انضافت الأختام 🎁${r2.earned ? ' وتعبّى كوب مجاني' : ''}`, 'ok'); loadPeople();
+      } else if (b.hasAttribute('data-msg')) {
+        const f = await formDialog('🔔 رسالة خاصة', `<div class="field"><label for="pmT">النص (يوصله إشعار على كارته)</label><textarea class="input" id="pmT" name="text" maxlength="300" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا"></textarea><small>${genderHint}</small></div>`, 'أرسل');
+        if (!f) return;
+        const r2 = await api(`/admin/card/${code}/notify`, { method: 'POST', body: { text: f.text } });
+        toast(r2.delivered ? '🔔 وصله الإشعار' : 'ما كدرنا نوصله: ما فعّل الإشعارات', r2.delivered ? 'ok' : 'err');
+      } else if (b.hasAttribute('data-story')) {
+        if (!(await confirmDialog('📸 ستوري (+5)', 'شفتوا الستوري وهو حلو واحترافي ويذكر CHA i ENJOY؟ إذا عادي، لا تضيفون.', { ok: 'إي +5', cancel: 'لا' }))) return;
+        const r2 = await api(`/admin/card/${code}/story`, { method: 'POST', body: {} });
+        toast(`📸 انضافت +${r2.points || 5} نقاط ستوري ⭐`, 'ok'); loadPeople();
+      } else if (b.hasAttribute('data-del')) {
+        if ($('#mgConfirm', d).value.trim().toUpperCase() !== c.code) return toast('اكتبوا الكود بالضبط للتأكيد', 'err');
+        await api(`/admin/card/${code}`, { method: 'DELETE', body: { confirm: $('#mgConfirm', d).value.trim(), reason: $('#mgWhy', d).value } });
+        toast('انحذف الحساب', 'ok'); d.close(); loadPeople();
+      }
+    } catch (err) { toast(err.message, 'err'); }
+  });
+  d.showModal();
+}
+
+// ---------- 🔔 تنبيه الرسائل لصاحب المحل (إشعار + صوت) ----------
+document.addEventListener('pointerdown', () => primeAudio(), { once: true });
+setInterval(() => { if (!document.hidden && data) loadFeedback(); }, 25000);
+(async function ownerPush() {
+  const btn = $('#pushBtn'); if (!btn) return;
+  const key = () => data?.channels?.vapidPublicKey;
+  const ready = setInterval(async () => {
+    if (!key()) return; clearInterval(ready);
+    let on = false;
+    try { const reg = await navigator.serviceWorker?.getRegistration('/sw.js'); on = Boolean(reg && await reg.pushManager.getSubscription()) && Notification.permission === 'granted'; } catch { /* */ }
+    btn.hidden = false; btn.textContent = on ? '🔔 التنبيه شغّال' : '🔔 فعّل التنبيه';
+    if (on) { try { await enableStaffPush(key()); } catch { /* */ } }
+  }, 400);
+  btn.addEventListener('click', async () => {
+    primeAudio();
+    const r = await enableStaffPush(key());
+    if (r.ok) { btn.textContent = '🔔 التنبيه شغّال'; chime(); toast('تمام ✅ أي رسالة من زبون توصلكم كإشعار ويا صوت', 'ok'); }
+    else toast(r.reason === 'ios-install' ? 'بالآيفون: أضيفوا اللوحة للشاشة الرئيسية أول (مشاركة ← إضافة إلى الشاشة الرئيسية)' : r.reason === 'denied' ? 'الإشعارات مرفوضة: فعّلوها من إعدادات المتصفح للموقع' : 'ما تفعّل التنبيه', 'err');
+  });
+})();

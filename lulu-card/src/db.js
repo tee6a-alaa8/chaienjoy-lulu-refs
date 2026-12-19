@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
-import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F } from './shared/program.js';
+import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -47,6 +47,12 @@ CREATE TABLE IF NOT EXISTS cards (
   bday_gift TEXT,                   -- هدية الميلاد (مثل: خصم 20% على الطلب)
   bday_gift_until TEXT,             -- آخر يوم للهدية YYYY-MM-DD (بتوقيت بغداد)
   bday_gift_used_at TEXT,           -- متى استلمها من الكاشير
+  is_staff INTEGER NOT NULL DEFAULT 0,     -- موظف بالمحل (حدده صاحب المحل من المسجلين): إله كوب الموظف بخصم
+  staff_at TEXT,
+  occupation TEXT,                  -- student | employee | other (حتى نرسل إشعارات خاصة للطلاب)
+  instagram TEXT,                   -- حساب الانستا (اختياري): نعرفه من الستوريات ونعطيه نقاط
+  profile_at TEXT,                  -- متى كمّل معلوماته الإضافية
+  survey_at TEXT,                   -- آخر مرة جاوب على استبيان الرضا
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -56,7 +62,10 @@ CREATE TABLE IF NOT EXISTS events (
   type TEXT NOT NULL,               -- join | stamp | reward | redeem | bonus
   amount INTEGER NOT NULL DEFAULT 1,
   staff TEXT,
-  at TEXT NOT NULL
+  at TEXT NOT NULL,
+  order_no TEXT,                    -- رقم الطلب/الوصل اللي كتبه الكاشير
+  staff_id INTEGER,                 -- حساب الموظف اللي سوّى العملية
+  note TEXT
 );
 CREATE INDEX IF NOT EXISTS events_card ON events(card_id, at);
 CREATE INDEX IF NOT EXISTS events_type ON events(type, at);
@@ -138,6 +147,14 @@ CREATE TABLE IF NOT EXISTS name_requests (
   decided_at TEXT
 );
 CREATE INDEX IF NOT EXISTS name_requests_card ON name_requests(card_id, status);
+CREATE TABLE IF NOT EXISTS audit (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- سجل العمليات الحساسة: حذف حساب، تعديل اسم، تحديد موظف، هدية أختام
+  at TEXT NOT NULL,
+  actor TEXT,
+  action TEXT NOT NULL,
+  card_code TEXT,
+  detail TEXT
+);
 CREATE TABLE IF NOT EXISTS feedback (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- رأي أو طلب من الزبون، يروح للكاشير وصاحب المحل أو لصاحب المحل بس
   card_id TEXT NOT NULL,
@@ -152,6 +169,32 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 CREATE INDEX IF NOT EXISTS feedback_card ON feedback(card_id, at);
 CREATE INDEX IF NOT EXISTS feedback_status ON feedback(status, audience);
+CREATE TABLE IF NOT EXISTS staff (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- حسابات الكاشير: كل موظف إله رمز سري خاص بيه
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'cashier', -- cashier | manager (مسؤول المحل)
+  pin_salt TEXT,
+  pin_hash TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  last_login_at TEXT
+);
+CREATE TABLE IF NOT EXISTS staff_push (
+  endpoint TEXT PRIMARY KEY,        -- أجهزة الكاشير وصاحب المحل اللي توصلها إشعارات الرسائل
+  role TEXT NOT NULL,               -- cashier | manager | owner
+  staff_id INTEGER,
+  sub_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS surveys (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- استبيان رضا الزبون
+  card_id TEXT NOT NULL,
+  rating INTEGER NOT NULL,          -- 1..5
+  liked TEXT,
+  suggestion TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS surveys_card ON surveys(card_id, at);
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -167,6 +210,18 @@ CREATE TABLE IF NOT EXISTS wallet_secrets (
 // الإعدادات الافتراضية (صاحب المحل يغيرها من لوحة التحكم)
 export const DEFAULT_SETTINGS = {
   program_name: 'كارت الوفاء',
+  require_order_no: true, // رقم الطلب إجباري على الكاشير لفتح الختم والصرف
+  require_perms: true, // الحساب يشتغل (أختام) بس بعد ما الزبون يفعّل الإشعارات والموقع
+  legacy_cashier_enabled: true, // رمز الكاشير المشترك القديم (اطفوه بعد ما تعطون كل موظف رمزه)
+  staff_cup_per_day: 1, // كوب الموظف: كم كوب باليوم
+  staff_cup_discount: 50, // نسبة خصم كوب الموظف
+  survey_enabled: true, // سؤال الرضا كل فترة
+  survey_every_days: 30,
+  friday_enabled: true, // رسالة الجمعة
+  friday_texts_m: FRIDAY_TEXTS_M, friday_texts_f: FRIDAY_TEXTS_F, // صاحب المحل يكدر يعدل الجمل
+  announce_updates: true, // إشعار «صار شي جديد» بعد كل تحديث
+  announce_text: null, // نص «شنو الجديد» (بدونه ما ينرسل إشعار التحديث)
+  announce_version: null, // آخر نسخة انرسل عنها إشعار
   stamps_per_reward: 10,
   reward_name: 'كوب مجاني من [اختيارك|اختيارچ]', // [للولد|للبنت]
   birthday_enabled: true,
@@ -233,14 +288,14 @@ export const DEFAULT_SETTINGS = {
   // ---------- النقاط: كل points_per_stamp نقطة = ختم هدية (تتعبى بالكوب الجاي شوية شوية) ----------
   points_enabled: true,
   points_per_stamp: 100,
-  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15 },
+  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15, story: 5 },
   quiet_from: 14, // ساعات الهدوء (بتوقيت بغداد): زيارة بيها تاخذ نقاط
   quiet_to: 17,
   streak_visits: 3, // كم زيارة خلال streak_days يوم = نقاط "الحماس"
   streak_days: 7,
   // هدايا جاهزة بلوحة التحكم والكاشير
   points_presets: [
-    { label: '📸 ستوري وتاك لحسابنا', points: 20 },
+    { label: '🎉 مناسبة خاصة', points: 20 },
     { label: '🏆 الفوز بمسابقة', points: 50 },
     { label: '💛 اعتذار عن تأخير', points: 30 },
   ],
@@ -276,6 +331,7 @@ export function openDb(file) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrate(db);
   db.exec(SCHEMA);
+  fixStoryPreset(db);
   db.exec('CREATE INDEX IF NOT EXISTS cards_rank ON cards(cards_done DESC, total_stamps DESC)');
   // رقم الواتساب ما يتكرر. (إذا قاعدة قديمة بيها أرقام مكررة، نكتفي بالفحص بالكود)
   try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cards_phone ON cards(phone) WHERE phone IS NOT NULL'); } catch (e) {
@@ -296,12 +352,36 @@ const V3_COLUMNS = {
   review_at: 'TEXT', wa_opt_out: 'INTEGER NOT NULL DEFAULT 0', wa_count: 'INTEGER NOT NULL DEFAULT 0', wa_last_at: 'TEXT', wa_inbound_at: 'TEXT',
   bday_gift: 'TEXT', bday_gift_until: 'TEXT', bday_gift_used_at: 'TEXT',
 };
+// النسخة الرابعة: حسابات الموظفين، رقم الطلب، معلومات الزبون الإضافية
+const V4_COLUMNS = {
+  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT',
+};
+const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
+// الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
+function fixStoryPreset(d) {
+  const row = d.prepare("SELECT value FROM settings WHERE key = 'points_presets'").get();
+  if (!row) return;
+  try {
+    const list = JSON.parse(row.value);
+    if (!Array.isArray(list)) return;
+    const kept = list.filter((p) => !/ستوري/.test(String(p?.label || '')));
+    if (kept.length !== list.length) d.prepare("UPDATE settings SET value = ? WHERE key = 'points_presets'").run(JSON.stringify(kept));
+  } catch { /* نخليها مثل ما هي */ }
+}
+
 function migrate(d) {
   const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
   if (!exists) return;
   const have = new Set(d.prepare('PRAGMA table_info(cards)').all().map((c) => c.name));
   for (const [col, type] of Object.entries(V3_COLUMNS)) {
     if (!have.has(col)) d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`);
+  }
+  for (const [col, type] of Object.entries(V4_COLUMNS)) {
+    if (!have.has(col)) d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`);
+  }
+  const haveEv = new Set(d.prepare('PRAGMA table_info(events)').all().map((c) => c.name));
+  for (const [col, type] of Object.entries(V4_EVENT_COLUMNS)) {
+    if (haveEv.size && !haveEv.has(col)) d.exec(`ALTER TABLE events ADD COLUMN ${col} ${type}`);
   }
   let added = false;
   for (const [col, type] of Object.entries(V2_COLUMNS)) {

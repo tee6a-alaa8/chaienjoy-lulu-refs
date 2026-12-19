@@ -2,7 +2,7 @@
 import { $, api, toast } from './common.js';
 
 export async function ensureRole(min, { title = 'دخول الكاشير', hint = 'اكتب رمز الدخول' } = {}) {
-  const rank = { cashier: 1, owner: 2 };
+  const rank = { cashier: 1, manager: 2, owner: 3 };
   const me = await api('/staff/me').catch(() => ({ role: null }));
   if (me.role && rank[me.role] >= rank[min]) return me.role;
 
@@ -12,7 +12,7 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
     root.innerHTML = `
       <div class="login-card">
         <img src="/img/lulu.webp" alt="" width="110" height="153">
-        <div class="brandline" style="justify-content:center"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
+        <div class="brandline" style="justify-content:center"><span class="latin">CHA i ENJOY</span><span class="zh">茶乙已</span></div>
         <h1 style="font-size:28px;margin:6px 0 2px">${title}</h1>
         <p class="muted">${hint}</p>
         <form id="pinForm" autocomplete="off">
@@ -26,7 +26,7 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
       if (!input.value) return;
       try {
         const r = await api('/staff/login', { method: 'POST', body: { pin: input.value } });
-        if (rank[r.role] < rank[min]) { toast('هذا الرمز للكاشير، الصفحة هاي لصاحب المحل', 'err'); input.value = ''; return; }
+        if (rank[r.role] < rank[min]) { toast('هذا الرمز مو لهذي الصفحة', 'err'); await api('/staff/logout', { method: 'POST' }).catch(() => {}); input.value = ''; return; }
         root.remove();
         resolve(r.role);
       } catch (err) { toast(err.message, 'err'); input.value = ''; input.focus(); }

@@ -9,8 +9,8 @@ export const W = 1200; export const H = 628;
 export const VARIANTS = [
   { key: 'lacquer', bg: ['#9A2A1C', '#4E0F0A'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#FFE3B0', glyph: '茶', seal: '#C8961E' },
   { key: 'jade', bg: ['#1C7563', '#0A3029'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#CFEBDD', glyph: '玉', seal: '#B3261E' },
-  { key: 'night', bg: ['#33244A', '#120D1C'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#F5C2CF', glyph: '之', seal: '#B3261E' },
-  { key: 'rust', bg: ['#B04E1F', '#5A2410'], ink: '#FFF8EE', accent: '#FFD27F', soft: '#FFE3B0', glyph: '己', seal: '#7A1B12' },
+  { key: 'night', bg: ['#33244A', '#120D1C'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#F5C2CF', glyph: '乙', seal: '#B3261E' },
+  { key: 'rust', bg: ['#B04E1F', '#5A2410'], ink: '#FFF8EE', accent: '#FFD27F', soft: '#FFE3B0', glyph: '已', seal: '#7A1B12' },
   { key: 'tea', bg: ['#FFF8EE', '#F1DABB'], ink: '#4A2A17', accent: '#A4471B', soft: '#8A5A3A', glyph: '茶', seal: '#B3261E' },
 ];
 export const variantFor = (n) => VARIANTS[((Number(n) || 0) % VARIANTS.length + VARIANTS.length) % VARIANTS.length];
@@ -129,7 +129,7 @@ export function buildCardSvg(card, { kind = 'broadcast', variant = 0, settings, 
   </g>
 
   <text x="1130" y="98" text-anchor="end" font-family="Quicksand" font-weight="700" font-size="40" fill="${v.ink}" letter-spacing="1">CHA i ENJOY</text>
-  <text x="${1130 - 296}" y="100" text-anchor="end" font-family="Ma Shan Zheng" font-size="40" fill="${v.accent}">茶之己</text>
+  <text x="${1130 - 296}" y="100" text-anchor="end" font-family="Ma Shan Zheng" font-size="40" fill="${v.accent}">茶乙已</text>
   <text x="1130" y="196" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="${titleSize}" fill="${v.ink}">${rtl(title)}</text>
   <text x="1130" y="256" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="34" fill="${v.accent}">${rtl(`${name} · ${t.name}`)}</text>
   <text x="1130" y="300" text-anchor="end" font-family="Tajawal" font-weight="500" font-size="26" fill="${v.ink}" fill-opacity=".78">${rtl(nextLine)}</text>

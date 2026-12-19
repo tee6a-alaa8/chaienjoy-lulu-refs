@@ -38,6 +38,18 @@
   .ptsbox .pbar>i{background:linear-gradient(90deg,#FFD98A,#E0A43A)}
   .presets{display:flex;flex-wrap:wrap;gap:8px}
   .review-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--gold) 18%,var(--card));font-weight:700;font-size:14px}
+  .whochip{background:rgba(255,248,238,.16);color:var(--cream);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+  .orderbox{display:grid;gap:6px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--field)}
+  .orderbox .input.shake{animation:shk .35s;border-color:var(--rust)}
+  @keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .igrow,.staffcup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+  .team{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .team .btn.on{background:var(--rust);color:#fff;border-color:var(--rust)}
+  .rvtable{width:100%;border-collapse:collapse;font-size:14px}
+  .rvtable th,.rvtable td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line)}
+  .rvtable td:first-child,.rvtable th:first-child{text-align:start}
+  .rvlist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+  .rvlist li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:14px;padding:6px 8px;border-radius:10px;background:var(--field)}
   #main > .maker-row{grid-column:1/-1;text-align:center;border-top:0}
   @media (min-width:900px){ main.wrap{grid-template-columns:1fr 1fr;align-items:start} }
 </style>
@@ -45,7 +57,7 @@
 <body>
 <div class="topbar"><div class="wrap">
   <div class="t"><img src="/img/chars/lulu.webp" alt="">الكاشير · <span id="prog">كارت الوفاء</span></div>
-  <div class="row"><a id="adminLink" href="/admin.html" hidden>لوحة التحكم</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
+  <div class="row"><span class="whochip" id="whoami" hidden></span><button class="linkbtn" id="switchBtn" hidden style="color:var(--cream)">تبديل</button><button class="linkbtn" id="pushBtn" hidden style="color:var(--cream)" title="إشعارات الرسائل">🔔</button><a id="adminLink" href="/admin.html" hidden>لوحة التحكم</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
 </div></div>
 
 <main class="wrap" id="main" hidden>
@@ -70,6 +82,11 @@
   </section>
 
   <section class="card stack" id="panel" hidden aria-live="polite"></section>
+
+  <section class="card stack" id="reviewBox" hidden aria-labelledby="rvTitle">
+    <div class="row between"><h2 id="rvTitle" class="fbqtitle">📊 مراجعة الفريق</h2><button class="linkbtn" id="rvRefresh" type="button">تحديث</button></div>
+    <div id="rvBody"><p class="muted" style="margin:0">دا نجيب الأرقام…</p></div>
+  </section>
 
   <section class="card stack" id="fbBox" aria-labelledby="fbTitle">
     <div class="row between"><h2 id="fbTitle" class="fbqtitle">📬 آراء وطلبات الزبائن <span class="pill tnum" id="fbCount" hidden></span></h2><button class="linkbtn" id="fbRefresh" type="button">حدّث</button></div>

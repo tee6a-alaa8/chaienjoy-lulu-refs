@@ -8,18 +8,26 @@ import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
 import * as L from '../loyalty.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
-import { vapidKeys, saveSubscription, removeSubscription } from '../push.js';
+import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
+import * as ST from '../staff.js';
+import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
 import * as WS from '../wallet/setup.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
-  requireRole, roleForPin, setSession, clearSession, sessionRole, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
+  requireRole, loginWithPin, reservedPins, setSession, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
 } from '../auth.js';
 
 export const api = express.Router();
 const small = express.json({ limit: '20kb' });
 const withPhoto = express.json({ limit: '2.5mb' }); // صورة الكارت (JPEG مصغّرة من المتصفح)
+
+// إشعار فوري (ويا صوت) لصاحب المحل، وللكاشير ومسؤول المحل إذا الرسالة مو خاصة. ما نوقف الطلب عليه
+function tellOwner(title, body, { audience = 'all', tag = 'staff-msg', url } = {}) {
+  const roles = audience === 'owner' ? ['owner'] : ['owner', 'manager', 'cashier'];
+  notifyStaff(roles, { title, body, tag, kind: 'feedback', url: url || (audience === 'owner' ? '/admin' : '/staff') }).catch((e) => console.warn('[notify-staff]', e.message));
+}
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -52,13 +60,13 @@ const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control'
 // ================= الزبون =================
 api.get('/brand', (req, res) => res.json(brandInfo()));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
-api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json(VERSION));
+api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
-  const { name, birthday, phone, gender, avatar, ref, consent, photo, location } = req.body || {};
+  const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram } = req.body || {};
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
-  let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent });
+  let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent, occupation, instagram });
   if (photo) card = P.savePhoto(card, photo);
   // وافق على الموقع بالتسجيل والموبايل سمح: نثبتها (ونقاطها) من أول لحظة
   if (location === true) card = (await L.grantPermission(card, 'location')).card;
@@ -81,10 +89,10 @@ api.get('/card/:token', (req, res) => {
 
 api.patch('/card/:token', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
-  const { name, birthday, phone, gender, avatar } = req.body || {};
+  const { name, birthday, phone, gender, avatar, occupation, instagram } = req.body || {};
   // الاسم ما يتغير مباشرة: يصير طلب ينتظر موافقة صاحب المحل
   if (name !== undefined) L.requestNameChange(card, name);
-  const updated = L.updateProfile(L.getCardById(card.id), { birthday, phone, gender, avatar });
+  const updated = L.updateProfile(L.getCardById(card.id), { birthday, phone, gender, avatar, occupation, instagram });
   if (avatar !== undefined || gender !== undefined) refreshWallets(updated).catch(() => {});
   res.json({ card: L.publicCard(updated) });
 }));
@@ -92,13 +100,30 @@ api.patch('/card/:token', small, wrap(async (req, res) => {
 // تصحيح الاسم: الزبون يطلب، والاسم يتغير بعد موافقة صاحب المحل
 api.post('/card/:token/name', small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
-  res.status(201).json({ card: L.publicCard(L.requestNameChange(card, req.body?.name)) });
+  const updated = L.requestNameChange(card, req.body?.name);
+  tellOwner('✏️ طلب تصحيح اسم', `${card.name} يريد يغيّر اسمه إلى: ${String(req.body?.name || '').slice(0, 40)}`, { audience: 'owner', tag: 'name-req' });
+  res.status(201).json({ card: L.publicCard(updated) });
 });
 // رأي أو طلب من الزبون: للكاشير وصاحب المحل (all) أو لصاحب المحل بس (owner)
 api.post('/card/:token/feedback', rateLimit({ windowMs: 3600000, max: 20 }), small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const b = req.body || {};
-  res.status(201).json({ card: L.publicCard(L.sendFeedback(card, { kind: b.kind, audience: b.audience, body: b.body })) });
+  const updated = L.sendFeedback(card, { kind: b.kind, audience: b.audience, body: b.body });
+  tellOwner(b.kind === 'request' ? '📝 طلب جديد من زبون' : '💬 رأي جديد من زبون', `${card.name}: ${String(b.body || '').slice(0, 90)}`, { audience: b.audience, tag: 'feedback' });
+  res.status(201).json({ card: L.publicCard(updated) });
+});
+
+// رضا الزبون كل فترة: تقييم + شنو عجبه + شنو يقترح. يوصل لصاحب المحل فقط
+api.post('/card/:token/survey', rateLimit({ windowMs: 3600000, max: 10 }), small, (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const b = req.body || {};
+  const r = L.submitSurvey(card, { rating: b.rating, liked: b.liked, suggestion: b.suggestion });
+  tellOwner(`⭐ تقييم ${Math.trunc(Number(b.rating))}/5 من زبون`, `${card.name}${b.suggestion ? `: ${String(b.suggestion).slice(0, 80)}` : ''}`, { audience: 'owner', tag: 'survey' });
+  res.status(201).json({ card: L.publicCard(r.card) });
+});
+api.post('/card/:token/survey/skip', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ card: L.publicCard(L.skipSurvey(card)) });
 });
 api.delete('/card/:token/name', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -210,15 +235,47 @@ api.get('/qr/join.svg', wrap(async (req, res) => {
 // ================= الكاشير =================
 api.post('/staff/login', small, (req, res) => {
   if (loginBlocked(req.ip)) return res.status(429).json({ error: 'too_many', message: 'محاولات غلط كثيرة، جرّب بعد ربع ساعة' });
-  const role = roleForPin(String(req.body?.pin || '').trim());
-  if (!role) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
+  const who = loginWithPin(String(req.body?.pin || '').trim());
+  if (!who) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
   clearLoginFailures(req.ip);
-  setSession(res, role);
-  res.json({ role });
+  setSession(res, who);
+  res.json({ role: who.role, id: who.id, name: who.name });
 });
 
 api.post('/staff/logout', (req, res) => { clearSession(res); res.json({ ok: true }); });
-api.get('/staff/me', (req, res) => res.json({ role: sessionRole(req) }));
+api.get('/staff/me', (req, res) => {
+  const u = sessionUser(req);
+  const settings = getSettings();
+  res.json({
+    role: u?.role || null, id: u?.id || 0, name: u?.name || null,
+    orderRequired: settings.require_order_no !== false,
+    team: u ? ST.teamNames() : [],
+    vapidPublicKey: u ? vapidKeys().publicKey : null,
+    version: VERSION.version,
+  });
+});
+// تبديل الموظف: يختار اسمه ويكتب رمزه الخاص (حتى كل ختم ينسجل باسم اللي سواه)
+api.post('/staff/switch', small, (req, res) => {
+  if (!sessionUser(req)) return res.status(401).json({ error: 'auth', message: 'لازم تسجل دخول' });
+  if (loginBlocked(req.ip)) return res.status(429).json({ error: 'too_many', message: 'محاولات غلط كثيرة، جرّب بعد ربع ساعة' });
+  const m = ST.verifyStaffPinFor(req.body?.id, String(req.body?.pin || '').trim());
+  if (!m) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
+  clearLoginFailures(req.ip);
+  ST.touchLogin(m.id);
+  setSession(res, { role: m.role, id: m.id });
+  res.json({ role: m.role, id: m.id, name: m.name });
+});
+// أجهزة الكاشير والمالك تشترك بإشعارات الرسائل الجديدة (صوت + اهتزاز)
+api.post('/staff/push', requireRole('cashier'), small, (req, res) => {
+  const ok = saveStaffSubscription({ role: req.role, staffId: req.user.id }, req.body?.subscription || req.body);
+  res.status(ok ? 201 : 400).json(ok ? { ok: true } : { error: 'bad_subscription', message: 'الاشتراك مو صالح' });
+});
+api.delete('/staff/push', requireRole('cashier'), small, (req, res) => { removeStaffSubscription(req.body?.endpoint); res.json({ ok: true }); });
+// عدد الرسائل الجديدة (للصوت داخل الصفحة)
+api.get('/staff/feedback-count', requireRole('cashier'), (req, res) => res.json({ count: L.feedbackCount(req.role === 'owner' ? 'owner' : 'cashier') }));
+
+// منو سوّى العملية (الموظف) ورقم الطلب من الوصل. الكاشير لازم يكتب رقم الطلب
+const actorOf = (req) => ({ id: req.user?.id || 0, orderNo: req.body?.orderNo, strict: true });
 
 const staffCardOr404 = (req, res) => {
   const card = L.getCardByCode(req.params.code);
@@ -253,7 +310,7 @@ api.get('/staff/card/:code/whatsapp', requireRole('cashier'), (req, res) => {
 
 api.post('/staff/card/:code/stamp', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
-  const r = await L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force) });
+  const r = await L.withActor(actorOf(req), () => L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force) }));
   res.json({
     card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [],
     rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, index: r.rankUp.index, gift: Boolean(r.rankUp.gift) } : null,
@@ -285,16 +342,29 @@ api.get('/staff/card/:code/wa-image.jpg', requireRole('cashier'), (req, res) => 
     .send(renderCardImage(card, { kind, variant: v }));
 });
 
-api.post('/staff/card/:code/birthday-gift', requireRole('cashier'), wrap(async (req, res) => {
+api.post('/staff/card/:code/birthday-gift', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
-  const r = await L.useBirthdayGift(card, { staff: req.role });
+  const r = await L.withActor(actorOf(req), () => L.useBirthdayGift(card, { staff: req.role }));
   res.json({ card: L.staffCard(r.card), gift: r.gift });
 }));
 
-api.post('/staff/card/:code/redeem', requireRole('cashier'), wrap(async (req, res) => {
+api.post('/staff/card/:code/redeem', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
-  const r = await L.redeem(card, { staff: req.role });
+  const r = await L.withActor(actorOf(req), () => L.redeem(card, { staff: req.role }));
   res.json({ card: L.staffCard(r.card), giftCup: r.giftCup });
+}));
+
+// كوب الموظف: خصم على كوب واحد باليوم، برقم الوصل والتاريخ تلقائي
+api.post('/staff/card/:code/staff-cup', requireRole('cashier'), small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = L.withActor(actorOf(req), () => L.useStaffCup(card, { staff: req.role }));
+  res.json({ card: L.staffCard(r.card), discount: r.discount, receipt: r.receipt, at: r.at });
+}));
+// ستوري على الانستا: نقاط إضافية (الكاشير أو صاحب المحل بعد ما يشوف الستوري)
+api.post('/staff/card/:code/story', requireRole('cashier'), small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = await L.withActor({ id: req.user.id }, () => L.storyPoints(card, { staff: req.user.name }));
+  res.json({ card: L.staffCard(r.card), earned: r.earned });
 }));
 
 // ================= صاحب المحل =================
@@ -304,7 +374,7 @@ api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
   segments: L.segmentCounts(),
   segmentNames: L.SEGMENTS,
-  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable(), whatsapp: WA.waReady() },
+  channels: { apple: appleConfigured(), google: googleConfigured(), webPush: true, vapidPublicKey: vapidKeys().publicKey, https: config.baseUrl.startsWith('https://'), stylize: P.stylizeAvailable(), whatsapp: WA.waReady() },
   whatsapp: WA.waStats(),
   baseUrl: config.baseUrl,
 }));
@@ -403,6 +473,9 @@ const EDITABLE = {
   quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',
   review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
   wa_welcome: 'bool', welcome_text: 'longtext',
+  require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
+  survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
+  announce_updates: 'bool',
 };
 
 function publicSettings() {
@@ -423,6 +496,92 @@ function validTiers(v) {
   for (let i = 1; i < out.length; i++) if (!(out[i].min > out[i - 1].min && out[i].min <= 500)) return null;
   return out;
 }
+
+// ---- حسابات الموظفين (مسؤول المحل + حتى 7 أشخاص، لكل واحد رمز خاص) ----
+const staffErr = (res, e) => (e instanceof ST.StaffError ? res.status(e.status || 400).json({ error: e.code, message: e.message }) : null);
+api.get('/admin/staff', owner, (req, res) => res.json({ staff: ST.listStaff(), max: ST.MAX_STAFF, legacyCashier: getSettings().legacy_cashier_enabled !== false }));
+api.post('/admin/staff', owner, small, (req, res) => {
+  try { res.status(201).json({ member: ST.createStaff({ name: req.body?.name, role: req.body?.role }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
+});
+api.patch('/admin/staff/:id', owner, small, (req, res) => {
+  try { res.json({ member: ST.updateStaff(req.params.id, { name: req.body?.name, role: req.body?.role, active: req.body?.active }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
+});
+// الرمز ينعرض مرة وحدة بس (بعدها نخزن بصمته)
+api.post('/admin/staff/:id/pin', owner, small, (req, res) => {
+  try {
+    const done = ST.setStaffPin(req.params.id, req.body?.pin ? String(req.body.pin).trim() : null, { reserved: reservedPins() });
+    res.json({ pin: done.pin, member: { id: done.id, name: done.name, role: done.role }, staff: ST.listStaff() });
+  } catch (e) { if (!staffErr(res, e)) throw e; }
+});
+api.post('/admin/staff/pins/generate', owner, (req, res) => {
+  try { res.json({ pins: ST.generateAllPins({ reserved: reservedPins() }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
+});
+
+// ---- مراجعة الأختام والأكواب المجاني ----
+api.get('/admin/review', owner, (req, res) => res.json({
+  list: L.reviewList({ type: req.query.type, staffId: req.query.staff, from: req.query.from, to: req.query.to, q: req.query.q, limit: req.query.limit }),
+  team: L.teamSummary(), audit: L.auditList(40), surveys: L.surveyStats(), staffCustomers: L.staffCustomers(),
+}));
+// مسؤول المحل: يراجع الموظفين (قراءة فقط)
+api.get('/staff/team-review', requireRole('manager'), (req, res) => res.json({
+  list: L.reviewList({ type: req.query.type, staffId: req.query.staff, from: req.query.from, to: req.query.to, q: req.query.q, limit: 100, core: true }),
+  team: L.teamSummary(),
+}));
+
+// ---- تعديل حساب زبون (مخالفة، خطأ بالاسم، موظف) ----
+const adminCard = (req, res) => {
+  const card = L.getCardByCode(req.params.code);
+  if (!card) res.status(404).json({ error: 'not_found', message: 'ما لكينا كارت بهذا الكود' });
+  return card;
+};
+api.get('/admin/card/:code', owner, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  res.json({ card: L.staffCard(card), hasPhoto: Boolean(card.photo_v), birthday: card.birthday, birthYear: card.birth_year || null, createdAt: card.created_at });
+});
+api.get('/admin/card/:code/photo.jpg', owner, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  const kind = req.query.kind === 'styled' ? 'styled' : 'photo';
+  const buf = P.readPhoto(card, kind);
+  if (!buf) return res.sendStatus(404);
+  res.type('image/jpeg').set('Cache-Control', 'private, no-store').send(buf);
+});
+api.patch('/admin/card/:code', owner, small, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  let c = card;
+  if (req.body?.name !== undefined) c = L.adminSetName(c, req.body.name);
+  if (req.body?.occupation !== undefined || req.body?.instagram !== undefined) c = L.setExtras(c, { occupation: req.body.occupation, instagram: req.body.instagram });
+  if (req.body?.isStaff !== undefined) c = L.setStaffFlag(c, Boolean(req.body.isStaff));
+  refreshWallets(c).catch(() => {});
+  res.json({ card: L.staffCard(c) });
+});
+api.delete('/admin/card/:code/photo', owner, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  P.deletePhotos(card);
+  L.audit('owner', 'photo_removed', card, card.name);
+  res.json({ card: L.staffCard(L.getCardById(card.id)) });
+});
+api.delete('/admin/card/:code', owner, small, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  if (String(req.body?.confirm || '').toUpperCase() !== card.code) return res.status(400).json({ error: 'confirm', message: 'اكتب كود الكارت للتأكيد' });
+  P.deletePhotos(card);
+  L.adminDeleteCard(card, { reason: req.body?.reason });
+  res.json({ ok: true });
+});
+api.post('/admin/card/:code/stamps', owner, small, wrap(async (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  const r = await L.ownerGiftStamps(card, { count: req.body?.count, note: req.body?.note });
+  res.json({ card: L.staffCard(r.card), earned: r.earned });
+}));
+api.post('/admin/card/:code/notify', owner, small, wrap(async (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  const r = await L.notifyOne(card, req.body?.text, { whatsapp: Boolean(req.body?.whatsapp) });
+  res.json({ delivered: L.reached(r.result), web: Boolean(r.result.web), apple: Boolean(r.result.apple), google: Boolean(r.result.google), whatsapp: r.result.whatsapp || null });
+}));
+api.post('/admin/card/:code/story', owner, small, wrap(async (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  const r = await L.storyPoints(card, { staff: 'owner' });
+  res.json({ card: L.staffCard(r.card), earned: r.earned, points: r.points });
+}));
 
 api.get('/admin/settings', owner, (req, res) => res.json({
   settings: publicSettings(),
