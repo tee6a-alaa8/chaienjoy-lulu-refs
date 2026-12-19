@@ -197,7 +197,7 @@ function waJoinText(card, base = siteBase()) {
     'هلا CHA i ENJOY 👋',
     `آني ${first}، خلصت تسجيلي بكارت الوفاء ✅`,
     '',
-    '🏮 أهلاً وسهلاً بعائلة CHA i ENJOY 茶之己 💛',
+    '🏮 أهلاً وسهلاً بعائلة CHA i ENJOY 茶乙已 💛',
     `☕ كل مشروب = ختم، و${stampsWord(per)} = مشروب مجاني من اختياري`,
     gift ? `🎁 هدية الانضمام: ${gift.value} نقطة ⭐` : null,
     `🎫 كود كارتي: ${card.code}`,
@@ -356,12 +356,14 @@ function checkEvolution() {
 // كود الكارت يفتح بعد ما الزبون يوافق على الإشعارات والموقع (زر واحد يفعّلهم). الآيفون من المتصفح: الإشعارات تحتاج الشاشة الرئيسية، فنطلب الموقع بس ونشرح الباقي
 function gateState(card) {
   const ch = state.channels; const iosNoPush = isIOS() && !isStandalone();
+  // شرط تشغيل الحساب: الإشعارات + الموقع (صاحب المحل يكدر يطفيه، والموظفين معفيين)
+  const on = card.requirePerms !== false && !card.isStaff;
   const canPush = Boolean(ch.vapidPublicKey) && (pushSupported() || iosNoPush);
-  const needN = canPush && !card.perms.notify; const needL = Boolean(state.brand.shop) && !card.perms.location;
-  const skipped = (() => { try { return localStorage.getItem(`lulu_gate_skip_${token}`) === '1'; } catch { return false; } })();
-  return { needN, needL, iosNoPush, canNotifyNow: needN && !iosNoPush && notifPerm !== 'denied', locked: (needN || needL) && !skipped };
+  const needN = on && !card.perms.notify; const needL = on && Boolean(state.brand.shop) && !card.perms.location;
+  return { needN, needL, iosNoPush, canPush, canNotifyNow: needN && canPush && !iosNoPush && notifPerm !== 'denied', locked: needN || needL };
 }
 let justUnlocked = false;
+let taps = 0;
 let gateTries = 0;
 function codeGate(card, g) {
   const st = gateState(card); if (!st.locked) return '';
@@ -375,7 +377,7 @@ function codeGate(card, g) {
       ${st.needN && st.iosNoPush ? `<div class="note gold small">${g('بالآيفون الإشعارات تشتغل بعد ما تحط الكارت على الشاشة الرئيسية. شوف الخطوات تحت 👇', 'بالآيفون الإشعارات تشتغل بعد ما تحطين الكارت على الشاشة الرئيسية. شوفي الخطوات تحت 👇')}</div>${howToHtml('notify', card.gender, { open: true })}` : ''}
       ${denied ? `<div class="note gold small">${g('انرفضت من قبل. فعّلها من إعدادات المتصفح للموقع وارجع', 'انرفضت من قبل. فعّليها من إعدادات المتصفح للموقع وارجعي')}</div>${st.needN && notifPerm === 'denied' ? howToHtml('notify', card.gender, { open: true }) : ''}${st.needL && geoPerm === 'denied' ? howToHtml('location', card.gender, { open: true }) : ''}` : ''}
       <button class="btn block" id="gateGo">${g('فعّل وافتح الكود', 'فعّلي وافتحي الكود')} 🔓</button>
-      ${gateTries >= 2 ? `<button class="linkbtn" id="gateSkip">${g('ما تشتغل عندي؟ افتح الكود', 'ما تشتغل عندچ؟ افتحي الكود')}</button>` : ''}
+      ${gateTries >= 2 ? `<div class="note small">${g('بعدها ما تشتغل؟ تأكد إنك فاتح الكارت بـ Chrome أو Safari العادي (مو التصفح الخفي، ومو من داخل الانستا أو الفيسبوك)، وإن «عدم الإزعاج» مطفي. أو گول للكاشير يساعدك 🙏', 'بعدها ما تشتغل؟ تأكدي إنچ فاتحة الكارت بـ Chrome أو Safari العادي (مو التصفح الخفي، ومو من داخل الانستا أو الفيسبوك)، وإن «عدم الإزعاج» مطفي. أو گولي للكاشير يساعدچ 🙏')}</div>` : ''}
     </div></section>`;
 }
 function unlockedNote(g) {
@@ -739,6 +741,10 @@ async function load({ quiet = false } = {}) {
     const prev = state?.card;
     state = await api(`/card/${encodeURIComponent(token)}`);
     localStorage.setItem('lulu_card', token);
+    // موبايل ما يدعم الإشعارات أبداً (متصفح قديم، مو آيفون): نعلّمه حتى ما ينقفل حسابه
+    if (state.card.requirePerms !== false && !state.card.perms.notify && state.channels.vapidPublicKey && !pushSupported() && !isIOS()) {
+      try { state.card = (await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'notify_na' } })).card; } catch { /* */ }
+    }
     const c = state.card;
     const g = gx(c.gender);
     let pop = -1;
@@ -879,18 +885,19 @@ app.addEventListener('click', async (e) => {
     lineIdx = (lineIdx + 1) % lines.length;
     const el = $('#bubbleText'); if (el) el.textContent = lines[lineIdx];
     $('#bubble')?.setAttribute('aria-live', 'polite');
-    const ch = $('#heroChar'); ch?.classList.remove('hop'); void ch?.offsetWidth; ch?.classList.add('hop');
+    const ch = $('#heroChar'); taps++;
+    const fx = taps % 3 === 0 ? 'spin3d' : 'hop';
+    ch?.classList.remove('hop', 'spin3d'); void ch?.offsetWidth; ch?.classList.add(fx); lookAt = Date.now();
     if (t.id === 'heroChar') hearts(t);
     return;
   }
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
-  if (t.id === 'gateSkip') { try { localStorage.setItem(`lulu_gate_skip_${token}`, '1'); } catch { /* */ } render(); }
   if (t.id === 'gateGo') {
     t.disabled = true; gateTries++;
     const st = gateState(state.card);
     try {
-      if (st.needN && !st.iosNoPush) { const r = await subscribePush({ ask: true }); if (r.award) toast(`🔔 +${r.award.points} نقطة ⭐`, 'ok'); }
+      if (st.needN && st.canPush && !st.iosNoPush) { const r = await subscribePush({ ask: true }); if (r.award) toast(`🔔 +${r.award.points} نقطة ⭐`, 'ok'); }
       if (st.needL) await askLocation();
     } catch (err) { toast(err.message || 'ما تفعّل', 'err'); }
     [geoPerm, notifPerm] = await Promise.all([geoState(), notifyState()]);
@@ -966,14 +973,35 @@ app.addEventListener('click', async (e) => {
   }
 });
 
-// إمالة ثلاثية الأبعاد للشخصية ويا حركة الإصبع
+// الشخصية ثلاثية الأبعاد: تلتفت صوب إصبعك بأي مكان بكارتها، وتميل ويا الموبايل (أندرويد)،
+// وإذا محد يلمسها تتلفت لوحدها يمين ويسار، كأنها حيّة
+const charReduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let lookAt = 0; let idleT = 0;
+function charLook(rx, ry) {
+  const st = $('#heroStage'); if (!st) return;
+  st.style.setProperty('--rx', `${Math.max(-14, Math.min(14, rx))}deg`);
+  st.style.setProperty('--ry', `${Math.max(-26, Math.min(26, ry))}deg`);
+  st.style.setProperty('--lx', `${50 + ry * 1.6}%`);
+}
 app.addEventListener('pointermove', (e) => {
-  const st = e.target.closest('#heroStage'); if (!st || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = st.getBoundingClientRect();
-  st.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width) - 0.5) * 24}deg`);
-  st.style.setProperty('--rx', `${(0.5 - ((e.clientY - r.top) / r.height)) * 18}deg`);
+  const area = e.target.closest('.chero'); const st = $('#heroStage'); if (!area || !st || charReduce()) return;
+  const r = st.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+  lookAt = Date.now();
+  charLook((cy - e.clientY) / 12, (e.clientX - cx) / 8);
 });
-app.addEventListener('pointerleave', () => { const st = $('#heroStage'); st?.style.removeProperty('--rx'); st?.style.removeProperty('--ry'); }, true);
+app.addEventListener('pointerleave', () => charLook(0, 0), true);
+if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+  addEventListener('deviceorientation', (e) => {
+    if (e.gamma == null || charReduce() || Date.now() - lookAt < 1500) return;
+    charLook(((e.beta || 45) - 45) / -3, e.gamma / 2);
+  }, { passive: true });
+}
+idleT = setInterval(() => {
+  if (charReduce() || document.hidden || Date.now() - lookAt < 4000) return;
+  const side = [-1, 1, 0][Math.floor(Math.random() * 3)];
+  charLook(Math.random() * 6 - 2, side * (12 + Math.random() * 8));
+  setTimeout(() => { if (Date.now() - lookAt > 4000) charLook(0, 0); }, 1400);
+}, 5200);
 
 $('#del').addEventListener('click', async () => {
   const g = gx(state?.card?.gender);

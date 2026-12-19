@@ -271,6 +271,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       tiers: tiersFrom(s).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
       points: s.points_enabled ? pointsBlock(card, s) : null,
       perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+      requirePerms: s.require_perms !== false,
       reviewUrl: s.review_url || null,
       character: characterBlock(card, s),
       whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -306,6 +307,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
       occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
+      permsMissing: (s.require_perms === false || card.is_staff) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean),
       orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
   }
@@ -695,6 +697,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
   const sendWelcome = (card) => sendToCard(card, 'welcome', welcomeText(card), { setOffer: false, notify: false });
   function grantPermission(card, kind) {
+    if (kind === 'notify_na') { if (!card.notify_ok) card.notify_ok = `na:${nowIso()}`; return { card, award: null }; }
     const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
     if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
     if (!card[col]) card[col] = nowIso();

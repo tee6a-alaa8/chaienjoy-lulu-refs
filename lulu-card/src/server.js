@@ -53,7 +53,13 @@ export function createApp() {
   app.use('/w', welcomeRouter); // بطاقة الترحيب اللي ينحط رابطها برسالة الواتساب
 
   // روابط قصيرة
-  app.get('/c/:token', (req, res) => res.redirect(302, `/card.html?t=${encodeURIComponent(req.params.token)}`));
+  app.get('/c/:token', (req, res) => {
+    // نخلي الخيارات الثانية (مثل ?scene= أو ?nointro=) ويا الرابط
+    const q = new URLSearchParams();
+    q.set('t', req.params.token);
+    for (const [k, v] of Object.entries(req.query)) if (k !== 't' && typeof v === 'string' && /^[a-z]{1,12}$/.test(k)) q.set(k, v.slice(0, 40));
+    res.redirect(302, `/card.html?${q}`);
+  });
   app.get('/staff', (req, res) => res.redirect(302, '/staff.html'));
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));

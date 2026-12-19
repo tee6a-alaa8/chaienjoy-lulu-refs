@@ -473,7 +473,7 @@ const EDITABLE = {
   quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',
   review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
   wa_welcome: 'bool', welcome_text: 'longtext',
-  require_order_no: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
+  require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
   announce_updates: 'bool',
 };
@@ -580,7 +580,7 @@ api.post('/admin/card/:code/notify', owner, small, wrap(async (req, res) => {
 api.post('/admin/card/:code/story', owner, small, wrap(async (req, res) => {
   const card = adminCard(req, res); if (!card) return;
   const r = await L.storyPoints(card, { staff: 'owner' });
-  res.json({ card: L.staffCard(r.card), earned: r.earned });
+  res.json({ card: L.staffCard(r.card), earned: r.earned, points: r.points });
 }));
 
 api.get('/admin/settings', owner, (req, res) => res.json({

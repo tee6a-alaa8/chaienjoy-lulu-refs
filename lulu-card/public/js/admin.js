@@ -676,6 +676,7 @@ async function loadSettings() {
         </div>
         <div class="card stack"><h3>🧑‍🍳 الكاشير والموظفين</h3>
           ${sw('require_order_no', 'رقم الطلب إجباري على الكاشير قبل الختم والصرف 🧾', s.require_order_no)}
+          ${sw('require_perms', 'الحساب يشتغل بس بعد تفعيل الإشعارات والموقع (الكاشير ما يكدر يختم قبلها) 🔔📍', s.require_perms !== false)}
           ${sw('legacy_cashier_enabled', 'رمز الكاشير المشترك القديم يبقى شغال (اطفوه بعد ما تعطون كل موظف رمزه)', s.legacy_cashier_enabled)}
           <div class="two">${txt('staff_cup_discount', 'خصم كوب الموظف %', s.staff_cup_discount, '', 'type="number" min="5" max="100" inputmode="numeric"')}${txt('staff_cup_per_day', 'كم كوب باليوم؟', s.staff_cup_per_day, '', 'type="number" min="1" max="5" inputmode="numeric"')}</div>
           <small class="muted">كوب الموظف للي تحددونهم من «الزبائن ← إدارة ← موظف». رمز كل موظف تسوونه من تبويب «👥 الفريق والمراجعة».</small>
@@ -1264,7 +1265,7 @@ async function manageCard(code) {
     <div class="row" style="flex-wrap:wrap">
       <button class="btn ghost" data-gstamps>🎁 أختام هدية</button>
       <button class="btn ghost" data-msg>🔔 رسالة خاصة له</button>
-      ${c.instagram ? '<button class="btn ghost" data-story>📸 نقاط ستوري</button>' : ''}
+      ${c.instagram ? '<button class="btn ghost" data-story>📸 ستوري حلو واحترافي (+5)</button>' : ''}
     </div>
     <hr>
     <details><summary style="color:var(--danger,#b3261e);cursor:pointer">🚫 حذف الحساب (مخالفة)</summary>
@@ -1297,8 +1298,9 @@ async function manageCard(code) {
         const r2 = await api(`/admin/card/${code}/notify`, { method: 'POST', body: { text: f.text } });
         toast(r2.delivered ? '🔔 وصله الإشعار' : 'ما كدرنا نوصله: ما فعّل الإشعارات', r2.delivered ? 'ok' : 'err');
       } else if (b.hasAttribute('data-story')) {
+        if (!(await confirmDialog('📸 ستوري (+5)', 'شفتوا الستوري وهو حلو واحترافي ويذكر CHA i ENJOY؟ إذا عادي، لا تضيفون.', { ok: 'إي +5', cancel: 'لا' }))) return;
         const r2 = await api(`/admin/card/${code}/story`, { method: 'POST', body: {} });
-        toast(r2.earned ? `📸 انضافت ${r2.earned} نقطة` : 'انضافت', 'ok'); loadPeople();
+        toast(`📸 انضافت +${r2.points || 5} نقاط ستوري ⭐`, 'ok'); loadPeople();
       } else if (b.hasAttribute('data-del')) {
         if ($('#mgConfirm', d).value.trim().toUpperCase() !== c.code) return toast('اكتبوا الكود بالضبط للتأكيد', 'err');
         await api(`/admin/card/${code}`, { method: 'DELETE', body: { confirm: $('#mgConfirm', d).value.trim(), reason: $('#mgWhy', d).value } });

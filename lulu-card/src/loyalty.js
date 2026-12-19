@@ -212,6 +212,7 @@ export function publicCard(card, settings = getSettings()) {
     tiers: tiersFrom(settings).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
     points: settings.points_enabled ? pointsBlock(card, settings) : null,
     perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+    requirePerms: settings.require_perms !== false,
     reviewUrl: settings.review_url || null,
     character: characterBlock(card, settings),
     whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -274,6 +275,7 @@ export function staffCard(card, settings = getSettings()) {
     giftCups: giftCupsOf(card),
     occupation: card.occupation || null,
     instagram: card.instagram || null,
+    permsMissing: missingPerms(card, settings),
     isStaff: Boolean(card.is_staff),
     staffCup: staffCupState(card, settings),
     orderRequired: settings.require_order_no !== false,
@@ -407,6 +409,8 @@ function applyStamps(cardId, count, type, staff) {
 export async function addStamps(card, { count = 1, staff = null, force = false } = {}) {
   const n = Math.trunc(Number(count));
   if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
+  const miss = missingPerms(card);
+  if (miss.length) throw permsError(card, miss);
   const db = getDb();
   claimOrder('stamp');
   const last = db.prepare("SELECT at FROM events WHERE card_id = ? AND type = 'stamp' ORDER BY id DESC LIMIT 1").get(card.id);
@@ -570,8 +574,25 @@ export async function sendWelcome(card) {
   return sendToCard(fresh, 'welcome', welcomeText(fresh), { setOffer: false, notify: false });
 }
 
+// شنو ناقص حتى يشتغل الحساب: الإشعارات والموقع (الموظفين معفيين)
+export function missingPerms(card, settings = getSettings()) {
+  if (settings.require_perms === false || card.is_staff) return [];
+  const hasShop = Boolean(settings.latitude && settings.longitude);
+  return [!card.notify_ok ? 'notify' : '', hasShop && !card.location_ok ? 'location' : ''].filter(Boolean);
+}
+export function permsError(card, missing) {
+  const f = card.gender === 'f';
+  const what = missing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و');
+  return new LoyaltyError('perms_needed', `${f ? 'الزبونة ما فعّلت' : 'الزبون ما فعّل'} ${what}. خلّي${f ? 'ها تفتح كارتها وتضغط' : 'ه يفتح كارته ويضغط'} «فعّل وافتح الكود»، وبعدها ينحط الختم.`, 409, { missing });
+}
+
 // الزبون وافق على الإشعارات أو الموقع (من صفحة الكارت)
+// notify_na: موبايله ما يدعم الإشعارات أبداً (متصفح قديم): نعتبره مكمّل بدون نقاط الإشعارات
 export async function grantPermission(card, kind) {
+  if (kind === 'notify_na') {
+    if (!card.notify_ok) getDb().prepare('UPDATE cards SET notify_ok = ?, updated_ms = ? WHERE id = ?').run(`na:${nowIso()}`, Date.now(), card.id);
+    return { card: getCardById(card.id), award: null };
+  }
   const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
   if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
   const db = getDb();
@@ -1226,11 +1247,13 @@ export async function notifyOne(card, text, { whatsapp = false } = {}) {
   return { card: getCardById(card.id), result };
 }
 // نقاط ستوري الانستا: صاحب المحل أو الكاشير يشوف الستوري ويمنح النقاط (مرة كل 3 أيام)
+export const STORY_POINTS = 5;
 export async function storyPoints(card, { staff = null } = {}) {
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
   if (!card.instagram) throw new LoyaltyError('no_instagram', 'هذا الزبون ما ضاف حساب الانستا');
-  const n = Math.max(1, Number(settings.points_values?.story ?? 15) || 15);
+  // ستوري حلو واحترافي = 5 نقاط بس (ثابتة، حسب طلب صاحب المحل)
+  const n = STORY_POINTS;
   if (getDb().prepare("SELECT 1 FROM events WHERE card_id = ? AND type = 'points' AND staff = 'story' AND at >= ?").get(card.id, daysAgoIso(3))) {
     throw new LoyaltyError('story_recent', 'هذا الزبون أخذ نقاط ستوري قبل أقل من 3 أيام', 409);
   }
@@ -1238,7 +1261,7 @@ export async function storyPoints(card, { staff = null } = {}) {
   const r = addPointsRaw(card.id, n, 'story', 'story', settings);
   const body = await announcePoints(card, { points: n, reason: 'story', ...r, gift: true, why }, settings);
   audit(staff || 'owner', 'story_points', card, `${n} · @${card.instagram}`);
-  return { card: getCardById(card.id), ...r, body };
+  return { card: getCardById(card.id), ...r, body, points: n };
 }
 
 // ---------- سجل الأختام والأكواب المجانية (للمراجعة) ----------

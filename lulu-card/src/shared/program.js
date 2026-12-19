@@ -566,8 +566,8 @@ export const POINT_RULES = [
   { key: 'review', emoji: '✍️', once: true, label: 'تقييم وتعليق على Google (ورّيه للكاشير)' },
   { key: 'streak', emoji: '🔥', once: false, label: '{streak} زيارات بأسبوع واحد' },
   { key: 'quiet', emoji: '🌙', once: false, label: 'زيارة بساعات الهدوء ({quiet})' },
-  { key: 'story', emoji: '📸', once: false, label: 'ستوري على الانستا يذكرنا (ضيف حسابك بكارتك، والكاشير يشوفه)' },
-  { key: 'gift', emoji: '🎁', once: false, label: 'هدايا المحل: مسابقات، ستوري وتاك، ومناسبات' },
+  { key: 'story', emoji: '📸', once: false, label: 'ستوري حلو واحترافي على الانستا يذكرنا: +5 (الكاشير أو صاحب المحل يشوفه ويقرر)' },
+  { key: 'gift', emoji: '🎁', once: false, label: 'هدايا المحل: مسابقات ومناسبات' },
 ];
 export const pointRule = (k) => POINT_RULES.find((r) => r.key === k) || null;
 // "من 2 لـ 5 العصر"

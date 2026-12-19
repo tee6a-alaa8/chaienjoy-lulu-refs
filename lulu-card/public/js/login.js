@@ -12,7 +12,7 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
     root.innerHTML = `
       <div class="login-card">
         <img src="/img/lulu.webp" alt="" width="110" height="153">
-        <div class="brandline" style="justify-content:center"><span class="latin">CHA i ENJOY</span><span class="zh">茶之己</span></div>
+        <div class="brandline" style="justify-content:center"><span class="latin">CHA i ENJOY</span><span class="zh">茶乙已</span></div>
         <h1 style="font-size:28px;margin:6px 0 2px">${title}</h1>
         <p class="muted">${hint}</p>
         <form id="pinForm" autocomplete="off">

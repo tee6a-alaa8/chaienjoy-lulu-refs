@@ -55,6 +55,8 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('باركله', 'باركلها')}، و${h('شخصيته', 'شخصيتها')} تطورت ✨${rankUp.gift ? ` · و${h('انضافله', 'انضافلها')} كوب هدية 🎁` : ''}</div>` : ''}
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
+    ${c.permsMissing?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
+      <span style="font-size:14px">${h('خلّيه يفتح كارته ويضغط', 'خلّيها تفتح كارتها وتضغط')} «فعّل وافتح الكود» ويوافق على السماح. بعدها افتح الكارت مرة ثانية وضيف الختم.</span></div>` : ''}
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
       <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}
@@ -68,7 +70,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
       <ul class="perks2">${c.tier.perks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>
     ${pointsBox(c, h)}
     ${c.instagram ? `<div class="igrow"><span>📸 <a href="https://instagram.com/${esc(c.instagram)}" target="_blank" rel="noopener" dir="ltr">@${esc(c.instagram)}</a></span>
-      <button type="button" class="btn small ghost" id="story">${h('نشر', 'نشرت')} ستوري؟ ضيف نقاط</button></div>` : ''}
+      <button type="button" class="btn small ghost" id="story">${h('نشر', 'نشرت')} ستوري حلو؟ +5</button></div>` : ''}
     ${c.isStaff ? `<div class="note gold staffcup"><div><b>🧑‍🍳 ${h('موظف', 'موظفة')} بالمحل</b><br><span class="muted" style="font-size:14px">كوب واحد باليوم بخصم ${c.staffCup.discount}%: ${c.staffCup.available ? 'ما سحب كوبه اليوم' : `<b>${h('سحب', 'سحبت')} كوب${h('ه', 'ها')} اليوم</b>`}</span></div>
       <button type="button" class="btn small gold" id="staffCup" ${c.staffCup.available ? '' : 'disabled'}>☕ كوب ${c.staffCup.discount}%</button></div>` : ''}
     <label class="orderbox">
@@ -81,7 +83,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
       <div class="stepper"><button type="button" data-q="-1" aria-label="أقل">−</button><output id="qty" class="tnum">${qty}</output><button type="button" data-q="1" aria-label="أكثر">+</button></div>
     </div>
     <div class="actions">
-      <button class="btn" id="stamp">☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
+      <button class="btn" id="stamp" ${c.permsMissing?.length ? 'disabled title="الحساب مو مفعّل"' : ''}>☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
       <button class="btn gold" id="redeem" ${c.rewards ? '' : 'disabled'}>🎁 اصرف ${esc(c.rewardName)}${c.rewards > 1 ? ` (${h('عنده', 'عندها')} ${c.rewards})` : ''}</button>
       ${c.phone && !c.waOptOut ? `<button class="btn wa" id="wa">💬 ${h('ارسله', 'ارسلها')} رابط الكارت على الواتساب</button>` : ''}
       ${!c.waOptOut ? `<a class="btn ghost" id="waImg" href="${esc(apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/wa-image.jpg?kind=${lastKind}&v=${Date.now() % 5}`))}" target="_blank" rel="noopener">🖼️ صورة ${h('كارته', 'كارتها')} للواتساب</a>` : ''}
@@ -152,11 +154,11 @@ async function staffCup() {
   } catch (err) { toast(err.message, 'err'); orderError(err); }
 }
 async function storyPts() {
-  const ok = await confirmDialog('📸 نقاط الستوري', `تأكد إنك شفت ستوري ${current.instagram ? `@${current.instagram}` : ''} فعلاً ينشر CHA i ENJOY. النقاط مرة كل 3 أيام.`, { ok: 'إي، ضيف النقاط', cancel: 'لا' });
+  const ok = await confirmDialog('📸 نقاط الستوري (+5)', `افتح ستوري ${current.instagram ? `@${current.instagram}` : ''} وتأكد إنه ينشر CHA i ENJOY ويسوي منشن، وإنه حلو واحترافي (صورة واضحة، بيه المشروب أو المحل). إذا عادي أو مو واضح، لا تضيف. النقاط +5 مرة كل 3 أيام.`, { ok: 'إي، حلو واحترافي +5', cancel: 'لا' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/story`, { method: 'POST' });
-    current = r.card; renderPanel(); toast('📸 انضافت نقاط الستوري ⭐', 'ok');
+    current = r.card; renderPanel(); toast('📸 انضافت +5 نقاط ستوري ⭐', 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -185,7 +187,7 @@ async function useBirthdayGift() {
   } catch (err) { toast(err.message, 'err'); orderError(err); }
 }
 
-// هدية نقاط جاهزة (مثل ستوري وتاك لحسابنا)
+// هدية نقاط جاهزة (مثل الفوز بمسابقة)
 async function giftPreset(p) {
   if (!p) return;
   const h = gx(current.gender);

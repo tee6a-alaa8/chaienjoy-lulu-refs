@@ -80,7 +80,7 @@ export function appleConfigured() {
 // معلومات البراند (من مرجع CHA i ENJOY، لا تتغير بدون ما نتأكد ويا طيبة)
 export const BRAND = {
   name: 'CHA i ENJOY',
-  chinese: '茶之己',
+  chinese: '茶乙已',
   instagram: 'chaienjoy_mosul',
   instagramUrl: 'https://www.instagram.com/chaienjoy_mosul/',
   phone: '07775997700',

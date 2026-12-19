@@ -32,6 +32,8 @@ export async function setup({ apple = false } = {}) {
   db.openDb(':memory:');
   // نقاط الزيارة تعتمد على الساعة والأيام: نطفيها بالاختبارات العامة (إلها اختبارات خاصة)
   db.setSetting('points_values', { ...db.DEFAULT_SETTINGS.points_values, quiet: 0, streak: 0 });
+  // شرط الإشعارات والموقع إله اختبار خاص (perms.test.js)؛ بالباقي الكروت ما فعّلت شي
+  db.setSetting('require_perms', false);
   return db;
 }
 

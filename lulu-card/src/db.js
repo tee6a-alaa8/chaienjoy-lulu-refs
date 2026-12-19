@@ -211,6 +211,7 @@ CREATE TABLE IF NOT EXISTS wallet_secrets (
 export const DEFAULT_SETTINGS = {
   program_name: 'كارت الوفاء',
   require_order_no: true, // رقم الطلب إجباري على الكاشير لفتح الختم والصرف
+  require_perms: true, // الحساب يشتغل (أختام) بس بعد ما الزبون يفعّل الإشعارات والموقع
   legacy_cashier_enabled: true, // رمز الكاشير المشترك القديم (اطفوه بعد ما تعطون كل موظف رمزه)
   staff_cup_per_day: 1, // كوب الموظف: كم كوب باليوم
   staff_cup_discount: 50, // نسبة خصم كوب الموظف
@@ -287,14 +288,14 @@ export const DEFAULT_SETTINGS = {
   // ---------- النقاط: كل points_per_stamp نقطة = ختم هدية (تتعبى بالكوب الجاي شوية شوية) ----------
   points_enabled: true,
   points_per_stamp: 100,
-  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15, story: 15 },
+  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15, story: 5 },
   quiet_from: 14, // ساعات الهدوء (بتوقيت بغداد): زيارة بيها تاخذ نقاط
   quiet_to: 17,
   streak_visits: 3, // كم زيارة خلال streak_days يوم = نقاط "الحماس"
   streak_days: 7,
   // هدايا جاهزة بلوحة التحكم والكاشير
   points_presets: [
-    { label: '📸 ستوري وتاك لحسابنا', points: 20 },
+    { label: '🎉 مناسبة خاصة', points: 20 },
     { label: '🏆 الفوز بمسابقة', points: 50 },
     { label: '💛 اعتذار عن تأخير', points: 30 },
   ],
@@ -330,6 +331,7 @@ export function openDb(file) {
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   migrate(db);
   db.exec(SCHEMA);
+  fixStoryPreset(db);
   db.exec('CREATE INDEX IF NOT EXISTS cards_rank ON cards(cards_done DESC, total_stamps DESC)');
   // رقم الواتساب ما يتكرر. (إذا قاعدة قديمة بيها أرقام مكررة، نكتفي بالفحص بالكود)
   try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cards_phone ON cards(phone) WHERE phone IS NOT NULL'); } catch (e) {
@@ -355,6 +357,18 @@ const V4_COLUMNS = {
   is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT',
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
+// الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
+function fixStoryPreset(d) {
+  const row = d.prepare("SELECT value FROM settings WHERE key = 'points_presets'").get();
+  if (!row) return;
+  try {
+    const list = JSON.parse(row.value);
+    if (!Array.isArray(list)) return;
+    const kept = list.filter((p) => !/ستوري/.test(String(p?.label || '')));
+    if (kept.length !== list.length) d.prepare("UPDATE settings SET value = ? WHERE key = 'points_presets'").run(JSON.stringify(kept));
+  } catch { /* نخليها مثل ما هي */ }
+}
+
 function migrate(d) {
   const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
   if (!exists) return;
