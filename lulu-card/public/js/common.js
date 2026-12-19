@@ -371,3 +371,37 @@ export function howToSteps(kind, gender) {
 }
 export const howToHtml = (kind, gender, { open = false } = {}) => `<details class="howto"${open ? ' open' : ''}><summary>شلون أفعّلها؟</summary>
   <ol>${howToSteps(kind, gender).map((s) => `<li>${s}</li>`).join('')}</ol></details>`;
+
+// ---------- تنبيه الرسائل الجديدة للكاشير وصاحب المحل: نغمة + اهتزاز + إشعار حتى والصفحة مغلقة ----------
+let audioCtx = null;
+// المتصفح يمنع الصوت لحد ما المستخدم يلمس الشاشة: نجهّز الصوت عند أول لمسة
+export function primeAudio() {
+  const go = () => { try { const C = window.AudioContext || window.webkitAudioContext; if (C) { audioCtx ||= new C(); audioCtx.resume?.(); } } catch { /* بدون صوت */ } };
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, go, { once: true, passive: true }));
+}
+export function chime() {
+  try {
+    navigator.vibrate?.([200, 90, 200]);
+    if (!audioCtx) return;
+    audioCtx.resume?.();
+    const t = audioCtx.currentTime;
+    [[784, 0], [988, 0.17], [1319, 0.34], [1568, 0.52]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.4, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.55);
+      o.connect(g); g.connect(audioCtx.destination); o.start(t + d); o.stop(t + d + 0.6);
+    });
+  } catch { /* بدون صوت */ }
+}
+const b64Bytes = (b64) => { const s = atob(String(b64).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(b64).length / 4) * 4, '=')); return Uint8Array.from(s, (c) => c.charCodeAt(0)); };
+// يفعّل إشعارات الرسائل على هذا الجهاز (لازم من ضغطة زر)
+export async function enableStaffPush(vapidPublicKey) {
+  if (!pushSupported()) return { ok: false, reason: isIOS() && !isStandalone() ? 'ios-install' : 'unsupported' };
+  const perm = await askNotify();
+  if (perm !== 'granted') return { ok: false, reason: perm === 'denied' ? 'denied' : 'dismissed' };
+  await navigator.serviceWorker.register('/sw.js');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64Bytes(vapidPublicKey) });
+  await api('/staff/push', { method: 'POST', body: { subscription: sub.toJSON() } });
+  return { ok: true };
+}

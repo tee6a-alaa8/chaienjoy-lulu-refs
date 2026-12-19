@@ -10,7 +10,7 @@ import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
   renderText, textContext, tierInfo, birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
-  winbackPhrase, nudgePhrase, BIRTHDAY_TEXTS_M, giftCupDays, giftValidLine, giftCupLabel,
+  winbackPhrase, nudgePhrase, fridayPhrase, BIRTHDAY_TEXTS_M, giftCupDays, giftValidLine, giftCupLabel,
 } from './shared/program.js';
 
 // template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
@@ -91,6 +91,15 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
     result.monthly = await sendMany(top, 'monthly',
       `👑 {name}، [هدية الإمبراطور|هدية الإمبراطورة] لهذا الشهر وصلت: {reward} صار [بكارتك|بكارتچ]. شكراً [لأنك|لأنچ] من أوفى زبائن CHA i ENJOY ${giftValidLine(ymdPlus(lp.ymd, giftCupDays(s, 'monthly') - 1))}`,
       (card) => { done.add(card.id); giftOne(db, card.id, 'monthly', lp.ymd); });
+  }
+
+  // 🕌 الجمعة: جملة مختلفة كل جمعة (تتبدل حسب رقم الأسبوع)، مرة وحدة باليوم
+  const isFriday = new Date(`${lp.ymd}T12:00:00Z`).getUTCDay() === 5;
+  if (s.friday_enabled !== false && isFriday && s.last_friday_run !== lp.ymd) {
+    setSetting('last_friday_run', lp.ymd);
+    const cards = db.prepare('SELECT * FROM cards').all().filter((c) => !done.has(c.id));
+    cards.forEach((c) => done.add(c.id));
+    result.friday = await sendMany(cards, 'friday', (card) => fridayPhrase(s, card, lp.ymd), null, '🕌 رسالة الجمعة (جملة مختلفة كل أسبوع)');
   }
 
   // 🥺 اشتقنالك: غاب أكثر من winback_days (مرة وحدة لكل غيبة)

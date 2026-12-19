@@ -4,6 +4,7 @@ import express from 'express';
 import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
 import { seedStaff } from './staff.js';
+import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
@@ -88,4 +89,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
   startScheduler();
+  announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
 }

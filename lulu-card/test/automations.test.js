@@ -126,7 +126,7 @@ test('nudge: "almost there" for customers 1–2 cups away who have not come for 
   let r = await runAutomations({ force: true });
   assert.equal(r.nudge.audience, 1);
   const got = L.getCardById(close.id);
-  const options = P.NUDGE_TEXTS_M.map((t) => P.renderText(t, P.textContext(got, db.getSettings())));
+  const options = [...P.NUDGE_TEXTS_M, ...P.DRINK_PRAISE_M].map((t) => P.renderText(t, P.textContext(got, db.getSettings())));
   assert.ok(options.includes(got.offer_text), got.offer_text);
   assert.match(got.offer_text, /ختم واحد/);
   r = await runAutomations({ force: true });

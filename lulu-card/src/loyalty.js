@@ -1107,7 +1107,7 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
 
 export function listMessages(limit = 30) {
   return getDb().prepare(
-    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly') AND audience > 0 ORDER BY id DESC LIMIT ?",
+    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
   ).all(limit);
 }
 
@@ -1245,9 +1245,10 @@ export async function storyPoints(card, { staff = null } = {}) {
 const REVIEW_TYPES = {
   stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', bonus: 'ختم/كوب هدية', points: 'نقاط',
 };
-export function reviewList({ type = 'all', staffId = null, from = null, to = null, q = '', limit = 200 } = {}) {
-  const where = [`e.type IN (${Object.keys(REVIEW_TYPES).map(() => '?').join(',')})`];
-  const args = Object.keys(REVIEW_TYPES);
+export function reviewList({ type = 'all', staffId = null, from = null, to = null, q = '', limit = 200, core = false } = {}) {
+  const kinds = core ? ['stamp', 'redeem', 'staff_cup', 'bday_used'] : Object.keys(REVIEW_TYPES); // core: عمليات الكاشير فقط (بدون النقاط والهدايا)
+  const where = [`e.type IN (${kinds.map(() => '?').join(',')})`];
+  const args = [...kinds];
   if (REVIEW_TYPES[type]) { where.push('e.type = ?'); args.push(type); }
   if (Number(staffId) > 0) { where.push('e.staff_id = ?'); args.push(Number(staffId)); }
   if (from) { where.push('e.at >= ?'); args.push(`${String(from).slice(0, 10)}T00:00:00`); }

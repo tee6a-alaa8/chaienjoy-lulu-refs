@@ -10,6 +10,7 @@ import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
+import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
 import * as WS from '../wallet/setup.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
@@ -59,7 +60,7 @@ const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control'
 // ================= الزبون =================
 api.get('/brand', (req, res) => res.json(brandInfo()));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
-api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json(VERSION));
+api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
@@ -523,7 +524,7 @@ api.get('/admin/review', owner, (req, res) => res.json({
 }));
 // مسؤول المحل: يراجع الموظفين (قراءة فقط)
 api.get('/staff/team-review', requireRole('manager'), (req, res) => res.json({
-  list: L.reviewList({ type: req.query.type, staffId: req.query.staff, from: req.query.from, to: req.query.to, q: req.query.q, limit: 100 }),
+  list: L.reviewList({ type: req.query.type, staffId: req.query.staff, from: req.query.from, to: req.query.to, q: req.query.q, limit: 100, core: true }),
   team: L.teamSummary(),
 }));
 

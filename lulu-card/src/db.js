@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
-import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F } from './shared/program.js';
+import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -217,7 +217,7 @@ export const DEFAULT_SETTINGS = {
   survey_enabled: true, // سؤال الرضا كل فترة
   survey_every_days: 30,
   friday_enabled: true, // رسالة الجمعة
-  friday_texts_m: null, friday_texts_f: null, // null = الجمل الجاهزة. صاحب المحل يكدر يكتب جمله
+  friday_texts_m: FRIDAY_TEXTS_M, friday_texts_f: FRIDAY_TEXTS_F, // صاحب المحل يكدر يعدل الجمل
   announce_updates: true, // إشعار «صار شي جديد» بعد كل تحديث
   announce_text: null, // نص «شنو الجديد» (بدونه ما ينرسل إشعار التحديث)
   announce_version: null, // آخر نسخة انرسل عنها إشعار

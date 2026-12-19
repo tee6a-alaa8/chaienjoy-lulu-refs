@@ -2,7 +2,7 @@
 import { $, api, toast } from './common.js';
 
 export async function ensureRole(min, { title = 'دخول الكاشير', hint = 'اكتب رمز الدخول' } = {}) {
-  const rank = { cashier: 1, owner: 2 };
+  const rank = { cashier: 1, manager: 2, owner: 3 };
   const me = await api('/staff/me').catch(() => ({ role: null }));
   if (me.role && rank[me.role] >= rank[min]) return me.role;
 
@@ -26,7 +26,7 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
       if (!input.value) return;
       try {
         const r = await api('/staff/login', { method: 'POST', body: { pin: input.value } });
-        if (rank[r.role] < rank[min]) { toast('هذا الرمز للكاشير، الصفحة هاي لصاحب المحل', 'err'); input.value = ''; return; }
+        if (rank[r.role] < rank[min]) { toast('هذا الرمز مو لهذي الصفحة', 'err'); await api('/staff/logout', { method: 'POST' }).catch(() => {}); input.value = ''; return; }
         root.remove();
         resolve(r.role);
       } catch (err) { toast(err.message, 'err'); input.value = ''; input.focus(); }

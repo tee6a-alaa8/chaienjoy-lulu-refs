@@ -332,3 +332,56 @@ test('a new customer message pushes a sound alert to the owner and the cashier; 
   assert.deepEqual(pushed.map((p) => p.endpoint), ['https://push.example/own'], 'cashier device gets nothing for a private message');
   assert.ok(pushed[0].sound);
 });
+
+test('Friday message: a different phrase each Friday, once a day, in the customer\'s gender, editable by the owner', async () => {
+  const { runAutomations } = await import('../src/automations.js');
+  const f = L.createCard(person({ name: 'هبة', gender: 'f' }));
+  const m = L.createCard(person({ name: 'كرار', gender: 'm' }));
+  const fri1 = new Date('2026-12-25T09:00:00Z'); // جمعة
+  assert.equal(fri1.getUTCDay(), 5);
+  db.setSetting('send_hour', 0);
+  // مو جمعة: ما ينرسل شي
+  let r = await runAutomations({ force: true, now: new Date('2026-12-24T09:00:00Z') });
+  assert.equal(r.friday, undefined);
+  r = await runAutomations({ force: true, now: fri1 });
+  assert.ok(r.friday.audience >= 2);
+  const tf = L.getCardById(f.id).notice_text; const tm = L.getCardById(m.id).notice_text;
+  assert.ok(tf && tm);
+  assert.ok(!/\{name\}|\[|\|/.test(tf + tm), 'placeholders and gender brackets are resolved');
+  assert.match(tf, /هبة/); assert.match(tm, /كرار/);
+  // مرة وحدة باليوم
+  r = await runAutomations({ force: true, now: fri1 });
+  assert.equal(r.friday, undefined);
+  // الجمعة الجاية جملة غير (غالباً) وصاحب المحل يكدر يكتب جمله
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_texts_m: ['جملتي {name}'], friday_texts_f: ['جملتي {name} يا بنت'] }, owner));
+  r = await runAutomations({ force: true, now: new Date('2027-01-01T09:00:00Z') });
+  assert.equal(L.getCardById(m.id).notice_text, 'جملتي كرار');
+  assert.equal(L.getCardById(f.id).notice_text, 'جملتي هبة يا بنت');
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_enabled: false }, owner));
+  r = await runAutomations({ force: true, now: new Date('2027-01-08T09:00:00Z') });
+  assert.equal(r.friday, undefined);
+});
+
+test('release announcement: nothing on first run, one notification per new version, and the version feed carries «what is new»', async () => {
+  const { announceRelease, WHATS_NEW } = await import('../src/release.js');
+  db.setSetting('announce_version', null);
+  let r = await announceRelease();
+  assert.equal(r.sent, false); assert.equal(r.reason, 'first-run');
+  assert.equal(db.getSettings().announce_version, WHATS_NEW.version);
+  r = await announceRelease();
+  assert.equal(r.reason, 'same');
+
+  const c = L.createCard(person({ name: 'ميس', gender: 'f' }));
+  db.setSetting('announce_version', '1.0.0');
+  r = await announceRelease();
+  assert.equal(r.sent, true);
+  assert.match(L.getCardById(c.id).notice_text, /ميس.*نزل تحديث جديد/);
+  assert.ok(db.getDb().prepare("SELECT 1 FROM messages WHERE kind = 'update'").get());
+  r = await announceRelease();
+  assert.equal(r.sent, false); // ما يتكرر
+
+  const v = await (await fetch(`${base}/api/version`)).json();
+  assert.equal(v.version, '1.5.0');
+  assert.equal(v.whatsNew.version, WHATS_NEW.version);
+  assert.ok(v.whatsNew.items.length >= 3);
+});
