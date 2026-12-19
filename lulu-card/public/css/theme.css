@@ -658,3 +658,82 @@ html[dir=rtl] .bub.show{transform:translateX(calc(-50% + var(--bx,0px))) scale(1
 .ic .im.xfull{aspect-ratio:200/260}
 .ic .im.xfull img{object-position:50% 100%}
 .hero-stage:has(.xfull) .orbit{display:none}
+
+/* ======================================================================
+   1.5.2 — شكل حديث ثلاثي الأبعاد: خلفية بإضاءة عميقة، كروت زجاجية، وكارت أختام بحافة ذهبية وسُمك
+   ====================================================================== */
+:root{
+  --orb1:light-dark(rgba(255,196,107,.55),rgba(233,120,60,.30));
+  --orb2:light-dark(rgba(232,120,92,.35),rgba(146,42,24,.45));
+  --orb3:light-dark(rgba(255,225,190,.9),rgba(90,40,120,.28));
+  --glass:light-dark(rgba(255,255,255,.72),rgba(40,24,14,.72));
+  --glass-line:light-dark(rgba(255,255,255,.9),rgba(255,217,138,.14));
+  --depth:0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06)) inset,0 2px 6px -2px rgba(74,42,23,.18),0 22px 44px -22px rgba(74,42,23,.45);
+}
+/* الخلفية: ضوء ناعم يتحرك ببطء فوك أرضية دافية */
+body{background:var(--bg);background-image:none}
+body::before{content:"";position:fixed;inset:-20vmax;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(38vmax 38vmax at 18% 12%,var(--orb1),transparent 70%),
+    radial-gradient(34vmax 34vmax at 88% 28%,var(--orb2),transparent 70%),
+    radial-gradient(46vmax 30vmax at 50% 108%,var(--orb3),transparent 72%);
+  filter:blur(10px);animation:orbs 26s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:var(--clouds);background-size:180px 140px;
+  -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+@keyframes orbs{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(3vmax,-2vmax,0) scale(1.06)}100%{transform:translate3d(-2vmax,2vmax,0) scale(1.02)}}
+
+/* الكروت العادية: زجاج بعمق */
+.card{background:var(--glass);border:1px solid var(--glass-line);border-radius:22px;box-shadow:var(--depth);
+  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+.btn{box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 -2px 0 rgba(0,0,0,.18) inset,0 8px 18px -10px rgba(94,19,13,.6);transition:transform .15s,box-shadow .15s}
+.btn:active{transform:translateY(1px) scale(.99);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 4px 10px -8px rgba(94,19,13,.6)}
+
+/* كارت الأختام: ياقوتي عميق، حافة ذهبية مصقولة، لمعة، وسُمك مثل الكارت الحقيقي */
+.ccard,.chero{border-radius:28px;
+  background:
+    radial-gradient(140% 90% at 0% 0%,rgba(255,217,138,.22),transparent 45%),
+    radial-gradient(120% 120% at 100% 100%,rgba(30,4,2,.55),transparent 55%),
+    linear-gradient(135deg,#3E0A08 0%,#6E1610 30%,#9A2416 62%,#C2471E 100%);
+  box-shadow:
+    0 1px 0 rgba(255,236,190,.45) inset,
+    0 -1px 0 rgba(0,0,0,.35) inset,
+    0 2px 0 #4A0E09,0 4px 0 #3A0B07,0 6px 0 #2C0805,
+    0 26px 50px -20px rgba(60,10,6,.85)}
+.ccard::before,.chero::before{opacity:.45;mix-blend-mode:soft-light}
+/* الحافة الذهبية */
+.ccard::after,.chero::after{inset:5px;border:0;border-radius:23px;padding:1.5px;
+  background:conic-gradient(from 210deg,#8a5a1c,#ffe3a1,#c68a2e,#fff3cf,#b07624,#ffe3a1,#8a5a1c);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.85}
+/* لمعة زجاجية فوك */
+.ccard .glare{opacity:.35;background:linear-gradient(160deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.06) 32%,transparent 46%),radial-gradient(60% 50% at var(--gx) var(--gy),rgba(255,240,200,.55),transparent 60%)}
+.ccard.tilting .glare{opacity:.9}
+.chero{background:
+    radial-gradient(80% 70% at 78% 30%,rgba(255,196,107,.35),transparent 60%),
+    radial-gradient(140% 90% at 0% 0%,rgba(255,217,138,.18),transparent 45%),
+    linear-gradient(150deg,#2E0806 0%,#5C120D 35%,#8E2015 70%,#B53A1A 100%)}
+/* أرضية تحت الشخصية حتى تبين واكفة بمكان */
+.hero-stage::after{content:"";position:absolute;left:50%;bottom:6px;width:120%;height:34px;transform:translateX(-50%);border-radius:50%;pointer-events:none;z-index:-1;
+  background:radial-gradient(closest-side,rgba(255,210,140,.45),rgba(255,180,90,.12) 60%,transparent)}
+
+/* الأختام ثلاثية الأبعاد */
+.ccard .seals .cup{filter:drop-shadow(0 3px 0 rgba(0,0,0,.25)) drop-shadow(0 8px 10px rgba(0,0,0,.25))}
+
+/* الهيدر بعمق */
+.band,.topbar{box-shadow:0 1px 0 rgba(255,236,190,.25) inset,0 14px 30px -18px rgba(60,10,6,.8)}
+
+/* خلفيات الدخولية: مسرح بعمق وأرضية لامعة */
+.intro.sky-night{background:
+    radial-gradient(60% 22% at 50% 92%,rgba(140,170,255,.35),transparent 70%),
+    radial-gradient(90% 60% at 50% 100%,#3a2a6a 0,#171a3d 55%,#0a0d24 100%)}
+.intro.sky-warm{background:
+    radial-gradient(60% 22% at 50% 92%,rgba(255,226,170,.55),transparent 70%),
+    radial-gradient(70% 45% at 50% 30%,rgba(255,196,107,.25),transparent 70%),
+    radial-gradient(90% 60% at 50% 100%,#e9a35b 0,#a4471b 55%,#3a120c 100%)}
+.intro .i-stage::after{content:"";position:absolute;left:-10%;right:-10%;bottom:0;height:24vh;pointer-events:none;
+  background:linear-gradient(transparent,rgba(0,0,0,.28)),repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 64px);
+  transform:perspective(400px) rotateX(58deg);transform-origin:50% 100%}
+
+@media(prefers-reduced-motion:reduce){body::before{animation:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card{background:var(--card)}}

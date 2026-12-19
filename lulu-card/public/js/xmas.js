@@ -50,6 +50,9 @@ export const giftSvg = (c1 = '#c1272d', c2 = '#f2b33d', cls = '') => `<svg class
 // بموسم الكريسمس نبدّل صورة أي عنصر بيه data-hat="key" أو "key-stage" بالصورة الكاملة. آمن يتكرر
 const XMAS_KEYS = new Set(['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);
 export const xmasCharSrc = (key) => charImgPath(key, 0).replace(/[^/]+$/, `xmas/${key}.webp`);
+// الشخصية كاملة (ثلاثية الأبعاد) بكل طور: img/chars/full/<key>[-stage].webp
+export const fullCharSrc = (key, stage = 0) => charImgPath(key, stage).replace(/\/([^/]+)$/, '/full/$1');
+const sceneSrc = (id) => charImgPath('lulu', 0).replace(/[^/]+$/, `scenes/${id}.webp`);
 export function placeHats(root = document) {
   if (!isXmas()) return;
   for (const el of root.querySelectorAll('[data-hat]')) {
@@ -117,12 +120,31 @@ const SCENES = [
       { w: 2, at: 800, m: 'أهلاً {name}! 🏮 نورت CHA i ENJOY', f: 'أهلاً {name}! 🏮 نورتي CHA i ENJOY' },
       { w: 0, at: 2700, m: 'عائلتك الثانية بالموصل 💛', f: 'عائلتچ الثانية بالموصل 💛' },
       { w: 1, at: 4300, m: 'تعال، شاي ولا قهوة؟ ☕', f: 'تعالي، شاي ولا قهوة؟ ☕' }] },
+  // ما بعد راس السنة: العائلة ويا المشروبات والحلويات والدامبلنغ، وكل شخصية تسوي شي مختلف (img = صورتها بالمشهد)
   { id: 'tea', sky: 'warm', props: ['steam'], cast: [
-    { k: 'jiddo', x: 30, s: 1.0, enter: 'right', d: 300 }, { k: 'teta', x: 70, s: 1.0, enter: 'left', d: 300 }, { k: 'leo', x: 50, s: .72, enter: 'drop', d: 700 }],
+    { k: 'jiddo', img: 'tea-jiddo', x: 18, s: 1.0, enter: 'right', d: 250 }, { k: 'lulu', img: 'tea-lulu', x: 41, s: .82, enter: 'rise', d: 650 },
+    { k: 'teta', img: 'tea-teta', x: 62, s: .98, enter: 'left', d: 400 }, { k: 'bao', img: 'tea-bao', x: 84, s: .95, enter: 'drop', d: 850 }],
     lines: [
-      { w: 0, at: 800, m: 'ضبّطنا إلك أحلى شاي يا {name} 🍵', f: 'ضبّطنا إلچ أحلى شاي يا {name} 🍵' },
-      { w: 1, at: 2700, m: 'وبالختم العاشر… الكوب علينا! 🎉', f: 'وبالختم العاشر… الكوب علينا! 🎉' },
-      { w: 2, at: 4300, m: 'ارجع لنا قريب 😉', f: 'ارجعي لنا قريب 😉' }] },
+      { w: 0, at: 800, m: 'صبّيتلك أول استكان يا {name} 🍵', f: 'صبّيتلچ أول استكان يا {name} 🍵' },
+      { w: 2, at: 2400, m: 'شاي الحليب مالنا يدفّي القلب ☕', f: 'شاي الحليب مالنا يدفّي القلب ☕' },
+      { w: 1, at: 3900, m: 'وأنا ويا البابل تي 🧋 تعال جرّبه!', f: 'وأنا ويا البابل تي 🧋 تعالي جرّبيه!' },
+      { w: 3, at: 5300, m: 'الصينية جاهزة 😋', f: 'الصينية جاهزة 😋' }] },
+  { id: 'sweets', sky: 'warm', props: ['lanterns'], cast: [
+    { k: 'mom', img: 'sweets-mom', x: 17, s: 1.0, enter: 'left', d: 250 }, { k: 'leo', img: 'sweets-leo', x: 39, s: .9, enter: 'drop', d: 600 },
+    { k: 'mimi', img: 'sweets-mimi', x: 61, s: .9, enter: 'rise', d: 450 }, { k: 'lin', img: 'sweets-lin', x: 83, s: .98, enter: 'right', d: 800 }],
+    lines: [
+      { w: 0, at: 800, m: 'إكلير بالفستق والشوكولا… إلك يا {name} 🍫', f: 'إكلير بالفستق والشوكولا… إلچ يا {name} 🍫' },
+      { w: 2, at: 2400, m: 'دونات وردية؟ أكيد! 🍩', f: 'دونات وردية؟ أكيد! 🍩' },
+      { w: 1, at: 3900, m: 'ماكرون بكل الألوان 🌈', f: 'ماكرون بكل الألوان 🌈' },
+      { w: 3, at: 5300, m: 'اختار حلوتك ويا مشروبك 💛', f: 'اختاري حلوتچ ويا مشروبچ 💛' }] },
+  { id: 'dumplings', sky: 'warm', props: ['steam'], cast: [
+    { k: 'bao', img: 'dumplings-bao', x: 20, s: 1.0, enter: 'rise', d: 300 }, { k: 'dad', img: 'dumplings-dad', x: 42, s: 1.0, enter: 'right', d: 550 },
+    { k: 'noor', img: 'dumplings-noor', x: 63, s: .96, enter: 'left', d: 400 }, { k: 'zain', img: 'dumplings-zain', x: 84, s: 1.0, enter: 'drop', d: 800 }],
+    lines: [
+      { w: 0, at: 800, m: 'دامبلنغ طازة من البخّار 🥟', f: 'دامبلنغ طازة من البخّار 🥟' },
+      { w: 1, at: 2400, m: 'وحدة بس؟ ما أگدر أوقف 😄', f: 'وحدة بس؟ ما أگدر أوقف 😄' },
+      { w: 2, at: 3900, m: 'ويا الصوص أطيب {name} 😋', f: 'ويا الصوص أطيب يا {name} 😋' },
+      { w: 3, at: 5300, m: 'وكوب قهوة… بصحتك ☕', f: 'وكوب قهوة… بصحتچ ☕' }] },
   { id: 'race', sky: 'warm', props: ['cups'], cast: [
     { k: 'leo', x: 28, s: .95, enter: 'right', d: 250 }, { k: 'zain', x: 72, s: .95, enter: 'left', d: 400 }, { k: 'bao', x: 50, s: .8, enter: 'rise', d: 650 }],
     lines: [
@@ -148,10 +170,16 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
   root.className = `intro sky-${sc.sky}${xm ? ' xm' : ''}`; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'ترحيب عائلة لولو');
   root.innerHTML = `<div class="i-stage">
       ${sc.props.map((p) => props[p] || '').join('')}
-      ${sc.cast.map((c, n) => `<figure class="ic in-${c.enter}" style="--x:${c.x}%;--s:${c.s};--d:${c.d}ms;--z:${n}"><div class="bub" id="b${n}" aria-live="polite"></div><span class="im${xm ? ' xfull' : ''}" data-hat="${c.k}"><img src="${xm ? xmasCharSrc(c.k) : charImgPath(c.k, 0)}" alt="" width="200" height="${xm ? 260 : 200}"></span></figure>`).join('')}
+      ${sc.cast.map((c, n) => `<figure class="ic in-${c.enter}" style="--x:${c.x}%;--s:${c.s};--d:${c.d}ms;--z:${n}"><div class="bub" id="b${n}" aria-live="polite"></div><span class="im xfull" data-hat="${c.k}"><img src="${c.img ? sceneSrc(c.img) : xm ? xmasCharSrc(c.k) : fullCharSrc(c.k, 0)}" data-fb="${charImgPath(c.k, 0)}" alt="" width="200" height="260"></span></figure>`).join('')}
     </div>
     <div class="i-title"><b>${g === 'f' ? 'أهلاً بيچ' : 'أهلاً بيك'}${first ? ` يا ${esc(first)}` : ''}</b><small>CHA i ENJOY · كارت الوفاء</small></div>
     <button class="i-skip" type="button">تخطي ›</button>`;
+  // إذا صورة المشهد ما موجودة، نرجع لصورة الشخصية العادية بدل صورة مكسورة
+  root.querySelectorAll('img[data-fb]').forEach((im) => {
+    const fix = () => { if (im.src.endsWith(im.dataset.fb)) return; im.closest('.im')?.classList.remove('xfull'); im.src = im.dataset.fb; };
+    im.addEventListener('error', fix, { once: true });
+    if (im.complete && !im.naturalWidth) fix();
+  });
   document.body.append(root); introOpen = true;
   if (xm) startSnow(root, { density: 1.2 });
   placeHats(root);
@@ -176,7 +204,7 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
     if (!introOpen) return; introOpen = false; timers.forEach(clearTimeout); root.classList.remove('on'); root.classList.add('off');
     setTimeout(() => root.remove(), 420);
   };
-  timers.push(setTimeout(close, 6400));
+  timers.push(setTimeout(close, Math.max(6400, ...sc.lines.map((l) => l.at)) + 2300));
   root.addEventListener('click', close);
   root.querySelector('.i-skip').addEventListener('click', (e) => { e.stopPropagation(); close(); });
   return close;
