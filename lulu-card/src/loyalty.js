@@ -1235,8 +1235,8 @@ export async function storyPoints(card, { staff = null } = {}) {
     throw new LoyaltyError('story_recent', 'هذا الزبون أخذ نقاط ستوري قبل أقل من 3 أيام', 409);
   }
   const why = '📸 ستوري على الانستا';
-  const r = addPointsRaw(card.id, n, why, 'story', settings);
-  const body = await announcePoints(card, { points: n, reason: why, ...r, gift: true, why }, settings);
+  const r = addPointsRaw(card.id, n, 'story', 'story', settings);
+  const body = await announcePoints(card, { points: n, reason: 'story', ...r, gift: true, why }, settings);
   audit(staff || 'owner', 'story_points', card, `${n} · @${card.instagram}`);
   return { card: getCardById(card.id), ...r, body };
 }
