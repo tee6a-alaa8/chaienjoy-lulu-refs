@@ -1,8 +1,8 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
 import { ensureRole, logout } from './login.js';
 import {
-  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord,
+  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
 
 const KIND = { friday: '🕌 رسالة الجمعة', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
@@ -1250,7 +1250,7 @@ async function manageCard(code) {
   d.innerHTML = `<div class="stack">
     <div class="between"><h2 style="margin:0">⚙️ ${esc(c.name || 'بدون اسم')} <small class="muted num">${esc(c.code)}</small></h2><button class="btn small ghost" data-x>✕</button></div>
     <div class="row" style="align-items:flex-start;gap:12px">
-      ${r.hasPhoto ? `<div class="stack" style="align-items:center"><img src="/api/admin/card/${esc(c.code)}/photo.jpg" alt="صورة الزبون" width="96" height="96" style="border-radius:16px;object-fit:cover;background:#eee"><button class="btn small ghost" data-rmphoto>🗑 حذف الصورة</button></div>` : '<div class="muted" style="width:96px;text-align:center">ماكو صورة شخصية</div>'}
+      ${r.hasPhoto ? `<div class="stack" style="align-items:center"><img src="/api/admin/card/${esc(c.code)}/photo.jpg" alt="صورة الزبون" width="96" height="96" style="border-radius:16px;object-fit:cover;background:#eee"><button class="btn small ghost" data-rmphoto>🗑 حذف الصورة</button></div>` : `<div class="stack" style="align-items:center;width:110px">${figureHtml(c.avatar?.key || defaultChar(c.gender), c.avatar?.stage || c.tierIndex || 0, { h: 150 })}<span class="muted small" style="text-align:center">${esc(characterByKey(c.avatar?.key || defaultChar(c.gender))?.name || '')} · ماكو صورة شخصية</span></div>`}
       <div class="stack" style="flex:1;min-width:200px">
         <div class="field"><label>الاسم</label><input class="input" id="mgName" maxlength="40" value="${esc(c.name || '')}"></div>
         <div class="two">

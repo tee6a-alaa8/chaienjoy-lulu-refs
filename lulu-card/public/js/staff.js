@@ -1,6 +1,6 @@
 // صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
-import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
+import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout } from './login.js';
 import { stampsWord } from '/shared/program.js';
 
@@ -38,7 +38,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
   p.hidden = false;
   p.innerHTML = `
     <div class="who" style="align-items:center">
-      ${moonHtml(avatarFor(c), { size: 76 })}
+      ${c.avatar.kind === 'char' ? figureHtml(c.avatar.key, c.avatar.stage || 0, { h: 118 }) : moonHtml(avatarFor(c), { size: 76 })}
       <div class="meta">
         <h2>${c.name ? esc(c.name) : 'زبون بدون اسم'}</h2>
         <div class="chips">

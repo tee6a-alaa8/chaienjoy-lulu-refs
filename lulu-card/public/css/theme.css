@@ -737,3 +737,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card{background:var(--card)}}
+
+/* شخصية كاملة ثلاثية الأبعاد صغيرة (الكاشير ولوحة صاحب المحل) */
+.fig3d{display:inline-flex;align-items:flex-end;justify-content:center;flex:0 0 auto;position:relative;perspective:500px}
+.fig3d::after{content:"";position:absolute;bottom:-2px;left:12%;right:12%;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(60,20,10,.32),transparent);z-index:0}
+.fig3d img{position:relative;z-index:1;height:100%;width:auto;max-width:none;object-fit:contain;filter:drop-shadow(0 6px 8px rgba(60,20,10,.25));animation:figIdle 4.5s ease-in-out infinite;transform-origin:50% 100%}
+.fig3d.fbk img{height:auto;width:76px;border-radius:50%;animation:none}
+@keyframes figIdle{0%,100%{transform:rotateY(-8deg) translateY(0)}50%{transform:rotateY(8deg) translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.fig3d img{animation:none}}

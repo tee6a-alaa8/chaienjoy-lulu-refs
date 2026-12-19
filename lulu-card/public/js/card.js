@@ -2,7 +2,7 @@
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
-  gx, charImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, mountMaker,
+  gx, charImg, fullCharImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, mountMaker,
   pushSupported, geoState, howToHtml, howToSteps, askNotify, notifyState, takePhoto, cameraSupported,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
@@ -131,8 +131,8 @@ function heroSection(card, g) {
       <div class="hero-stage" id="heroStage">
         <span class="aura" aria-hidden="true"></span>
         <span class="orbit" aria-hidden="true">${BRAND_ICONS.map((k) => `<i>${brandIcon(k, '#FFD98A', 14)}</i>`).join('')}</span>
-        <button class="hero-char${isXmas() ? ' xfull' : ''}" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
-          ${isXmas() ? `<img src="${esc(xmasCharSrc(ch.key))}" alt="" width="200" height="260">` : `<img src="${esc(charImg(ch.key, st))}" alt="" width="176" height="176">`}
+        <button class="hero-char xfull" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
+          <img src="${esc(isXmas() ? xmasCharSrc(ch.key) : fullCharImg(ch.key, st))}" data-fb="${esc(charImg(ch.key, st))}" alt="" width="200" height="260">
         </button>
       </div>
       <div class="hero-info">

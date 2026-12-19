@@ -124,6 +124,22 @@ export const gx = (gender) => (m, f) => (gender === 'f' ? f : m);
 export const apiImg = (path) => (globalThis.LULU_API_IMG ? globalThis.LULU_API_IMG(path) : path);
 // الشخصية بطورها (0 = البداية … 4 = الإمبراطور/الإمبراطورة)
 export const charImg = (key, stage = 0) => charImgPath(key, stage);
+// الشخصية كاملة (من الراس للرجل) بنفس الطور
+export const fullCharImg = (key, stage = 0) => charImgPath(key, stage).replace(/\/([^/]+)$/, '/full/$1');
+// شخصية كاملة ثلاثية الأبعاد صغيرة، للكاشير ولوحة صاحب المحل
+export function figureHtml(key, stage = 0, { h = 120 } = {}) {
+  return `<span class="fig3d" style="height:${h}px"><img src="${esc(fullCharImg(key, stage))}" data-fb="${esc(charImg(key, stage))}" alt="" height="${h}" loading="lazy"></span>`;
+}
+// إذا صورة كاملة ما موجودة، نرجع لصورة الشخصية العادية بدل صورة مكسورة
+if (typeof document !== 'undefined') {
+  document.addEventListener('error', (e) => {
+    const im = e.target;
+    if (im?.tagName !== 'IMG' || !im.dataset?.fb || im.src.endsWith(im.dataset.fb)) return;
+    im.closest('.xfull')?.classList.remove('xfull');
+    im.closest('.fig3d')?.classList.add('fbk');
+    im.src = im.dataset.fb;
+  }, true);
+}
 
 // مصدر صورة الكارت: شخصية من عائلة لولو أو صورة الزبون (أو صورته بالطابع الصيني)
 export function avatarSrc(avatar, token) {
