@@ -45,30 +45,19 @@ export const giftSvg = (c1 = '#c1272d', c2 = '#f2b33d', cls = '') => `<svg class
   <rect x="6" y="26" width="52" height="32" rx="5" fill="${c1}"/><rect x="6" y="26" width="52" height="9" rx="4" fill="#fff" opacity=".18"/>
   <rect x="2" y="18" width="60" height="13" rx="5" fill="${c1}"/><rect x="2" y="18" width="60" height="5" rx="3" fill="#fff" opacity=".22"/>
   <rect x="28" y="18" width="8" height="40" fill="${c2}"/><path d="M32 18 C20 4 8 12 24 18 M32 18 C44 4 56 12 40 18" stroke="${c2}" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
-const hatSvg = () => `<svg viewBox="0 0 100 90" aria-hidden="true"><defs><linearGradient id="hg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#f0453a"/><stop offset=".6" stop-color="#c1272d"/><stop offset="1" stop-color="#8d1119"/></linearGradient>
-  <radialGradient id="pg" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dcdcdc"/></radialGradient></defs>
-  <path d="M12 72 C14 30 40 8 78 14 C90 16 92 32 84 40 C74 52 80 62 90 72 Z" fill="url(#hg)"/>
-  <path d="M12 72 C30 62 60 62 90 72 L90 84 C60 76 30 76 12 84 Z" fill="url(#pg)"/>
-  <circle cx="84" cy="16" r="10" fill="url(#pg)"/></svg>`;
-
-// ---------- قبعة بابا نويل على الشخصيات ----------
-let hats = null;
-const hatsReady = fetch('/img/chars/hats.json').then((r) => (r.ok ? r.json() : {})).then((j) => { hats = j; }).catch(() => { hats = {}; });
-// يركّب القبعة فوق كل عنصر بيه data-hat="key-stage" (داخله صورة مربعة). آمن يتكرر
-export async function placeHats(root = document) {
+// ---------- شخصيات الكريسمس ----------
+// كل شخصية إلها صورة كاملة ثلاثية الأبعاد بقبعة بابا نويل بدل قبعتها الأصلية (img/chars/xmas/<key>.webp).
+// بموسم الكريسمس نبدّل صورة أي عنصر بيه data-hat="key" أو "key-stage" بالصورة الكاملة. آمن يتكرر
+const XMAS_KEYS = new Set(['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);
+export const xmasCharSrc = (key) => charImgPath(key, 0).replace(/[^/]+$/, `xmas/${key}.webp`);
+export function placeHats(root = document) {
   if (!isXmas()) return;
-  await hatsReady;
   for (const el of root.querySelectorAll('[data-hat]')) {
-    if (el.querySelector('.xhat')) continue;
-    const k = el.dataset.hat; const h = hats[k]; if (!h) continue;
-    if (/-4$/.test(k)) continue; // طور الإمبراطور بتاجه
-    const w = Math.min(0.62, Math.max(0.26, h.hw * 1.1));
-    const top = h.top + 0.05 - w * 0.78;
-    const s = document.createElement('span');
-    s.className = 'xhat'; s.setAttribute('aria-hidden', 'true');
-    s.style.cssText = `left:${(h.cx - w * 0.5) * 100}%;top:${top * 100}%;width:${w * 100}%`;
-    s.innerHTML = hatSvg();
-    el.append(s);
+    const key = String(el.dataset.hat).replace(/-\d$/, '');
+    if (!XMAS_KEYS.has(key) || el.classList.contains('xfull')) continue;
+    const img = el.querySelector('img'); if (!img) continue;
+    img.src = xmasCharSrc(key); img.width = 200; img.height = 260;
+    el.classList.add('xfull');
   }
 }
 
@@ -159,7 +148,7 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
   root.className = `intro sky-${sc.sky}${xm ? ' xm' : ''}`; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'ترحيب عائلة لولو');
   root.innerHTML = `<div class="i-stage">
       ${sc.props.map((p) => props[p] || '').join('')}
-      ${sc.cast.map((c, n) => `<figure class="ic in-${c.enter}" style="--x:${c.x}%;--s:${c.s};--d:${c.d}ms;--z:${n}"><div class="bub" id="b${n}" aria-live="polite"></div><span class="im" data-hat="${c.k}"><img src="${charImgPath(c.k, 0)}" alt="" width="200" height="200"></span></figure>`).join('')}
+      ${sc.cast.map((c, n) => `<figure class="ic in-${c.enter}" style="--x:${c.x}%;--s:${c.s};--d:${c.d}ms;--z:${n}"><div class="bub" id="b${n}" aria-live="polite"></div><span class="im${xm ? ' xfull' : ''}" data-hat="${c.k}"><img src="${xm ? xmasCharSrc(c.k) : charImgPath(c.k, 0)}" alt="" width="200" height="${xm ? 260 : 200}"></span></figure>`).join('')}
     </div>
     <div class="i-title"><b>${g === 'f' ? 'أهلاً بيچ' : 'أهلاً بيك'}${first ? ` يا ${esc(first)}` : ''}</b><small>CHA i ENJOY · كارت الوفاء</small></div>
     <button class="i-skip" type="button">تخطي ›</button>`;
@@ -174,6 +163,12 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
     const fr = b.closest('.ic').getBoundingClientRect(); const W = innerWidth; const half = Math.min(b.offsetWidth, W * 0.64) / 2; const cx = fr.left + fr.width / 2;
     const shift = cx - half < 10 ? 10 - (cx - half) : cx + half > W - 10 ? (W - 10) - (cx + half) : 0;
     if (shift) b.style.setProperty('--bx', `${shift}px`);
+    // الفقاعة تطلع فوك أطول شخصية يمها، حتى ما تغطي وجه أحد
+    const im = b.closest('.ic').querySelector('.im'); const ir = im.getBoundingClientRect();
+    const bl = cx - half + shift - 8; const br = cx + half + shift + 8;
+    let top = ir.top;
+    root.querySelectorAll('.ic .im').forEach((o) => { const r = o.getBoundingClientRect(); if (r.right > bl && r.left < br) top = Math.min(top, r.top); });
+    b.style.bottom = `calc(${((fr.bottom - top) / fr.height) * 100}% + 6px)`;
     root.querySelectorAll('.ic.said').forEach((x) => x.classList.remove('said')); b.closest('.ic').classList.add('said', 'talk'); setTimeout(() => b.closest('.ic')?.classList.remove('talk'), 1400);
   };
   for (const l of sc.lines) timers.push(setTimeout(() => say(l), l.at));

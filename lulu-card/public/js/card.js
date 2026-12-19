@@ -7,7 +7,7 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
-import { initSeason, placeHats, playIntro } from './xmas.js';
+import { initSeason, placeHats, playIntro, isXmas, xmasCharSrc } from './xmas.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -131,8 +131,8 @@ function heroSection(card, g) {
       <div class="hero-stage" id="heroStage">
         <span class="aura" aria-hidden="true"></span>
         <span class="orbit" aria-hidden="true">${BRAND_ICONS.map((k) => `<i>${brandIcon(k, '#FFD98A', 14)}</i>`).join('')}</span>
-        <button class="hero-char" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
-          <img src="${esc(charImg(ch.key, st))}" alt="" width="176" height="176">
+        <button class="hero-char${isXmas() ? ' xfull' : ''}" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
+          ${isXmas() ? `<img src="${esc(xmasCharSrc(ch.key))}" alt="" width="200" height="260">` : `<img src="${esc(charImg(ch.key, st))}" alt="" width="176" height="176">`}
         </button>
       </div>
       <div class="hero-info">

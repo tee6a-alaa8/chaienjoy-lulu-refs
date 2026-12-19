@@ -551,11 +551,7 @@ dialog.walletsoon ol.steps{margin:6px 0 0;padding-inline-start:22px;line-height:
 /* ===== المواسم: ثلج وكريسمس، دخولية عائلة لولو، كارت أختام ثلاثي الأبعاد ===== */
 canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
 .intro canvas.snow{position:absolute;z-index:1}
-.xhat{position:absolute;pointer-events:none;transform:rotate(-9deg);transform-origin:50% 90%;filter:drop-shadow(0 3px 3px rgba(40,8,4,.45))}
-.xhat svg{display:block;width:100%;height:auto}
-.hero-char .xhat{animation:xfloat 3.6s ease-in-out infinite}
 @keyframes xfloat{0%,100%{transform:translateY(0) rotate(-10deg)}50%{transform:translateY(-7px) rotate(-7deg)}}
-.hero-char.hop .xhat{animation:xhop .55s cubic-bezier(.3,1.7,.5,1),xfloat 3.6s ease-in-out .55s infinite}
 @keyframes xhop{0%{transform:translateY(0) rotate(-9deg)}35%{transform:translateY(-18px) rotate(-14deg)}70%{transform:translateY(0) rotate(-6deg)}100%{transform:rotate(-9deg)}}
 /* أجواء الكريسمس على كارت الزبون مع بقاء التصميم الحالي */
 html.xmas body{background-image:radial-gradient(120% 60% at 50% -10%,rgba(255,255,255,.55),transparent 60%)}
@@ -626,7 +622,7 @@ html[dir=rtl] .bub.show{transform:translateX(calc(-50% + var(--bx,0px))) scale(1
 .p-lant b,.p-lant i{font-style:normal;animation:swing2 3s ease-in-out infinite alternate;transform-origin:50% -20px}.p-lant b{animation-delay:-1s;font-size:52px}.p-lant i{animation-delay:-2s}
 @keyframes swing2{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 .p-cups{position:absolute;inset-inline:0;top:24vh;text-align:center;font-size:44px;letter-spacing:10px;z-index:1;animation:giftb 1.2s ease-in-out infinite alternate}
-@media(prefers-reduced-motion:reduce){.intro *,.ccard,.hero-char .xhat{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.intro *,.ccard{animation:none!important}}
 
 .ic.said{z-index:30}
 
@@ -650,3 +646,15 @@ html[dir=rtl] .bub.show{transform:translateX(calc(-50% + var(--bx,0px))) scale(1
 @media(prefers-reduced-motion:reduce){.hero-char.spin3d{animation:none}}
 /* القبعة والشخصية ما تنقص من فوك */
 .chero .hero-top{padding-top:18px}
+
+/* الكريسمس: الشخصية كاملة (ثلاثية الأبعاد) بقبعة بابا نويل بدل قبعتها */
+.hero-stage:has(.xfull){width:150px;aspect-ratio:auto;height:206px;align-items:end}
+.hero-stage:has(.xfull) .aura{inset:auto 0 18px;height:150px}
+.hero-stage:has(.xfull) .orbit{inset:auto 0 18px;height:150px}
+.hero-char.xfull{width:128px;aspect-ratio:auto;height:200px;border-radius:24px}
+.hero-char.xfull img{object-fit:contain;object-position:50% 100%}
+.hero-char.xfull::after{bottom:2px;inset-inline:26%}
+.hero-char.xfull::before{inset:4% 18% 50%}
+.ic .im.xfull{aspect-ratio:200/260}
+.ic .im.xfull img{object-position:50% 100%}
+.hero-stage:has(.xfull) .orbit{display:none}
