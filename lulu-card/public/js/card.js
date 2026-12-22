@@ -7,7 +7,8 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
-import { initSeason, placeHats, playIntro, isXmas, xmasCharSrc } from './xmas.js';
+import { initSeason, playIntro } from './xmas.js';
+import { mountHome, updateHome, kitchenCard, closeWardrobe, ICON } from './home.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -18,7 +19,6 @@ let state = null;
 let installEvent = null;
 let busy = ''; // نص العملية الجارية (مثل تحويل الصورة)
 let nearHere = false; // الزبون قريب من المحل هسه (من موقع المتصفح)
-let lineIdx = 0; // جملة الشخصية الحالية
 let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
 let notifPerm = 'Notification' in window ? Notification.permission : 'unsupported'; // حالة إذن الإشعارات
 let nearWatch = null; // متابعة الموقع وهو فاتح الكارت
@@ -119,30 +119,18 @@ function avatarSection(card, brand, g) {
 // ===================== النسخة الثالثة =====================
 const charGender = (key) => state?.brand?.characters?.find((c) => c.key === key)?.gender || 'f';
 
-// الشخصية التفاعلية: تتطور ويا الرتبة، وتحچي ويا الزبون إذا داس عليها
-function heroSection(card, g) {
-  const ch = card.character; const t = card.tier;
-  const st = ch.stage; const max = ch.maxStage;
-  const me = gx(charGender(ch.key));
+// أطوار الشخصية: وين وصلت، وشنو الطور الجاي (بصفحة النقاط)
+function evoSection(card, g) {
+  const ch = card.character; const t = card.tier; const st = ch.stage; const max = ch.maxStage; const me = gx(charGender(ch.key));
   const dots = card.tiers.map((x, i) => `<li class="${i < st ? 'done' : i === st ? 'cur' : ''}" title="${esc(x.name)}"><span>${x.emoji}</span></li>`).join('');
-  const line = ch.lines[lineIdx % ch.lines.length] || '';
   return `<section class="chero" aria-labelledby="heroT">
-    <div class="hero-top">
-      <div class="hero-stage" id="heroStage">
-        <span class="aura" aria-hidden="true"></span>
-        <span class="orbit" aria-hidden="true">${BRAND_ICONS.map((k) => `<i>${brandIcon(k, '#FFD98A', 14)}</i>`).join('')}</span>
-        <button class="hero-char xfull" id="heroChar" data-hat="${esc(ch.key)}${st ? `-${st}` : ''}" type="button" aria-label="${esc(ch.name)}: ${g('اضغط حتى تسمع', 'اضغطي حتى تسمعين')} ${me('شنو يگول', 'شنو تگول')}">
-          <img src="${esc(isXmas() ? xmasCharSrc(ch.key) : fullCharImg(ch.key, st))}" data-fb="${esc(charImg(ch.key, st))}" alt="" width="200" height="260">
-        </button>
-      </div>
+    <div class="evo-row"><img src="${esc(fullCharImg(ch.key, st))}" data-fb="${esc(charImg(ch.key, st))}" alt="" width="96" height="150">
       <div class="hero-info">
         <div class="kicker">${g('شخصيتك', 'شخصيتچ')} · الطور <b class="tnum">${st + 1}</b> من ${max + 1}</div>
         <h2 id="heroT">${esc(ch.name)}</h2>
         <div class="tierline">${t.emoji} ${esc(t.name)} <span class="zh">${esc(t.zh)}</span></div>
         <ol class="stages" aria-label="أطوار الشخصية">${dots}</ol>
-      </div>
-    </div>
-    <div class="bubble" id="bubble"><span id="bubbleText">${esc(line)}</span><button class="linkbtn" id="nextLine" type="button" aria-label="الجملة اللي بعدها">💬</button></div>
+      </div></div>
     ${t.next ? `<div class="nextform">
         <span class="sil" aria-hidden="true"><img src="${esc(charImg(ch.key, st + 1))}" alt="" width="58" height="58" loading="lazy"><b>?</b></span>
         <div><b>الطور الجاي: ${t.next.emoji} ${esc(t.next.name)}</b><br><span class="muted">باقي ${stampsWord(t.cupsLeft)} ${me('ويتطور', 'وتتطور')} ${esc(ch.name)} ويا${g('ك', 'چ')} ✨</span></div>
@@ -363,7 +351,6 @@ function gateState(card) {
   return { needN, needL, iosNoPush, canPush, canNotifyNow: needN && canPush && !iosNoPush && notifPerm !== 'denied', locked: needN || needL };
 }
 let justUnlocked = false;
-let taps = 0;
 let gateTries = 0;
 function codeGate(card, g) {
   const st = gateState(card); if (!st.locked) return '';
@@ -596,7 +583,7 @@ function render({ pop = -1 } = {}) {
   const first = (card.name || '').trim().split(/\s+/)[0];
   $('#prog').textContent = card.programName;
   $('#hello').textContent = first ? `${g('هلا بيك', 'هلا بيچ')} يا ${first} 👋` : g('هلا بيك 👋', 'هلا بيچ 👋');
-  $('#sub').textContent = `${card.tier.emoji} ${card.tier.name} · ${card.status.emoji} ${card.status.label}`;
+  $('#sub').textContent = `${card.tier.emoji} ${card.tier.name}`; // حالة النشاط (يبتعد، نايم) للمالك بس
   document.title = `${card.programName} – CHA i ENJOY`;
   const isNew = params.get('new') === '1' && card.visits === 0;
   // أزرار المحفظة: الآيفون يشوف Apple Wallet، الأندرويد يشوف Google Wallet، والكمبيوتر يشوف الثنين.
@@ -607,7 +594,9 @@ function render({ pop = -1 } = {}) {
   const tok = encodeURIComponent(token);
   const shareUrl = `${state.joinUrl}?ref=${encodeURIComponent(card.code)}`;
 
+  paintNav();
   app.innerHTML = `
+    <div class="tab" data-tb="home">
     <section class="ccard" aria-label="كارت الوفاء"><span class="glare" aria-hidden="true"></span>
       <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${card.tier.emoji} ${esc(card.tier.name)} <span class="zh">${card.tier.zh}</span></span></div>
       <div class="cbody">
@@ -619,7 +608,7 @@ function render({ pop = -1 } = {}) {
     </section>
 
     ${busy ? `<div class="note gold working"><span class="spinner" aria-hidden="true"></span><span>${esc(busy)}</span></div>` : ''}
-    ${isNew ? `<div class="note gold">🎉 ${g('كارتك جاهز! ورّي الكود للكاشير وخذ أول ختم.', 'كارتچ جاهز! ورّي الكود للكاشير وخذي أول ختم.')}</div>` : ''}
+    ${card.visits === 0 && !gateState(card).locked ? `<div class="note gold">🎉 ${g('كارتك جاهز! اضغط «كودي» تحت، ورّيه للكاشير وخذ أول ختم.', 'كارتچ جاهز! اضغطي «كودي» تحت، ورّيه للكاشير وخذي أول ختم.')}</div>` : ''}
 
     ${card.rewards > 0 ? `<div class="note gold reward"><span class="big" aria-hidden="true">🎁</span>
       <div><b>${g('عندك', 'عندچ')} ${card.rewards > 1 ? `${card.rewards} أكواب مجانية` : esc(card.rewardName)}</b><br>
@@ -639,49 +628,20 @@ function render({ pop = -1 } = {}) {
 
     ${codeGate(card, g)}
     ${unlockedNote(g)}
-    ${gateState(card).locked ? '' : `<section class="card qr">
-      <img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="132" height="132">
-      <div>
-        <div class="muted" style="font-size:14px">${g('ورّي هذا للكاشير قبل ما تدفع', 'ورّي هذا للكاشير قبل ما تدفعين')}</div>
-        <div class="code num">${esc(card.code)}</div>
-        <div class="muted" style="font-size:14px">كل مشروب = ختم واحد</div>
-      </div>
-    </section>`}
+    ${kitchenCard(card, g)}
 
     ${card.offer ? `<section class="note rust"><div class="row between"><b>🏮 عرض عائلة لولو</b><span class="muted" style="font-size:13px">${esc(fmtDate(card.offer.at))}</span></div>
       <p style="margin:6px 0 0">${esc(card.offer.text)}</p></section>` : ''}
 
-    ${heroSection(card, g)}
+    ${surveySection(card, g)}
+    ${(card.profileMissing || []).length || !card.birthday ? `<button class="card morelink" type="button" data-tab="me"><span>${g('كمّل معلوماتك', 'كمّلي معلوماتچ')}<small>${!card.birthday ? g('يوم ميلادك حتى نحتفل بيك', 'يوم ميلادچ حتى نحتفل بيچ') : g('حتى توصلك عروض تناسبك', 'حتى توصلچ عروض تناسبچ')}</small></span>${ICON.next}</button>` : ''}
+    </div>
+
+    <div class="tab" data-tb="points">
     ${pointsSection(card, g)}
-
-    <section class="stack">
-      ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
-      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
-      <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من CHA i ENJOY 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من CHA i ENJOY 🏮')}</p>
-      ${walletNearHelp(channels, showApple, showGoogle, g)}
-      ${showGoogle && channels.google ? googleHelp(g) : ''}
-      ${notifBlock(channels, g)}
-      ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
-    </section>
-
-    ${permsSection(card, g)}
+    ${evoSection(card, g)}
     ${rankSection(card, g)}
     ${boardSection(card, g)}
-    ${avatarSection(card, brand, g)}
-
-    ${!card.birthday ? `<section class="card stack">
-      <h3>🎂 ${g('ضيف يوم ميلادك، ومعاه احتمالية الحصول على هدية في عيد ميلادك', 'ضيفي يوم ميلادچ، ومعاه احتمالية الحصول على هدية في عيد ميلادچ')}</h3>
-      <div class="three"><select class="input" id="bd-d" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
-      <select class="input" id="bd-m" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
-      <select class="input num" id="bd-y" aria-label="السنة (اختيارية)"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
-      <button class="btn ghost" id="saveBd">احفظ</button>
-    </section>` : ''}
-
-    ${profileSection(card, g)}
-    ${surveySection(card, g)}
-    ${nameSection(card, g)}
-    ${feedbackSection(card, g)}
-
     ${card.referralEnabled ? `<section class="card">
       <h3>💛 ${g('ادعُ صديقك', 'ادعي صديقتچ')}</h3>
       <p class="muted">${g('أول ما يزورنا صديقك وياخذ أول ختم، عائلة لولو تضيفلك ختم هدية.', 'أول ما تزورنا صديقتچ وتاخذ أول ختم، عائلة لولو تضيفلچ ختم هدية.')}</p>
@@ -693,6 +653,39 @@ function render({ pop = -1 } = {}) {
       <div><h3>📸 ${g('صورة كارتك', 'صورة كارتچ')}</h3><p class="muted small">${g('حمّلها وشاركها بالستوري، وخلّي أصدقاءك يشوفون رتبتك', 'حمّليها وشاركيها بالستوري، وخلّي صديقاتچ يشوفون رتبتچ')} ✨</p>
       <a class="btn ghost small" href="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/share.jpg?v=${card.totalStamps % 5}`))}" download="cha-i-enjoy-${esc(card.code)}.jpg">${g('حمّل الصورة', 'حمّلي الصورة')}</a></div>
     </section>
+    <section class="card">
+      <h3>${g('زياراتك', 'زياراتچ')}</h3>
+      ${card.history.length ? `<ul class="list hist">${card.history.map((h) => `<li><span>${esc(histText(h, g, card.tiers))}</span><span>${esc(relTime(h.at))}</span></li>`).join('')}</ul>`
+        : `<p class="muted" style="margin:0">${g('بعدك ما خذيت أي ختم. نشوفك قريب ☕', 'بعدچ ما خذيتي أي ختم. نشوفچ قريب ☕')}</p>`}
+      <p class="muted" style="font-size:13px;margin:10px 0 0">${card.birthday ? `${g('يوم ميلادك', 'يوم ميلادچ')}: ${esc(fmtBirthday(card.birthday, card.birthYear))} • ` : ''}${g('عضو', 'عضوة')} من ${esc(fmtDate(card.createdAt))}</p>
+    </section>
+    </div>
+
+    <div class="tab" data-tb="me">
+    ${avatarSection(card, brand, g)}
+    <section class="stack">
+      ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
+      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
+      <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من <bdi class="nw">CHA i ENJOY</bdi> 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من <bdi class="nw">CHA i ENJOY</bdi> 🏮')}</p>
+      ${walletNearHelp(channels, showApple, showGoogle, g)}
+      ${showGoogle && channels.google ? googleHelp(g) : ''}
+      ${notifBlock(channels, g)}
+      ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
+    </section>
+
+    ${permsSection(card, g)}
+
+    ${!card.birthday ? `<section class="card stack">
+      <h3>🎂 ${g('ضيف يوم ميلادك، ومعاه احتمالية الحصول على هدية في عيد ميلادك', 'ضيفي يوم ميلادچ، ومعاه احتمالية الحصول على هدية في عيد ميلادچ')}</h3>
+      <div class="three"><select class="input" id="bd-d" aria-label="اليوم"><option value="">اليوم</option>${Array.from({ length: 31 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select>
+      <select class="input" id="bd-m" aria-label="الشهر"><option value="">الشهر</option>${MONTHS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('')}</select>
+      <select class="input num" id="bd-y" aria-label="السنة (اختيارية)"><option value="">السنة</option>${years().map((y) => `<option>${y}</option>`).join('')}</select></div>
+      <button class="btn ghost" id="saveBd">احفظ</button>
+    </section>` : ''}
+
+    ${profileSection(card, g)}
+    ${nameSection(card, g)}
+    ${feedbackSection(card, g)}
 
     <nav class="links" aria-label="روابط">
       <a href="${esc(brand.menuUrl)}" rel="noopener"><span class="ic">📲</span>المنيو والطلب أونلاين</a>
@@ -702,40 +695,54 @@ function render({ pop = -1 } = {}) {
       <a href="data:text/vcard;charset=utf-8,${encodeURIComponent(shopVcard(brand))}" download="CHA-i-ENJOY.vcf" title="${g('حتى توصلك عروضنا على الواتساب', 'حتى توصلچ عروضنا على الواتساب')}"><span class="ic">📇</span>احفظ رقم المحل</a>
       <a href="${esc(brand.instagramUrl)}" rel="noopener"><span class="ic">📷</span>إنستغرام</a>
     </nav>
-
-    <section class="card">
-      <h3>${g('زياراتك', 'زياراتچ')}</h3>
-      ${card.history.length ? `<ul class="list hist">${card.history.map((h) => `<li><span>${esc(histText(h, g, card.tiers))}</span><span>${esc(relTime(h.at))}</span></li>`).join('')}</ul>`
-        : `<p class="muted" style="margin:0">${g('بعدك ما خذيت أي ختم. نشوفك قريب ☕', 'بعدچ ما خذيتي أي ختم. نشوفچ قريب ☕')}</p>`}
-      <p class="muted" style="font-size:13px;margin:10px 0 0">${card.birthday ? `${g('يوم ميلادك', 'يوم ميلادچ')}: ${esc(fmtBirthday(card.birthday, card.birthYear))} • ` : ''}${g('عضو', 'عضوة')} من ${esc(fmtDate(card.createdAt))}</p>
-    </section>`;
+    </div>`;
   // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
   const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
-  placeHats(app);
-  startTalking();
+  updateHome(lastCard); lastCard = card;
 }
+let lastCard = null; // آخر حالة شافتها الشخصية، حتى تعرف شنو الجديد
 
 let introShown = false;
 initSeason();
-// الشخصية تحچي وياك لوحدها كل كم ثانية (جملة جديدة وقفزة صغيرة)، والضغط عليها يحچي فوراً ويطلع قلوب
-let talkTimer = 0;
-function startTalking() {
-  if (talkTimer || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  talkTimer = setInterval(() => {
-    if (document.hidden || !state || document.querySelector('dialog[open], .intro')) return;
-    const lines = state.card.character.lines; const el = $('#bubbleText'); const ch = $('#heroChar'); if (!el || !ch) return;
-    lineIdx = (lineIdx + 1) % lines.length; el.textContent = lines[lineIdx];
-    ch.classList.remove('hop'); void ch.offsetWidth; ch.classList.add('hop');
-  }, 9000);
+
+// ---------- التبويبات والكود ----------
+const TABS = ['home', 'points', 'me'];
+let tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'home';
+function setTab(next, { focus = false } = {}) {
+  const changed = tab !== next; tab = next; document.body.dataset.tab = tab; app.dataset.tab = tab; paintNav();
+  if (changed) { closeWardrobe(); scrollTo(0, 0); }
+  if (focus) $(`#tabs [data-tab="${tab}"]`)?.focus({ preventScroll: true });
 }
-function hearts(btn) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (let i = 0; i < 5; i++) {
-    const h = document.createElement('span'); h.className = 'heart'; h.textContent = ['💛', '☕', '✨', '❤️', '⭐'][i % 5];
-    h.style.cssText = `left:${20 + Math.random() * 60}%;--dx:${(Math.random() - 0.5) * 60}px;animation-delay:${i * 70}ms`;
-    btn.append(h); setTimeout(() => h.remove(), 1600);
-  }
+function paintNav() {
+  const card = state?.card; if (!card) return; const k = card.kitchen; const g = gx(card.gender);
+  const todo = (card.profileMissing || []).length + (card.birthday ? 0 : 1); const cur = (t) => (t === tab ? ' aria-current="page"' : '');
+  const html = `<div><button type="button" data-tab="home"${cur('home')}>${ICON.home}<span>الرئيسية</span></button>
+    <button type="button" data-tab="points"${cur('points')}>${ICON.star}<span>${g('نقاطي', 'نقاطي')}</span></button>
+    <button type="button" class="mid" data-code><span>${ICON.qr}</span><span>كودي</span></button>
+    ${k?.enabled ? `<a href="/kitchen.html?t=${encodeURIComponent(token)}">${ICON.cup}<span>المطبخ</span>${k.tries.left ? `<i class="dot" style="font-style:normal" aria-label="المحاولات الباقية">${k.tries.left}</i>` : ''}</a>` : `<a href="${esc(state.brand.menuUrl)}" rel="noopener">${ICON.cup}<span>المنيو</span></a>`}
+    <button type="button" data-tab="me"${cur('me')}>${ICON.me}<span>حسابي</span>${todo ? '<i class="dot" style="font-style:normal" aria-label="معلومات ناقصة">!</i>' : ''}</button></div>`;
+  const nav = $('#tabs'); if (nav.dataset.h !== html) { const f = nav.contains(document.activeElement) ? document.activeElement.dataset.tab : null; nav.dataset.h = html; nav.innerHTML = html; if (f) $(`[data-tab="${f}"]`, nav)?.focus({ preventScroll: true }); }
 }
+// كود الكارت للكاشير: شاشة بيضة وكبيرة حتى ينقري بسرعة
+function openCode() {
+  const card = state.card; const g = gx(card.gender);
+  if (gateState(card).locked) { setTab('home'); const box = $('#codeGate'); box?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#gateGo')?.focus({ preventScroll: true }); return; }
+  const d = document.createElement('dialog'); d.className = 'qrd'; d.setAttribute('aria-labelledby', 'qrT');
+  d.innerHTML = `<h2 id="qrT">${g('ورّي هذا للكاشير', 'ورّي هذا للكاشير')}</h2><img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="250" height="250">
+    <div class="code num">${esc(card.code)}</div><p>كل مشروب = ختم واحد</p><button class="btn block" value="ok">${g('تمام', 'تمام')}</button>`;
+  document.body.append(d); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('button')) d.close(); }); d.addEventListener('close', () => d.remove()); d.showModal();
+}
+document.addEventListener('click', (e) => {
+  if (!state) return; const t = e.target.closest('[data-tab]:not(main):not(body)'); if (t) { setTab(t.dataset.tab, { focus: t.closest('#tabs') !== null }); return; }
+  if (e.target.closest('[data-code]')) openCode();
+});
+document.body.dataset.tab = tab; app.dataset.tab = tab;
+mountHome($('#hs'), {
+  token, state: () => state, openCode, goTab: setTab,
+  setCard(card) { state.card = card; lastCard = card; },
+  async setCharacter(key) { try { const r = await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { avatar: `char:${key}` } }); state.card = r.card; render(); } catch (err) { toast(err.message, 'err'); } },
+});
+
 async function load({ quiet = false } = {}) {
   try {
     const prev = state?.card;
@@ -761,6 +768,7 @@ async function load({ quiet = false } = {}) {
       || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
       || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
       || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback)
+      || JSON.stringify(prev.kitchen) !== JSON.stringify(c.kitchen) || JSON.stringify(prev.look) !== JSON.stringify(c.look) || JSON.stringify(prev.talk) !== JSON.stringify(c.talk)
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet || changed) render({ pop });
     if (!prev && !introShown && params.get('new') !== '1' && !params.get('nointro')) { introShown = true; playIntro({ name: c.name, gender: c.gender, force: params.get('scene') }); }
@@ -880,17 +888,6 @@ app.addEventListener('click', async (e) => {
   if (e.target.closest('[data-perm],[data-review],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
-  if (t.id === 'heroChar' || t.id === 'nextLine') {
-    const lines = state.card.character.lines;
-    lineIdx = (lineIdx + 1) % lines.length;
-    const el = $('#bubbleText'); if (el) el.textContent = lines[lineIdx];
-    $('#bubble')?.setAttribute('aria-live', 'polite');
-    const ch = $('#heroChar'); taps++;
-    const fx = taps % 3 === 0 ? 'spin3d' : 'hop';
-    ch?.classList.remove('hop', 'spin3d'); void ch?.offsetWidth; ch?.classList.add(fx); lookAt = Date.now();
-    if (t.id === 'heroChar') hearts(t);
-    return;
-  }
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
   if (t.id === 'gateGo') {
@@ -972,36 +969,6 @@ app.addEventListener('click', async (e) => {
     } catch (err) { toast(err.message, 'err'); }
   }
 });
-
-// الشخصية ثلاثية الأبعاد: تلتفت صوب إصبعك بأي مكان بكارتها، وتميل ويا الموبايل (أندرويد)،
-// وإذا محد يلمسها تتلفت لوحدها يمين ويسار، كأنها حيّة
-const charReduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-let lookAt = 0; let idleT = 0;
-function charLook(rx, ry) {
-  const st = $('#heroStage'); if (!st) return;
-  st.style.setProperty('--rx', `${Math.max(-14, Math.min(14, rx))}deg`);
-  st.style.setProperty('--ry', `${Math.max(-26, Math.min(26, ry))}deg`);
-  st.style.setProperty('--lx', `${50 + ry * 1.6}%`);
-}
-app.addEventListener('pointermove', (e) => {
-  const area = e.target.closest('.chero'); const st = $('#heroStage'); if (!area || !st || charReduce()) return;
-  const r = st.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
-  lookAt = Date.now();
-  charLook((cy - e.clientY) / 12, (e.clientX - cx) / 8);
-});
-app.addEventListener('pointerleave', () => charLook(0, 0), true);
-if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
-  addEventListener('deviceorientation', (e) => {
-    if (e.gamma == null || charReduce() || Date.now() - lookAt < 1500) return;
-    charLook(((e.beta || 45) - 45) / -3, e.gamma / 2);
-  }, { passive: true });
-}
-idleT = setInterval(() => {
-  if (charReduce() || document.hidden || Date.now() - lookAt < 4000) return;
-  const side = [-1, 1, 0][Math.floor(Math.random() * 3)];
-  charLook(Math.random() * 6 - 2, side * (12 + Math.random() * 8));
-  setTimeout(() => { if (Date.now() - lookAt > 4000) charLook(0, 0); }, 1400);
-}, 5200);
 
 $('#del').addEventListener('click', async () => {
   const g = gx(state?.card?.gender);

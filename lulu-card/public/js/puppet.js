@@ -28,12 +28,11 @@ void main(){
 }`;
 
 const FS = `
-precision highp float; varying vec2 uv; uniform sampler2D img, map; uniform vec2 S, gaze;
-uniform vec4 eA[2], eB[2]; uniform vec3 lidT[2], lidB[2]; uniform vec4 mouth; uniform float mAng, talk, blink, happy, dyeOn, neutral, hue, turn, gray;
+precision highp float; varying vec2 uv; uniform sampler2D img, map, dmap; uniform vec2 S, gaze;
+uniform vec4 eA[2], eB[2]; uniform vec3 lidT[2], lidB[2]; uniform vec4 mouth; uniform float mAng, talk, blink, happy, dyeOn, turn, gray;
 uniform vec3 dye, base;
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
 vec4 mp(vec2 u){ return texture2D(map, vec2(clamp(u.x,.004,.992)*.5, u.y)); }
-float hueOf(vec3 c){ float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),d=mx-mn+1e-5; float h=mx==c.r?mod((c.g-c.b)/d,6.):mx==c.g?(c.b-c.r)/d+2.:(c.r-c.g)/d+4.; return h/6.; }
 void main(){
   vec2 px = uv*S, s = px; vec3 inC = vec3(0.); float inA = 0.;
   vec2 r = rot(-mAng)*(px-mouth.xy); float u = r.x/mouth.z;
@@ -66,9 +65,8 @@ void main(){
   }
   vec4 t = texture2D(img, s/S); vec3 c = t.rgb; vec4 g = mp(s/S);
   if (dyeOn > .5) {
-    float mx=max(c.r,max(c.g,c.b)), sat=(mx-min(c.r,min(c.g,c.b)))/(mx+1e-4), dh = abs(fract(hueOf(c)-hue+.5)-.5);
-    float w = smoothstep(.25,.75,g.g) * (neutral > .5 ? 1.-smoothstep(.22,.42,sat) : (1.-smoothstep(.055,.10,dh))*smoothstep(.16,.30,sat));
-    float l = dot(c,vec3(.3,.59,.11)), l0 = max(.06,dot(base,vec3(.3,.59,.11))), q = l/l0;
+    float l = dot(c,vec3(.3,.59,.11)), l0 = max(.06,dot(base,vec3(.3,.59,.11))), w = texture2D(dmap, s/S).r;
+    float q = l/l0; q = mix(1.+(q-1.)*.42, q, smoothstep(.10,.34,l0));
     vec3 n = dye*min(q,1.35) + vec3(max(0.,q-1.35))*.35; c = mix(c, clamp(n,0.,1.), w);
   }
   c = mix(c, lc, la); c = mix(c, inC, inA);
@@ -84,7 +82,17 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = (t) => t * t * (3 - 2 * t);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export async function createPuppet(canvas, { key, stage = 0, dye = null, still = false } = {}) {
+// الإكسسوارات: كل وحدة صورة ثلاثية الأبعاد تنلبس على مكانها (العين، الرقبة، الصدر) وتتحرك ويا الجسم
+const WORN = {
+  glasses: (r) => { const [a, b] = r.eyes; const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 + d * .03, w: d * 2.02, a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; },
+  scarf: (r, k) => ({ x: r.neck[0], y: r.neck[1] + r.fh * (k === 'bao' || k === 'mimi' ? .2 : .36), w: r.fw * 1.55, a: 0 }),
+  medal: (r) => ({ x: r.neck[0], y: r.neck[1] + r.fh * .52, w: r.fw * .56, a: 0 }),
+  bow: (r) => ({ x: r.neck[0], y: r.neck[1] + r.fh * .14, w: r.fw * .56, a: 0 }),
+  crown: (r) => { const s = r.arm && r.arm[0][0] > r.neck[0] ? -1 : 1; return { x: r.neck[0] + s * r.fw * .24, y: r.neck[1] + r.fh * .42, w: r.fw * .26, a: s * .06 }; },
+};
+export const WEARABLE = Object.keys(WORN);
+
+export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = null, still = false } = {}) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: still });
   if (!gl) throw new Error('no webgl');
   const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
@@ -92,28 +100,35 @@ export async function createPuppet(canvas, { key, stage = 0, dye = null, still =
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
   gl.useProgram(pr);
   const U = new Proxy({}, { get: (o, k) => (o[k] ??= gl.getUniformLocation(pr, k)) });
-  const tex = [gl.createTexture(), gl.createTexture()]; const vb = gl.createBuffer(); const ib = gl.createBuffer();
-  let rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye;
+  const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture()]; const vb = gl.createBuffer(); const ib = gl.createBuffer();
+  let rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye, shades = false;
   const up = (i, im) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   let ask = 0;
   async function set(next) {
-    const mine = ++ask; key = next.key ?? key; stage = next.stage ?? stage; if ('dye' in next) color = next.dye;
-    const id = `${key}-${stage}`; const [all, a, b] = await Promise.all([loadRigs(), img(`${DIR}${id}.webp`), img(`${DIR}${id}.m.webp`)]);
+    const mine = ++ask; key = next.key ?? key; stage = next.stage ?? stage; if ('dye' in next) color = next.dye; if ('prop' in next) prop = next.prop; const wear = WORN[prop] ? prop : null;
+    const id = `${key}-${stage}`; const [all, a, b, pi, dm] = await Promise.all([loadRigs(), img(`${DIR}${id}.webp`), img(`${DIR}${id}.m.webp`), wear ? img(`${DIR}wear/${wear}.webp`).catch(() => null) : null, color ? img(`${DIR}${id}.d.webp`) : null]);
     if (mine !== ask || dead) return; if (!all[id]) throw new Error(`rig ${id}`);
     rig = all[id]; const [W, H] = rig.s;
-    const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(b, 0, 0); const D = cx.getImageData(0, 0, b.width, b.height).data; const hw = b.width / 2;
+    const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(b, 0, 0); let skin = a; shades = false;
+    let dc = null; if (dm) { dc = document.createElement('canvas'); dc.width = dm.width; dc.height = dm.height; dc.getContext('2d').drawImage(dm, 0, 0); }
+    if (pi) { // نرسم القطعة فوك الملابس، ونشيلها من خريطة الصبغ حتى يبقى لونها
+      const w = { ...WORN[wear](rig, key), ...(rig.wear?.[wear] || {}) }; const put = (c, sx, sy) => { c.save(); c.scale(sx, sy); c.translate(w.x, w.y); c.rotate(w.a); const h = w.w * pi.height / pi.width; c.drawImage(pi, -w.w / 2, -h / 2, w.w, h); c.restore(); };
+      skin = document.createElement('canvas'); skin.width = W; skin.height = H; const c = skin.getContext('2d'); c.drawImage(a, 0, 0, W, H); put(c, 1, 1); shades = wear === 'glasses';
+if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.height = dc.height; const kc = k.getContext('2d'); put(kc, dc.width / W, dc.height / H); kc.globalCompositeOperation = 'source-in'; kc.fillRect(0, 0, k.width, k.height); dc.getContext('2d').drawImage(k, 0, 0); }
+    }
+    const D = cx.getImageData(0, 0, b.width, b.height).data; const hw = b.width / 2;
     const at = (x, y, right) => { const i = ((clamp(Math.round(y / H * (b.height - 1)), 0, b.height - 1) * b.width) + clamp(Math.round(x / W * (hw - 1)), 0, hw - 1) + (right ? hw : 0)) * 4; return D.subarray(i, i + 3); };
     const nx = 60, ny = Math.round(nx * H / W), v = new Float32Array((nx + 1) * (ny + 1) * 5), ix = new Uint16Array(nx * ny * 6); let j = 0;
     for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const X = x / nx * W, Y = y / ny * H, l = at(X, Y), h = at(X, Y, true); v.set([X, Y, l[0] / 255 * rig.z, h[0] / 255, l[2] / 255], j); j += 5; }
     j = 0; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * (nx + 1) + x; ix.set([i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1], j); j += 6; }
     count = ix.length; gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     for (const [n, c, o] of [['p', 2, 0], ['d', 3, 8]]) { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 20, o); }
-    up(0, a); up(1, b);
-    gl.uniform1i(U.img, 0); gl.uniform1i(U.map, 1); gl.uniform2f(U.S, W, H); gl.uniform3f(U.neck, rig.neck[0] - W / 2, H - rig.neck[1], rig.z * .32);
+    up(0, skin); up(1, cv); if (dc) up(2, dc);
+    gl.uniform1i(U.img, 0); gl.uniform1i(U.map, 1); gl.uniform1i(U.dmap, 2); gl.uniform2f(U.S, W, H); gl.uniform3f(U.neck, rig.neck[0] - W / 2, H - rig.neck[1], rig.z * .32);
     const e = rig.arm ? rig.arm[0] : [0, 0]; gl.uniform2f(U.elbow, e[0] - W / 2, H - e[1]);
     gl.uniform4fv(U['eA[0]'], rig.eyes.flatMap((q) => [q[0], q[1], q[2], q[5]])); gl.uniform4fv(U['eB[0]'], rig.eyes.flatMap((q) => [q[3], q[4], 0, 0])); gl.uniform3fv(U['lidT[0]'], rig.eyes.flatMap((q) => q.slice(6, 9).map((c) => c / 255))); gl.uniform3fv(U['lidB[0]'], rig.eyes.flatMap((q) => q.slice(9, 12).map((c) => c / 255)));
-    gl.uniform4f(U.mouth, ...rig.mouth.slice(0, 4)); gl.uniform1f(U.mAng, rig.mouth[4]); gl.uniform1f(U.hue, rig.hue); gl.uniform1f(U.neutral, rig.hs > .35 ? 0 : 1); gl.uniform3fv(U.base, rig.cm); ready = true;
+    gl.uniform4f(U.mouth, ...rig.mouth.slice(0, 4)); gl.uniform1f(U.mAng, rig.mouth[4]); gl.uniform3fv(U.base, rig.cm); ready = true;
   }
   // الوضعية الحالية
   const P = { yaw: 0, pitch: 0, roll: 0, turn: 0, sway: 0, lean: 0, arm: 0, breath: 0, hop: 0, sx: 1, sy: 1, talk: 0, blink: 0, happy: 0, gx: 0, gy: 0, gray: 0 };
@@ -123,7 +138,7 @@ export async function createPuppet(canvas, { key, stage = 0, dye = null, still =
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const [W, H] = rig.s; const k = Math.min(w / (W * 1.16), h / (H * 1.17)); const side = rig.arm && rig.arm[0][0] > W / 2 ? 1 : -1;
     gl.uniform2f(U.fit, 2 * k / w, 2 * k / h); gl.uniform1f(U.mid, -(h / k / H - 1) / 2 + .035); gl.uniform3f(U.head, o.yaw, o.pitch, o.roll); gl.uniform3f(U.body, o.turn, o.sway, o.lean); gl.uniform1f(U.armA, o.arm * side); gl.uniform1f(U.breath, o.breath); gl.uniform1f(U.hop, o.hop); gl.uniform2f(U.sq, o.sx, o.sy);
-    gl.uniform1f(U.talk, o.talk); gl.uniform1f(U.blink, o.blink); gl.uniform1f(U.happy, o.happy); gl.uniform2f(U.gaze, o.gx, o.gy); gl.uniform1f(U.turn, o.yaw + o.turn); gl.uniform1f(U.gray, o.gray); gl.uniform1f(U.dyeOn, color ? 1 : 0); if (color) gl.uniform3fv(U.dye, color);
+    gl.uniform1f(U.talk, o.talk); gl.uniform1f(U.blink, shades ? 0 : o.blink); gl.uniform1f(U.happy, o.happy); gl.uniform2f(U.gaze, shades ? 0 : o.gx, shades ? 0 : o.gy); gl.uniform1f(U.turn, o.yaw + o.turn); gl.uniform1f(U.gray, o.gray); gl.uniform1f(U.dyeOn, color ? 1 : 0); if (color) gl.uniform3fv(U.dye, color);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
   // الحركة

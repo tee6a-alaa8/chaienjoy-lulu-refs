@@ -68,7 +68,7 @@ await esbuild.build({
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
 for (const dir of ['img', 'icons', 'snd']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
 fs.mkdirSync(path.join(out, 'css'));
-fs.copyFileSync(path.join(pub, 'css/kitchen.css'), path.join(out, 'css/kitchen.css'));
+for (const f of ['kitchen.css', 'home.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 

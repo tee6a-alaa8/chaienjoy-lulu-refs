@@ -23,6 +23,7 @@
 </script>
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/home.css">
 <style>
   header.band{padding:calc(14px + env(safe-area-inset-top)) 0 66px}
   header .hello{font-size:25px;font-weight:800;margin:10px 0 0;line-height:1.25}
@@ -44,7 +45,8 @@
   .working{display:flex;gap:12px;align-items:center}
 </style>
 </head>
-<body>
+<body class="hp" data-tab="home">
+<section class="hs" id="hs" aria-label="شخصيتك"></section>
 <header class="band">
   <div class="wrap in">
     <div class="row between">
@@ -63,8 +65,10 @@
 <footer class="site">
   <div><span class="latin">CHA i ENJOY</span> <span>茶乙己</span></div>
   <div>الموصل – سايدين الصديق، مقابل باب طب الأسنان • مفتحين 24 ساعة</div>
-  <div style="margin-top:10px"><button class="linkbtn" id="del">احذف كارتي وبياناتي</button></div>
+  <div style="margin-top:10px" id="delRow"><button class="linkbtn" id="del">احذف كارتي وبياناتي</button></div>
 </footer>
+
+<nav class="tb" id="tabs" aria-label="أقسام الكارت"></nav>
 
 <script type="module" src="/js/card.js"></script>
 </body>

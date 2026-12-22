@@ -3,6 +3,12 @@
 import { hash, drinkById, DRINKS } from './kitchen.js';
 import { stampsWord } from './program.js';
 
+// العدد ويا المعدود: نقطة، نقطتين، 3 نقاط، 11 نقطة
+const count = (one, two, few, many) => (n) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
+const pts = count('نقطة وحدة', 'نقطتين', 'نقاط', 'نقطة');
+const degs = count('درجة وحدة', 'درجتين', 'درجات', 'درجة');
+
+const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const PLACE = 'سايدين الصديق، مقابل باب طب الأسنان. متواجدين 24 ساعة.';
 // طبع كل شخصية: افتتاحية قصيرة قبل الكلام
 export const VOICES = {
@@ -25,7 +31,7 @@ const S = [
     say: ['[كوبك|كوبچ] المجاني جاهز! [روح|روحي] للكاشير و[اختار|اختاري] اللي [تحبه|تحبينه].', 'عند[ك|چ] {rewards} بالكارت ينتظر[ك|چ]. شنو [تختار|تختارين]؟'],
     re: () => [R('وين المحل؟', PLACE, { go: 'map' }), R('شنو [تقترح|تقترحين]؟', 'هذا أكثر واحد يستاهل كوب مجاني:', { drink: 'matchastraw' }), R('آخذه باچر', 'على راحت[ك|چ]، الكوب محفوظ بكارت[ك|چ].')] },
   { key: 'expiring', mood: 'worry', when: (x) => x.k?.pending?.lastDay > 0,
-    say: ['عند[ك|چ] {lastday} نقطة لعب تنتهي اليوم! [مر|مري] علينا قبل 12 بالليل حتى ما تروح.', 'اليوم آخر يوم لـ {lastday} نقطة. مشروب واحد يحفظها [إلك|إلچ].'],
+    say: ['عند[ك|چ] {lastday} من اللعب تنتهي اليوم! [مر|مري] علينا قبل 12 بالليل حتى ما تروح.', 'اليوم آخر يوم لـ {lastday}. مشروب واحد يحفظها [إلك|إلچ].'],
     re: () => [R('جاي[|ة] اليوم', 'ننتظر[ك|چ]! أول ختم شراء يضيفها لكارت[ك|چ].', { go: 'map' }), R('ما أكدر', 'عادي، نلعب غيرها باچر.')] },
   { key: 'birthday', mood: 'cheer', when: (x) => x.birthday,
     say: ['كل عام و[إنت|إنتِ] بخير يا {name}! فرحت[ك|چ] تكمل يمنا.', 'اليوم يوم[ك|چ] يا {name}! العائلة كلها تحتفل [بيك|بيچ].'],
@@ -37,16 +43,16 @@ const S = [
     say: ['ختم واحد بس و[تاخذ|تاخذين] [كوبك|كوبچ] المجاني! لا [توقف|توقفين] هسه.', 'باقيل[ك|چ] ختم واحد! أني متحمس[|ة] أكثر من[ك|چ].'],
     re: () => [R('وين المحل؟', PLACE, { go: 'map' }), R('شنو آخذ؟', '[جرب|جربي] هذا، ناعم وبارد:', { drink: 'sagomango' })] },
   { key: 'rank', mood: 'think', when: (x) => x.k?.week?.me && x.k.week.me.position > 1 && x.k.week.me.gap <= 15,
-    say: ['باقيل[ك|چ] {gap} درجة و[تصعد|تصعدين] مركز بالترتيب! نلعب جولة؟', 'اللي گدام[ك|چ] يسبق[ك|چ] بـ {gap} درجة بس. [تخليه|تخليه]؟'],
+    say: ['باقيل[ك|چ] {gap} و[تصعد|تصعدين] مركز بالترتيب! نلعب جولة؟', 'اللي گدام[ك|چ] يسبق[ك|چ] بـ {gap} بس. [تخليه|تخليه]؟'],
     re: () => [R('يلا نلعب', '[ركز|ركزي] عالميزان وتصير سهلة!', { go: 'play' }), R('بعدين', 'تمام، الترتيب ينغلق الجمعة 12 بالليل.')] },
   { key: 'pending', mood: 'think', when: (x) => x.k?.pending?.points >= 5,
-    say: ['عند[ك|چ] {pending} نقطة تنتظر أول زيارة. مشروب واحد وتنضاف كلها.', '{pending} نقطة لعب محجوزة [إلك|إلچ] لحد {until}.'],
+    say: ['عند[ك|چ] {pending} تنتظر أول زيارة. مشروب واحد وتنضاف كلها.', '{pending} من اللعب محجوزة [إلك|إلچ] لحد {until}.'],
     re: () => [R('شلون أفعّلها؟', '[اشترِ|اشتري] أي مشروب، ومن الكاشير يحط الختم تنضاف لوحدها.'), R('شنو أشتري؟', 'هذا يمشي ويا الجو:', { drink: 'cornmilk' })] },
   { key: 'exams', mood: 'cheer', when: (x) => x.student && x.exams,
     say: ['[شد حيلك|شدي حيلچ] بالامتحان! وبعده [تعال ارتاح|تعالي ارتاحي] يمنا.', 'كم مادة بقت؟ [إنت گدها|إنتِ گدها].'],
     re: () => [R('[ادعولي|ادعولي]', 'بالتوفيق من كل عائلة لولو!'), R('أريد شي يصحّيني', 'هذا يصحصح[ك|چ]:', { drink: 'americano' })] },
   { key: 'away', mood: 'sad', when: (x) => x.daysAway >= 10,
-    say: ['وين[ك|چ]؟ اشتقنا[لك|لچ]! شنو [مشتهي|مشتهية] اليوم؟', '{days} يوم ما شفنا[ك|چ]. المكان ناقص بدون[ك|چ].'],
+    say: ['وين[ك|چ]؟ اشتقنا[لك|لچ]! شنو [مشتهي|مشتهية] اليوم؟', '{days} ما شفنا[ك|چ]. المكان ناقص بدون[ك|چ].'],
     re: () => [R('شي حار', 'دافي وحلو من أول رشفة:', { drink: 'cornmilk' }), R('شي بارد', 'مانجو وساغو، ينعش:', { drink: 'sagomango' })] },
   { key: 'late', mood: 'sleepy', when: (x) => x.hour < 5,
     say: ['بعد[ك|چ] صاحي[|ة]؟ إحنا هم! متواجدين 24 ساعة.', 'سهرة؟ المحل بعده مفتّح ينتظر[ك|چ].'],
@@ -73,9 +79,9 @@ export function characterTalk(x) {
   const fill = (t) => gend(t, f)
     .replace('{name}', x.name || (f ? 'صديقتنا' : 'صديقنا'))
     .replace('{rewards}', x.rewards === 1 ? 'كوب مجاني' : x.rewards === 2 ? 'كوبين مجانيين' : `${x.rewards} أكواب مجانية`)
-    .replace('{lastday}', x.kitchen?.pending?.lastDay ?? '').replace('{pending}', x.kitchen?.pending?.points ?? '')
-    .replace('{until}', until ? `${Number(until.slice(8))}/${Number(until.slice(5, 7))}` : '')
-    .replace('{gap}', x.kitchen?.week?.me?.gap ?? '').replace('{days}', x.daysAway ?? '')
+    .replace('{lastday}', pts(x.kitchen?.pending?.lastDay ?? 0)).replace('{pending}', pts(x.kitchen?.pending?.points ?? 0))
+    .replace('{until}', until ? `${Number(until.slice(8))} ${MONTHS[Number(until.slice(5, 7)) - 1]}` : '')
+    .replace('{gap}', degs(x.kitchen?.week?.me?.gap ?? 0)).replace('{days}', x.daysAway > 10 ? `${x.daysAway} يوم` : `${x.daysAway} أيام`)
     .replace('{daily}', daily ? daily.name : '').replace('{mission}', m ? gend(m.text, f) : '')
     .replace('{missiondone}', m && m.have ? `${f ? 'وصلتي' : 'وصلت'} ${m.have} من ${m.goal}.` : '').trim();
   const open = (VOICES[x.char] || VOICES.lulu).open;

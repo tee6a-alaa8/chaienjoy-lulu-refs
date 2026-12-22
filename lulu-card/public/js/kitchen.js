@@ -17,7 +17,7 @@ const after = (ms, fn) => { const v = visit; setTimeout(() => { if (v === visit)
 const pts = (n) => (n === 1 ? 'نقطة' : n === 2 ? 'نقطتين' : n <= 10 ? `${n} نقاط` : `${n} نقطة`);
 const deg = (n) => (n === 1 ? 'درجة وحدة' : n === 2 ? 'درجتين' : n <= 10 ? `${n} درجات` : `${n} درجة`);
 const starsN = (n) => (n === 1 ? 'نجمة' : n === 2 ? 'نجمتين' : n <= 10 ? `${n} نجوم` : `${n} نجمة`);
-const dayName = (ymd) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
+const dayName = (ymd) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
 const thumb = (id) => `img/kitchen/d-${id}.webp`;
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
 const I = {
@@ -175,14 +175,14 @@ async function finish(full) {
   st = res.state; if (v === visit) result(res);
 }
 function result(R) {
-  const d = run.d; const three = R.stars === 3; Object.assign(stage.s, { mode: 'done', closed: R.complete, cx: .3, v: 0, active: false }); if (!R.complete && !stage.s.layers.length) stage.s.closed = false; result.last = R;
+  const d = run.d; const three = R.stars === 3; Object.assign(stage.s, { mode: 'done', closed: R.complete, rays: R.stars > 0, cx: .3, v: 0, active: false }); if (!R.complete && !stage.s.layers.length) stage.s.closed = false; result.last = R;
   const title = !R.complete ? 'خلص الوقت!' : three ? g('شغل شيفات!', 'شغل شيفات!') : R.stars === 2 ? 'حلو هواي!' : R.stars === 1 ? 'بداية حلوة!' : g('جرّب مرة ثانية', 'جرّبي مرة ثانية');
   const weak = [['order', 40, `${g('ركز', 'ركزي')} على ترتيب المكونات`], ['amount', 40, `${g('شيل إصبعك', 'شيلي إصبعچ')} أول ما يوصل الأخضر`], ['speed', 20, 'أسرع شوية وتوصل للنجمة الجاية']].sort((a, b) => R[a[0]] / a[1] - R[b[0]] / b[1])[0]; const left = st.tries.left;
-  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : `${weak[2]}`; const p = st.pending;
+  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : !R.complete ? `${g('كمّل', 'كمّلي')} كل الخطوات قبل ما يخلص الوقت` : weak[2]; const p = st.pending;
   const notes = [];
   if (R.unsaved) notes.push(`<div class="knote" role="alert">${I.clock}<div><b>النتيجة ما انحفظت</b>${esc(R.msg || '')}</div></div>`);
   else if (R.practice) notes.push(`<div class="knote">${I.gift}<div><b>هذا تدريب، بدون نقاط</b>محاولات النقاط ترجع الساعة 12 بالليل.</div></div>`);
-  else if (R.gained) notes.push(`<div class="knote"><span class="big">+${R.gained}</span><div><b>${pts(p.points)} ${p.points > 2 ? 'تنتظر' : 'تنتظر'} ${g('زيارتك', 'زيارتچ')}</b>${g('اشترِ', 'اشتري')} أي مشروب قبل ${dayName(p.until)} وتنضاف ${g('لكارتك', 'لكارتچ')}.</div></div>`);
+  else if (R.gained) notes.push(`<div class="knote"><span class="big">+${R.gained}</span><div><b>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</b>${g('اشترِ', 'اشتري')} أي مشروب لحد ${dayName(p.until)} وتنضاف ${g('لكارتك', 'لكارتچ')}.</div></div>`);
   else if (R.capped) notes.push(`<div class="knote">${I.gift}<div><b>${g('وصلت', 'وصلتي')} حد نقاط اللعب لهذا الشهر</b>النجوم والملابس والترتيب بعدها تنحسب.</div></div>`);
   else if (R.stars) notes.push(`<div class="knote">${I.gift}<div>نقاط اليوم تنحسب من أحسن محاولة ${g('إلك', 'إلچ')}، وهاي ما غيرتها.</div></div>`);
   const news = [...(R.opened || []).slice(0, 2).map((x) => `مشروب جديد: ${esc(drinkById(x).name)}`), ...(R.wear || []).slice(0, 2).map((x) => `${x.kind === 'color' ? 'لون ملابس جديد' : 'إكسسوار جديد'}: ${esc(x.name)}`)]; if (news.length) notes.push(`<div class="knote">${I.gift}<div><b>انفتح ${g('إلك', 'إلچ')}</b>${news.join(' · ')}</div></div>`);
@@ -199,7 +199,7 @@ function result(R) {
 }
 // صورة ستوري جاهزة للمشاركة: الكوب والنجوم واسم المحل
 async function share() {
-  const R = result.last; const d = run.d; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); const wall = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/kitchen/m-wall.webp'; }); await loadCup(d); await document.fonts?.load('800 80px Tajawal');
+  const R = result.last; const d = run.d; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); const wall = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/kitchen/m-wall.webp'; }); await loadCup(d); await Promise.all([document.fonts?.load('800 80px Tajawal'), document.fonts?.load('700 64px Quicksand')]);
   const q = Math.max(1080 / wall.width, 1920 / wall.height); x.drawImage(wall, (1080 - wall.width * q) / 2, 1920 - wall.height * q, wall.width * q, wall.height * q); const sh = x.createLinearGradient(0, 0, 0, 1920); sh.addColorStop(0, 'rgba(50,10,5,.75)'); sh.addColorStop(.4, 'rgba(50,10,5,0)'); sh.addColorStop(1, 'rgba(30,8,3,.55)'); x.fillStyle = sh; x.fillRect(0, 0, 1080, 1920);
   drawCup(x, { drink: d, layers: fullLayers(d), closed: d.cup !== 'hot' }, 540 - 280 * 1.32, 1640 - 746 * 1.32, 1.32); x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = '#FFE3BC'; x.font = '700 54px Tajawal'; x.fillText(g('سويته بنفسي بمطبخ لولو', 'سويته بنفسي بمطبخ لولو'), 540, 290); x.fillStyle = '#FFF8EE'; x.font = '800 96px Tajawal'; x.fillText(d.name, 540, 400, 960);
   for (let i = 0; i < 3; i++) { x.save(); x.translate(540 + (i - 1) * 150, 505 - (i === 1 ? 16 : 0)); x.scale(2.7, 2.7); x.translate(-24, -24); const p = new Path2D('M24 4.5l5.9 12.3 13.5 1.8-9.9 9.3 2.5 13.400L24 34.8 12 41.300l2.5-13.4-9.9-9.3 13.5-1.800z'); x.fillStyle = i < R.stars ? '#FFC246' : 'rgba(255,240,220,.25)'; x.fill(p); x.restore(); }
@@ -243,7 +243,7 @@ function done() {
   run = null; const p = st.pending; const b = st.best;
   show(`${head('خلصت محاولات اليوم', 'ترجع الساعة 12 بالليل', 'card')}<div class="kbody2">
     ${b ? `<div class="kbox khow"><span><img src="${thumb(chosen || st.daily)}" alt=""></span><div><p style="margin:0">أحسن محاولة اليوم</p><b style="font-size:24px">${b.score} من 100</b><span class="kd" style="display:inline-flex;border:0;padding:0;background:none">${starRow(b.stars)}</span></div></div>` : ''}
-    ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} قبل ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
+    ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} لحد ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
     <a class="kbtn" href="${esc(brand.mapsUrl)}" target="_blank" rel="noopener">${I.pin} ${g('شوف', 'شوفي')} الطريق للمحل</a>` : ''}
     <button class="kbtn line" data-a="practice">${g('تدرب', 'تدربي')} بدون نقاط</button><div class="ktwo" style="margin:0"><button class="kbtn line" data-a="week">بطل الأسبوع</button><button class="kbtn line" data-a="album">ألبوم المنيو</button></div></div>`);
 }

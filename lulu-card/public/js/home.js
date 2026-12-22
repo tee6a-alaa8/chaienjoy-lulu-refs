@@ -1,0 +1,195 @@
+// واجهة الزبون: مشهد الشخصية الحية (تحچي، تجاوب، تلبس)، وكارت مطبخ لولو، وشريط التنقل
+import { $, api, esc, gx, toast, charImg, fullCharImg } from './common.js';
+import { logoLockup } from './art.js';
+import { createPuppet } from './puppet.js';
+import { lookOpts } from './look.js';
+import { isXmas, xmasCharSrc } from './xmas.js';
+import { unlock, say, blip, soundOn, setSound } from './sound.js';
+import { drinkById, STYLES } from '/shared/kitchen.js';
+
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+export const ICON = {
+  home: svg('<path d="M4 11.2 12 4l8 7.2V20h-5.500v-5.500h-5V20H4z"/>'), star: svg('<path d="m12 3.500 2.6 5.500 6 .8-4.400 4.200 1.100 6L12 17.100 6.700 20l1.100-6-4.400-4.200 6-.8z"/>'),
+  qr: svg('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.500v2.500H14zM18 18h2v2h-2zM18.500 14H20M14 19.500V20"/>'), cup: svg('<path d="M6 8h12l-1.300 12.500H7.300zM5 8h14M9 8l.700-3h4.600l.700 3M12 5V2.500"/>'),
+  me: svg('<circle cx="12" cy="8" r="4"/><path d="M4.500 20.500c.7-4 3.700-6 7.500-6s6.800 2 7.500 6"/>'), hanger: svg('<path d="M12 9V7.700a2.200 2.200 0 1 0-2.200-2.200M12 9l8.700 6.600c1 .8.500 2.400-.8 2.400H4.100c-1.300 0-1.800-1.600-.8-2.400z"/>'),
+  on: svg('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>'), off: svg('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>'),
+  chat: svg('<path d="M4 5h16v11H11l-4.500 4v-4H4zM8 9h8M8 12h5"/>'), lock: svg('<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'), close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  gift: svg('<path d="M4 11h16v9H4zM3 7.500h18V11H3zM12 7.500V20M12 7.500S7 7.500 7 5.200C7 2.800 11 3 12 7.500zM12 7.500s5 0 5-2.300C17 2.800 13 3 12 7.500z"/>'), next: svg('<path d="M15 5l-7 7 7 7"/>'), check: svg('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
+  book: svg('<path d="M12 6.500C9.500 4.700 6.500 4.500 4 5v13.500c2.500-.5 5.500-.3 8 1.500 2.500-1.800 5.500-2 8-1.500V5c-2.500-.5-5.500-.3-8 1.500zM12 6.500V20"/>'), cupwin: svg('<path d="M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 5.500H4.500c0 3 1 4.700 3.300 5M16.500 5.500h3c0 3-1 4.700-3.300 5M12 14v3.500M8.500 20h7M9.500 17.500h5"/>'), flag: svg('<path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/>'),
+};
+const few = (n, one, two, f, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${f}` : `${n} ${many}`);
+const ptsN = (n) => few(n, 'نقطة وحدة', 'نقطتين', 'نقاط', 'نقطة');
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+const cupPic = (id) => `img/kitchen/d-${id}.webp`;
+const dayLabel = (ymd) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
+
+let el = null, ctx = null, puppet = null, shown = '', topic = 0, answer = null, sheet = null, trying = null, idle = 0, taps = 0, building = false;
+const card = () => ctx.state().card;
+const G = () => gx(card().gender);
+const charG = () => gx(ctx.state().brand.characters?.find((c) => c.key === card().character.key)?.gender || 'f');
+const kitchenUrl = (v = '') => `/kitchen.html?t=${encodeURIComponent(ctx.token)}${v ? `&v=${v}` : ''}`;
+
+// وقت اليوم يغيّر إضاءة المشهد: صبح، عصر، ليل
+const timeOf = (h = new Date().getHours()) => (h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'sunset' : 'night');
+
+export function mountHome(root, c) {
+  el = root; ctx = c;
+  el.innerHTML = `<div class="hs-bg" aria-hidden="true"><i class="floor"></i></div>
+    <header class="hs-top"><div class="hs-logo">${logoLockup({ size: 0.86 })}</div><div class="hs-tools"><button class="hs-ic tx" type="button" data-h="wardrobe">${ICON.hanger}<span></span></button><button class="hs-ic" type="button" data-h="sound"></button></div></header>
+    <div class="hs-hello"><h1 id="hsHello"></h1><p id="hsTier"></p></div>
+    <button class="hs-char" id="hsChar" type="button"></button>
+    <img class="hs-cup" id="hsCup" alt="" hidden>
+    <div class="hs-in"><div class="hs-say" id="hsSay"><div class="hs-bub"><p id="hsText" aria-live="polite"></p></div><div class="hs-re" id="hsRe"></div></div></div>`;
+  el.addEventListener('click', onClick);
+  el.addEventListener('pointermove', (e) => { const r = $('#hsChar').getBoundingClientRect(); puppet?.look((e.clientX - r.left - r.width / 2) / 150, (e.clientY - r.top - r.height * .28) / 190, 1500); });
+  document.addEventListener('pointerdown', unlock, { passive: true });
+  // حركة صغيرة لوحدها كل كم ثانية، حتى تبقى حيّة
+  setInterval(() => { if (!puppet || document.hidden || calm() || sheet || Date.now() - idle < 11000 || el.offsetParent === null) return; idle = Date.now(); puppet.act(rnd(['nod', 'hop', 'wave', 'laugh', 'wow'])); }, 4000);
+}
+
+export async function updateHome(prev) {
+  const c = card(); const g = G(); const me = charG(); const first = (c.name || '').trim().split(/\s+/)[0];
+  el.dataset.time = timeOf(); $('#hsHello').textContent = first ? `${g('هلا بيك', 'هلا بيچ')} يا ${first}` : g('هلا بيك', 'هلا بيچ');
+  $('#hsTier').innerHTML = `<span>${c.tier.emoji} ${esc(c.tier.name)}</span>`;
+  const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
+  const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
+  if (!answer) speak();
+  await dress();
+  if (prev) react(prev, c);
+}
+// اللي صار هسه (ختم، كوب، رتبة) ترد عليه الشخصية فوراً
+function react(a, c) {
+  const k = c.character.key;
+  if (c.rewards > a.rewards) { puppet?.act('dance'); say(k, 'win', puppet); } else if (c.totalStamps > a.totalStamps) { puppet?.act('hop'); say(k, k === 'lulu' ? 'stamp' : 'praise', puppet); } else if (c.points && a.points && c.points.total > a.points.total) puppet?.act('wow');
+}
+
+async function dress(over = trying || {}) {
+  const c = card(); const o = lookOpts(c, over); const id = JSON.stringify(o); const l = { ...(c.look || {}), ...over };
+  const cup = $('#hsCup'); cup.hidden = l.prop !== 'cup'; if (l.prop === 'cup') cup.src = cupPic(c.kitchen?.daily || 8);
+  if (id === shown || building) return; building = true; shown = id; const box = $('#hsChar');
+  try {
+    if (puppet) await puppet.set(o); else {
+      const cv = document.createElement('canvas'); box.replaceChildren(cv); puppet = await createPuppet(cv, o);
+      cv.addEventListener('puppetlost', () => { puppet = null; shown = ''; flat(o); });
+      idle = Date.now(); setTimeout(() => puppet?.act('wave'), 700);
+    }
+  } catch { puppet?.destroy(); puppet = null; flat(o); }
+  building = false; if (JSON.stringify(lookOpts(card(), trying || {})) !== shown) dress();
+}
+const flat = (o) => { const n = o.stage === 'x' ? 0 : o.stage; $('#hsChar').innerHTML = `<img src="${esc(o.stage === 'x' ? xmasCharSrc(o.key) : fullCharImg(o.key, n))}" data-fb="${esc(charImg(o.key, n))}" alt="">`; };
+
+// ---------- الكلام ----------
+const drinkCard = (d) => `<a class="hs-dr" href="${esc(ctx.state().brand.menuUrl || '#')}" rel="noopener"><img src="${cupPic(d.id)}" alt="" width="42" height="59"><span><b>${esc(d.name)}</b><small>${d.price.toLocaleString('en')} دينار</small></span></a>`;
+function speak() {
+  const t = card().talk || []; if (!t.length) { $('#hsText').textContent = card().character.lines?.[0] || ''; $('#hsRe').innerHTML = ''; return; }
+  const x = t[topic % t.length]; answer = null; $('#hsText').textContent = x.text; puppet?.mood(x.mood);
+  $('#hsRe').innerHTML = x.replies.map((r, i) => `<button type="button" data-re="${i}">${esc(r.label)}</button>`).join('');
+}
+function reply(i) {
+  const t = card().talk; const r = t[topic % t.length].replies[i]; if (!r) return; const g = G(); answer = r; blip('tap');
+  const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
+  $('#hsText').textContent = r.answer;
+  $('#hsRe').innerHTML = `${r.drink ? drinkCard(r.drink) : ''}${go ? `<button type="button" class="on" data-go="${r.go}">${go}</button>` : ''}<button type="button" class="q" data-h="topic">${g('سولفلي بعد', 'سولفيلي بعد')}</button>`;
+  puppet?.talk(1300 + r.answer.length * 26); puppet?.act(rnd(['nod', 'hop', 'laugh'])); idle = Date.now();
+}
+export function goTo(k) {
+  if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
+  else if (k === 'map') window.open(ctx.state().brand.mapsUrl, '_blank', 'noopener'); else if (k === 'qr') ctx.openCode();
+}
+function onClick(e) {
+  const b = e.target.closest('button'); if (!b) return; unlock();
+  if (b.dataset.re) return reply(+b.dataset.re);
+  if (b.dataset.go) return goTo(b.dataset.go);
+  const h = b.dataset.h;
+  if (h === 'sound') { setSound(!soundOn()); b.innerHTML = soundOn() ? ICON.on : ICON.off; b.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت'); if (soundOn()) say(card().character.key, 'hello', puppet); return; }
+  if (h === 'wardrobe') return openWardrobe();
+  if (h === 'topic') { topic++; speak(); puppet?.talk(1500); return; }
+  if (b.id === 'hsChar') {
+    taps++; idle = Date.now(); puppet?.act(taps % 5 === 0 ? 'dance' : taps % 4 === 0 ? 'spin' : rnd(['laugh', 'hop', 'wow', 'wave'])); say(card().character.key, taps % 3 === 1 ? 'hello' : 'laugh', puppet); hearts(b);
+    if (!sheet && taps % 2 === 0) { topic++; speak(); }
+  }
+}
+function hearts(b) {
+  if (calm()) return;
+  for (let i = 0; i < 5; i++) { const h = document.createElement('span'); h.className = 'hs-heart'; h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8.500 2.300c0 6.100-8.500 11.200-8.500 11.200z"/></svg>'; h.style.cssText = `left:${22 + Math.random() * 56}%;--dx:${(Math.random() - .5) * 70}px;animation-delay:${i * 80}ms`; b.append(h); setTimeout(() => h.remove(), 1700); }
+}
+
+// ---------- الخزانة ----------
+const Q = [
+  { q: ['شنو تحب تلبس بالطلعات؟', 'شنو تحبين تلبسين بالطلعات؟'], a: [['شي مريح وهادي', 'calm'], ['ألوان تضحك', 'fun'], ['أنيق ومرتب', 'classy'], ['شي يلفت النظر', 'bold']] },
+  { q: ['أي مشروب يشبهك؟', 'أي مشروب يشبهچ؟'], a: [['حليب الذرة الدافي', 'calm'], ['ماتشا الفراولة', 'fun'], ['سبانيش لاتيه', 'classy'], ['دبل إسبريسو', 'bold']] },
+  { q: ['وية الربع، انت…', 'وية الربع، انتِ…'], a: [['أسمع أكثر مما أحچي', 'calm'], ['أضحّك الكل', 'fun'], ['أرتب الطلعة', 'classy'], ['أقترح المغامرة', 'bold']] },
+];
+let quiz = null;
+export function openWardrobe(tab = null) {
+  const c = card(); if (!c.kitchen?.wardrobe) return; ctx.goTab('home'); scrollTo({ top: 0, behavior: calm() ? 'auto' : 'smooth' });
+  if (!sheet) {
+    sheet = document.createElement('section'); sheet.className = 'wd'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'خزانة الملابس'); document.body.append(sheet); document.documentElement.classList.add('wd-on');
+    sheet.addEventListener('click', onSheet); sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWardrobe(); }); requestAnimationFrame(() => sheet?.classList.add('in'));
+  }
+  quiz = null; sheet.dataset.cur = tab || sheet.dataset.cur || (c.look?.style ? 'color' : 'style'); paintSheet(); $('[aria-selected="true"]', sheet)?.focus({ preventScroll: true });
+}
+export function closeWardrobe() { if (!sheet) return; const s = sheet; sheet = null; trying = null; dress(); s.classList.remove('in'); document.documentElement.classList.remove('wd-on'); setTimeout(() => s.remove(), 260); $('[data-h="wardrobe"]', el)?.focus({ preventScroll: true }); }
+function paintSheet() {
+  const c = card(); const g = G(); const w = c.kitchen.wardrobe; const l = { ...c.look, ...(trying || {}) }; const tab = sheet.dataset.cur; const key = c.character.key; const at = sheet.dataset.was === tab ? sheet.querySelector('.wd-items')?.scrollLeft || 0 : 0; sheet.dataset.was = tab;
+  const tabs = [['style', 'ستايلي'], ['outfit', 'الزي'], ['color', 'اللون'], ['prop', 'الإكسسوار'], ['char', 'الشخصية']];
+  const item = (type, v, label, pic, open, on) => `<button type="button" class="wd-i${open ? '' : ' no'}" data-w="${type}" data-v="${esc(String(v))}" aria-pressed="${on}"${open ? '' : ` aria-label="${esc(label)}، مقفول"`}><span class="p">${pic}${open ? '' : `<i>${ICON.lock}</i>`}</span><b>${esc(label)}</b></button>`;
+  let body = '';
+  if (tab === 'outfit') body = (isXmas() ? item('outfit', 'x', 'زي الكريسمس', `<img src="${esc(xmasCharSrc(key))}" alt="">`, true, l.outfit == null) : '') + w.outfits.map((o) => item('outfit', o.i, c.tiers[o.i]?.name || '', `<img src="${esc(fullCharImg(key, o.i))}" alt="" loading="lazy">`, o.open, (l.outfit ?? (isXmas() ? 'x' : c.character.stage)) === o.i)).join('');
+  if (tab === 'color') body = w.colors.map((o) => item('color', o.key, o.name, `<span class="sw${o.c ? '' : ' base'}" style="--c:${o.c || 'transparent'}"></span>`, o.open, l.color === o.key)).join('');
+  if (tab === 'prop') body = w.props.map((o) => item('prop', o.key, o.key === 'cup' ? g('صنف اليوم', 'صنف اليوم') : o.name, o.key === 'none' ? '<span class="sw none"></span>' : `<img src="${o.key === 'cup' ? cupPic(c.kitchen.daily || 8) : `img/live/wear/${o.key}.webp`}" alt="" loading="lazy">`, o.open, l.prop === o.key)).join('');
+  if (tab === 'char') body = [...ctx.state().brand.characters].sort((a, b) => (a.gender === c.gender ? 0 : 1) - (b.gender === c.gender ? 0 : 1)).map((x) => item('char', x.key, x.name, `<img class="f" src="${esc(charImg(x.key, c.character.stage))}" alt="" loading="lazy">`, true, x.key === key)).join('');
+  if (tab === 'style') {
+    const st = STYLES.find((x) => x.key === c.look?.style);
+    body = quiz ? `<div class="wd-q"><p>${quiz.n + 1} من ${Q.length}</p><h3>${g(...Q[quiz.n].q)}</h3><div>${Q[quiz.n].a.map(([t, k]) => `<button type="button" data-q="${k}">${t}</button>`).join('')}</div></div>`
+      : st ? `<div class="wd-q"><h3>${g('ستايلك', 'ستايلچ')}: ${esc(st.name)}</h3><p>${esc(st.text)}. ${g('كل الألوان والإكسسوارات المفتوحة تكدر تبدلها بأي وقت.', 'كل الألوان والإكسسوارات المفتوحة تكدرين تبدليها بأي وقت.')}</p></div>`
+        : `<div class="wd-q"><h3>${g('خليني ألبس مثل ذوقك', 'خليني ألبس مثل ذوقچ')}</h3><p>3 أسئلة سريعة، و${g('ينفتحلك', 'ينفتحلچ')} لون هدية.</p><div><button type="button" class="on" data-q="go">${g('يلا نبدي', 'يلا نبدي')}</button></div></div>`;
+  }
+  const lk = trying && locked(trying);
+  sheet.innerHTML = `<div class="wd-h"><h2>خزانة ${esc(c.character.name)}</h2><button type="button" class="hs-ic" data-w="close" aria-label="سد الخزانة">${ICON.close}</button></div>
+    <div class="wd-t" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-t="${k}">${n}</button>`).join('')}</div>
+    <div class="${tab === 'style' ? 'wd-style' : 'wd-items'}">${body}</div>
+    ${lk ? `<div class="wd-lock" role="status"><span>${ICON.lock}<span>${g('دا تجربه بس. حتى ينفتحلك', 'دا تجربيه بس. حتى ينفتحلچ')}: <b>${esc(lk.why)}</b></span></span>${lk.play ? `<button type="button" data-go="play">${g('العب وافتحه', 'العبي وافتحيه')}</button>` : ''}</div>` : ''}`;
+  const it = sheet.querySelector('.wd-items'); if (it) { it.scrollLeft = at; if (!at) it.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+}
+function locked(o) {
+  const c = card(); const w = c.kitchen.wardrobe;
+  if ('outfit' in o) { if (o.outfit == null) return null; const x = w.outfits.find((y) => y.i === o.outfit); return x && !x.open ? { why: `رتبة ${c.tiers[o.outfit]?.name}`, play: false } : null; }
+  const x = 'color' in o ? w.colors.find((y) => y.key === o.color) : w.props.find((y) => y.key === o.prop); return x && !x.open ? { why: x.why, play: true } : null;
+}
+async function onSheet(e) {
+  const b = e.target.closest('button'); if (!b) return; unlock();
+  if (b.dataset.t) { trying = null; quiz = null; dress(); sheet.dataset.cur = b.dataset.t; paintSheet(); $(`[data-t="${b.dataset.t}"]`, sheet)?.focus({ preventScroll: true }); return; }
+  if (b.dataset.go) return goTo(b.dataset.go);
+  if (b.dataset.q) {
+    if (b.dataset.q === 'go') quiz = { n: 0, got: [] }; else { quiz.got.push(b.dataset.q); quiz.n++; blip('tap'); }
+    if (quiz.n >= Q.length) { const n = {}; quiz.got.forEach((k) => { n[k] = (n[k] || 0) + 1; }); const best = [...quiz.got].sort((x, y) => n[y] - n[x])[0]; quiz = null; await save({ style: best }); say(card().character.key, 'praise', puppet); puppet?.act('dance'); toast(`${G()('ستايلك', 'ستايلچ')} ${STYLES.find((x) => x.key === best).name}، وانفتح لون هدية`, 'ok'); sheet && (sheet.dataset.cur = 'color'); }
+    if (sheet) { paintSheet(); $('.wd-q h3', sheet)?.setAttribute('tabindex', '-1'); $('.wd-q h3', sheet)?.focus({ preventScroll: true }); } return;
+  }
+  const t = b.dataset.w; if (!t) return; if (t === 'close') return closeWardrobe();
+  if (t === 'char') { if (b.dataset.v === card().character.key) return; b.disabled = true; await ctx.setCharacter(b.dataset.v); say(card().character.key, 'hello', puppet); puppet?.act('wave'); if (sheet) paintSheet(); return; }
+  const v = t === 'outfit' ? (b.dataset.v === 'x' ? null : +b.dataset.v) : b.dataset.v; const o = { [t]: t === 'outfit' && !isXmas() && v === card().character.stage ? null : v }; blip('tap');
+  if (locked({ [t]: v })) { trying = { [t]: v }; await dress(trying); puppet?.act('wow'); paintSheet(); return; }
+  trying = null; await save(o); puppet?.act(rnd(['hop', 'spin', 'nod'])); if (sheet) paintSheet();
+  sheet?.querySelector(`[data-w="${t}"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true });
+}
+async function save(o) { try { const r = await api(`/card/${encodeURIComponent(ctx.token)}/look`, { method: 'PUT', body: o }); ctx.setCard(r.card); await dress(); } catch (err) { toast(err.message, 'err'); } }
+
+// ---------- مطبخ لولو ----------
+export function kitchenCard(c, g) {
+  const k = c.kitchen; if (!k?.enabled) return ''; const d = drinkById(k.daily); const left = k.tries.left; const m = k.mission; const p = k.pending;
+  const pct = (a, b) => Math.round(Math.min(1, a / b) * 100);
+  return `<section class="kc" aria-labelledby="kcT">
+    <a class="kc-main" href="${esc(kitchenUrl())}"><img src="${cupPic(d.id)}" alt="" width="300" height="420">
+      <span class="kc-tx"><small>صنف اليوم</small><b id="kcT">${esc(d.name)}</b><span>${left ? g('تكدر تسويه بـ 3 نجوم؟', 'تكدرين تسوينه بـ 3 نجوم؟') : g('خلصت محاولاتك اليوم. باچر صنف جديد.', 'خلصت محاولاتچ اليوم. باچر صنف جديد.')}</span>
+      <em>${left ? `${g('العب هسه', 'العبي هسه')}<i>${left === 1 ? 'آخر محاولة' : left === 2 ? 'محاولتين' : `${left} محاولات`}</i>` : g('تدرب بدون نقاط', 'تدربي بدون نقاط')}</em></span></a>
+    ${p.points ? `<div class="kc-p${p.lastDay ? ' last' : ''}">${ICON.gift}<span><b>${ptsN(p.points)} ${g('تنتظر زيارتك', 'تنتظر زيارتچ')}</b><small>${p.lastDay ? `${ptsN(p.lastDay)} تنتهي اليوم` : `${g('اشترِ أي مشروب', 'اشتري أي مشروب')} لحد ${dayLabel(p.until)} وتنضاف`}</small></span></div>` : ''}
+    <div class="kc-t">
+      <a href="${esc(kitchenUrl('week'))}">${ICON.cupwin}<b>${k.week?.me ? `المركز ${k.week.me.position}` : 'بطولة الأسبوع'}</b><small>${k.week?.me ? `من ${k.week.players}` : 'الفوز كوب مجاني'}</small></a>
+      <a href="${esc(kitchenUrl('album'))}">${ICON.book}<b>${k.album.have} من ${k.album.total}</b><small>ألبوم المنيو</small><i style="--v:${pct(k.album.have, k.album.total)}%"></i></a>
+      ${m ? `<div>${m.done ? ICON.check : ICON.flag}<b>${m.done ? 'كملت المهمة' : `${m.have} من ${m.goal}`}</b><small>${esc(m.text)}</small><i style="--v:${pct(m.have, m.goal)}%"></i></div>` : ''}
+    </div>
+    ${k.champion ? `<p class="kc-c">${ICON.cupwin}<span>${k.champion.me ? g('إنت بطل الأسبوع الماضي!', 'إنتِ بطلة الأسبوع الماضي!') : `${k.champion.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الماضي: <b>${esc(k.champion.name)}</b>`}</span></p>` : ''}
+  </section>`;
+}
