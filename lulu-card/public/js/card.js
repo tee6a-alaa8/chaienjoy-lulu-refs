@@ -197,7 +197,7 @@ function waJoinText(card, base = siteBase()) {
     'هلا CHA i ENJOY 👋',
     `آني ${first}، خلصت تسجيلي بكارت الوفاء ✅`,
     '',
-    '🏮 أهلاً وسهلاً بعائلة CHA i ENJOY 茶乙已 💛',
+    '🏮 أهلاً وسهلاً بعائلة CHA i ENJOY 茶乙己 💛',
     `☕ كل مشروب = ختم، و${stampsWord(per)} = مشروب مجاني من اختياري`,
     gift ? `🎁 هدية الانضمام: ${gift.value} نقطة ⭐` : null,
     `🎫 كود كارتي: ${card.code}`,

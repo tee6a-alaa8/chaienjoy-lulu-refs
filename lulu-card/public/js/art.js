@@ -75,12 +75,12 @@ export function logoMark(color = '#FFF8EE', size = 40) {
     ${brandIconPath('gem', 1, 1, 17.5, color)}${brandIconPath('bloom', 21.5, 1, 17.5, color)}${brandIconPath('star', 1, 21.5, 17.5, color)}${brandIconPath('flower', 21.5, 21.5, 17.5, color)}</svg>`;
 }
 
-// الشعار الكامل: العلامة + 茶乙已 + CHA i ENJOY
+// الشعار الكامل: العلامة + 茶乙己 + CHA i ENJOY
 export function logoLockup({ color = '#FFF8EE', accent = '#E9B44C', size = 1 } = {}) {
   return `<span class="logo-lockup" style="display:inline-flex;align-items:center;gap:${8 * size}px;color:${color}">
     ${logoMark(color, 34 * size)}
     <span style="display:grid;line-height:1.05">
-      <span style="display:block;height:${13 * size}px;line-height:0">${zhSvg('茶乙已', { size: 13 * size, color: accent, gap: 0.22 })}</span>
+      <span style="display:block;height:${13 * size}px;line-height:0">${zhSvg('茶乙己', { size: 13 * size, color: accent, gap: 0.22 })}</span>
       <span style="font-family:Quicksand,'Playfair Display',sans-serif;font-weight:700;font-size:${19 * size}px;white-space:nowrap;direction:ltr;letter-spacing:.2px">CHA i ENJOY</span>
     </span></span>`;
 }

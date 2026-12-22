@@ -129,7 +129,7 @@ export function buildCardSvg(card, { kind = 'broadcast', variant = 0, settings, 
   </g>
 
   <text x="1130" y="98" text-anchor="end" font-family="Quicksand" font-weight="700" font-size="40" fill="${v.ink}" letter-spacing="1">CHA i ENJOY</text>
-  <text x="${1130 - 296}" y="100" text-anchor="end" font-family="Ma Shan Zheng" font-size="40" fill="${v.accent}">茶乙已</text>
+  <text x="${1130 - 296}" y="100" text-anchor="end" font-family="Ma Shan Zheng" font-size="40" fill="${v.accent}">茶乙己</text>
   <text x="1130" y="196" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="${titleSize}" fill="${v.ink}">${rtl(title)}</text>
   <text x="1130" y="256" text-anchor="end" font-family="Tajawal" font-weight="800" font-size="34" fill="${v.accent}">${rtl(`${name} · ${t.name}`)}</text>
   <text x="1130" y="300" text-anchor="end" font-family="Tajawal" font-weight="500" font-size="26" fill="${v.ink}" fill-opacity=".78">${rtl(nextLine)}</text>
