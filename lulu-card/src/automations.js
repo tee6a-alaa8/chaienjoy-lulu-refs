@@ -6,6 +6,7 @@
 import { config } from './config.js';
 import { getDb, getSettings, setSetting, nowIso } from './db.js';
 import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
+import { crownChampion } from './kitchen.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
@@ -92,6 +93,10 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
       `👑 {name}، [هدية الإمبراطور|هدية الإمبراطورة] لهذا الشهر وصلت: {reward} صار [بكارتك|بكارتچ]. شكراً [لأنك|لأنچ] من أوفى زبائن CHA i ENJOY ${giftValidLine(ymdPlus(lp.ymd, giftCupDays(s, 'monthly') - 1))}`,
       (card) => { done.add(card.id); giftOne(db, card.id, 'monthly', lp.ymd); });
   }
+
+  // 🏆 بطل مطبخ لولو عن الأسبوع اللي خلص (السبت للجمعة)
+  const crowned = await crownChampion({ now });
+  if (crowned) { done.add(crowned.cardId); result.champion = crowned; }
 
   // 🕌 الجمعة: جملة مختلفة كل جمعة (تتبدل حسب رقم الأسبوع)، مرة وحدة باليوم
   const isFriday = new Date(`${lp.ymd}T12:00:00Z`).getUTCDay() === 5;

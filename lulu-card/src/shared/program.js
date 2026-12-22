@@ -505,6 +505,7 @@ export const GIFT_SOURCES = {
   monthly: { emoji: '👑', m: 'هدية الإمبراطور الشهرية', f: 'هدية الإمبراطورة الشهرية', days: 30 },
   owner: { emoji: '🎁', m: 'هدية من CHA i ENJOY', f: 'هدية من CHA i ENJOY', days: 14 },
   draw: { emoji: '🎉', m: 'جائزة السحب', f: 'جائزة السحب', days: 14 },
+  champion: { emoji: '🏆', m: 'كوب بطل الأسبوع', f: 'كوب بطلة الأسبوع', days: 14 },
 };
 export const giftSource = (src) => (GIFT_SOURCES[src] ? src : 'owner');
 export function giftCupDays(settings, src) {

@@ -11,6 +11,7 @@ import {
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
   birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
 } from './shared/program.js';
+import { kitchen as Kit } from './kitchen.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
 const RECENT_STAMP_SECONDS = 45;
@@ -188,6 +189,7 @@ export function publicCard(card, settings = getSettings()) {
     "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired','name') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
+  const kitchen = Kit.brief(card, settings);
   const board = settings.leaderboard_public
     ? leaderboard({ limit: 5 }).map((r) => ({ position: r.position, firstName: r.firstName || 'صديق لولو', avatar: r.avatar.kind === 'char' ? r.avatar : { kind: 'initial' }, tier: r.tier, cardsDone: r.cardsDone, me: r.code === card.code }))
     : [];
@@ -236,6 +238,9 @@ export function publicCard(card, settings = getSettings()) {
     isStaff: Boolean(card.is_staff),
     staffCup: staffCupState(card, settings),
     surveyDue: surveyDue(card, settings),
+    kitchen,
+    look: kitchen.look || Kit.lookOf(card, settings),
+    talk: Kit.talk(card, settings, kitchen),
     history,
   };
 }
@@ -370,7 +375,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback', 'surveys']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -406,7 +411,7 @@ function applyStamps(cardId, count, type, staff) {
   return { earned, rankUp };
 }
 
-export async function addStamps(card, { count = 1, staff = null, force = false } = {}) {
+export async function addStamps(card, { count = 1, staff = null, force = false, drink = null } = {}) {
   const n = Math.trunc(Number(count));
   if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
   const miss = missingPerms(card);
@@ -432,11 +437,20 @@ export async function addStamps(card, { count = 1, staff = null, force = false }
     if (r.earned) earned += r.earned;
     if (r.rankUp && !rankUp) rankUp = r.rankUp;
   }
+  // نقاط مطبخ لولو المعلقة تتفعل بأول شراء، والصنف (إذا الكاشير اختاره) يفتح ملصق بالألبوم
+  const played = settings.points_enabled ? Kit.takePending(card.id) : 0;
+  if (played) {
+    const r = addPointsRaw(card.id, played, 'play', staff, settings);
+    visitPoints.push({ reason: 'play', points: played });
+    if (r.earned) earned += r.earned;
+    if (r.rankUp && !rankUp) rankUp = r.rankUp;
+  }
+  const sticker = drink ? Kit.giveSticker(card.id, drink) : null;
   const updated = getCardById(card.id);
   const body = stampMessage({
     name: updated.name, gender: updated.gender, left: perOf(settings) - updated.stamps, reward: rewardName(settings, updated.gender),
     earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil,
-  }) + pointsSuffix(updated, visitPoints, settings);
+  }) + pointsSuffix(updated, visitPoints, settings) + (sticker?.fresh ? ` · ملصق جديد ${updated.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '');
   const kind = rankUp ? 'rankup' : earned ? 'reward' : 'stamp';
   const delivery = await sendToCard(updated, kind, body, { setOffer: false });
 
@@ -462,7 +476,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false }
       referral = { referrerCode: r.code };
     }
   }
-  return { card: getCardById(card.id), earned, rankUp, delivery, referral, points: visitPoints };
+  return { card: getCardById(card.id), earned, rankUp, delivery, referral, points: visitPoints, sticker };
 }
 
 // ---------- النقاط ----------
@@ -521,11 +535,11 @@ function pointsSuffix(card, visitPoints, settings) {
   if (!visitPoints.length) return '';
   const f = card.gender === 'f';
   const sum = visitPoints.reduce((a, v) => a + v.points, 0);
-  const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : '🔥 الحماس')).join(' و');
+  const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : v.reason === 'play' ? '🧋 نقاط اللعب' : '🔥 الحماس')).join(' و');
   return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
 }
 
-const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
+const POINT_REASON = { play: '🧋 مطبخ لولو', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
 // gift: نقاط هدية من الكاشير أو صاحب المحل. توصل إشعار دائماً، ويا السبب إذا انكتب (why)

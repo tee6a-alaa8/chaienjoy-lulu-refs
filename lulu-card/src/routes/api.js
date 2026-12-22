@@ -6,10 +6,12 @@ import * as WA from '../whatsapp.js';
 import { renderCardImage, VARIANTS } from '../cardimage.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
 import * as L from '../loyalty.js';
+import * as G from '../kitchen.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
+import { drinkByKey } from '../shared/kitchen.js';
 import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
 import * as WS from '../wallet/setup.js';
@@ -105,6 +107,24 @@ api.post('/card/:token/name', small, (req, res) => {
   res.status(201).json({ card: L.publicCard(updated) });
 });
 // رأي أو طلب من الزبون: للكاشير وصاحب المحل (all) أو لصاحب المحل بس (owner)
+// ---- مطبخ لولو ----
+api.get('/card/:token/kitchen', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(G.kitchenState(card));
+});
+api.post('/card/:token/kitchen/start', rateLimit({ windowMs: 600000, max: 40 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.status(201).json(G.startRound(card, req.body?.drink));
+}));
+api.post('/card/:token/kitchen/finish', rateLimit({ windowMs: 600000, max: 80 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(G.finishRound(card, { round: req.body?.round, log: req.body?.log, ms: req.body?.ms }));
+}));
+api.put('/card/:token/look', rateLimit({ windowMs: 600000, max: 120 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(L.publicCard(G.setLook(card, req.body)));
+}));
+
 api.post('/card/:token/feedback', rateLimit({ windowMs: 3600000, max: 20 }), small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const b = req.body || {};
@@ -310,9 +330,9 @@ api.get('/staff/card/:code/whatsapp', requireRole('cashier'), (req, res) => {
 
 api.post('/staff/card/:code/stamp', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
-  const r = await L.withActor(actorOf(req), () => L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force) }));
+  const r = await L.withActor(actorOf(req), () => L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force), drink: req.body?.drink || null }));
   res.json({
-    card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [],
+    card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [], sticker: r.sticker || null,
     rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, index: r.rankUp.index, gift: Boolean(r.rankUp.gift) } : null,
   });
 }));
@@ -369,6 +389,7 @@ api.post('/staff/card/:code/story', requireRole('cashier'), small, wrap(async (r
 
 // ================= صاحب المحل =================
 const owner = requireRole('owner');
+api.get('/admin/kitchen', owner, (req, res) => res.json(G.kitchenStats()));
 
 api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
@@ -476,6 +497,8 @@ const EDITABLE = {
   require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
   announce_updates: 'bool',
+  game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
+  exam_from: 'date', exam_to: 'date',
 };
 
 function publicSettings() {
@@ -614,6 +637,14 @@ api.put('/admin/settings', owner, small, (req, res) => {
     } else if (type === 'lines') {
       const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
       if (list.length) setSetting(key, list); else errors.push(key);
+    } else if (type === 'starpoints') {
+      // نقاط النجمة والنجمتين والثلاث: من 0 لـ 20، وما تنقص كل ما زادت النجوم
+      const list = (Array.isArray(v) ? v : []).map((x) => Math.trunc(Number(x)));
+      if (list.length === 3 && list.every((n, i) => n >= 0 && n <= 20 && (i === 0 || n >= list[i - 1]))) setSetting(key, list); else errors.push(key);
+    } else if (type === 'drink') {
+      if (!v || drinkByKey(v)) setSetting(key, v || ''); else errors.push(key);
+    } else if (type === 'date') {
+      if (!v || (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(v)))) setSetting(key, v || ''); else errors.push(key);
     } else if (type === 'pointsmap') {
       // قيمة كل طريقة لجمع النقاط (0 = مطفية)
       const keys = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => r.key);

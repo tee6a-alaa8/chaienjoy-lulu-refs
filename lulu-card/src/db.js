@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
+import { GAME_DEFAULTS } from './shared/kitchen.js';
 import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
 
 const SCHEMA = `
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS cards (
   instagram TEXT,                   -- حساب الانستا (اختياري): نعرفه من الستوريات ونعطيه نقاط
   profile_at TEXT,                  -- متى كمّل معلوماته الإضافية
   survey_at TEXT,                   -- آخر مرة جاوب على استبيان الرضا
+  look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -113,6 +115,54 @@ CREATE TABLE IF NOT EXISTS gift_cups (
   reminded_at TEXT                  -- انرسل تذكير «اليوم آخر يوم»
 );
 CREATE INDEX IF NOT EXISTS gift_cups_card ON gift_cups(card_id, until);
+-- مطبخ لولو: كل جولة بصف (النتيجة يحسبها السيرفر)
+CREATE TABLE IF NOT EXISTS play_rounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_pub TEXT UNIQUE NOT NULL,
+  card_id TEXT NOT NULL,
+  drink INTEGER NOT NULL,
+  ymd TEXT NOT NULL,                -- يوم الجولة بتوقيت بغداد
+  started_at TEXT NOT NULL,
+  done_at TEXT,                     -- فارغ = بدأ وما كمّل (تنحسب محاولة)
+  level INTEGER NOT NULL DEFAULT 0,
+  ms INTEGER,
+  score INTEGER NOT NULL DEFAULT 0,
+  stars INTEGER NOT NULL DEFAULT 0,
+  result TEXT
+);
+CREATE INDEX IF NOT EXISTS play_rounds_card ON play_rounds(card_id, ymd);
+CREATE INDEX IF NOT EXISTS play_rounds_day ON play_rounds(ymd, done_at);
+-- نقاط اللعب: معلقة لحد ما يشتري (taken_at) أو يخلص وقتها (until)
+CREATE TABLE IF NOT EXISTS play_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  ymd TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  until TEXT NOT NULL,
+  taken_at TEXT,
+  UNIQUE (card_id, ymd)
+);
+CREATE TABLE IF NOT EXISTS play_stickers (
+  card_id TEXT NOT NULL,
+  drink INTEGER NOT NULL,
+  n INTEGER NOT NULL DEFAULT 1,
+  first_at TEXT NOT NULL,
+  last_at TEXT NOT NULL,
+  PRIMARY KEY (card_id, drink)
+);
+CREATE TABLE IF NOT EXISTS play_missions (
+  card_id TEXT NOT NULL,
+  week TEXT NOT NULL,
+  key TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (card_id, week)
+);
+CREATE TABLE IF NOT EXISTS play_champions (
+  week TEXT PRIMARY KEY,            -- سبت الأسبوع
+  card_id TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS draws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT,
@@ -238,6 +288,7 @@ export const DEFAULT_SETTINGS = {
   gift_days_monthly: 30,
   gift_days_owner: 14,
   gift_days_draw: 14,
+  gift_days_champion: 14,
   gift_lastday_enabled: true, // تذكير «اليوم آخر يوم لهديتك»
   winback_enabled: true,
   winback_days: 14,
@@ -313,6 +364,8 @@ export const DEFAULT_SETTINGS = {
   tiers: null,
   rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
   emperor_monthly: true, // كوب مجاني كل شهر لأعلى رتبة
+  ...GAME_DEFAULTS, // مطبخ لولو: المحاولات والنقاط والحد الشهري وصنف اليوم
+  exam_from: '', exam_to: '', // فترة امتحانات الطلاب (YYYY-MM-DD)، الشخصية تشجعهم بيها
   leaderboard_public: true, // الزبون يشوف لوحة الأوفياء (الاسم الأول بس)
   ai_daily_limit: 60, // كم صورة تتحول للطابع الصيني باليوم (لكل المحل)
   send_hour: 19, // ساعة إرسال الرسائل التلقائية بتوقيت بغداد
@@ -354,7 +407,7 @@ const V3_COLUMNS = {
 };
 // النسخة الرابعة: حسابات الموظفين، رقم الطلب، معلومات الزبون الإضافية
 const V4_COLUMNS = {
-  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT',
+  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT',
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
