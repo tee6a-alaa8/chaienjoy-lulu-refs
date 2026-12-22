@@ -10,6 +10,8 @@ import {
   BIRTHDAY_TEXTS_M, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, giftCupLabel, dayLabel,
 } from '../src/shared/program.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
+import { createKitchen } from '../src/shared/kitchen-core.js';
+import { GAME_DEFAULTS, drinkByKey } from '../src/shared/kitchen.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679';
 const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -32,6 +34,8 @@ const EDITABLE = {
   quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',
   review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
   wa_welcome: 'bool', welcome_text: 'longtext',
+  game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
+  exam_from: 'date', exam_to: 'date',
 };
 
 const SEGMENTS = {
@@ -56,7 +60,7 @@ const SEGMENTS = {
 const WA_MARKETING = new Set(['broadcast', 'winback', 'nudge']);
 const WA_AUTO = new Set(['birthday', 'winback', 'nudge', 'monthly', 'gift_lastday']);
 const WA_MILESTONE = new Set(['reward', 'rankup', 'gift']);
-const POINT_REASON = { welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
+const POINT_REASON = { play: '🧋 مطبخ لولو', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 const DEFAULT_WELCOME = 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] من عائلة CHA i ENJOY 🏮{gift}';
 
 class LoyaltyError extends Error {
@@ -136,6 +140,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   S.seq.event = Math.max(S.seq.event, ...S.events.map((e) => e.id + 1), 1);
   S.seq.message = Math.max(S.seq.message, ...S.messages.map((m) => m.id + 1), 1);
   S.seq.draw = Math.max(S.seq.draw || 1, ...S.draws.map((d) => d.id + 1), 1);
+  S.play = S.play || {}; // مطبخ لولو
+  for (const k of ['rounds', 'points', 'stickers', 'missions', 'champions']) S.play[k] = S.play[k] || [];
+  for (const [k, v] of Object.entries(GAME_DEFAULTS)) if (S.settings[k] === undefined) S.settings[k] = v;
   S.giftCups = S.giftCups || [];
   S.seq.gift = Math.max(S.seq.gift || 1, ...S.giftCups.map((g) => g.id + 1), 1);
 
@@ -253,8 +260,43 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     };
   }
 
+  // ---------- مطبخ لولو: نفس محرك السيرفر، بس البيانات بالذاكرة ----------
+  const P = S.play; const dayOf = (iso) => localParts(new Date(iso)).ymd;
+  const kitchen = createKitchen({
+    lp: (d) => localParts(d), settings: () => settings(), card: byId, id: () => randomString(16, TOKEN_ALPHABET),
+    error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
+    rounds: (id) => P.rounds.filter((r) => r.card_id === id),
+    round: (pub, id) => P.rounds.find((r) => r.id_pub === pub && r.card_id === id) || null,
+    addRound: (r) => { P.rounds.push({ ...r, started_at: nowIso(), done_at: null, score: 0, stars: 0 }); },
+    saveRound: (row, x) => { Object.assign(row, x, { done_at: nowIso() }); },
+    saveResult: (row, json) => { row.result = json; },
+    points: (id) => P.points.filter((x) => x.card_id === id).sort((a, b) => (a.ymd < b.ymd ? -1 : 1)),
+    putPoints: (p) => { const x = P.points.find((y) => y.card_id === p.card_id && y.ymd === p.ymd); if (x) x.points = p.points; else P.points.push({ ...p, taken_at: null }); },
+    takePoints: (row) => { row.taken_at = nowIso(); },
+    stickers: (id) => P.stickers.filter((x) => x.card_id === id),
+    addSticker: (id, drink) => { const x = P.stickers.find((y) => y.card_id === id && y.drink === drink); if (x) { x.n++; return false; } P.stickers.push({ card_id: id, drink, n: 1, first_at: nowIso() }); return true; },
+    missions: (id) => P.missions.filter((x) => x.card_id === id).length,
+    addMission: (id, week, key) => { if (P.missions.some((x) => x.card_id === id && x.week === week)) return false; P.missions.push({ card_id: id, week, key, at: nowIso() }); return true; },
+    champions: () => P.champions.slice().sort((a, b) => (a.week < b.week ? 1 : -1)),
+    addChampion: (x) => { P.champions.push({ ...x, at: nowIso() }); },
+    weekRows: (from, to) => {
+      const best = new Map();
+      for (const r of P.rounds) {
+        if (!r.done_at || r.ymd < from || r.ymd > to || !byId(r.card_id) || byId(r.card_id).is_staff) continue;
+        const k = `${r.card_id}|${r.ymd}`; const x = best.get(k);
+        if (!x || r.score > x.best) best.set(k, { card_id: r.card_id, ymd: r.ymd, best: r.score, at: r.done_at });
+      }
+      return [...best.values()];
+    },
+    visitDays: (id, from) => eventsOf(id, ['stamp']).map((e) => dayOf(e.at)).filter((y) => y >= from),
+    setLook: (id, json) => { byId(id).look = json; },
+    allRounds: (since) => P.rounds.filter((r) => r.ymd >= since), allPoints: (since) => P.points.filter((r) => r.ymd >= since),
+    visitCounts: (since) => S.cards.filter((c) => !c.is_staff).map((c) => ({ id: c.id, n: eventsOf(c.id, ['stamp']).filter((e) => dayOf(e.at) >= since).length })),
+  });
+
   function publicCard(card) {
     const s = settings(); const per = perOf(s);
+    const play = kitchen.brief(card, s);
     const history = eventsOf(card.id, ['stamp', 'redeem', 'bonus', 'reward', 'rankup', 'points', 'gift_expired', 'name']).slice(-15).reverse()
       .map(({ type, amount, staff, at }) => ({ type, amount, staff, at }));
     const status = statusOf(card);
@@ -285,6 +327,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
       occupation: card.occupation || null, instagram: card.instagram || null, profileMissing: profileMissing(card),
       isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s), surveyDue: surveyDue(card, s),
+      kitchen: play, look: play.look || kitchen.lookOf(card, s), talk: kitchen.talk(card, s, play),
     };
   }
 
@@ -582,7 +625,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { earned, rankUp };
   }
 
-  function addStamps(card, { count = 1, staff = null, force = false } = {}) {
+  function addStamps(card, { count = 1, staff = null, force = false, drink = null } = {}) {
     const n = Math.trunc(Number(count));
     if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
     const last = lastStamp(card.id);
@@ -601,10 +644,18 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (r.earned) earned += r.earned;
       if (r.rankUp && !rankUp) rankUp = r.rankUp;
     }
+    const played = s.points_enabled ? kitchen.takePending(card.id) : 0;
+    if (played) {
+      const r = addPointsRaw(card, played, 'play', staff, s);
+      visitPoints.push({ reason: 'play', points: played });
+      if (r.earned) earned += r.earned;
+      if (r.rankUp && !rankUp) rankUp = r.rankUp;
+    }
+    const sticker = drink ? kitchen.giveSticker(card.id, drink) : null;
     const body = stampMessage({
       name: card.name, gender: card.gender, left: perOf(s) - card.stamps, reward: rewardName(s, card.gender),
       earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil,
-    }) + pointsSuffix(card, visitPoints, s);
+    }) + pointsSuffix(card, visitPoints, s) + (sticker?.fresh ? ` · ملصق جديد ${card.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '');
     sendToCard(card, rankUp ? 'rankup' : earned ? 'reward' : 'stamp', body, { setOffer: false });
     let referral = null;
     if (firstEver && card.referred_by && !card.referral_paid && s.referral_enabled) {
@@ -625,7 +676,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         referral = { referrerCode: r.code };
       }
     }
-    return { card, earned, rankUp, referral, points: visitPoints };
+    return { card, earned, rankUp, referral, points: visitPoints, sticker };
   }
 
   // ---------- النقاط ----------
@@ -664,7 +715,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (!visitPoints.length) return '';
     const f = card.gender === 'f';
     const sum = visitPoints.reduce((a, v) => a + v.points, 0);
-    const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : '🔥 الحماس')).join(' و');
+    const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : v.reason === 'play' ? '🧋 نقاط اللعب' : '🔥 الحماس')).join(' و');
     return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(s.points_per_stamp) || 100})`;
   }
   // نفس src/loyalty.js: نقاط الهدية توصل إشعار دائماً ويا السبب
@@ -937,6 +988,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const result = { skipped: false, date: lp.ymd, birthday: empty, winback: empty, nudge: empty, monthly: empty, lastday: empty, nearby: { rotated: false, refreshed: 0 } };
     result.expired = expireGiftCups({ today: lp.ymd }).length;
     const done = new Set();
+    const won = kitchen.pickChampion();
+    if (won) {
+      const c = byId(won.cardId); const until = addGiftCup(c, 'champion', lp.ymd); logEvent(c.id, 'bonus', 1, 'champion'); done.add(c.id); result.champion = won;
+      const f = c.gender === 'f';
+      sendToCard(c, 'champion', `🏆 ${firstName(c.name)}، ${f ? 'إنتِ بطلة' : 'إنت بطل'} مطبخ لولو هذا الأسبوع بـ ${won.score} درجة! ${f ? 'كوبچ المجاني صار بكارتچ' : 'كوبك المجاني صار بكارتك'}. ${giftValidLine(until)}`, { setOffer: true });
+    }
     if (s.birthday_enabled) {
       const keys = birthdayKeysFor(); const since = daysAgoIso(300);
       const cards = S.cards.filter((c) => keys.includes(c.birthday) && !sentSince(c, 'birthday', since));
@@ -1147,6 +1204,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       } else if (type === 'lines') {
         const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
         if (list.length) S.settings[key] = list; else errors.push(key);
+      } else if (type === 'starpoints') {
+        const list = (Array.isArray(v) ? v : []).map((x) => Math.trunc(Number(x)));
+        if (list.length === 3 && list.every((n, i) => n >= 0 && n <= 20 && (i === 0 || n >= list[i - 1]))) S.settings[key] = list; else errors.push(key);
+      } else if (type === 'drink') {
+        if (!v || drinkByKey(v)) S.settings[key] = v || ''; else errors.push(key);
+      } else if (type === 'date') {
+        if (!v || /^\d{4}-\d{2}-\d{2}$/.test(String(v))) S.settings[key] = v || ''; else errors.push(key);
       } else if (type === 'pointsmap') {
         const keys = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => r.key);
         const out = {}; let ok = v && typeof v === 'object';
@@ -1217,6 +1281,10 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'survey' && seg[3] === 'skip' && M === 'POST') { card.survey_at = new Date().toISOString(); return [200, { card: publicCard(card) }]; }
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
       if (seg[2] === 'name' && seg.length === 3 && M === 'DELETE') return [200, { card: publicCard(cancelNameRequest(card)) }];
+      if (seg[2] === 'kitchen' && seg.length === 3 && M === 'GET') return [200, kitchen.state(card)];
+      if (seg[2] === 'kitchen' && seg[3] === 'start' && M === 'POST') return [201, kitchen.start(card, body?.drink)];
+      if (seg[2] === 'kitchen' && seg[3] === 'finish' && M === 'POST') return [200, kitchen.finish(card, body || {})];
+      if (seg[2] === 'look' && M === 'PUT') return [200, { card: publicCard(kitchen.setLook(card, body || {})) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
       if (seg.length === 2 && M === 'DELETE') {
         S.cards = S.cards.filter((c) => c.id !== card.id);
@@ -1225,6 +1293,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         S.giftCups = S.giftCups.filter((g) => g.card_id !== card.id);
         S.nameRequests = S.nameRequests.filter((r) => r.card_id !== card.id);
         S.feedback = S.feedback.filter((f) => f.card_id !== card.id);
+        for (const k of Object.keys(P)) P[k] = P[k].filter((x) => x.card_id !== card.id);
         return [200, { ok: true }];
       }
       if (seg[2] === 'photo' && seg.length === 3 && M === 'POST') return [200, { card: publicCard(savePhoto(card, body?.photo)) }];
@@ -1281,9 +1350,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return [200, { link: cardLinkMessage(card) }];
       }
       if (seg[3] === 'stamp') {
-        const r = addStamps(card, { count: body?.count ?? 1, staff: role, force: Boolean(body?.force) });
+        const r = addStamps(card, { count: body?.count ?? 1, staff: role, force: Boolean(body?.force), drink: body?.drink || null });
         return [200, {
-          card: staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [],
+          card: staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [], sticker: r.sticker || null,
           rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, index: r.rankUp.index, gift: Boolean(r.rankUp.gift) } : null,
         }];
       }
@@ -1372,6 +1441,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/settings' && M === 'GET') return [200, { settings: publicSettings() }];
       if (p === '/admin/settings' && M === 'PUT') return putSettings(body);
       if (p === '/admin/preview') return [200, preview(body?.text)];
+      if (p === '/admin/kitchen') return [200, kitchen.stats()];
       if (p === '/admin/automations/run') return [200, runAutomations()];
     }
     return [404, { error: 'not_found', message: 'هذي الميزة تشتغل بالنسخة الحقيقية بس، مو بالتجربة' }];
