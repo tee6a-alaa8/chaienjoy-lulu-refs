@@ -1,0 +1,280 @@
+// مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
+import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash } from '/shared/kitchen.js';
+import { createStage, stageArt } from './kitchen-stage.js';
+import { drawCup, fullLayers, loadCup } from './cup.js';
+import { createPuppet } from './puppet.js';
+import { unlock, play as snd, say, blip, preload, soundOn, setSound } from './sound.js';
+
+const params = new URLSearchParams(location.search); const token = params.get('t') || '';
+const ui = $('#ui'); const root = $('#k'); const stage = createStage($('#stage'));
+let st = null, card = null, brand = {}, g = gx('m'), run = null, puppet = null, chosen = null, visit = 0, loop = null, holdKey = false;
+const cardUrl = () => `/card.html?t=${encodeURIComponent(token)}`;
+const seen = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* تصفح خاص */ } } };
+const buzz = (n) => { try { navigator.vibrate?.(n); } catch { /* ما مدعوم */ } };
+const tell = (t) => { $('#live').textContent = t; };
+const after = (ms, fn) => { const v = visit; setTimeout(() => { if (v === visit) fn(); }, ms); };
+const pts = (n) => (n === 1 ? 'نقطة' : n === 2 ? 'نقطتين' : n <= 10 ? `${n} نقاط` : `${n} نقطة`);
+const deg = (n) => (n === 1 ? 'درجة وحدة' : n === 2 ? 'درجتين' : n <= 10 ? `${n} درجات` : `${n} درجة`);
+const starsN = (n) => (n === 1 ? 'نجمة' : n === 2 ? 'نجمتين' : n <= 10 ? `${n} نجوم` : `${n} نجمة`);
+const dayName = (ymd) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
+const thumb = (id) => `img/kitchen/d-${id}.webp`;
+const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${extra}>${d}</svg>`;
+const I = {
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'), back: svg('<path d="M9 5l7 7-7 7"/>'), next: svg('<path d="M15 5l-7 7 7 7"/>', ' style="width:18px;height:18px"'), pause: svg('<path d="M9 5v14M15 5v14"/>'), check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), x: svg('<path d="M7 7l10 10M17 7L7 17"/>'),
+  on: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'), off: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/>'), clock: svg('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>'),
+  hand: svg('<path d="M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0V11l5 .9a2.4 2.4 0 0 1 2 2.7l-.6 3.6a3.4 3.4 0 0 1-3.4 2.8h-3.2a4 4 0 0 1-3.2-1.6L5.2 15a1.6 1.6 0 0 1 2.4-2.1z"/>'), pin: svg('<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/>'), share: svg('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 12v7h14v-7"/>'), lock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'),
+  gift: svg('<path d="M4 11h16v9H4zM3 7.500h18V11H3zM12 7.500V20M12 7.500S7 7.5 7 5.200C7 2.8 11 3 12 7.500zM12 7.500s5 0 5-2.300C17 2.8 13 3 12 7.500z"/>'),
+};
+const star = (on) => `<svg viewBox="0 0 48 48" aria-hidden="true" class="${on ? 'in' : ''}"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A8"/><stop offset=".5" stop-color="#FFC246"/><stop offset="1" stop-color="#E8901A"/></linearGradient></defs><path d="M24 4.500l5.9 12.3 13.5 1.8-9.9 9.3 2.5 13.400L24 34.8 12 41.300l2.5-13.4-9.9-9.3 13.5-1.800z" fill="${on ? 'url(#sg)' : 'light-dark(#E3D3BC,#4a3220)'}" stroke="${on ? '#B96C0C' : 'light-dark(#CDB797,#6b4a30)'}" stroke-width="2" stroke-linejoin="round"/>${on ? '<path d="M24 9l4 8.6-13.5 3.9 5.5-3.700z" fill="#fff" opacity=".5"/>' : ''}</svg>`;
+const starRow = (n) => `<span class="st" role="img" aria-label="${n ? starsN(n) : 'بدون نجوم'}">${[0, 1, 2].map((i) => star(i < n)).join('')}</span>`;
+const soundBtn = () => `<button class="kic" data-a="sound" aria-label="الصوت" aria-pressed="${soundOn()}">${soundOn() ? I.on : I.off}</button>`;
+const head = (title, sub = '', act = 'lobby') => `<header class="khead"><button class="kic" data-a="${act}" aria-label="رجوع">${I.back}</button><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
+
+// ---------- التنقل ----------
+function show(html, { scene = false, page = !scene } = {}) {
+  visit++; loop?.stop(); loop = null; puppet?.destroy(); puppet = null; ui.innerHTML = `<div class="kv${page ? ' page' : ''}">${html}</div>`;
+  if (scene) stage.start(); else stage.stop(); fit(true);
+}
+// حدود المشهد: بين التعليمات والشريط السفلي
+function fit(now) {
+  const y0 = root.getBoundingClientRect().top; const a = $('[data-top]', ui), b = $('.ksheet', ui); if (!b) return;
+  stage.frame(a ? a.getBoundingClientRect().bottom - y0 + 8 : 70, b.getBoundingClientRect().top - y0 + 6, now === true);
+}
+new ResizeObserver(fit).observe(root);
+async function person(el, key, stg = 2, look = null) {
+  const cv = document.createElement('canvas'); el.append(cv); const v = visit;
+  try { const p = await createPuppet(cv, { key, stage: look?.outfit ?? stg, dye: look?.dye || null }); if (v !== visit) { p.destroy(); return null; } puppet = p; cv.addEventListener('puppetlost', () => flat(el, key, stg)); return p; } catch { if (v === visit) flat(el, key, stg); return null; }
+}
+const flat = (el, key, stg) => { el.innerHTML = `<img src="${esc(fullCharImg(key, stg))}" data-fb="${esc(charImg(key, stg))}" alt="">`; };
+
+// ---------- الطلب ----------
+function lobby(id = chosen || st.daily) {
+  run = null; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = id === st.daily; const guest = isDay ? st.guest.key : guestFor(d);
+  if (!left && !lobby.practice) return done();
+  Object.assign(stage.s, { drink: null, mode: 'idle' }); const steps = stepsOf(d);
+  const line = isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
+  show(`<div class="khud"><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button>
+    <div class="kpill">${left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : `${left} محاولات`}`}</span><span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: Math.min(6, st.tries.total) }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
+    <div class="kbub" data-top>${line}</div>
+    <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="ضيف اليوم"></button></div>
+    <section class="ksheet"><div class="krow"><h1>${esc(d.name)} ${isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1><button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button></div>
+      <ol class="krec">${steps.map((s, i) => `<li><i style="background:${s.pick ? INGREDIENTS[s.pick].c : s.tool === 'steam' ? '#E9E1D6' : '#2F9E62'}"></i>${i + 1}. ${esc(stepName(s, d))}</li>`).join('')}</ol>
+      <button class="kbtn" data-a="start">${left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
+      <div class="krow" style="margin-top:6px"><button class="klink" data-a="how">شلون ${g('ألعب', 'ألعب')}؟</button><button class="klink" data-a="album">الألبوم ${st.album.have}/${st.album.total}</button><button class="klink" data-a="week">بطل الأسبوع</button></div></section>`, { scene: true });
+  lobby.guest = guest; person($('.who', ui), guest, 2).then((p) => { if (p) after(500, () => p.act('wave')); });
+}
+const guestFor = (d) => ['mom', 'dad', 'teta', 'leo', 'noor', 'bao', 'lin', 'zain', 'mimi', 'jiddo', 'lulu'][hash(`${st.today}${d.key}`) % 11];
+// الاسم بأل التعريف: «صبّي الحليب»
+const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', icedtea: 'الآيس تي', dragonsyrup: 'شراب فاكهة التنين', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', strawmash: 'الفراولة المهروسة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'قطع جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', lemon: 'الليمون', mint: 'النعناع' };
+const the = (k) => THE[k] || ingName(k);
+const CLOSE = { seal: 'تغليف', lid: 'الغطا', steam: 'تسخين', blend: 'خلط' };
+const stepName = (s) => (s.pick ? ingName(s.pick) : CLOSE[s.tool]);
+
+// ---------- الجولة ----------
+async function begin() {
+  unlock(); const d = drinkById(chosen); const btn = $('[data-a=start]', ui); btn.disabled = true; btn.textContent = 'نجهّز المكونات…';
+  const steps = stepsOf(d); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal', '03', '04', '05', '06', '07', '08']);
+  try {
+    await Promise.all([stage.load(stageArt(d, steps)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
+    const practice = !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id } }); if (v !== visit) return;
+    run = { d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set() };
+  } catch (e) { return e.status === 0 ? offline(() => { lobby(); }) : e.body?.error === 'no_tries' ? refresh().then(done) : fail(e); }
+  Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', jar: [], closed: false, close: 0, v: 0, active: false, cx: .5, win: run.rules.win });
+  show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">30 ثانية</span></div>${soundBtn()}</div>
+    <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(d.name)}</b><ol class="kchips"></ol></div></div>
+    <div class="kban" data-top role="status"><b></b><span></span></div><div class="kgap"></div><section class="ksheet"></section>`, { scene: true });
+  say('lulu', 'start'); next();
+}
+const banner = (a, b, kind = '') => { const el = $('.kban', ui); if (!el) return; el.className = `kban ${kind}`; el.children[0].textContent = a; el.children[1].textContent = b; if (kind === 'bad') { void el.offsetWidth; el.classList.add('shake'); } fit(); };
+function chips() {
+  const el = $('.kchips', ui); const many = run.steps.length > 5; const peek = run.rules.recipe === 'peek';
+  el.innerHTML = run.steps.map((s, i) => { const ok = i < run.i, now = i === run.i; const hide = peek && s.pick && !ok; return `<li class="${ok ? (run.bad.has(i) ? 'bad' : 'ok') : now ? 'now' : ''}"><i>${ok ? (run.bad.has(i) ? I.x : I.check) : hide ? '؟' : i + 1}</i>${many ? '' : esc(hide ? '' : short(stepName(s)))}</li>`; }).join('');
+}
+const short = (n) => n.replace(/^قطع /, '').replace('فراولة مهروسة', 'فراولة').replace('بوبل بالكراميل', 'بوبل').replace('شراب فاكهة التنين', 'فاكهة التنين').replace(/^سموذي .*/, 'سموذي');
+const cur = () => run.steps[run.i];
+function next() {
+  if (run.over) return; run.i++; const s = cur(); stage.s.v = 0; stage.s.active = false; if (!s) return finish(true); chips();
+  if (s.pick) return pickView(s); return toolView(s);
+}
+// 1) اختيار المكوّن
+const PIC = (k) => (k === 'espresso' ? 'm-coffee' : INGREDIENTS[k].how === 'pour' || INGREDIENTS[k].how === 'blend' ? `jug-${k}` : `tub-${k}`);
+function pickView(s) {
+  const n = run.rules.options; const mine = [...new Set(run.steps.filter((x) => x.pick && x.pick !== s.pick).map((x) => x.pick))]; const rest = Object.keys(INGREDIENTS).filter((k) => k !== s.pick && !mine.includes(k)); const mix = (a) => a.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const opts = mix([s.pick, ...mix(mine).slice(0, n - 2), ...mix(rest)].slice(0, n)); const peek = run.rules.recipe === 'peek';
+  stage.s.mode = s.tool === 'jar' ? 'jar' : 'idle'; stage.s.ing = s.pick;
+  banner(peek ? `الخطوة ${run.i + 1}: شنو ${g('تحط', 'تحطين')}؟` : `هسه: ${ingName(s.pick)}`, peek ? g('تذكر الترتيب من الوصفة', 'تذكري الترتيب من الوصفة') : s.tool === 'jar' ? g('اضغط عليه حتى ينزل بالخلاط', 'اضغطي عليه حتى ينزل بالخلاط') : g('اضغط على صورته', 'اضغطي على صورته'));
+  tell(peek ? `الخطوة ${run.i + 1}` : `الخطوة ${run.i + 1}: ${ingName(s.pick)}`);
+  $('.ksheet', ui).innerHTML = `<div class="kopts n${n}">${opts.map((k) => `<button class="kopt" data-pick="${k}"><img src="img/kitchen/${PIC(k)}.webp" alt=""><span>${esc(ingName(k))}</span></button>`).join('')}</div>`; fit();
+}
+function pick(k, el) {
+  const s = cur(); if (!run || run.over || run.lock || !s?.pick) return;
+  if (k !== s.pick) { run.wrong++; run.bad.add(run.i); el.classList.add('no'); el.disabled = true; stage.shake(); blip('bad'); buzz([30, 40, 30]); if (run.wrong === 1) say('lulu', 'wrong'); banner(`مو ${ingName(k)}!`, `${run.rules.recipe === 'peek' ? `${g('جرّب', 'جرّبي')} غيره` : `نريد ${ingName(s.pick)}`} · ناقص 5 درجات`, 'bad'); tell(`غلط، مو ${ingName(k)}`); return; }
+  run.lock = true; run.picks++; el.classList.add('yes'); blip('ok'); buzz(12);
+  if (s.tool === 'jar') { stage.s.jar = [...stage.s.jar, k]; stage.drop(k); after(420, () => { run.lock = false; next(); }); } else after(170, () => { run.lock = false; toolView(s); });
+}
+// 2) الكمية: ضغطة مطوّلة
+const TOOL = {
+  scoop: { t: 1.3, say: (n) => [`${g('حط', 'حطي')} ${n}`, g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), g('شيله بالأخضر', 'شيليه بالأخضر')], m: ['ناقص', 'مضبوط', 'هواي'] },
+  ice: { t: 1.15, snd: 'k-ice', say: () => [`${g('حط', 'حطي')} الثلج`, g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), g('شيله بالأخضر', 'شيليه بالأخضر')], m: ['ناقص', 'مضبوط', 'هواي'] },
+  pour: { t: 1.55, snd: 'k-milk', say: (n) => [`${g('صب', 'صبّي')} ${n}`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط وصب', 'اضغطي وصبّي'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
+  coffee: { t: 1.45, snd: 'k-coffee', say: () => [`${g('نزّل', 'نزّلي')} الإسبريسو`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط حتى تنزل القهوة', 'اضغطي حتى تنزل القهوة'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
+  blend: { t: 1.7, snd: 'k-blender', say: () => [g('اخلط', 'اخلطي'), g('وقّف من يصير ناعم', 'وقّفي من يصير ناعم')], b: g => [g('اضغط حتى يشتغل', 'اضغطي حتى يشتغل'), g('شيل إصبعك من يصير ناعم', 'شيلي إصبعچ من يصير ناعم')], m: ['خشن', 'ناعم', 'سايح'] },
+  steam: { t: 1.75, snd: 'k-steam', say: () => [g('سخّن الكوب', 'سخّني الكوب'), g('وقّف على 65 درجة', 'وقّفي على 65 درجة')], b: g => [g('اضغط حتى يسخن', 'اضغطي حتى يسخن'), g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر')], m: ['بارد', 'حار ومضبوط', 'يفور'] },
+};
+const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], ice: ['ناقص شوية', 'زايد شوية'], pour: ['ناقص شوية', 'عبر الخط'], coffee: ['ناقص شوية', 'عبر الخط'], blend: ['بعده خشن', 'ساح زايد'], steam: ['بعده بارد', 'فار شوية'] };
+const TOP = 1.5;
+function toolView(s) {
+  if (run.over) return; if (s.tool === 'seal' || s.tool === 'lid') return closeView(s);
+  const T = TOOL[s.tool]; const w = run.rules.win; const [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g);
+  Object.assign(stage.s, { mode: s.tool, ing: s.ing || null, shown: null, v: 0, target: s.h || .2, win: w, active: false, grams: Math.round((s.h || .2) * 300 / 5) * 5 }); banner(a, b); tell(`${a}. ${b}`); const tight = ((1 - w) / TOP) * 100;
+  $('.ksheet', ui).innerHTML = `<div class="kgauge" aria-hidden="true"><div class="kbar" style="--v:0"><span class="fill"></span><span class="zone" style="inset-inline-start:${tight}%;width:${(2 * w / TOP) * 100}%"></span><span class="pin"></span></div><div class="kmarks"><span class="a">${T.m[0]}</span><span class="m" style="inset-inline-start:${100 / TOP}%">${T.m[1]}</span><span class="z">${T.m[2]}</span></div></div>
+    <button class="kbtn khold" data-hold>${I.hand}<span>${c}<small>${e}</small></span></button>`; fit(); if (document.documentElement.dataset.kb) $('[data-hold]', ui).focus();
+}
+async function hold(on) {
+  const s = run && cur(); if (!s || run.over || run.paused || run.lock || !TOOL[s.tool] || !$('[data-hold]', ui)) return; if (on === stage.s.active) return;
+  stage.s.active = on; $('[data-hold]', ui).classList.toggle('on', on);
+  if (on) { buzz(8); const n = TOOL[s.tool].snd; const tag = {}; hold.tag = tag; if (n) { const h = await snd(n, { loop: true, vol: .8 }); if (hold.tag !== tag || !stage.s.active) h?.stop(); else loop = h; } return; }
+  hold.tag = null; loop?.stop(); loop = null; const v = stage.s.v;
+  if (v < .5) { banner('بعده قليل', g('كمّل، ارجع اضغط', 'كمّلي، ارجعي اضغطي')); return; }
+  commit(s, v);
+}
+function commit(s, v) {
+  run.lock = true; stage.s.active = false; hold.tag = null; loop?.stop(); loop = null; run.amounts.push(Math.round(v * 1000) / 1000); const acc = accuracy(v, run.rules.win); const good = acc === 1; const near = acc >= .6;
+  const word = good ? ['مضبوط!', 'بالضبط!', g('عاشت إيدك!', 'عاشت إيدچ!')][run.amounts.length % 3] : WHAT[s.tool][v < 1 ? 0 : 1]; pop(word, good ? 'good' : near ? 'mid' : ''); tell(word); blip(good ? 'star' : near ? 'ok' : 'bad'); buzz(good ? [14, 30, 14] : 20);
+  if (good && run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length === 2) say('lulu', 'ok');
+  if (s.tool === 'blend') { after(260, () => { const l = { ing: s.ing, h: 0 }; Object.assign(stage.s, { mode: 'idle', v: 0 }); stage.s.layers = [...stage.s.layers, l]; run.grow = { l, to: s.h }; after(480, go); }); } else { if (s.h) stage.s.layers = [...stage.s.layers, { ing: s.ing, h: s.h * Math.min(1.3, v) }]; if (s.tool !== 'steam') stage.s.shown = Math.round(stage.s.grams * v); stage.s.v = 0; after(300, go); }
+  function go() { run.lock = false; next(); }
+}
+function pop(t, kind) { const el = document.createElement('div'); el.className = `kpop ${kind}`; el.textContent = t; $('.kgap', ui)?.append(el); setTimeout(() => el.remove(), 850); }
+// 3) التغليف أو الغطا
+function closeView(s) {
+  Object.assign(stage.s, { mode: s.tool, close: 0, ing: null }); const seal = s.tool === 'seal'; banner(seal ? `آخر خطوة، ${g('غلّف', 'غلّفي')} الكوب` : `آخر خطوة، ${g('حط', 'حطي')} الغطا`, seal ? g('اضغط الزر الأخضر مرة وحدة', 'اضغطي الزر الأخضر مرة وحدة') : g('اضغط مرة وحدة', 'اضغطي مرة وحدة')); tell('آخر خطوة، التغليف');
+  $('.ksheet', ui).innerHTML = `<button class="kgo" data-a="close" aria-label="${seal ? `${g('غلّف', 'غلّفي')} الكوب` : `${g('حط', 'حطي')} الغطا`}">${I.check}</button><p>${g('سلّم', 'سلّمي')} الطلب</p>`; fit(); if (document.documentElement.dataset.kb) $('[data-a=close]', ui).focus();
+}
+function closeCup() { const s = run && cur(); if (!s || run.over || run.lock || !['seal', 'lid'].includes(s.tool)) return; run.lock = true; run.over = true; blip('ok'); buzz(25); snd(s.tool === 'seal' ? 'k-seal' : 'k-ice', { vol: s.tool === 'seal' ? 1 : 0 }); run.closing = s.tool === 'seal' ? 1.15 : .55; $('.kgo', ui).disabled = true; }
+
+stage.tick = (dt) => {
+  if (!run || run.paused) return; const S = stage.s;
+  if (run.closing) { S.close = Math.min(1, S.close + dt / run.closing); if (S.close >= 1) { run.closing = 0; S.closed = true; run.i++; chips(); after(250, () => finish(true)); } }
+  if (run.grow) { const q = run.grow; q.l.h = Math.min(q.to, q.l.h + dt * q.to / .42); if (q.l.h >= q.to) run.grow = null; }
+  if (run.over) return; run.ms += dt * 1000;
+  if (S.active) { S.v += dt / TOOL[S.mode].t * run.rules.speed; $('.kbar', ui)?.style.setProperty('--v', Math.min(1, S.v / TOP)); if (S.v >= TOP) { $('[data-hold]', ui)?.classList.remove('on'); commit(cur(), TOP); } }
+  const left = Math.max(0, ROUND_MS - run.ms); const bar = $('.ktime i', ui); if (bar) bar.style.transform = `scaleX(${left / ROUND_MS})`; const sec = Math.ceil(left / 1000);
+  if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) say('lulu', 'hurry'); else blip('tick'); } }
+  if (left <= 0) { run.over = true; run.ms = ROUND_MS; S.active = false; hold.tag = null; loop?.stop(); loop = null; finish(false); }
+};
+function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button><button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button>`; ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+// ---------- النتيجة ----------
+async function finish(full) {
+  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const ms = Math.round(Math.min(r.ms, ROUND_MS)); const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
+  if (r.practice) return result({ ...local, practice: true }); tell('نحسب النتيجة');
+  const v = visit; let res; try { res = await api(`/card/${token}/kitchen/finish`, { method: 'POST', body: { round: r.round, log, ms } }); } catch (e) { if (v !== visit) return; r.over = true; return result({ ...local, unsaved: true, msg: e.message, retry: e.status === 0 || e.status >= 500 }); }
+  st = res.state; if (v === visit) result(res);
+}
+function result(R) {
+  const d = run.d; const three = R.stars === 3; Object.assign(stage.s, { mode: 'done', closed: R.complete, cx: .3, v: 0, active: false }); if (!R.complete && !stage.s.layers.length) stage.s.closed = false; result.last = R;
+  const title = !R.complete ? 'خلص الوقت!' : three ? g('شغل شيفات!', 'شغل شيفات!') : R.stars === 2 ? 'حلو هواي!' : R.stars === 1 ? 'بداية حلوة!' : g('جرّب مرة ثانية', 'جرّبي مرة ثانية');
+  const weak = [['order', 40, `${g('ركز', 'ركزي')} على ترتيب المكونات`], ['amount', 40, `${g('شيل إصبعك', 'شيلي إصبعچ')} أول ما يوصل الأخضر`], ['speed', 20, 'أسرع شوية وتوصل للنجمة الجاية']].sort((a, b) => R[a[0]] / a[1] - R[b[0]] / b[1])[0]; const left = st.tries.left;
+  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : `${weak[2]}`; const p = st.pending;
+  const notes = [];
+  if (R.unsaved) notes.push(`<div class="knote" role="alert">${I.clock}<div><b>النتيجة ما انحفظت</b>${esc(R.msg || '')}</div></div>`);
+  else if (R.practice) notes.push(`<div class="knote">${I.gift}<div><b>هذا تدريب، بدون نقاط</b>محاولات النقاط ترجع الساعة 12 بالليل.</div></div>`);
+  else if (R.gained) notes.push(`<div class="knote"><span class="big">+${R.gained}</span><div><b>${pts(p.points)} ${p.points > 2 ? 'تنتظر' : 'تنتظر'} ${g('زيارتك', 'زيارتچ')}</b>${g('اشترِ', 'اشتري')} أي مشروب قبل ${dayName(p.until)} وتنضاف ${g('لكارتك', 'لكارتچ')}.</div></div>`);
+  else if (R.capped) notes.push(`<div class="knote">${I.gift}<div><b>${g('وصلت', 'وصلتي')} حد نقاط اللعب لهذا الشهر</b>النجوم والملابس والترتيب بعدها تنحسب.</div></div>`);
+  else if (R.stars) notes.push(`<div class="knote">${I.gift}<div>نقاط اليوم تنحسب من أحسن محاولة ${g('إلك', 'إلچ')}، وهاي ما غيرتها.</div></div>`);
+  const news = [...(R.opened || []).slice(0, 2).map((x) => `مشروب جديد: ${esc(drinkById(x).name)}`), ...(R.wear || []).slice(0, 2).map((x) => `${x.kind === 'color' ? 'لون ملابس جديد' : 'إكسسوار جديد'}: ${esc(x.name)}`)]; if (news.length) notes.push(`<div class="knote">${I.gift}<div><b>انفتح ${g('إلك', 'إلچ')}</b>${news.join(' · ')}</div></div>`);
+  show(`<div class="khud" data-top><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button><span style="flex:1"></span>${R.stars ? `<button class="kic" data-a="share" aria-label="${g('شارك', 'شاركي')} النتيجة">${I.share}</button>` : ''}${soundBtn()}</div>
+    <div class="kduo res"><span style="width:44%"></span><button class="who" data-a="tap" aria-label="الضيف"></button></div>
+    <section class="ksheet kres"><div class="kstars" role="img" aria-label="${R.stars ? starsN(R.stars) : 'بدون نجوم'}">${[0, 1, 2].map((i) => star(i < R.stars)).join('')}</div>
+      <h1 tabindex="-1">${title}</h1><p class="sub">${tip} · <b>${R.score}</b> من 100</p>
+      <ul class="kbars">${[['الترتيب', R.order, 40], ['الكمية', R.amount, 40], ['السرعة', R.speed, 20]].map(([n, a, m]) => `<li>${n}<b><bdi dir="ltr">${a}/${m}</bdi></b><u><i style="width:${(a / m) * 100}%"></i></u></li>`).join('')}</ul>${notes.join('')}
+      ${R.unsaved && R.retry ? '<button class="kbtn" data-a="resend">نحفظها مرة ثانية</button>' : `<button class="kbtn" data-a="${left || R.practice ? 'again' : 'done'}">${left ? `${g('العب', 'العبي')} مرة ثانية (${left === 1 ? 'باقي محاولة' : `باقي ${left}`})` : R.practice ? `${g('تدرب', 'تدربي')} مرة ثانية` : 'شنو بعد؟'}</button>`}
+      <div class="ktwo"><button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">رجوع للكارت</button></div></section>`, { scene: true });
+  $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
+  if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
+  person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { x?.act(three ? 'dance' : R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x); else if (!R.stars) say('lulu', 'low'); }));
+}
+// صورة ستوري جاهزة للمشاركة: الكوب والنجوم واسم المحل
+async function share() {
+  const R = result.last; const d = run.d; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); const wall = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/kitchen/m-wall.webp'; }); await loadCup(d); await document.fonts?.load('800 80px Tajawal');
+  const q = Math.max(1080 / wall.width, 1920 / wall.height); x.drawImage(wall, (1080 - wall.width * q) / 2, 1920 - wall.height * q, wall.width * q, wall.height * q); const sh = x.createLinearGradient(0, 0, 0, 1920); sh.addColorStop(0, 'rgba(50,10,5,.75)'); sh.addColorStop(.4, 'rgba(50,10,5,0)'); sh.addColorStop(1, 'rgba(30,8,3,.55)'); x.fillStyle = sh; x.fillRect(0, 0, 1080, 1920);
+  drawCup(x, { drink: d, layers: fullLayers(d), closed: d.cup !== 'hot' }, 540 - 280 * 1.32, 1640 - 746 * 1.32, 1.32); x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = '#FFE3BC'; x.font = '700 54px Tajawal'; x.fillText(g('سويته بنفسي بمطبخ لولو', 'سويته بنفسي بمطبخ لولو'), 540, 290); x.fillStyle = '#FFF8EE'; x.font = '800 96px Tajawal'; x.fillText(d.name, 540, 400, 960);
+  for (let i = 0; i < 3; i++) { x.save(); x.translate(540 + (i - 1) * 150, 505 - (i === 1 ? 16 : 0)); x.scale(2.7, 2.7); x.translate(-24, -24); const p = new Path2D('M24 4.5l5.9 12.3 13.5 1.8-9.9 9.3 2.5 13.400L24 34.8 12 41.300l2.5-13.4-9.9-9.3 13.5-1.800z'); x.fillStyle = i < R.stars ? '#FFC246' : 'rgba(255,240,220,.25)'; x.fill(p); x.restore(); }
+  x.fillStyle = '#FFF8EE'; x.font = '700 64px Quicksand'; x.direction = 'ltr'; x.fillText('CHA i ENJOY', 540, 1770); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .92)); const file = new File([blob], 'lulu-kitchen.jpg', { type: 'image/jpeg' });
+  try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+// ---------- الصفحات ----------
+function howto() {
+  const row = (img, n, t, p) => `<div class="kbox khow"><span>${img ? `<img src="img/kitchen/${img}.webp" alt="">` : '<div class="kbar" style="--v:.67;width:78px" aria-hidden="true"><i class="fill"></i><i class="zone" style="inset-inline-start:52%;width:30%"></i><i class="pin"></i></div>'}</span><div><b>${n}. ${t}</b><p>${p}</p></div></div>`;
+  show(`${head(`شلون ${g('تلعب', 'تلعبين')}؟`, 'مشروب كامل بـ 30 ثانية')}<div class="kbody2">${row('tub-mango', 1, `${g('اختار', 'اختاري')} المكوّن`, `اسمه مكتوب فوق. ${g('اضغط', 'اضغطي')} على صورته.`)}${row('jug-milk', 2, g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), `الكمية تزيد طول ما ${g('إنت ضاغط', 'إنتِ ضاغطة')}.`)}${row('', 3, g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر'), 'من المؤشر يوصل الأخضر، الكمية مضبوطة.')}
+    <button class="kbtn" data-a="howok">فهمت، نبدي</button><button class="kbtn line" data-a="rules">النقاط والقوانين</button></div>`);
+}
+function rules() {
+  const [a, b, c] = st.pointsFor; show(`${head('النقاط والقوانين')}<div class="kbody2"><div class="kbox"><h2>النقاط</h2><ul class="krules"><li>نجمة = ${pts(a)}، نجمتين = ${pts(b)}، 3 نجوم = ${pts(c)}.</li><li>${st.tries.total} محاولات باليوم، وتنحسب أحسن وحدة.</li><li>النقاط تنتظر ${st.pendingDays} أيام، وتنضاف من ${g('تشتري', 'تشترين')} والكاشير يحط الختم.</li><li>الحد ${st.month.cap} نقطة بالشهر، و100 نقطة = ختم.</li></ul></div>
+    <div class="kbox"><h2>الدرجة من 100</h2><ul class="krules"><li>40 للترتيب، وكل غلطة تنقص 5.</li><li>40 للكمية المضبوطة.</li><li>20 للسرعة.</li><li>من 40 نجمة، من 65 نجمتين، ومن 85 ثلاث نجوم.</li></ul></div>
+    ${st.week.on ? '<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم.</li><li>الأول ياخذ كوب مجاني. إذا تعادلوا، يفوز اللي وصل أول.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>' : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو، والكميات بيها للعب مو وصفة المحل.</p></div>`);
+}
+function drinks(cat = 'all') {
+  const list = DRINKS.filter((d) => cat === 'all' || d.cat === cat); const map = new Map(st.drinks.map((x) => [x.id, x])); const day = drinkById(st.daily);
+  show(`${head(`${g('اختار', 'اختاري')} المشروب`, st.stars ? `${g('عندك', 'عندچ')} ${starsN(st.stars)}، وكل نجمتين تفتح مشروب` : 'كل نجمتين تفتح مشروب جديد')}<div class="kbody2">
+    <button class="kbox khow" data-drink="${day.id}" style="width:100%;text-align:start;cursor:pointer;color:inherit;background:var(--sun);border-color:var(--sun-line)"><span><img src="${thumb(day.id)}" alt=""></span><div><span class="ktag">صنف اليوم</span><b>${esc(day.name)}</b><p>يتبدل كل يوم الساعة 12 بالليل</p></div></button>
+    <div class="kcats" role="group" aria-label="التصنيف">${[['all', 'الكل'], ...Object.entries(CATEGORIES)].map(([k, n]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${esc(n)}</button>`).join('')}</div>
+    <div class="kgrid">${list.map((d) => { const x = map.get(d.id); return `<button class="kd${x.open ? '' : ' lock'}${d.id === st.daily ? ' day' : ''}" ${x.open ? `data-drink="${d.id}"` : `data-lock="${x.need}"`}><img src="${thumb(d.id)}" alt="" loading="lazy"><span>${esc(d.name)}</span>${x.open ? starRow(x.stars) : `<span class="need">${I.lock} ${starsN(x.need)}</span>`}</button>`; }).join('')}</div></div>`);
+}
+function album() {
+  const map = new Map(st.drinks.map((x) => [x.id, x])); const { have, total } = st.album;
+  show(`${head('ألبوم المنيو', `${have} من ${total} ملصق`)}<div class="kbody2"><div class="kbox"><div class="kprog" role="img" aria-label="${have} من ${total}"><i style="width:${(have / total) * 100}%"></i></div><p style="margin:10px 0 0">${have ? 'كل مشروب جديد يختاره الكاشير وية الختم، ينفتح ملصقه هنا.' : `${g('اشترِ', 'اشتري')} أي مشروب و${g('گول', 'گولي')} للكاشير «ضيفه للألبوم»، ويطلع أول ملصق.`}</p></div>
+    <div class="kgrid">${DRINKS.map((d) => { const n = map.get(d.id).sticker; return `<div class="kd${n ? ' day' : ' empty'}"><img src="${thumb(d.id)}" alt="" loading="lazy"><span>${esc(d.name)}</span>${n ? `<span class="ktag" style="position:static">${n > 1 ? `${n} مرات` : 'عندك'}</span>`.replace('عندك', g('عندك', 'عندچ')) : ''}</div>`; }).join('')}</div></div>`);
+}
+function week() {
+  const w = st.week; const c = st.champion; const m = st.mission;
+  show(`${head('بطل الأسبوع', w.on ? `ينتهي ${dayName(w.to)} الساعة 12 بالليل` : 'المسابقة واقفة هسه')}<div class="kbody2">
+    ${c ? `<div class="knote" style="margin:0">${I.gift}<div><b>${c.me ? g('إنت بطل الأسبوع الفات!', 'إنتِ بطلة الأسبوع الفات!') : `${c.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الفات: ${esc(c.name)}`}</b>${c.score} درجة وكوب مجاني.</div></div>` : ''}
+    <div class="kbox"><h2>الترتيب هسه</h2>${w.top.length ? `<ol class="klist">${w.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="n">${x.position}</span>${x.char ? `<img src="${esc(charImg(x.char, 0))}" alt="">` : ''}<span>${esc(x.name)}${x.me ? ` (${g('إنت', 'إنتِ')})` : ''}</span><span class="g">${x.total}</span></li>`).join('')}</ol>` : `<p class="muted" style="margin:0">بعد ما لعب أحد هذا الأسبوع. ${g('كن', 'كوني')} الأول${g('', 'ى')}!</p>`}
+      ${w.staff ? '<p class="muted" style="margin:10px 0 0">موظفين المحل يلعبون، بس ما يدخلون بالترتيب.</p>' : w.me && w.me.position > 1 ? `<p style="margin:10px 0 0">${g('إنت', 'إنتِ')} بالمركز ${w.me.position}، ${w.me.gap ? `باقيل${g('ك', 'چ')} ${deg(w.me.gap)} و${g('تصعد', 'تصعدين')} مركز` : `متعادل${g('', 'ة')} ويا اللي ${g('گدامك', 'گدامچ')}`}.</p>` : ''}</div>
+    <div class="kbox"><h2>مهمة الأسبوع</h2><p style="margin:0 0 8px">${esc(m.text)}</p><div class="kprog" role="img" aria-label="${Math.min(m.have, m.goal)} من ${m.goal}"><i style="width:${Math.min(1, m.have / m.goal) * 100}%"></i></div><p class="muted" style="margin:6px 0 0">${m.done ? 'كملت، وانفتح لون ملابس جديد.' : `${Math.min(m.have, m.goal)} من ${m.goal}. الجائزة: لون ملابس جديد ${g('لشخصيتك', 'لشخصيتچ')}.`}</p></div>
+    <button class="kbtn" data-a="lobby">${st.tries.left ? g('العب هسه', 'العبي هسه') : 'رجوع'}</button></div>`);
+}
+function done() {
+  run = null; const p = st.pending; const b = st.best;
+  show(`${head('خلصت محاولات اليوم', 'ترجع الساعة 12 بالليل', 'card')}<div class="kbody2">
+    ${b ? `<div class="kbox khow"><span><img src="${thumb(chosen || st.daily)}" alt=""></span><div><p style="margin:0">أحسن محاولة اليوم</p><b style="font-size:24px">${b.score} من 100</b><span class="kd" style="display:inline-flex;border:0;padding:0;background:none">${starRow(b.stars)}</span></div></div>` : ''}
+    ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} قبل ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
+    <a class="kbtn" href="${esc(brand.mapsUrl)}" target="_blank" rel="noopener">${I.pin} ${g('شوف', 'شوفي')} الطريق للمحل</a>` : ''}
+    <button class="kbtn line" data-a="practice">${g('تدرب', 'تدربي')} بدون نقاط</button><div class="ktwo" style="margin:0"><button class="kbtn line" data-a="week">بطل الأسبوع</button><button class="kbtn line" data-a="album">ألبوم المنيو</button></div></div>`);
+}
+function offline(again) { offline.again = again; show(`${head('ماكو إنترنت', '', 'card')}<div class="kbody2"><div class="kbox"><h2>المحاولة ما انحسبت</h2><p style="margin:0">${g('تأكد', 'تأكدي')} من الاتصال و${g('جرّب', 'جرّبي')} مرة ثانية.</p></div><button class="kbtn" data-a="retry">${g('جرّب', 'جرّبي')} مرة ثانية</button></div>`); }
+function fail(e) { show(`${head('مطبخ لولو', '', 'card')}<div class="kbody2"><div class="kbox"><h2>${esc(e.message)}</h2></div><button class="kbtn" data-a="card">رجوع للكارت</button></div>`); }
+const refresh = async () => { st = await api(`/card/${token}/kitchen`); };
+
+// ---------- الضغطات ----------
+const ACT = {
+  card() { location.href = cardUrl(); }, lobby() { lobby(); }, start: begin, how: howto, rules, album: () => album(), week, drinks: () => drinks(), done, close: closeCup, pause: () => pause(true), resume: () => pause(false), quit() { run.paused = false; $('.kpause', ui)?.remove(); run.over = true; finish(false); }, share: () => share().catch(() => { }),
+  howok() { seen.set('lulu_kitchen_how', '1'); lobby(); }, again() { lobby(run?.d.id); }, practice() { lobby.practice = true; lobby(); }, retry() { boot(); }, resend() { const r = run; r.over = false; finish(result.last.complete); },
+  sound(el) { setSound(!soundOn()); unlock(); el.innerHTML = soundOn() ? I.on : I.off; el.setAttribute('aria-pressed', soundOn()); }, tap() { unlock(); const w = lobby.guest || 'lulu'; puppet?.act(['laugh', 'spin', 'hop'][Math.floor(Math.random() * 3)]); say(w, 'laugh', puppet); },
+};
+ui.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-a],[data-pick],[data-drink],[data-cat],[data-lock]'); if (!t) return; unlock();
+  if (t.dataset.pick) return pick(t.dataset.pick, t); if (t.dataset.drink) { blip('tap'); return lobby(Number(t.dataset.drink)); } if (t.dataset.cat) { const y = ui.firstElementChild.scrollTop; drinks(t.dataset.cat); ui.firstElementChild.scrollTop = y; return; }
+  if (t.dataset.lock) { blip('bad'); tell(`ينفتح بـ ${starsN(Number(t.dataset.lock))}`); t.animate?.([{ transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); return; } ACT[t.dataset.a]?.(t);
+});
+ui.addEventListener('pointerdown', (e) => { document.documentElement.removeAttribute('data-kb'); const h = e.target.closest('[data-hold]'); if (!h || e.button) return; e.preventDefault(); unlock(); try { h.setPointerCapture(e.pointerId); } catch { /* مؤشر انتهى */ } hold(true); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(ev, (e) => { if (e.target.closest?.('[data-hold]')) hold(false); });
+ui.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+// الكيبورد: المسافة ضغطة مطوّلة، وEnter يشغّل ويوقّف
+addEventListener('keydown', (e) => { document.documentElement.dataset.kb = '1'; if (e.key === 'Escape' && run && !run.over) return pause(!run.paused); if (!e.target.closest?.('[data-hold]') || e.repeat) { if (e.repeat && e.target.closest?.('[data-hold]')) e.preventDefault(); return; } if (e.key === ' ') { e.preventDefault(); unlock(); holdKey = true; hold(true); } else if (e.key === 'Enter') { e.preventDefault(); unlock(); hold(!stage.s.active); } });
+addEventListener('keyup', (e) => { if (e.key === ' ' && holdKey) { holdKey = false; hold(false); } });
+root.addEventListener('pointerup', (e) => { if (stage.s.mode !== 'seal' || !run || run.over) return; const r = root.getBoundingClientRect(); if (stage.hit(e.clientX - r.left, e.clientY - r.top)) { unlock(); closeCup(); } });
+
+async function boot() {
+  if (!token) { location.replace('/'); return; }
+  try { const [k, c] = await Promise.all([api(`/card/${token}/kitchen`), api(`/card/${token}`)]); st = k; card = c.card; brand = c.brand; g = gx(card.gender); } catch (e) { return e.status === 0 ? offline() : fail(e); }
+  if (!st.enabled) return fail({ message: 'المطبخ مسكّر هسه، نرجع قريباً' });
+  const v = params.get('v'); if (v === 'album') return album(); if (v === 'week') return week(); if (v === 'drinks') return drinks(); if (!seen.get('lulu_kitchen_how')) return howto(); lobby();
+}
+window.addEventListener('pageshow', (e) => { if (e.persisted) boot(); });
+boot();

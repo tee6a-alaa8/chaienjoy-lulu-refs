@@ -3,6 +3,8 @@
 import { openDb, getDb, getSettings, setSetting } from '../src/db.js';
 import { createCard } from '../src/loyalty.js';
 import { tierInfo } from '../src/shared/program.js';
+import { localParts } from '../src/time.js';
+import { samplePlay } from '../demo/play-seed.js';
 
 openDb();
 const db = getDb();
@@ -102,5 +104,9 @@ const fbFor = (i) => all[i % all.length].id;
 insFb.run(fbFor(1), 'opinion', 'all', 'الهوت چوكليت كلش طيب 😍 بس الموسيقى شوية عالية بالطابق الثاني', 'new', null, null, iso(0, 10), null);
 insFb.run(fbFor(4), 'request', 'owner', 'ممكن تسوون مشروب بدون سكر للي يتبعون دايت؟', 'new', null, null, iso(1, 21), null);
 insFb.run(fbFor(6), 'request', 'all', 'ياريت يصير شاحن موبايل على الطاولات', 'done', 'أكيد! انضافت شواحن بالطابق الأول من هالأسبوع 🔌', 'owner', iso(4, 18), iso(3, 12));
+// مطبخ لولو: جولات ونقاط معلقة وملصقات وبطل الأسبوع الفات
+const kit = samplePlay(db.prepare('SELECT id, is_staff FROM cards ORDER BY rowid').all(), localParts().ymd);
+const put = (table, rows) => { if (!rows.length) return; const k = Object.keys(rows[0]); const q = db.prepare(`INSERT INTO ${table} (${k.join(', ')}) VALUES (${k.map(() => '?').join(', ')})`); rows.forEach((r) => q.run(...k.map((x) => r[x]))); };
+put('play_rounds', kit.rounds); put('play_points', kit.points); put('play_stickers', kit.stickers.map((x) => ({ ...x, last_at: x.first_at }))); put('play_missions', kit.missions); put('play_champions', kit.champions);
 setSetting('last_auto_run', '');
 console.log(`✓ انضافوا ${people.length} زبون تجريبي`);

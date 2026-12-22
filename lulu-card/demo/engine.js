@@ -11,6 +11,7 @@ import {
 } from '../src/shared/program.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
+import { samplePlay } from './play-seed.js';
 import { GAME_DEFAULTS, drinkByKey } from '../src/shared/kitchen.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679';
@@ -113,9 +114,10 @@ function monthStartIso(now = new Date()) {
 export function stateFromSeed(seed, now = Date.now()) {
   const at = (ago) => (ago == null ? null : new Date(now - ago).toISOString());
   return {
-    v: 3,
+    v: 4,
     seq: { event: 1, message: 1, draw: 1, wa: 1, gift: 1 },
     brand: seed.brand,
+    play: samplePlay(seed.cards, localParts(new Date(now)).ymd),
     settings: { ...seed.settings },
     cards: seed.cards.map((c) => ({
       ...c, created_at: at(c.created_ago), last_visit_at: at(c.last_visit_ago), offer_at: at(c.offer_ago), notice_at: at(c.notice_ago),

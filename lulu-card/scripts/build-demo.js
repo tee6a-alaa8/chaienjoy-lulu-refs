@@ -66,8 +66,9 @@ await esbuild.build({
 });
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
-for (const dir of ['img', 'icons']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
+for (const dir of ['img', 'icons', 'snd']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
 fs.mkdirSync(path.join(out, 'css'));
+fs.copyFileSync(path.join(pub, 'css/kitchen.css'), path.join(out, 'css/kitchen.css'));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 
@@ -76,12 +77,12 @@ function relativize(code) {
   return code
     .replace(/(location\.(?:href\s*=\s*|replace\())(['"`])\/\2/g, '$1$2join.html$2')
     .replace(/href=(\\?["'])\/\1/g, 'href=$1join.html$1')
-    .replace(/(["'`(=])\/(card|staff|admin|poster)\.html/g, '$1$2.html')
+    .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen)\.html/g, '$1$2.html')
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
 
 const MOCK = '<script src="js/demo-mock.js"></script>';
-const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html' };
+const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html' };
 
 for (const [src, dest] of Object.entries(pages)) {
   let html = read(path.join(pub, src));
