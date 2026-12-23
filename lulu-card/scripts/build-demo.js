@@ -73,11 +73,12 @@ for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.map
 for (const [name, re] of [['cold', /^(col|top)-/], ['coffee', /^(ccol|ctop)-/], ['hot', /^(hcol|htop)-/], ['bits', /^bit-/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re));
 
 // 2) المحرك + البديل عن fetch
-await esbuild.build({
+const buildMock = (dir, isPublic) => esbuild.build({
   entryPoints: [path.join(root, 'demo/mock.js')],
   bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none',
-  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed), __PACK__: JSON.stringify(PACK), __DEMO_VERSION__: JSON.stringify({ ...VERSION, id: `${VERSION.version}+demo` }) }, plugins: [sharedPlugin],
+  outfile: path.join(dir, 'js/demo-mock.js'), define: { __PUBLIC__: String(isPublic), __SEED__: JSON.stringify(seed), __PACK__: JSON.stringify(PACK), __DEMO_VERSION__: JSON.stringify({ ...VERSION, id: `${VERSION.version}+demo` }) }, plugins: [sharedPlugin],
 });
+await buildMock(out, false);
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
 fs.mkdirSync(path.join(out, 'css'));
@@ -124,7 +125,16 @@ for (const [src, dest] of Object.entries(pages)) {
 }
 
 // 4) الصفحة الرئيسية للتجربة (الشاشات الثلاث)
-fs.writeFileSync(path.join(out, 'index.html'), read(path.join(root, 'demo/shell.html'))
+const shell = (dir, file) => fs.writeFileSync(path.join(dir, 'index.html'), read(path.join(root, 'demo', file))
   .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n<script>window.LULU_HOST = true;</script>\n${MOCK}`));
+shell(out, 'shell.html');
 
-console.log(`✓ النسخة التجريبية جاهزة: ${path.relative(process.cwd(), out)}/ (${seed.cards.length} زبون تجريبي)`);
+// 5) نسخة الزبائن (dist-try/): نفس التجربة بشاشة الزبون بس، حتى تنفتح لأكثر من شخص. ما بيها صفحات الكاشير والمالك
+const pubOut = path.join(root, 'dist-try');
+fs.rmSync(pubOut, { recursive: true, force: true });
+fs.cpSync(out, pubOut, { recursive: true });
+for (const n of ['staff', 'admin', 'poster']) for (const f of [`${n}.html`, `js/${n}.js`]) fs.rmSync(path.join(pubOut, f), { force: true });
+await buildMock(pubOut, true);
+shell(pubOut, 'shell-customer.html');
+
+console.log(`✓ النسخة التجريبية جاهزة: ${path.relative(process.cwd(), out)}/ ونسخة الزبائن ${path.relative(process.cwd(), pubOut)}/ (${seed.cards.length} زبون تجريبي)`);

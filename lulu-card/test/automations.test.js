@@ -31,7 +31,8 @@ test('birthday: a varied gendered greeting once a year, and no gift unless the o
   assert.equal(a.bday_gift, null);
   assert.ok(P.BIRTHDAY_TEXTS_F.map((t) => P.renderText(t, { gender: 'f', name: 'مريم' })).includes(a.offer_text), a.offer_text);
   assert.ok(P.BIRTHDAY_TEXTS_M.map((t) => P.renderText(t, { gender: 'm', name: 'كرار' })).includes(b.offer_text), b.offer_text);
-  assert.match(a.offer_text, /CHA i ENJOY/);
+  // كل تهنئة تذكر اسم المحل، مو بس اللي انختارت هالمرة
+  for (const t of [...P.BIRTHDAY_TEXTS_F, ...P.BIRTHDAY_TEXTS_M]) assert.match(t, /CHA i ENJOY/);
   assert.equal(L.staffCard(a).birthdayGift, null);
   assert.equal((await runAutomations({ force: true })).birthday.audience, 0);
 });

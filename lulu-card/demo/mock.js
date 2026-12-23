@@ -7,7 +7,8 @@ import QRCode from 'qrcode/lib/browser.js';
 import { createEngine, stateFromSeed } from './engine.js';
 import { patternDataUrl, cloudPatternDataUrl } from '../public/js/art.js';
 
-/* global __SEED__ */
+/* global __SEED__, __PUBLIC__ */
+const PUBLIC = __PUBLIC__; // نسخة الزبائن (dist-try): شاشة الزبون بس، وتنفتح لأكثر من شخص
 const STORE_KEY = 'lulu_demo_v4';
 const isHost = window.LULU_HOST === true;
 const isFrame = !isHost && window.name.startsWith('lulu-');
@@ -252,6 +253,10 @@ window.addEventListener('message', (e) => {
 window.LuluDemo = {
   isHost,
   engine,
+  version: __DEMO_VERSION__,
+  // نسخة الزبائن بلا شاشة كاشير: الشراء واستلام الكوب من زر (المشروب عشوائي حتى ينفتح ملصقه)
+  visit: (code) => localHandle('POST', `/api/staff/card/${encodeURIComponent(code)}/stamp`, { count: 1, force: true, drink: 1 + Math.floor(Math.random() * 26) }, 'cashier', 'host'),
+  redeem: (code) => localHandle('POST', `/api/staff/card/${encodeURIComponent(code)}/redeem`, {}, 'cashier', 'host'),
   get where() { return hostWhere; },
   setWhere(v) { hostWhere = v === 'far' ? 'far' : 'near'; try { ls.setItem('lulu_demo_where', hostWhere); } catch { /* ignore */ } },
   preview(kind, token) { const text = engine.previewDay(kind, token); saveState(); return text; },
@@ -315,6 +320,8 @@ window.fetch = async (input, init = {}) => {
   const [status, data] = isFrame ? await remoteHandle(method, apiPath, body, role) : await localHandle(method, apiPath, body, role, page);
   if (!status) throw new TypeError('demo host not reachable');
   if (status === 200 && /\/photo\/stylize$/.test(path)) setTimeout(() => note('بالتجربة هذا تأثير بسيط. بالنسخة الحقيقية الذكاء الاصطناعي يرسم الصورة بالطابع الصيني 🏮'), 400);
+  // الكارت يگول «وصل رأيك للمحل»، وبالتجربة هذا مو صحيح
+  if (PUBLIC && status < 300 && method === 'POST' && /\/feedback$/.test(path)) setTimeout(() => note('شكراً! بالتجربة الرأي ما يوصل وحده، دزوه بالواتساب من فوك'), 350);
   await new Promise((r) => setTimeout(r, 60));
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 };
@@ -392,6 +399,13 @@ function patchImages(root = document) {
 new MutationObserver((list) => {
   for (const r of list) for (const n of r.addedNodes) if (n.nodeType === 1) { if (n.matches('img[src*="api/"]')) patchImages(n.parentNode); else patchImages(n); }
 }).observe(document.documentElement, { childList: true, subtree: true });
+
+// نسخة الزبائن: روابط الكارت والدعوة وهمية، فما نخلي أحد يدزها لصديق أو لواتساب المحل
+if (PUBLIC && !isHost) document.addEventListener('click', (e) => {
+  const t = e.target.closest?.('a[href*="wa.me/"],[data-a="sharelink"],[data-a="copylink"],#share'); if (!t) return;
+  e.preventDefault(); if (!t.matches('a')) e.stopImmediatePropagation();
+  note(page === 'shilla.html' ? 'بالتجربة أصدقاءكم يدخلون وحدهم بعد ثواني. بالنسخة الرسمية تندز الدعوة من هنا' : 'بالنسخة الرسمية ينفتح من هنا، والرسالة مكتوبة جاهزة');
+}, true);
 
 // روابط ما تشتغل بالتجربة
 document.addEventListener('click', (e) => {
