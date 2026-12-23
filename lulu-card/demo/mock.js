@@ -27,6 +27,26 @@ try { window.localStorage.getItem('x'); } catch {
 const ls = (() => { try { window.localStorage.getItem('x'); return window.localStorage; } catch { return memoryStorage(); } })();
 let hostWhere = ls.getItem('lulu_demo_where') === 'far' ? 'far' : 'near'; // مكان الزبون بالتجربة (الصفحة الرئيسية تحفظه)
 
+// ---------- شاشة «سماح» مثل اللي يطلعها الموبايل: التجربة ما توافق بمكان الزبون ----------
+if (/join\.html$/.test(location.pathname) || document.querySelector('#join')) for (const k of ['lulu_demo_perm', 'lulu_demo_geo']) ls.removeItem(k); // كل تسجيل جديد يبدي من الصفر
+let asking = Promise.resolve();
+const askCss = document.createElement('style');
+askCss.textContent = `.phone-ask{width:min(310px,calc(100vw - 48px));border:0;border-radius:22px;padding:22px 20px 16px;text-align:center;background:light-dark(#fff,#2b2320);color:light-dark(#1d1714,#fbeee0);box-shadow:0 24px 60px -12px rgba(0,0,0,.6)}
+.phone-ask::backdrop{background:rgba(20,10,5,.55)}.phone-ask .pa-i{font-size:34px;line-height:1}.phone-ask b{display:block;margin:8px 0 4px;font-size:18px;line-height:1.4}.phone-ask p{margin:0 0 16px;font-size:15px;opacity:.8}
+.phone-ask div{display:grid;gap:8px}.phone-ask button{min-height:48px;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:17px;cursor:pointer;background:light-dark(#f0e7dd,#453a34);color:inherit}.phone-ask button[data-v=granted]{background:#1F7A46;color:#fff}
+.phone-ask small{display:block;margin-top:12px;font-size:12.5px;opacity:.65}`;
+document.head.append(askCss);
+const ASK = { notify: ['🔔', 'يريد يرسل إلك إشعارات', 'الهدايا والعروض وتذكير الكوب المجاني'], geo: ['📍', 'يريد يعرف موقعك', 'حتى يذكرك لما تكون قريب من المحل'] };
+function askLikePhone(kind) {
+  asking = asking.then(() => new Promise((done) => {
+    const [icon, title, why] = ASK[kind]; const d = document.createElement('dialog'); d.className = 'phone-ask'; d.setAttribute('aria-labelledby', 'paT');
+    d.innerHTML = `<span class="pa-i" aria-hidden="true">${icon}</span><b id="paT">«CHA i ENJOY» ${title}</b><p>${why}</p><div><button type="button" data-v="granted">سماح</button><button type="button" data-v="denied">لا</button></div><small>هيج يسأل الموبايل بالنسخة الحقيقية</small>`;
+    const end = (v) => { d.close(); d.remove(); done(v); };
+    d.addEventListener('click', (e) => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) end(v); }); d.addEventListener('cancel', (e) => { e.preventDefault(); end('denied'); });
+    document.body.append(d); d.showModal();
+  })); return asking;
+}
+
 // ---------- إشعارات وهمية (حتى زر "فعّل الإشعارات" يشتغل بالتجربة) ----------
 try {
   const fakeReg = {
@@ -39,7 +59,10 @@ try {
   if (!('PushManager' in window)) window.PushManager = function PushManager() {};
   window.Notification = {
     get permission() { return ls.getItem('lulu_demo_perm') || 'default'; },
-    requestPermission: async () => { ls.setItem('lulu_demo_perm', 'granted'); return 'granted'; },
+    requestPermission: async () => {
+      if ((ls.getItem('lulu_demo_perm') || 'default') !== 'default') return ls.getItem('lulu_demo_perm');
+      const v = await askLikePhone('notify'); if (v === 'granted') ls.setItem('lulu_demo_perm', v); return v; // «لا» بالتجربة ما تنحفظ، حتى يكدر يجرب مرة ثانية
+    },
   };
   Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
 } catch { /* ignore */ }
@@ -53,7 +76,10 @@ try {
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
     value: {
-      getCurrentPosition(ok) { setTimeout(async () => { ls.setItem('lulu_demo_geo', 'granted'); ok({ coords: { ...(await where()), accuracy: 25 }, timestamp: Date.now() }); }, 350); },
+      getCurrentPosition(ok, no) { setTimeout(async () => {
+        if (!ls.getItem('lulu_demo_geo') && (await askLikePhone('geo')) === 'granted') ls.setItem('lulu_demo_geo', 'granted');
+        if (ls.getItem('lulu_demo_geo') !== 'granted') { no?.({ code: 1, message: 'denied' }); return; }
+        ok({ coords: { ...(await where()), accuracy: 25 }, timestamp: Date.now() }); }, 350); },
       // متابعة الموقع: كل 3 ثواني نرجع مكان الزبون (يم المحل أو بعيد، حسب الزر بالصفحة الرئيسية)
       watchPosition(ok) {
         const tick = async () => ok({ coords: { ...(await where()), accuracy: 12 }, timestamp: Date.now() });
@@ -204,6 +230,9 @@ function remoteHandle(method, path, body, role) {
     setTimeout(() => { if (pending.has(id)) { pending.delete(id); resolve([0, null]); } }, 8000);
   });
 }
+
+// الصفحة الرئيسية تعرف وين وصل الزبون: باللعبة ناخذ الشاشة كلها حتى ما ينغطى زر الخروج
+if (isFrame) window.parent.postMessage({ lulu: 'page', page: location.pathname.split('/').pop() || 'index.html' }, '*');
 
 window.addEventListener('message', (e) => {
   const m = e.data;

@@ -100,7 +100,7 @@ const SCENES = [
   { id: 'hostx', xmas: true, sky: 'night', props: ['tree'], cast: [
     { k: 'omar', x: 50, s: 1.4, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'bao', x: 82, s: .86, enter: 'right', d: 750 }],
     lines: [
-      { w: 0, at: 800, m: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل', f: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل' },
+      { w: 0, at: 800, m: '🎄 ميري كريسمس {name}! أني عمر، أبو لولو', f: '🎄 ميري كريسمس {name}! أني عمر، أبو لولو' },
       { w: 1, at: 2700, m: 'حتى عمر لبس قبعة بابا نويل! 😄', f: 'حتى عمر لبس قبعة بابا نويل! 😄' },
       { w: 0, at: 4300, m: 'المحل محلك، وننتظرك اليوم ☕', f: 'المحل محلچ، وننتظرچ اليوم ☕' }] },
   { id: 'tree', xmas: true, sky: 'night', props: ['tree'], cast: [
@@ -124,7 +124,7 @@ const SCENES = [
   { id: 'host', sky: 'warm', props: ['lanterns'], cast: [
     { k: 'omar', x: 50, s: 1.4, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'zain', x: 82, s: .98, enter: 'right', d: 750 }],
     lines: [
-      { w: 0, at: 800, m: 'هلا {name}! أني عمر، صاحب المحل 🤝', f: 'هلا {name}! أني عمر، صاحب المحل 🤝' },
+      { w: 0, at: 800, m: 'هلا {name}! أني عمر، أبو لولو 🤝', f: 'هلا {name}! أني عمر، أبو لولو 🤝' },
       { w: 1, at: 2700, m: 'وأني لولو! نلعب سوية؟ 🐸', f: 'وأني لولو! نلعب سوية؟ 🐸' },
       { w: 0, at: 4300, m: 'المحل محلك، وننتظرك اليوم ☕', f: 'المحل محلچ، وننتظرچ اليوم ☕' }] },
   { id: 'welcome', sky: 'warm', props: ['lanterns'], cast: [
@@ -167,8 +167,9 @@ const SCENES = [
 ];
 
 let introOpen = false;
-export function playIntro({ name = '', gender = 'm', force = null } = {}) {
-  if (introOpen || reduce()) return;
+// يرجع true إذا طلعت الدخولية. onEnd: من تنسد
+export function playIntro({ name = '', gender = 'm', force = null, onEnd = null } = {}) {
+  if (introOpen || reduce()) return false;
   const xm = isXmas();
   const pool = SCENES.filter((s) => (xm ? s.xmas : !s.xmas));
   let i = 0;
@@ -216,12 +217,12 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
   for (const l of sc.lines) timers.push(setTimeout(() => say(l), l.at));
   const close = () => {
     if (!introOpen) return; introOpen = false; timers.forEach(clearTimeout); root.classList.remove('on'); root.classList.add('off');
-    setTimeout(() => root.remove(), 420);
+    setTimeout(() => { root.remove(); onEnd?.(); }, 420);
   };
   timers.push(setTimeout(close, Math.max(6400, ...sc.lines.map((l) => l.at)) + 2300));
   root.addEventListener('click', close);
   root.querySelector('.i-skip').addEventListener('click', (e) => { e.stopPropagation(); close(); });
-  return close;
+  return true;
 }
 
 // ---------- كارت الأختام ثلاثي الأبعاد: يميل ويلمع وياك ----------

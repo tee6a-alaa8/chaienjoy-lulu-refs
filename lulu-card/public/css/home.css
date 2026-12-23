@@ -175,12 +175,7 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .wd-on .hs-pet{visibility:hidden}
 @media (max-height:680px){.hs-pet{display:none}.hs-in{padding-bottom:62px}}
 @media (prefers-reduced-motion:reduce){.pc-f i::after{transition:none}}
-/* ---------- شخصية صاحب المحل: هالة ذهبية، ذرات ضوء، ولوحة باسمه ---------- */
-.hs-own{position:absolute;z-index:2;bottom:38px;left:max(0px,calc(50% - 280px));width:min(47%,262px);display:flex;justify-content:center;gap:5px;font-size:14px;line-height:1.2;color:#4a1d08;pointer-events:none}
-.hs-own[hidden]{display:none}
-.hs-own::before{content:"";position:absolute;z-index:-1;inset:-5px 14%;border-radius:999px;background:linear-gradient(180deg,#FFE9B0,#F2B348 55%,#D98C22);box-shadow:0 0 0 1px #FFF1CC inset,0 6px 14px -6px rgba(20,4,0,.8)}
-.hs-own b{font-weight:800}
-.hs.own .hs-char{bottom:62px;height:calc(100% - 166px)}
+/* ---------- عمر، أبو لولو: هالة ذهبية وذرات ضوء ---------- */
 .hs-bg .gold{display:none}
 .hs.own .hs-bg .gold{display:block;position:absolute;bottom:40px;left:max(0px,calc(50% - 280px));width:min(47%,262px);height:calc(100% - 130px);
   background:radial-gradient(2px 2px at 18% 30%,#FFE7A8,transparent),radial-gradient(3px 3px at 82% 22%,#FFD678,transparent),radial-gradient(2px 2px at 70% 58%,#FFF0C6,transparent),radial-gradient(3px 3px at 10% 66%,#FFD678,transparent),radial-gradient(2px 2px at 92% 74%,#FFE7A8,transparent),radial-gradient(2px 2px at 40% 10%,#FFF0C6,transparent),radial-gradient(52% 46% at 50% 44%,rgba(255,206,104,.62),rgba(255,176,60,.20) 58%,transparent 76%);animation:ownGlow 4.5s ease-in-out infinite}
@@ -189,4 +184,3 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .kc-c small{display:block;font-size:13px;color:#F5D9B0}
 .wd-i[data-w=char][data-v=omar] .p{box-shadow:0 0 0 2px #FFC46B,0 0 18px -2px rgba(255,196,107,.7)}
 @media (prefers-reduced-motion:reduce){.hs.own .hs-bg .gold{animation:none}}
-@media (max-height:680px){.hs-own{bottom:36px}.hs.own .hs-char{bottom:58px;height:calc(100% - 158px)}}

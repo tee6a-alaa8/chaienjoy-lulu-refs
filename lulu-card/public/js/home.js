@@ -40,7 +40,6 @@ export function mountHome(root, c) {
     <header class="hs-top"><div class="hs-logo">${logoLockup({ size: 0.86 })}</div><div class="hs-tools"><button class="hs-ic tx" type="button" data-h="wardrobe">${ICON.hanger}<span></span></button><button class="hs-ic" type="button" data-h="sound"></button></div></header>
     <div class="hs-hello"><h1 id="hsHello"></h1><p id="hsTier"></p></div>
     <button class="hs-char" id="hsChar" type="button"></button>
-    <span class="hs-own" id="hsOwn" hidden><b>عمر</b> صاحب المحل</span>
     <img class="hs-cup" id="hsCup" alt="" hidden>
     <button class="hs-pet" type="button" data-pet="home" hidden></button>
     <div class="hs-in"><div class="hs-say" id="hsSay"><div class="hs-bub"><p id="hsText" aria-live="polite"></p></div><div class="hs-re" id="hsRe"></div></div></div>`;
@@ -55,8 +54,7 @@ export async function updateHome(prev) {
   const c = card(); const g = G(); const me = charG(); const first = (c.name || '').trim().split(/\s+/)[0];
   el.dataset.time = timeOf(); $('#hsHello').textContent = first ? `${g('هلا بيك', 'هلا بيچ')} يا ${first}` : g('هلا بيك', 'هلا بيچ');
   $('#hsTier').innerHTML = `<span>${c.tier.emoji} ${esc(c.tier.name)}</span>`;
-  // شخصية صاحب المحل: هالة ذهبية وشارة باسمه
-  el.classList.toggle('own', c.character.key === 'omar'); $('#hsOwn').hidden = c.character.key !== 'omar';
+  el.classList.toggle('own', c.character.key === 'omar'); // عمر: هالة ذهبية ثلاثية الأبعاد وراه
   const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
   const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
   if (!answer) speak();
@@ -190,6 +188,6 @@ export function kitchenCard(c, g) {
       <a href="${esc(kitchenUrl('album'))}">${ICON.book}<b>${k.album.have} من ${k.album.total}</b><small>ألبوم المنيو</small><i style="--v:${pct(k.album.have, k.album.total)}%"></i></a>
       ${m ? `<div>${m.done ? ICON.check : ICON.flag}<b>${m.done ? 'كملت المهمة' : `${m.have} من ${m.goal}`}</b><small>${esc(m.text)}</small><i style="--v:${pct(m.have, m.goal)}%"></i></div>` : ''}
     </div>
-    ${k.champion ? `<p class="kc-c"><img src="${esc(charImg('omar', 0))}" alt="" width="40" height="40" loading="lazy"><span>${k.champion.me ? g('إنت بطل الأسبوع الماضي!', 'إنتِ بطلة الأسبوع الماضي!') : `${k.champion.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الماضي: <b>${esc(k.champion.name)}</b>`} <small>${g('مبروك من عمر، صاحب المحل', 'مبروك من عمر، صاحب المحل')}</small></span></p>` : ''}
+    ${k.champion ? `<p class="kc-c"><img src="${esc(charImg('omar', 0))}" alt="" width="40" height="40" loading="lazy"><span>${k.champion.me ? g('إنت بطل الأسبوع الماضي!', 'إنتِ بطلة الأسبوع الماضي!') : `${k.champion.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الماضي: <b>${esc(k.champion.name)}</b>`} <small>مبروك من عمر وكل العائلة</small></span></p>` : ''}
   </section>`;
 }

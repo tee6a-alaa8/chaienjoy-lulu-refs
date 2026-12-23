@@ -7,17 +7,17 @@
 // البنات يتطورن بطريق العنقاء 🦚، والولد بطريق التنين 🐉
 export const CHARACTERS = [
   { key: 'lulu', name: 'لولو', gender: 'f', line: 'بقبعة الضفدع وجاكيت الحرير الأحمر' },
-  { key: 'noor', name: 'نور', gender: 'f', line: 'أخت زين، شابة أنيقة بالحجاب الكريمي وكوب البوبا' },
-  { key: 'mom', name: 'أم لولو', gender: 'f', line: 'بالتشيباو العاجي وزهر البرقوق' },
+  { key: 'noor', name: 'نور', gender: 'f', line: 'بنت يونس وأخت زين، شابة أنيقة بالحجاب الكريمي وكوب البوبا' },
+  { key: 'mom', name: 'ياسمين', gender: 'f', line: 'أم لولو، بالتشيباو العاجي وزهر البرقوق' },
   { key: 'teta', name: 'تيتا', gender: 'f', line: 'بجاكيت الفاوانيا الذهبي' },
   { key: 'mimi', name: 'شيف ميمي', gender: 'f', line: 'الباندا شيفة الحلويات بالوردي، شريكة شيف باو' },
-  { key: 'lin', name: 'لين', gender: 'f', line: 'بنت عم لولو، بالحجاب الوردي وزهر البرقوق' },
-  // شخصية صاحب المحل: owner يعطيها إطار ذهبي وشارة، ودور المضيف بالدخولية واللعبة
-  { key: 'omar', name: 'عمر', gender: 'm', owner: true, line: 'صاحب المحل، ويستقبل ضيوفه بنفسه' },
-  { key: 'dad', name: 'أبو لولو', gender: 'm', line: 'بجاكيت تانغ الحريري' },
+  { key: 'lin', name: 'لين', gender: 'f', line: 'بنت يونس الصغيرة، بالحجاب الوردي وزهر البرقوق' },
+  // عمر، أبو لولو: star يعطيه إطار ذهبي ودور المضيف بالدخولية واللعبة
+  { key: 'omar', name: 'عمر', gender: 'm', star: true, line: 'أبو لولو، يستقبل الضيوف بنفسه' },
+  { key: 'dad', name: 'يونس', gender: 'm', line: 'عم لولو، بجاكيت تانغ الحريري' },
   { key: 'leo', name: 'ليو', gender: 'm', line: 'أخو لولو الكبير، بجاكيت التنين الأحمر' },
-  { key: 'zain', name: 'زين', gender: 'm', line: 'ابن عم لولو، شاب أنيق بالجاكيت الصيني الأسود وكوب البوبا' },
-  { key: 'jiddo', name: 'جدو', gender: 'm', line: 'زوج تيتا وأستاذ الشاي، ويا إبريقه الطين' },
+  { key: 'zain', name: 'زين', gender: 'm', line: 'ابن يونس، شاب أنيق بالجاكيت الصيني الأسود وكوب البوبا' },
+  { key: 'jiddo', name: 'جدو', gender: 'm', line: 'زوج تيتا وحكيم العائلة، ويا إبريقه الطين' },
   { key: 'bao', name: 'شيف باو', gender: 'm', line: 'الباندا شيف المطبخ الصيني' },
 ];
 export const characterByKey = (k) => CHARACTERS.find((c) => c.key === k) || null;
@@ -562,11 +562,11 @@ export function nearVerdict(coords, shop, radius = 50, wasNear = false) {
 // ---------- النقاط: تعبّي الكوب الجاي شوية شوية، ولما يتعبى ينضاف ختم هدية ----------
 // once: تنحسب مرة وحدة بس لكل زبون
 export const POINT_RULES = [
-  { key: 'welcome', emoji: '🎉', once: true, label: 'هدية الانضمام' },
+  { key: 'welcome', emoji: '🎉', once: true, label: 'هدية اكتمال التسجيل: الإشعارات والموقع مفعّلين' },
   { key: 'notify', emoji: '🔔', once: true, label: '[فعّل|فعّلي] الإشعارات' },
   { key: 'location', emoji: '📍', once: true, label: '[فعّل|فعّلي] الموقع حتى [نذكرك|نذكرچ] لما [تكون قريب|تكونين قريبة]' },
   { key: 'birthday', emoji: '🎂', once: true, label: '[ضيف|ضيفي] يوم [ميلادك|ميلادچ]' },
-  { key: 'review', emoji: '✍️', once: true, label: 'تقييم وتعليق على Google (ورّيه للكاشير)' },
+  { key: 'review', emoji: '✍️', once: true, label: '[اكتب|اكتبي] [رأيك|رأيچ] على Google، و[ارجع أكّد|ارجعي أكّدي] هنا' },
   { key: 'streak', emoji: '🔥', once: false, label: '{streak} زيارات بأسبوع واحد' },
   { key: 'quiet', emoji: '🌙', once: false, label: 'زيارة بساعات الهدوء ({quiet})' },
   { key: 'story', emoji: '📸', once: false, label: 'ستوري حلو واحترافي على الانستا يذكرنا: +5 (الكاشير أو صاحب المحل يشوفه ويقرر)' },

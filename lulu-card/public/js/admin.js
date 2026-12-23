@@ -1,6 +1,7 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
 import { loadGame } from './admin-game.js';
+import { loadClaims } from './review-claims.js';
 import { ensureRole, logout } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
@@ -102,6 +103,7 @@ function renderHome() {
   const reach = s.withPush + s.withWallet + s.withGoogle;
   $('#tab-home').innerHTML = `
     <div id="nameReqBox"></div>
+    <div id="rvcBox"></div>
     <div id="fbBox"></div>
     <div class="kpis">
       <div class="kpi"><div class="k">زبائن الكارت</div><div class="v tnum">${s.customers}</div><div class="d">+${s.newThisWeek} هالأسبوع</div></div>
@@ -162,7 +164,7 @@ async function loadStats() {
   const waRow = $('#sendWaRow'); if (waRow) waRow.hidden = !data.channels.whatsapp;
   renderHome();
   if (data.stats.nameRequests) loadNameRequests();
-  loadFeedback();
+  loadFeedback(); loadClaims();
   const keep = (sel, def) => $(sel).value || def;
   const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
   $('#seg').innerHTML = segOptions(seg);
@@ -204,6 +206,8 @@ let fbView = 'new';
 let fbCountSeen = null;
 let fbItems = [];
 const fbDrafts = {}; // الردود اللي بعدها ما انرسلت، حتى ما تضيع إذا انرسمت الصفحة
+// التحديث كل 25 ثانية ينتظر إذا المالك دا يكتب رد، حتى ما يختفي الكيبورد
+const softFeedback = keepTyping(() => $('#fbBox'), (n) => renderFeedback(n));
 function renderFeedback(count) {
   const box = $('#fbBox'); if (!box) return;
   const items = fbItems;
@@ -225,12 +229,12 @@ function renderFeedback(count) {
 }
 async function loadFeedback() {
   try {
-    const r = await api(`/staff/feedback?status=${fbView}`);
+    const view = fbView; const r = await api(`/staff/feedback?status=${view}`); if (view !== fbView) return;
     if (fbView === 'new' && fbCountSeen !== null && r.count > fbCountSeen) { chime(); toast('📬 وصلت رسالة جديدة من زبون', 'ok'); }
     if (fbView === 'new') { fbCountSeen = r.count; document.title = r.count ? `(${r.count}) لوحة التحكم` : 'لوحة التحكم'; }
     fbItems = r.items;
     if (data) data.stats.feedbackNew = r.count;
-    renderFeedback(r.count);
+    softFeedback(r.count);
   } catch { /* تبقى القائمة */ }
 }
 document.addEventListener('input', (e) => { const t = e.target.closest('[data-fbdraft]'); if (t) fbDrafts[t.dataset.fbdraft] = t.value; });
@@ -1315,7 +1319,7 @@ async function manageCard(code) {
 
 // ---------- 🔔 تنبيه الرسائل لصاحب المحل (إشعار + صوت) ----------
 document.addEventListener('pointerdown', () => primeAudio(), { once: true });
-setInterval(() => { if (!document.hidden && data) loadFeedback(); }, 25000);
+setInterval(() => { if (!document.hidden && data) { loadFeedback(); loadClaims(); } }, 25000);
 (async function ownerPush() {
   const btn = $('#pushBtn'); if (!btn) return;
   const key = () => data?.channels?.vapidPublicKey;

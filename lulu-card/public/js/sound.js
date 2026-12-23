@@ -21,7 +21,7 @@ export async function play(n, { loop = false, vol = 1, rate = 1 } = {}) {
     level() { if (!on) return null; a.getByteTimeDomainData(d); let m = 0; for (const v of d) m += (v - 128) ** 2; return Math.min(.9, Math.sqrt(m / d.length) / 26); } };
 }
 // مقاطع العائلة: ترحيب، ضحكة، مدح، فوز
-// عمر: لحد ما ينسجل صوته الحقيقي، يستعمل نفس مقاطع أبو لولو (33 لـ 36)
+// عمر: لحد ما ينسجل صوته الحقيقي، يستعمل نفس مقاطع يونس (33 لـ 36)
 const FAM = { omar: 33, noor: 13, lin: 17, mom: 21, mimi: 25, teta: 29, dad: 33, leo: 37, zain: 41, bao: 45, jiddo: 49 };
 const LULU = { hello: 1, laugh: 2, start: 3, ok: 4, wrong: 5, hurry: 6, praise: 7, low: 8, stamp: 9, win: 10, free: 10, champ: 11, miss: 12 };
 const KIND = { hello: 0, laugh: 1, praise: 2, win: 3 };
@@ -32,7 +32,7 @@ export async function say(char, kind, puppet) {
   puppet?.voice(() => h.level()); return h.ms;
 }
 // نغمات قصيرة: صح، غلط، نجمة
-export function blip(kind) {
+export function blip(kind, up = 0) { // up: كم نغمة يصعد (الضربات المتتالية)
   if (!ctx || !soundOn()) return; const t = ctx.currentTime; const N = { tap: [[620, 0, .05]], ok: [[660, 0, .09], [990, .08, .16]], bad: [[220, 0, .16], [165, .1, .2]], star: [[880, 0, .1], [1320, .07, .22]], tick: [[1200, 0, .035]] }[kind] || [];
-  for (const [f, d, l] of N) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = kind === 'bad' ? 'triangle' : 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(kind === 'tick' ? .05 : .12, t + d + .01); g.gain.exponentialRampToValueAtTime(.0008, t + d + l); o.connect(g).connect(out); o.start(t + d); o.stop(t + d + l + .02); }
+  for (const [f, d, l] of N) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = kind === 'bad' ? 'triangle' : 'sine'; o.frequency.value = f * 2 ** (up / 12); g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(kind === 'tick' ? .05 : .12, t + d + .01); g.gain.exponentialRampToValueAtTime(.0008, t + d + l); o.connect(g).connect(out); o.start(t + d); o.stop(t + d + l + .02); }
 }

@@ -39,7 +39,7 @@ test('a card works only after notifications and location are on (staff exempt, o
   r = await fetch(`${base}/api/card/${c.token}/perm`, json('POST', { kind: 'notify_na' }));
   pub = (await r.json()).card;
   assert.equal(pub.perms.notify, true);
-  assert.equal(L.getCardById(c.id).total_points, before);
+  assert.equal(L.getCardById(c.id).total_points, before + 20); // نقاط الإشعارات ما تنحسب، بس اكتمل التسجيل فتنضاف هديته
   r = await fetch(`${base}/api/staff/card/${c.code}/stamp`, json('POST', { orderNo: 'P3' }, cashier));
   assert.equal(r.status, 200);
 

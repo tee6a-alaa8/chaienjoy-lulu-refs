@@ -213,6 +213,8 @@ export function publicCard(card, settings = getSettings()) {
     tier: tierBlock(card, settings),
     tiers: tiersFrom(settings).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
     points: settings.points_enabled ? pointsBlock(card, settings) : null,
+    // آخر النقاط اللي ربحها، حتى تطلعله لحظة النجمة ويا السبب أول ما يفتح
+    gains: getDb().prepare("SELECT id, amount, staff why FROM events WHERE card_id = ? AND type = 'points' AND amount > 0 AND at >= ? ORDER BY id DESC LIMIT 12").all(card.id, daysAgoIso(14)),
     perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
     requirePerms: settings.require_perms !== false,
     reviewUrl: settings.review_url || null,
@@ -322,7 +324,7 @@ export function createCard({ name, birthday, phone, gender, avatar, ref, consent
   if (occ || ig) db.prepare('UPDATE cards SET occupation = ?, instagram = ?, profile_at = ? WHERE id = ?').run(occ, ig, occ ? now : null, id);
   const settings = getSettings();
   if (settings.points_enabled) {
-    awardOnce(getCardById(id), 'welcome', settings);
+    joinGift(id, settings);
     if (normalizeBirthday(birthday)) awardOnce(getCardById(id), 'birthday', settings);
   }
   return getCardById(id);
@@ -375,7 +377,7 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -509,6 +511,13 @@ function awardOnce(card, key, settings = getSettings()) {
   return { key, points: value, ...addPointsRaw(card.id, value, key, null, settings) };
 }
 
+// هدية الانضمام تنضاف لما يكتمل التسجيل فعلاً: الإشعارات والموقع مفعّلين (إذا المحل طافي الشرط، من أول لحظة)
+function joinGift(cardId, settings = getSettings()) {
+  const card = getCardById(cardId);
+  return missingPerms(card, settings).length ? null : awardOnce(card, 'welcome', settings);
+}
+const hasPoints = (cardId, key) => Boolean(getDb().prepare("SELECT 1 FROM events WHERE card_id = ? AND type = 'points' AND staff = ?").get(cardId, key));
+
 // نقاط الزيارة: بساعات الهدوء، أو كمّل streak_visits زيارات خلال streak_days يوم (مرة وحدة لكل فترة)
 function visitBonuses(cardId, settings) {
   const out = [];
@@ -577,7 +586,9 @@ export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift 
 export function welcomeText(card, settings = getSettings()) {
   const f = card.gender === 'f';
   const welcomePts = Number(settings.points_values?.welcome) || 0;
-  const gift = settings.points_enabled && welcomePts > 0 && card.total_points >= welcomePts ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.` : '';
+  const gift = !settings.points_enabled || welcomePts <= 0 ? ''
+    : hasPoints(card.id, 'welcome') ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
+      : ` وهدية الانضمام ${welcomePts} نقطة ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
   return renderText(String(settings.welcome_text || DEFAULT_WELCOME).replace(/\{gift\}/g, gift), textContext(card, settings));
 }
 const DEFAULT_WELCOME = 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] من عائلة CHA i ENJOY 🏮{gift}';
@@ -605,7 +616,8 @@ export function permsError(card, missing) {
 export async function grantPermission(card, kind) {
   if (kind === 'notify_na') {
     if (!card.notify_ok) getDb().prepare('UPDATE cards SET notify_ok = ?, updated_ms = ? WHERE id = ?').run(`na:${nowIso()}`, Date.now(), card.id);
-    return { card: getCardById(card.id), award: null };
+    const welcome = await finishJoin(card.id);
+    return { card: getCardById(card.id), award: null, welcome };
   }
   const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
   if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
@@ -614,14 +626,61 @@ export async function grantPermission(card, kind) {
   const settings = getSettings();
   const award = awardOnce(getCardById(card.id), kind, settings);
   if (award) await announcePoints(card, { ...award, reason: kind }, settings);
-  return { card: getCardById(card.id), award };
+  const welcome = await finishJoin(card.id, settings);
+  return { card: getCardById(card.id), award, welcome };
 }
 
-// داس على تقييم Google (نسجل الضغطة بس). النقاط تنضاف من الكاشير بعد ما يورّيه التقييم (reviewPoints)
+// كملت كل خطوات التفعيل: هدية الانضمام
+async function finishJoin(cardId, settings = getSettings()) {
+  const gift = joinGift(cardId, settings);
+  if (gift) await announcePoints(getCardById(cardId), { ...gift, reason: 'welcome' }, settings);
+  return gift;
+}
+
+// داس على تقييم Google (نسجل الضغطة بس). النقاط تنضاف لما يأكد إنه نشره (claimReview) أو يورّيه للكاشير (reviewPoints)
 export function markReviewClick(card) {
   if (!card.review_at) getDb().prepare('UPDATE cards SET review_at = ?, updated_ms = ? WHERE id = ?').run(nowIso(), Date.now(), card.id);
   logEvent(card.id, 'review_click', 1);
   return getCardById(card.id);
+}
+
+// الزبون رجع من Google وأكد إنه نشر تقييمه: النقاط تنضاف فوراً، ويطلع بقائمة المراجعة عند الكاشير وصاحب المحل
+export async function claimReview(card, googleName) {
+  const settings = getSettings(); const f = card.gender === 'f';
+  if (!settings.points_enabled || !(Number(settings.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية حالياً');
+  if (!card.review_at) throw customerError(card.gender, 'review_first', '[افتح|افتحي] صفحة المحل على Google و[اكتب|اكتبي] [تقييمك|تقييمچ] أول');
+  if (hasPoints(card.id, 'review')) throw customerError(card.gender, 'review_done', '[أخذت|أخذتي] نقاط التقييم من قبل 💛', 409);
+  const db = getDb();
+  if (db.prepare("SELECT 1 FROM review_claims WHERE card_id = ? AND status = 'removed'").get(card.id)) throw customerError(card.gender, 'review_ask_staff', 'هالمرة [ورّي تقييمك|ورّي تقييمچ] للكاشير، وهو يضيف النقاط', 409);
+  const name = cleanText(googleName, 60);
+  if (!name || name.length < 2) throw customerError(card.gender, 'bad_google_name', '[اكتب اسمك|اكتبي اسمچ] مثل ما يطلع على Google، حتى نلگى التقييم');
+  db.prepare("INSERT INTO review_claims (card_id, google_name, status, at) VALUES (?, ?, 'new', ?)").run(card.id, name, nowIso());
+  const award = awardOnce(getCardById(card.id), 'review', settings);
+  await announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, settings);
+  return { card: getCardById(card.id), award, googleName: name, f };
+}
+const claimView = (r) => ({ id: r.id, googleName: r.google_name, at: r.at, code: r.code, name: r.name, gender: r.gender });
+// التقييمات اللي بعد ما تأكد منها المحل
+export function reviewClaims() {
+  return getDb().prepare(`SELECT r.*, c.code, c.name, c.gender FROM review_claims r JOIN cards c ON c.id = r.card_id WHERE r.status = 'new' ORDER BY r.id DESC LIMIT 50`).all().map(claimView);
+}
+// المحل يتأكد: موجود = يبقى، ما موجود = تنسحب نقاط التقييم ويوصل الزبون خبر واضح
+export async function decideReviewClaim(id, found, by = 'cashier') {
+  const db = getDb();
+  const r = db.prepare("SELECT * FROM review_claims WHERE id = ? AND status = 'new'").get(Number(id));
+  if (!r) throw new LoyaltyError('no_claim', 'هذا التقييم انراجع من قبل', 404);
+  db.prepare('UPDATE review_claims SET status = ?, decided_at = ?, decided_by = ? WHERE id = ?').run(found ? 'ok' : 'removed', nowIso(), by, r.id);
+  if (found) return { card: getCardById(r.card_id), removed: 0 };
+  const ev = db.prepare("SELECT id, amount FROM events WHERE card_id = ? AND type = 'points' AND staff = 'review'").get(r.card_id);
+  const n = ev?.amount || 0;
+  if (ev) {
+    db.prepare("UPDATE events SET staff = 'review_old' WHERE id = ?").run(ev.id);
+    db.prepare('UPDATE cards SET points = MAX(0, points - ?), total_points = MAX(0, total_points - ?), updated_ms = ? WHERE id = ?').run(n, n, Date.now(), r.card_id);
+    logEvent(r.card_id, 'points', -n, 'review_void');
+  }
+  const card = getCardById(r.card_id); const f = card.gender === 'f';
+  await sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${n} نقطة. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
+  return { card: getCardById(r.card_id), removed: n };
 }
 
 // تقييم Google: الزبون يورّي الكاشير تقييمه المنشور، والكاشير يضيف النقاط (مرة وحدة لكل زبون)
@@ -633,6 +692,7 @@ export async function reviewPoints(card) {
   markReviewClick(card);
   const award = awardOnce(getCardById(card.id), 'review', settings);
   if (!award) throw new LoyaltyError('review_done', card.gender === 'f' ? 'أخذت نقاط التقييم من قبل' : 'أخذ نقاط التقييم من قبل', 409);
+  getDb().prepare("UPDATE review_claims SET status = 'ok', decided_at = ?, decided_by = 'cashier' WHERE card_id = ? AND status != 'ok'").run(nowIso(), card.id);
   // الزبون ممكن طلع من المحل: نوصله إشعار
   await announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, settings);
   return { card: getCardById(card.id), award };

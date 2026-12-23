@@ -94,7 +94,7 @@ export const pickSteps = (drink) => stepsOf(drink).filter((s) => s.pick);
 export const amountSteps = (drink) => stepsOf(drink).filter((s) => ['scoop', 'pour', 'ice', 'coffee', 'blend', 'steam'].includes(s.tool));
 
 // ---------- الجولة ----------
-export const ROUND_MS = 30000;
+export const ROUND_MS = 45000; // وقت الشغل بس: التنقل بين المحطات ما ينحسب
 export const STAR_AT = [40, 65, 85];
 export const starsFor = (score) => STAR_AT.filter((x) => score >= x).length;
 
@@ -104,6 +104,9 @@ export function levelRules(level) {
   const lvl = Math.min(4, Math.max(0, Number(level) || 0));
   return { level: lvl, options: [3, 4, 4, 5, 6][lvl], speed: [1, 1.1, 1.2, 1.32, 1.45][lvl], win: [0.1, 0.09, 0.08, 0.07, 0.06][lvl], recipe: lvl >= 3 ? 'peek' : 'show' };
 }
+// مستوى المطبخ: لقب يكبر ويا النجوم، وكل مستوى أصعب وأحلى
+export const LEVELS = [{ at: 0, name: '[متدرب|متدربة]' }, { at: 4, name: '[مساعد شيف|مساعدة شيف]' }, { at: 12, name: '[شيف|شيفة]' }, { at: 24, name: '[شيف أول|شيفة أولى]' }, { at: 40, name: 'أسطورة المطبخ' }];
+export function levelOf(stars) { let i = 0; LEVELS.forEach((l, n) => { if (stars >= l.at) i = n; }); const next = LEVELS[i + 1] || null; return { i, name: LEVELS[i].name, from: LEVELS[i].at, to: next?.at ?? null, next: next?.name || null }; }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // دقة الكمية: 1 = مضبوط. داخل المنطقة الخضرة كاملة، وبعدها تنزل لحد الصفر بفرق النص
 export function accuracy(amount, win = 0.1) {
@@ -112,7 +115,7 @@ export function accuracy(amount, win = 0.1) {
   const diff = Math.abs(v - 1);
   return diff <= win ? 1 : clamp(1 - (diff - win) / (0.5 - win), 0, 1);
 }
-export const parMs = (drink) => 1500 + pickSteps(drink).length * 1500 + amountSteps(drink).length * 1700;
+export const parMs = (drink) => 1500 + pickSteps(drink).length * 1900 + amountSteps(drink).length * 2000;
 // أقل وقت ممكن فعلاً (أقل منه يعني النتيجة مو من لعب حقيقي)
 export const minMs = (drink) => 250 * pickSteps(drink).length + 450 * amountSteps(drink).length;
 
@@ -156,11 +159,11 @@ export function drinkOfDay(ymd, g) {
   return DRINKS[(dayNo(ymd) * 7 + 3) % DRINKS.length];
 }
 // ضيف اليوم: واحد من العائلة يطلب، ويختلف من زبون لزبون ومن يوم ليوم.
-// السبت تبدي بطولة جديدة، وأول طلب بيها دائماً من عمر، صاحب المحل
+// السبت تبدي بطولة جديدة، وأول طلب بيها دائماً من عمر، أبو لولو
 export const GUESTS = ['mom', 'omar', 'dad', 'teta', 'leo', 'noor', 'bao', 'lin', 'zain', 'mimi', 'jiddo', 'lulu'];
 const opening = (ymd, turn) => turn === 0 && ymd === weekStart(ymd);
 export const guestOfDay = (ymd, cardKey, turn = 0) => (opening(ymd, turn) ? 'omar' : GUESTS[(dayNo(ymd) + hash(cardKey) + turn * 5) % GUESTS.length]);
-export const OWNER_OPENING = ['بطولة جديدة بدت! وأول طلب إلي: {drink}.', 'أسبوع جديد، ونبديه سوية بـ {drink}!'];
+export const OMAR_OPENING = ['بطولة جديدة بدت! وأول طلب إلي: {drink}.', 'أسبوع جديد، ونبديه سوية بـ {drink}!'];
 export const GUEST_LINES = {
   mom: ['[يمه|يمه] سوّيلي {drink}، وخليه مرتب.', 'اليوم مشتهية {drink}. [تكدر|تكدرين]؟'],
   omar: ['أني أذوگ كل صنف بنفسي. دور {drink}!', '{drink} لضيف عزيز، و[تعرف|تعرفين] شلون أحبه: مضبوط.'],
@@ -175,7 +178,7 @@ export const GUEST_LINES = {
   jiddo: ['على مهلك وسوّي {drink} لجدو.', '{drink}، وتذكر: الترتيب قبل السرعة.'],
   lulu: ['يلااا، {drink} إلي!', 'المطبخ زحمة! نبدي بـ {drink}.'],
 };
-export const guestLine = (guest, ymd, turn = 0) => { const l = guest === 'omar' && opening(ymd, turn) ? OWNER_OPENING : GUEST_LINES[guest] || GUEST_LINES.lulu; return l[(dayNo(ymd) + turn) % l.length]; };
+export const guestLine = (guest, ymd, turn = 0) => { const l = guest === 'omar' && opening(ymd, turn) ? OMAR_OPENING : GUEST_LINES[guest] || GUEST_LINES.lulu; return l[(dayNo(ymd) + turn) % l.length]; };
 
 // ---------- فتح الأصناف ----------
 export const FREE_DRINKS = [8, 16, 1, 6, 12, 17]; // من البداية: واحد من كل نوع

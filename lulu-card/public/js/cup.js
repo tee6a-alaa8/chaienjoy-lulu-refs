@@ -55,9 +55,16 @@ export function drawCup(ctx, st, x = 0, y = 0, scale = 1) {
       prev = { solid };
     }
   }
-  if (cup === 'cold') { put('cup-cold'); if (st.closed) put('cup-film'); }
+  if (cup === 'cold') { put('cup-cold'); if (st.closed) put('cup-film'); if (st.heart) heartOn(ctx, st.heart, st.heartY || 0); }
   if (cup === 'coffee') { put('cup-coffeefront'); if (st.closed) put('cup-coffeelid'); }
   if (cup === 'hot') { if (hide) { put('cup-hot'); put('cup-hotlid'); } else put('cup-hot', .34); }
   ctx.restore();
+}
+// سدادة القلب مال المحل: تنزل بنص غطا الكوب. dy: بعدها فوگ
+export const HEARTS = ['red', 'pink', 'yellow', 'green'];
+function heartOn(ctx, key, dy) {
+  const i = got(`heart-${key}`); if (!i) return; const [x, y, rx] = ring('cold', 1); const w = rx * .74, src = i.width * 1.46, hh = w * 1.46;
+  if (dy > -4) { ctx.fillStyle = 'rgba(40,20,10,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 2, w * .17, w * .06, 0, 0, 7); ctx.fill(); }
+  ctx.drawImage(i, 0, 0, i.width, src, x - w / 2, y + 4 + dy - hh, w, hh);
 }
 export const fullLayers = (drink) => drink.lay.map(([ing, h]) => ({ ing, h }));

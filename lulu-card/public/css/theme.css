@@ -350,6 +350,10 @@ footer.site .latin{color:var(--ink)}
 /* زر الواتساب طويل: ينزل تحت النص حتى ما ينضغط الكلام */
 .perm-list>li>.btn.wa{grid-column:2/-1;justify-self:start}
 .perm-list .plus{display:inline-block;font-size:12px;font-weight:800;color:var(--brown);background:var(--gold);border-radius:999px;padding:0 8px;margin-inline-start:4px}
+.perm-list>li.lock{border-style:dashed;grid-template-columns:30px minmax(0,1fr)}
+.perm-list .rv-ok{grid-column:1/-1;display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:10px}
+.perm-list .rv-ok label{font-weight:700;font-size:15px}
+.perm-list .rv-ok>div{display:flex;gap:8px;flex-wrap:wrap}.perm-list .rv-ok .input{flex:1 1 150px;min-width:0}.perm-list .rv-ok .btn{flex:0 0 auto;white-space:nowrap}
 .perm-list>li.done{background:color-mix(in srgb,var(--ok) 8%,var(--card));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
 .nearby{display:flex;gap:12px;align-items:center;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .nearby .big{font-size:30px}
@@ -745,7 +749,31 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .fig3d.fbk img{height:auto;width:76px;border-radius:50%;animation:none}
 @keyframes figIdle{0%,100%{transform:rotateY(-8deg) translateY(0)}50%{transform:rotateY(8deg) translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.fig3d img{animation:none}}
-/* شخصية صاحب المحل بقائمة الشخصيات: إطار ذهبي وشارة */
+/* عمر بقائمة الشخصيات: إطار ذهبي */
 .chars label.own{border-color:#E2A13C;background:linear-gradient(180deg,color-mix(in srgb,#FFD67A 34%,var(--card)),var(--card) 70%);box-shadow:0 10px 22px -16px rgba(160,96,10,.9)}
 .chars label.own .pic{background:radial-gradient(circle at 50% 35%,#FFF1CC,#F2B348);box-shadow:0 0 0 3px #F2B348,0 0 0 5px color-mix(in srgb,#F2B348 32%,transparent)}
-.chars label.own em{white-space:nowrap;font-style:normal;font-weight:800;font-size:12px;line-height:1.2;color:#4a1d08;background:linear-gradient(180deg,#FFE9B0,#F2B348);border-radius:999px;padding:4px 8px}
+
+/* ---------- لحظة النقاط: نجمة ذهبية تنزل من فوك، تگول السبب، وتختفي ---------- */
+.pm-host{position:fixed;inset:calc(10px + env(safe-area-inset-top)) 0 auto 0;margin:0 auto;padding:0;border:0;background:none;width:min(420px,calc(100vw - 20px));height:auto;overflow:visible;z-index:90;pointer-events:none;color:inherit}
+.pm{appearance:none;pointer-events:auto;cursor:pointer;width:100%;display:grid;grid-template-columns:84px 1fr;align-items:center;gap:4px;text-align:start;font-family:inherit;color:#FFF4DE;position:relative;border:0;border-radius:26px;padding:12px 16px 13px 8px;padding-inline:8px 16px;
+  background:radial-gradient(120% 160% at 100% 0,rgba(255,196,107,.30),transparent 52%),linear-gradient(160deg,#8f2319,#4d0d09);box-shadow:0 0 0 1.5px #F2B348,0 0 0 5px rgba(255,214,130,.22),0 24px 44px -14px rgba(40,6,0,.75);animation:pmIn .62s cubic-bezier(.2,1.35,.35,1) both}
+.pm::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,246,214,.42) 50%,transparent 60%) 170% 0/220% 100% no-repeat;animation:pmShine 1.5s .45s ease-out both}
+.pm.out{animation:pmOut .42s cubic-bezier(.5,0,.8,.4) both}
+.pm-star{position:relative;width:84px;height:84px;display:grid;place-items:center;margin-block:-8px}
+.pm-star .spin{width:80px;height:80px;background:url(../img/star-spin.webp) 0 0/1920px 80px no-repeat;filter:drop-shadow(0 6px 8px rgba(30,4,0,.55));animation:pmSpin .8s steps(24) 3,pmPop .62s cubic-bezier(.2,1.7,.4,1) both}
+.pm-star .rays{position:absolute;inset:-34px;border-radius:50%;background:repeating-conic-gradient(rgba(255,214,120,.50) 0 9deg,transparent 9deg 30deg);-webkit-mask:radial-gradient(closest-side,#000 26%,transparent 94%);mask:radial-gradient(closest-side,#000 26%,transparent 94%);animation:spin 9s linear infinite}
+.pm-star s{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:radial-gradient(circle,#FFF9DC 25%,#FFC246 60%,transparent 72%);animation:pmSpark .95s var(--d) cubic-bezier(.1,.7,.3,1) both}
+.pm-tx{display:grid;gap:1px;min-width:0;position:relative}
+.pm-tx b{font-size:25px;line-height:1.15;font-weight:800;color:#FFDD92;font-variant-numeric:tabular-nums}.pm-tx em{font-style:normal}
+.pm-why{font-weight:800;font-size:16.5px;line-height:1.3;color:#FFF8EE;text-wrap:balance}
+.pm-tx small{font-size:14px;line-height:1.35;color:#F8D9B4}
+.pm-bar{height:9px;border-radius:9px;background:rgba(255,235,205,.22);overflow:hidden;margin-top:6px;display:block}
+.pm-bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(270deg,#FFF0B8,#FFB52E);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.pm.full{box-shadow:0 0 0 2px #FFE08A,0 0 0 8px rgba(255,214,130,.32),0 24px 50px -12px rgba(40,6,0,.8)}
+@keyframes pmIn{0%{transform:translateY(-150%) scale(.86)}100%{transform:none}}
+@keyframes pmOut{100%{transform:translateY(-150%) scale(.72);opacity:.2}}
+@keyframes pmSpin{to{background-position:-1920px 0}}
+@keyframes pmPop{0%{scale:.2}100%{scale:1}}
+@keyframes pmShine{to{background-position:-90% 0}}
+@keyframes pmSpark{0%{transform:rotate(var(--a)) translateY(0) scale(.4);opacity:1}100%{transform:rotate(var(--a)) translateY(-66px) scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pm,.pm.out,.pm::after,.pm-star .spin,.pm-star .rays{animation:none}.pm-star s{display:none}.pm-bar i{transition:none}}

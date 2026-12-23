@@ -2,9 +2,9 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>كارت الوفاء – تجربة</title>
-<meta name="claude:search" content="نسخة تجريبية تفاعلية لكارت ولاء رقمي لمقهى بالطابع الصيني: ثلاث شاشات مربوطة ببعض للزبون والكاشير وصاحب المحل. الزبون يفتح كارت جاهز أو يسجل، يجمع أختام، يلعب «مطبخ لولو» ويحضّر مشروب بـ 30 ثانية، ويغيّر ملابس شخصيته ثلاثية الأبعاد، ويعتني ببزونة وقندس. الشكل خشب دافي وأحمر لكّي وذهبي. أسماء أخرى: برنامج ولاء، كارت أختام، لعبة تحضير مشروبات.">
+<meta name="claude:search" content="نسخة تجريبية تفاعلية لكارت ولاء رقمي لمقهى بالطابع الصيني: ثلاث شاشات مربوطة ببعض للزبون والكاشير وصاحب المحل. الزبون يفتح كارت جاهز أو يسجل، يجمع أختام، يلعب «مطبخ لولو» ويحضّر مشروب بـ 45 ثانية، ويغيّر ملابس شخصيته ثلاثية الأبعاد، ويعتني ببزونة وقندس. الشكل خشب دافي وأحمر لكّي وذهبي. أسماء أخرى: برنامج ولاء، كارت أختام، لعبة تحضير مشروبات.">
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="stylesheet" href="css/theme.css">
 <style>
@@ -50,25 +50,31 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 #banner .t{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
 #banner .t b{color:var(--ink)}
 #banner .b{font-size:15px;line-height:1.35}
+#tools{display:none}
+/* الموبايل والتابلت: شاشة وحدة كاملة بدون تمرير، حتى ما ينغطى أي زر جوّا */
 @media (max-width:1180px){
-  .tabs{display:flex;position:sticky;top:0;z-index:10;max-width:none;background:var(--bg);padding-bottom:10px;justify-content:center}
-  .tabs button{max-width:200px}
-  .stage{padding-top:8px}
-  figcaption b{display:none}
-  .stage{grid-template-columns:minmax(0,1fr);max-width:620px}
-  .stage figure:not(.on){display:none}
-  .device iframe{height:min(820px,calc(100vh - 120px))}
-  figcaption{min-height:0}
+  html,body{height:100%;overflow:hidden}
+  body{min-height:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
+  .top,.stage figcaption,footer{display:none}
+  .tabs{display:flex;flex:none;max-width:none;margin:0;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:var(--lac-grad);justify-content:center}
+  .tabs button{min-height:40px;max-width:190px;border-color:rgba(255,220,170,.25);background:rgba(40,8,4,.35);color:#FFE9D6;font-size:14.5px;padding:0 6px}
+  .tabs button[aria-selected=true]{background:#FFC46B;color:#4A2A17;border-color:#FFC46B}
+  .tabs .tl{flex:0 0 auto;padding:0 12px;background:rgba(255,248,238,.14)}
+  .stage{flex:1;min-height:0;display:block;max-width:none;width:100%;padding:0;margin:0}
+  .stage figure{height:100%;gap:0}.stage figure:not(.on){display:none}
+  .device{height:100%;padding:0;background:none;box-shadow:none;border-radius:0}
+  .device iframe,.tablet iframe{height:100%;min-height:0;border:0;border-radius:0}
+  /* باللعبة: الشاشة كلها للعبة، وزر الخروج يبين كامل */
+  body.game .tabs{display:none}
+  #tools[open]{display:grid}
 }
-@media (max-width:520px){
-  .device{padding:0;background:none;box-shadow:none;border-radius:0}
-  .device iframe{border-radius:16px;border:1px solid var(--line);height:calc(100vh - 110px)}
-  .top{padding:16px 0 14px}
-  .top p{display:none}
-  .steps{gap:6px;margin-top:10px}
-  .steps li{font-size:13px;padding:4px 10px 4px 6px}
-  .steps b{width:20px;height:20px;font-size:12px}
-}
+#tools{border:0;border-radius:24px;padding:16px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 40px);overflow:auto;gap:12px;background:var(--card);color:var(--ink);box-shadow:0 30px 70px -20px rgba(30,8,0,.7)}
+#tools::backdrop{background:rgba(40,10,4,.55)}
+#tools h2{margin:0;font-size:20px}
+#tools .helper{font-size:15px}#tools .helper button{min-height:44px;padding:0 16px;font-size:15px}
+#tools p{margin:0;font-size:14px;color:var(--soft);line-height:1.55}
+#tools .x{min-height:46px;border:0;border-radius:14px;background:var(--brown);color:var(--cream);font-weight:800;font-size:16px;cursor:pointer}
+#tools .r{min-height:44px;border:1px solid var(--line);background:none;color:var(--ink);border-radius:14px;font-weight:700;cursor:pointer}
 @media (prefers-reduced-motion:reduce){#banner{transition:none}}
 </style>
 </head>
@@ -91,6 +97,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   <button role="tab" id="t-customer" data-tab="customer" aria-selected="true">الزبون</button>
   <button role="tab" id="t-staff" data-tab="staff" aria-selected="false">الكاشير</button>
   <button role="tab" id="t-admin" data-tab="admin" aria-selected="false">صاحب المحل</button>
+  <button type="button" class="tl" id="openTools" aria-haspopup="dialog">أدوات التجربة</button>
 </nav>
 
 <main class="stage wrap">
@@ -113,6 +120,16 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
     <div class="device tablet"><iframe name="lulu-admin" title="لوحة تحكم صاحب المحل" src="admin.html"></iframe></div>
   </figure>
 </main>
+
+<dialog id="tools" aria-labelledby="toolsT">
+  <h2 id="toolsT">أدوات التجربة</h2>
+  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button></span>
+  <span class="helper where" role="group" aria-label="مكان الزبون">مكان الزبون: <button type="button" data-where="near" aria-pressed="true">يم المحل</button><button type="button" data-where="far" aria-pressed="false">بعيد</button></span>
+  <span class="helper" id="helper2"></span>
+  <p>الأسماء والأرقام وهمية، وتنحفظ بس بهذا المتصفح. الإشعارات الحقيقية والمحافظ تشتغل بالنسخة المنشورة على السيرفر.</p>
+  <button type="button" class="r" id="reset2">رجّعوا التجربة من البداية</button>
+  <button type="button" class="x" id="closeTools">تمام</button>
+</dialog>
 
 <footer>
   <div class="wrap">
@@ -140,22 +157,24 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   D.serve(frames);
 
   function showTab(name) {
-    for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+    for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
     for (const f of document.querySelectorAll('.stage figure')) f.classList.toggle('on', f.id === `p-${name}`);
-    const fig = document.getElementById(`p-${name}`);
-    const tabs = document.querySelector('.tabs');
-    if (!wide.matches && fig.getBoundingClientRect().top < tabs.offsetHeight) scrollTo({ top: fig.offsetTop - tabs.offsetHeight - 4 });
   }
-  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+  document.querySelector('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+  const tools = $('#tools'); $('#openTools').addEventListener('click', () => tools.showModal()); $('#closeTools').addEventListener('click', () => tools.close()); tools.addEventListener('click', (e) => { if (e.target === tools) tools.close(); });
+  // الزبون داخل اللعبة؟ ناخذ الشاشة كلها، والإشعارات تنتظر لحد ما يطلع حتى ما تغطي الأزرار
+  let held = null;
+  addEventListener('message', (e) => { if (e.data?.lulu !== 'page' || e.source !== byName('lulu-customer').contentWindow) return; document.body.classList.toggle('game', e.data.page === 'kitchen.html'); if (e.data.page !== 'kitchen.html' && held) { const t = held; held = null; setTimeout(() => showBanner(t), 900); } });
 
   function setHelper() {
-    const h = $('#helper');
-    if (!currentCode) { h.textContent = 'سوّوا كارت من شاشة الزبون أول، وبعدين ختّموه من هنا.'; return; }
-    h.innerHTML = 'كارت الزبون: <code></code><button type="button" id="fill">ختّمه بالكاشير</button>';
-    h.querySelector('code').textContent = currentCode;
+    for (const h of document.querySelectorAll('#helper, #helper2')) {
+      if (!currentCode) { h.textContent = 'سوّوا كارت من شاشة الزبون أول، وبعدين ختّموه من هنا.'; continue; }
+      h.innerHTML = 'كارت الزبون: <code></code><button type="button" data-fill>ختّمه بالكاشير</button>';
+      h.querySelector('code').textContent = currentCode;
+    }
   }
   document.addEventListener('click', (e) => {
-    if (e.target.id === 'fill') { showTab('staff'); byName('lulu-staff').contentWindow.postMessage({ lulu: 'fill', code: currentCode }, '*'); }
+    if (e.target.closest?.('[data-fill]')) { tools.close(); showTab('staff'); byName('lulu-staff').contentWindow.postMessage({ lulu: 'fill', code: currentCode }, '*'); }
   });
 
   function placeBanner() {
@@ -166,10 +185,11 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
       el.style.left = `${r.left + (r.width - el.offsetWidth) / 2}px`;
       el.style.right = 'auto';
     } else {
-      el.style.top = '10px'; el.style.left = '0'; el.style.right = '0'; el.style.margin = '0 auto';
+      el.style.top = '58px'; el.style.left = '0'; el.style.right = '0'; el.style.margin = '0 auto';
     }
   }
   function showBanner(text) {
+    if (!wide.matches && document.body.classList.contains('game')) { held = text; return; }
     $('#bannerText').textContent = text;
     placeBanner();
     const el = $('#banner');
@@ -199,20 +219,21 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   new MutationObserver(sendTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   for (const f of frames) f.addEventListener('load', sendTheme);
 
-  $('#reset').addEventListener('click', () => D.reset());
+  for (const q of ['#reset', '#reset2']) $(q).addEventListener('click', () => D.reset());
+  setHelper();
 
   // مكان الزبون: يم المحل أو بعيد. يم المحل = نفس اللي يطلع على شاشة القفل من المحفظة
   const whereNow = () => D.where;
   const markWhere = () => { for (const b of document.querySelectorAll('[data-where]')) b.setAttribute('aria-pressed', String(b.dataset.where === whereNow())); };
   markWhere();
-  document.querySelector('#p-customer').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ready]'); if (!b) return;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-ready]'); if (!b) return; tools.close(); showTab('customer');
     const f = byName('lulu-customer'); if (b.dataset.ready === 'new') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html'; return; }
     const url = D.openReady(b.dataset.ready); if (url) f.src = url;
   });
-  document.querySelector('#p-customer').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-where]'); if (!b || b.dataset.where === whereNow()) return;
-    D.setWhere(b.dataset.where); markWhere();
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('[data-where]'); if (!b || b.dataset.where === whereNow()) return;
+    D.setWhere(b.dataset.where); markWhere(); tools.close();
     showTab('customer');
     byName('lulu-customer').contentWindow?.location.reload();
     if (b.dataset.where !== 'near' || !currentToken) return;

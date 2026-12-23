@@ -43,8 +43,8 @@ test('score: 40 order, 40 amount, 20 speed, 5 off for a wrong ingredient', () =>
   assert.deepEqual(K.scoreRound(d, perfect(d), 9000), { order: 40, amount: 40, speed: 20, score: 100, complete: true, stars: 3 });
   assert.equal(K.scoreRound(d, { ...perfect(d), wrong: 2 }, 9000).order, 30);
   assert.equal(K.scoreRound(d, { ...perfect(d), wrong: 40 }, 9000).order, 0);
-  assert.equal(K.scoreRound(d, perfect(d), 30000).speed, 0);
-  const half = K.scoreRound(d, { picks: 1, amounts: [1] }, 30000);
+  assert.equal(K.scoreRound(d, perfect(d), K.ROUND_MS).speed, 0);
+  const half = K.scoreRound(d, { picks: 1, amounts: [1] }, K.ROUND_MS);
   assert.equal(half.complete, false); assert.equal(half.speed, 0); assert.ok(half.stars <= 1);
   assert.equal(K.accuracy(1.08), 1); assert.equal(K.accuracy(1.5), 0); assert.equal(K.accuracy('x'), 0);
   assert.equal(K.accuracy(1.08, 0.06) < 1, true);
@@ -234,10 +234,10 @@ test('the owner can switch the game off and change its limits', () => {
   assert.ok(s.today.rounds >= 1 && s.compare.players >= 1);
 });
 
-test('عمر، صاحب المحل: أول طلب كل سبت، ويظهر بالدور ويا باقي العائلة', () => {
+test('عمر، أبو لولو: أول طلب كل سبت، ويظهر بالدور ويا باقي العائلة', () => {
   const sat = K.weekStart('2026-12-23'); assert.equal(new Date(`${sat}T12:00:00Z`).getUTCDay(), 6);
-  for (const card of ['A1', 'B2', 'C3']) { assert.equal(K.guestOfDay(sat, card, 0), 'omar'); assert.ok(K.OWNER_OPENING.includes(K.guestLine('omar', sat, 0))); }
+  for (const card of ['A1', 'B2', 'C3']) { assert.equal(K.guestOfDay(sat, card, 0), 'omar'); assert.ok(K.OMAR_OPENING.includes(K.guestLine('omar', sat, 0))); }
   // بعد أول محاولة، أو بغير يوم، يرجع الدور للكل، وكلامه ما يحچي عن بطولة جديدة
   const seen = new Set(); for (let d = 0; d < 6; d++) for (const card of ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8']) for (let t = 0; t < 3; t++) seen.add(K.guestOfDay(`2026-12-${20 + d}`, card, t));
-  assert.equal(seen.size, K.GUESTS.length); assert.ok(!K.OWNER_OPENING.includes(K.guestLine('omar', '2026-12-22', 0)));
+  assert.equal(seen.size, K.GUESTS.length); assert.ok(!K.OMAR_OPENING.includes(K.guestLine('omar', '2026-12-22', 0)));
 });

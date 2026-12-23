@@ -165,9 +165,16 @@ api.delete('/card/:token', (req, res) => {
 api.post('/card/:token/perm', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const r = await L.grantPermission(card, String(req.body?.kind || ''));
-  res.json({ card: L.publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
+  res.json({ card: L.publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null, welcome: r.welcome ? r.welcome.points : 0 });
 }));
 
+// رجع من Google وأكد إنه نشر التقييم: النقاط تنضاف فوراً، والمحل يراجع بعدين
+api.post('/card/:token/review/done', rateLimit({ windowMs: 3600000, max: 20 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const r = await L.claimReview(card, req.body?.name);
+  tellOwner('✍️ تقييم جديد على Google', `${card.name}: اسمه هناك «${r.googleName}». تأكدوا منه من القائمة`, { audience: 'all', tag: 'review-claim' });
+  res.status(201).json({ card: L.publicCard(r.card), points: r.award.points, stamps: r.award.stamps });
+}));
 // داس على "قيّمنا على Google" (نسجل الضغطة بس)
 api.post('/card/:token/review', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -348,6 +355,13 @@ api.post('/staff/card/:code/points', requireRole('cashier'), small, wrap(async (
   if (req.role !== 'owner' && n > 100) return res.status(403).json({ error: 'too_many_points', message: 'الكاشير يگدر يهدي لحد 100 نقطة. أكثر من هيج من لوحة صاحب المحل' });
   const r = await L.giftPoints(card, { points: n, reason: req.body?.reason, staff: req.role });
   res.json({ card: L.staffCard(r.card), stamps: r.stamps, earned: r.earned });
+}));
+
+// تقييمات Google اللي أكدها الزبائن وتحتاج نظرة: موجود، لو ما لگيناه (تنسحب النقاط)
+api.get('/staff/review-claims', requireRole('cashier'), (req, res) => res.json({ items: L.reviewClaims() }));
+api.post('/staff/review-claims/:id', requireRole('cashier'), small, wrap(async (req, res) => {
+  const r = await L.decideReviewClaim(req.params.id, req.body?.found === true, req.role);
+  res.json({ removed: r.removed, items: L.reviewClaims() });
 }));
 
 // الزبون ورّى الكاشير تقييمه على Google: نقاط التقييم (مرة وحدة)

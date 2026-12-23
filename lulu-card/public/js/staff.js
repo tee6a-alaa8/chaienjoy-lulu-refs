@@ -1,5 +1,6 @@
 // صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
+import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout } from './login.js';
 import { stampsWord } from '/shared/program.js';
@@ -423,5 +424,5 @@ await ensureRole('cashier');
 $('#main').hidden = false;
 await refreshMe();
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});
-loadFeedback(); loadReview(); setupPush();
-setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 25000);
+loadFeedback(); loadClaims(); loadReview(); setupPush();
+setInterval(() => { if (document.visibilityState === 'visible') { loadFeedback(); loadClaims(); } }, 25000);

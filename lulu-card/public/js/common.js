@@ -216,8 +216,27 @@ function fillVersion(v) {
     el.hidden = false;
   }
 }
+// ---------- الكيبورد: أي رسم بالخلفية ما لازم يمسح الخانة اللي ينكتب بيها ----------
+export const EDITABLE = 'textarea, select, input:not([type=radio]):not([type=checkbox]):not([type=button]):not([type=file]):not([type=range])';
+export const typingIn = (root) => { const a = document.activeElement; return Boolean(a && root?.contains(a) && a.matches(EDITABLE)); };
+let pressing = false;
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { setTimeout(() => { pressing = false; }, 80); }, true);
+// soft(): يرسم هسه إذا محد يكتب، وإلا ينتظر لحد ما يخلص الكتابة (والضغطة، حتى الزر ما يختفي من تحت الإصبع)
+export function keepTyping(rootOf, draw) {
+  let args = null; let timer;
+  const flush = () => {
+    clearTimeout(timer); if (!args) return;
+    const root = rootOf(); if (typingIn(root) || pressing || root?.querySelector('[data-sending]')) { timer = setTimeout(flush, 300); return; }
+    const a = args; args = null; draw(...a);
+  };
+  const soft = (...a) => { if (!typingIn(rootOf())) { args = null; draw(...a); return true; } args = a; clearTimeout(timer); timer = setTimeout(flush, 300); return false; };
+  soft.done = () => { args = null; clearTimeout(timer); }; // انرسمت الصفحة من ضغطة الزبون نفسه
+  return soft;
+}
+
 // الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
-const typing = () => [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
+const typing = () => typingIn(document.body) || [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
   .some((e) => e.value && e.value !== e.defaultValue);
 // «شنو الجديد»: مرة وحدة لكل نسخة، للزبون اللي فات قبل. أول زيارة بس نسجل النسخة بدون ما نزعجه
 function showWhatsNew(v) {

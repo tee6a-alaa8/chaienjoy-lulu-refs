@@ -3,13 +3,14 @@
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
   gx, charImg, fullCharImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, mountMaker,
-  pushSupported, geoState, howToHtml, howToSteps, askNotify, notifyState, takePhoto, cameraSupported,
+  pushSupported, geoState, howToHtml, howToSteps, askNotify, notifyState, takePhoto, cameraSupported, EDITABLE, typingIn, keepTyping,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
 import { initSeason, playIntro } from './xmas.js';
 import { mountHome, updateHome, kitchenCard, closeWardrobe, ICON } from './home.js';
 import { petsCard, updatePets, petsClicks } from './pets.js';
+import { showGains } from './points-moment.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -30,7 +31,7 @@ const SHOP_WA = '9647775997700'; // واتساب المحل
 
 $('#logo').innerHTML = logoLockup({ size: 0.9 });
 mountMaker();
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; render(); });
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; softRender(); });
 
 const APPLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3-1.5z"/></svg>';
 const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
@@ -40,7 +41,7 @@ function histText(h, g, tiers) {
     case 'stamp': return h.amount > 1 ? `${stampsWord(h.amount)} ☕` : 'ختم ☕';
     case 'bonus': return h.staff === 'referral' ? 'ختم هدية من الدعوة 💛' : h.staff === 'points' ? 'ختم هدية من النقاط ⭐' : 'هدية من عائلة لولو 🎁';
     case 'gift_expired': return 'خلص وقت كوب هدية ⌛';
-    case 'points': return `⭐ ${h.amount} نقطة: ${POINT_WHY[h.staff] || h.staff || 'هدية'}`;
+    case 'points': return `${h.amount < 0 ? '↩️' : '⭐'} ${h.amount} نقطة: ${POINT_WHY[h.staff] || h.staff || 'هدية'}`;
     case 'reward': return h.amount > 1 ? `${h.amount} أكواب مجانية صارت جاهزة 🎉` : 'كوب مجاني صار جاهز 🎉';
     case 'redeem': return g('استلمت كوبك المجاني 💛', 'استلمتي كوبچ المجاني 💛');
     case 'rankup': { const t = tiers[h.amount]; return t ? `${g('صرت', 'صرتي')} ${t.emoji} ${t.name} 🎊` : 'رتبة جديدة 🎊'; }
@@ -50,7 +51,7 @@ function histText(h, g, tiers) {
 }
 
 // سبب النقاط بسجل الزيارات
-const POINT_WHY = { welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
+const POINT_WHY = { review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
 
 function notifBlock(ch, g) {
   if (!ch.vapidPublicKey || !pushSupported()) return '';
@@ -100,9 +101,9 @@ function avatarSection(card, brand, g) {
   return `<details class="more card" id="avatarBox">
     <summary>🎨 ${g('غيّر صورة كارتك', 'غيّري صورة كارتچ')}</summary>
     <div class="stack" style="margin-top:12px">
-      <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label${c.owner ? ' class="own"' : ''}>
+      <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label${c.star ? ' class="own"' : ''}>
         <input type="radio" name="char" value="${esc(c.key)}" ${c.key === curKey ? 'checked' : ''}>
-        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b>${c.owner ? '<em>صاحب المحل</em>' : ''}</label>`).join('')}</div>
+        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b></label>`).join('')}</div>
       <div class="row">
         ${cameraSupported() ? `<button class="btn small" type="button" id="camShot">📷 ${g('صوّر', 'صوّري')}</button>` : ''}
         <label class="btn ghost small" for="photoFile">🖼️ ${card.hasPhoto ? g('بدّل صورتك من المعرض', 'بدّلي صورتچ من المعرض') : g('حط صورة من المعرض', 'حطي صورة من المعرض')}</label>
@@ -204,7 +205,7 @@ function waJoinHref(card) {
 // زر فتح الواتساب (بشاشة الترحيب وبصفحة الكارت)
 const waBtn = (card, g, { big = false } = {}) => `<a class="btn wa${big ? ' block' : ' small'}" data-wa href="${esc(waJoinHref(card))}" target="_blank" rel="noopener">📲 ${big ? g('افتح الواتساب ودز الرسالة', 'افتحي الواتساب ودزي الرسالة') : g('افتح الواتساب', 'افتحي الواتساب')}</a>`;
 
-function permSteps(card, g, { wa: withWa = true } = {}) {
+function permSteps(card, g, { wa: withWa = true, pre = '' } = {}) {
   const v = card.points?.values || {};
   const pts = (k) => (card.points && Number(v[k]) > 0 ? `<span class="plus">+${v[k]} نقطة</span>` : '');
   const ch = state.channels;
@@ -243,20 +244,26 @@ function permSteps(card, g, { wa: withWa = true } = {}) {
   ].filter((r) => r.show);
   const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
       <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
-      ${r.done ? `<span class="ok">${r.doneLabel || '✓ مفعّل'}</span>` : r.btn}${r.done ? '' : r.help}</li>`).join('');
+      ${r.done ? `<span class="ok">${r.doneLabel || (card.points && Number(v[r.k]) > 0 && card.points.ways.find((w) => w.key === r.k)?.done ? `✓ +${v[r.k]}` : '✓ مفعّل')}</span>` : r.btn}${r.done ? '' : r.help}</li>`).join('');
+  // هدية اكتمال التسجيل: تنضاف بس لما الخطوتين يخلصون
+  const gift = card.points?.ways?.find((w) => w.key === 'welcome'); const left = (card.perms.notify ? 0 : 1) + (card.perms.location || !state.brand.shop ? 0 : 1);
+  const giftRow = gift && !gift.done && left ? `<li class="lock"><span class="e" aria-hidden="true">🎁</span><div><b>هدية اكتمال التسجيل</b> <span class="plus">+${gift.value} نقطة</span><br><span class="muted small">باقي ${left === 1 ? 'خطوة وحدة' : 'خطوتين'} وتنضاف ب${g('كارتك', 'كارتچ')}</span></div></li>` : '';
   // التقييم
   let review = '';
   if (card.reviewUrl) {
     const w = reviewWay(card); const done = reviewDone(card);
     const d = w
       ? (done ? g('انضافت نقاط التقييم ⭐ شكراً إلك 💛', 'انضافت نقاط التقييم ⭐ شكراً إلچ 💛')
-        : `${g('اكتب رأيك', 'اكتبي رأيچ')} بصراحة على Google، وبعدها ورّي التقييم للكاشير حتى ${g('تنضافلك', 'تنضافلچ')} النقاط`)
+        : card.perms.review ? `${g('خلصت؟ اكتب اسمك', 'خلصتي؟ اكتبي اسمچ')} مثل ما يطلع على Google، وتنضاف النقاط فوراً`
+          : `${g('اكتب رأيك', 'اكتبي رأيچ')} بصراحة على Google، ${g('وارجع أكّد هنا وتنضافلك', 'وارجعي أكّدي هنا وتنضافلچ')} النقاط فوراً`)
       : `${g('رأيك', 'رأيچ')} يفرحنا ويساعد غير${g('ك', 'چ')} يلقانا`;
     review = `<li class="${done ? 'done' : ''}"><span class="e" aria-hidden="true">✍️</span>
       <div><b>${g('قيّمنا', 'قيّمينا')} على Google</b> ${w && !done ? `<span class="plus">+${w.value} نقطة</span>` : ''}<br><span class="muted small">${d}</span></div>
-      ${done ? `<span class="ok">✓ ${w ? `+${w.value}` : g('شكراً إلك', 'شكراً إلچ')}</span>` : `<button class="btn ghost small" data-review>${card.perms.review ? 'افتح Google' : g('قيّم', 'قيّمي')}</button>`}</li>`;
+      ${done ? `<span class="ok">✓ ${w ? `+${w.value}` : g('شكراً إلك', 'شكراً إلچ')}</span>` : `<button class="btn ghost small" data-review>${card.perms.review ? g('افتح Google', 'افتحي Google') : g('قيّم', 'قيّمي')}</button>`}
+      ${w && !done && card.perms.review ? `<div class="rv-ok"><label for="${pre}rvName">${g('اسمك', 'اسمچ')} على Google</label><div><input class="input" id="${pre}rvName" maxlength="60" autocomplete="name" placeholder="${g('مثلاً: Ali Hassan', 'مثلاً: Zainab Ali')}"><button type="button" class="btn gold" data-rvok="${pre}rvName">${g('نشرته', 'نشرته')}، +${w.value}</button></div>
+        <small class="muted">نتأكد من التقييم، وإذا ما لگيناه تنسحب النقاط.</small></div>` : ''}</li>`;
   }
-  return `<ul class="perm-list">${list}${review}</ul>`;
+  return `<ul class="perm-list">${list}${giftRow}${review}</ul>`;
 }
 
 function permsSection(card, g) {
@@ -269,15 +276,14 @@ function permsSection(card, g) {
 function showWelcome() {
   const { card } = state; const g = gx(card.gender);
   const first = (card.name || '').trim().split(/\s+/)[0];
-  const got = card.points?.ways?.find((w) => w.key === 'welcome' && w.done);
   const d = document.createElement('dialog');
   d.className = 'welcome';
   d.setAttribute('aria-labelledby', 'wT');
   const paint = () => {
-    const c = state.card;
+    const c = state.card; const gift = c.points?.ways?.find((w) => w.key === 'welcome');
     d.innerHTML = `<div class="w-hero"><span class="aura" aria-hidden="true"></span><img src="${esc(charImg(c.character.key, c.character.stage))}" alt="" width="132" height="132"></div>
       <h2 id="wT">${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${esc(first)}` : ''} بعائلة <span class="latin">CHA i ENJOY</span> 🏮</h2>
-      <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${got ? `هدية الانضمام <b>${got.value} نقطة ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : ''}</p>
+      <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${gift?.done ? `هدية الانضمام <b>${gift.value} نقطة ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : gift ? `هدية الانضمام <b>${gift.value} نقطة ⭐</b> تنضاف أول ما ${g('تكمل', 'تكملين')} التفعيل تحت.` : ''}</p>
       <div class="wa-cta${waDone() ? ' done' : ''}">
         <b>📲 ${waDone() ? g('انفتح الواتساب ✓', 'انفتح الواتساب ✓') : g('آخر خطوة: كمّل على الواتساب', 'آخر خطوة: كمّلي على الواتساب')}</b>
         <p class="small">${waDone()
@@ -286,7 +292,7 @@ function showWelcome() {
         ${waBtn(c, g, { big: true })}
       </div>
       <h3>${g('خطوات صغيرة حتى نتذكرك', 'خطوات صغيرة حتى نتذكرچ')}</h3>
-      ${permSteps(c, g, { wa: false })}
+      ${permSteps(c, g, { wa: false, pre: 'w-' })}
       <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
   };
   paint();
@@ -494,7 +500,7 @@ function onPosition(pos) {
   const v = nearVerdict(pos.coords, shop, shop.radius || 50, nearHere);
   if (v.near === nearHere) return;
   nearHere = v.near;
-  render();
+  softRender();
   if (nearHere) nearNotify();
 }
 
@@ -551,7 +557,7 @@ async function askLocation({ silent = false } = {}) {
   try {
     const r = await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'location' } });
     state.card = r.card;
-    if (r.award) toast(`📍 الموقع مفعّل! +${r.award.points} نقطة ⭐`, 'ok');
+    if (r.award) toast(`📍 الموقع مفعّل! +${r.award.points}${r.welcome ? ` و+${r.welcome} هدية اكتمال التسجيل 🎉` : ' نقطة ⭐'}`, 'ok');
     else if (!silent) toast(`📍 تمام! ${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')}`, 'ok');
   } catch (err) { if (!silent) toast(err.message, 'err'); }
   return true;
@@ -563,11 +569,23 @@ async function openReview() {
   try { await api(`/card/${encodeURIComponent(token)}/review`, { method: 'POST' }); state.card.perms.review = true; } catch { /* نسجلها مرة ثانية */ }
 }
 
+// رجع من Google وأكد: +20 تنضاف بنفس اللحظة
+async function confirmReview(b) {
+  const box = document.getElementById(b.dataset.rvok); const name = box.value.trim(); const g = gx(state.card.gender);
+  if (name.length < 2) { toast(g('اكتب اسمك مثل ما يطلع على Google', 'اكتبي اسمچ مثل ما يطلع على Google'), 'err'); box.focus(); return false; }
+  b.disabled = true;
+  try {
+    const r = await api(`/card/${encodeURIComponent(token)}/review/done`, { method: 'POST', body: { name } });
+    dropDrafts(b.dataset.rvok); state.card = r.card; confetti(); toast(`✍️ شكراً ${g('إلك', 'إلچ')}! انضافت +${r.points} نقطة ⭐`, 'ok'); return true;
+  } catch (err) { b.disabled = false; toast(err.message, 'err'); return false; }
+}
+
 // أزرار الأذونات (بالترحيب وبالكارت). ترجع true إذا لازم نعيد الرسم
 async function handlePermClick(e) {
-  const b = e.target.closest('[data-perm],[data-review],[data-wa]'); if (!b) return false;
+  const b = e.target.closest('[data-perm],[data-review],[data-rvok],[data-wa]'); if (!b) return false;
   // رابط الواتساب يفتح بصفحة ثانية، وإحنا بس نعلّم الخطوة إنها خلصت
   if (b.hasAttribute('data-wa')) { localStorage.setItem(waKey(), '1'); await new Promise((r) => setTimeout(r, 300)); return true; }
+  if (b.dataset.rvok) return confirmReview(b);
   b.disabled = true;
   if (b.dataset.perm === 'notify') await enablePush(b);
   else if (b.dataset.perm === 'location') await askLocation();
@@ -576,7 +594,19 @@ async function handlePermClick(e) {
   return true;
 }
 
-function render({ pop = -1 } = {}) {
+// كل شي ينكتب بالصفحة ينحفظ هنا، حتى يرجع مثل ما هو إذا انرسمت الصفحة من جديد
+const drafts = new Map();
+const keepDraft = (e) => { if (e.target.id && e.target.matches(EDITABLE)) drafts.set(e.target.id, e.target.value); };
+const dropDrafts = (...ids) => ids.forEach((id) => drafts.delete(id));
+// تحديث بالخلفية (كل 8 ثواني، الموقع، ختم جديد): ينتظر إذا الزبون يكتب، حتى ما يختفي الكيبورد
+const softRender = keepTyping(() => $('#app'), (o) => render(o));
+function render(opts = {}) {
+  const a = document.activeElement; const at = a?.id && typingIn(app) ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+  const y = scrollY; softRender.done(); draw(opts);
+  for (const [id, v] of drafts) { const el = document.getElementById(id); if (el && el.value !== v) el.value = v; }
+  if (at) { const el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch { /* مو كل الخانات بيها تحديد */ } if (scrollY !== y) scrollTo(0, y); } }
+}
+function draw({ pop = -1 } = {}) {
   if (!state) return;
   const { card, brand, channels } = state;
   const g = gx(card.gender);
@@ -698,8 +728,6 @@ function render({ pop = -1 } = {}) {
       <a href="${esc(brand.instagramUrl)}" rel="noopener"><span class="ic">📷</span>إنستغرام</a>
     </nav>
     </div>`;
-  // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
-  const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
   updateHome(lastCard); updatePets(card); lastCard = card;
 }
 let lastCard = null; // آخر حالة شافتها الشخصية، حتى تعرف شنو الجديد
@@ -747,6 +775,9 @@ mountHome($('#hs'), {
 
 petsClicks(document, { token, refresh(card) { state.card = card; render(); } });
 
+// لحظة النقاط: لكل ربح جديد نجمة ذهبية ويا السبب
+const gains = () => showGains(state.card, token, { label: (w) => (POINT_WHY[w] || w || 'هدية من CHA i ENJOY').replace(/ ?(🔥|🌙|✍️)$/u, ''), g: gx(state.card.gender) });
+
 async function load({ quiet = false } = {}) {
   try {
     const prev = state?.card;
@@ -763,7 +794,6 @@ async function load({ quiet = false } = {}) {
       if (c.tier.index > prev.tier.index) { /* التطور يطلع بأنيميشن (checkEvolution) */ }
       else if (c.rewards > prev.rewards) { confetti(); toast(`مبروك 🎉 ${c.rewardName} جاهز!`, 'ok'); }
       else if (c.stamps > prev.stamps) { pop = c.stamps - 1; toast(c.stamps - prev.stamps > 1 ? `${stampsWord(c.stamps - prev.stamps)} جديدة ☕` : 'ختم جديد ☕', 'ok'); }
-      else if (c.points && prev.points && c.points.total > prev.points.total) toast(`⭐ +${c.points.total - prev.points.total} نقطة`, 'ok');
       if (prev.nameRequest && !c.nameRequest && prev.name !== c.name) toast(`✅ ${g('تصحّح اسمك', 'تصحّح اسمچ')}: ${c.name}`, 'ok');
       const oldReplies = new Set((prev.feedback || []).filter((f) => f.reply).map((f) => f.id));
       if ((c.feedback || []).some((f) => f.reply && !oldReplies.has(f.id))) toast(`💬 ${g('وصلك رد من', 'وصلچ رد من')} CHA i ENJOY`, 'ok');
@@ -774,8 +804,10 @@ async function load({ quiet = false } = {}) {
       || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback)
       || JSON.stringify(prev.kitchen) !== JSON.stringify(c.kitchen) || JSON.stringify(prev.look) !== JSON.stringify(c.look) || JSON.stringify(prev.talk) !== JSON.stringify(c.talk)
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
-    if (!quiet || changed) render({ pop });
-    if (!prev && !introShown && params.get('new') !== '1' && !params.get('nointro')) { introShown = true; playIntro({ name: c.name, gender: c.gender, force: params.get('scene') }); }
+    if (!quiet) render({ pop }); else if (changed) softRender({ pop });
+    // النقاط الجديدة تطلع هسه، وإذا طلعت دخولية العائلة تنتظر لحد ما تخلص
+    let intro = false; if (!prev && !introShown && params.get('new') !== '1' && !params.get('nointro')) { introShown = true; intro = playIntro({ name: c.name, gender: c.gender, force: params.get('scene'), onEnd: gains }); }
+    if (!intro) gains();
     if (!document.querySelector('dialog.welcome')) checkEvolution();
   } catch (err) {
     if (err.status === 404) {
@@ -874,7 +906,9 @@ async function uploadPhoto(getPhoto) {
   } catch (err) { toast(err.message, 'err'); }
   busy = ''; render();
 }
+app.addEventListener('change', keepDraft);
 app.addEventListener('input', (e) => {
+  keepDraft(e);
   if (e.target.id !== 'fbBody') return;
   fb.body = e.target.value;
   const n = $('#fbCount'); if (n) n.textContent = `${fb.body.length} / 500`;
@@ -889,13 +923,13 @@ app.addEventListener('click', async (e) => {
 app.addEventListener('click', async (e) => {
   const wl = e.target.closest('[data-wallet]');
   if (wl) { e.preventDefault(); walletSoon(wl.dataset.wallet); return; }
-  if (e.target.closest('[data-perm],[data-review],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
+  if (e.target.closest('[data-perm],[data-review],[data-rvok],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
   if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
   if (t.id === 'gateGo') {
-    t.disabled = true; gateTries++;
+    t.disabled = true; t.dataset.sending = ''; gateTries++;
     const st = gateState(state.card);
     try {
       if (st.needN && st.canPush && !st.iosNoPush) { const r = await subscribePush({ ask: true }); if (r.award) toast(`🔔 +${r.award.points} نقطة ⭐`, 'ok'); }
@@ -911,9 +945,9 @@ app.addEventListener('click', async (e) => {
     if ($('#pfOcc')?.value) body.occupation = $('#pfOcc').value;
     if ($('#pfIg')?.value.trim()) body.instagram = $('#pfIg').value.trim();
     if (!Object.keys(body).length) { toast(g('اختار شغلك أو اكتب حسابك أول', 'اختاري شغلچ أو اكتبي حسابچ أول'), 'err'); return; }
-    t.disabled = true;
-    try { const r = await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body }); state.card = r.card; render(); toast(g('انحفظت معلوماتك 💛', 'انحفظت معلوماتچ 💛'), 'ok'); }
-    catch (err) { t.disabled = false; toast(err.message, 'err'); }
+    t.disabled = true; t.dataset.sending = '';
+    try { const r = await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body }); dropDrafts('pfOcc', 'pfIg'); state.card = r.card; render(); toast(g('انحفظت معلوماتك 💛', 'انحفظت معلوماتچ 💛'), 'ok'); }
+    catch (err) { t.disabled = false; delete t.dataset.sending; toast(err.message, 'err'); }
   }
   if (t.dataset.star) { sv.rating = Number(t.dataset.star); sv.liked = $('#svLiked')?.value || ''; sv.suggestion = $('#svSug')?.value || ''; render(); }
   if (t.id === 'svSkip') {
@@ -921,31 +955,31 @@ app.addEventListener('click', async (e) => {
   }
   if (t.id === 'svSend') {
     if (!sv.rating) { toast(g('اختار عدد النجوم أول ⭐', 'اختاري عدد النجوم أول ⭐'), 'err'); return; }
-    t.disabled = true;
+    t.disabled = true; t.dataset.sending = '';
     try {
       const r = await api(`/card/${encodeURIComponent(token)}/survey`, { method: 'POST', body: { rating: sv.rating, liked: $('#svLiked')?.value, suggestion: $('#svSug')?.value } });
-      Object.assign(sv, { rating: 0, liked: '', suggestion: '' }); state.card = r.card; render();
+      Object.assign(sv, { rating: 0, liked: '', suggestion: '' }); dropDrafts('svLiked', 'svSug'); state.card = r.card; render();
       toast(g('شكراً إلك، رأيك وصل 💛', 'شكراً إلچ، رأيچ وصل 💛'), 'ok');
-    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
+    } catch (err) { t.disabled = false; delete t.dataset.sending; toast(err.message, 'err'); }
   }
   if (t.id === 'nameReq') {
     const name = $('#newName').value.trim();
-    t.disabled = true;
+    t.disabled = true; t.dataset.sending = '';
     try {
       const r = await api(`/card/${encodeURIComponent(token)}/name`, { method: 'POST', body: { name } });
-      state.card = r.card; render();
+      dropDrafts('newName'); state.card = r.card; render();
       toast(g('انرسل طلبك ✅ ينتظر موافقة صاحب المحل', 'انرسل طلبچ ✅ ينتظر موافقة صاحب المحل'), 'ok');
-    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
+    } catch (err) { t.disabled = false; delete t.dataset.sending; toast(err.message, 'err'); }
   }
   if (t.id === 'fbSend') {
     if (fb.body.trim().length < 3) { toast(g('اكتب رسالتك أول (3 أحرف على الأقل)', 'اكتبي رسالتچ أول (3 أحرف على الأقل)'), 'err'); $('#fbBody')?.focus(); return; }
-    t.disabled = true;
+    t.disabled = true; t.dataset.sending = '';
     try {
       const r = await api(`/card/${encodeURIComponent(token)}/feedback`, { method: 'POST', body: { kind: fb.kind, audience: fb.to, body: fb.body } });
-      fb.body = '';
+      fb.body = ''; dropDrafts('fbBody');
       state.card = r.card; render();
       toast(`${fb.kind === 'request' ? g('وصل طلبك', 'وصل طلبچ') : g('وصل رأيك', 'وصل رأيچ')} ${fb.to === 'owner' ? 'لصاحب المحل' : 'للمحل'} 💛 ${g('شكراً إلك', 'شكراً إلچ')}`, 'ok');
-    } catch (err) { t.disabled = false; toast(err.message, 'err'); }
+    } catch (err) { t.disabled = false; delete t.dataset.sending; toast(err.message, 'err'); }
   }
   if (t.id === 'nameCancel') {
     try { const r = await api(`/card/${encodeURIComponent(token)}/name`, { method: 'DELETE' }); state.card = r.card; render(); toast('انلغى الطلب', 'ok'); } catch (err) { toast(err.message, 'err'); }
@@ -968,7 +1002,7 @@ app.addEventListener('click', async (e) => {
     if (Number(d) > new Date(Number(y) || 2000, Number(m), 0).getDate()) { toast(`${MONTHS[m - 1]}${y ? ` ${y}` : ''} ما بيه ${d} يوم 🙂`, 'err'); return; }
     try {
       await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { birthday: y ? `${y}-${m}-${d}` : `${m}-${d}` } });
-      toast(g('انحفظ 🎂 عائلة لولو راح تتذكرك', 'انحفظ 🎂 عائلة لولو راح تتذكرچ'), 'ok');
+      dropDrafts('bd-d', 'bd-m', 'bd-y'); toast(g('انحفظ 🎂 عائلة لولو راح تتذكرك', 'انحفظ 🎂 عائلة لولو راح تتذكرچ'), 'ok');
       load();
     } catch (err) { toast(err.message, 'err'); }
   }

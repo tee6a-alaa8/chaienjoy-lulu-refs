@@ -137,6 +137,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   const S = state;
   S.nameRequests = S.nameRequests || []; // تجربة محفوظة من قبل هذي الميزة
   S.feedback = S.feedback || [];
+  S.reviewClaims = S.reviewClaims || [];
   S.waMessages = S.waMessages || [];
   S.seq.wa = Math.max(S.seq.wa || 1, ...S.waMessages.map((m) => m.id + 1), 1);
   S.seq.event = Math.max(S.seq.event, ...S.events.map((e) => e.id + 1), 1);
@@ -315,6 +316,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       tiers: tiersFrom(s).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
       points: s.points_enabled ? pointsBlock(card, s) : null,
       perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+      gains: eventsOf(card.id, ['points']).filter((e) => e.amount > 0 && e.at >= daysAgoIso(14)).slice(-12).reverse().map((e) => ({ id: e.id, amount: e.amount, why: e.staff })),
       requirePerms: s.require_perms !== false,
       reviewUrl: s.review_url || null,
       character: characterBlock(card, s),
@@ -352,7 +354,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
       occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
-      permsMissing: (s.require_perms === false || card.is_staff) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean),
+      permsMissing: permsMissing(card, s),
       orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
   }
@@ -499,7 +501,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return card;
   }
 
-  function createCard({ name, birthday, phone, gender, avatar, ref, consent, photo } = {}) {
+  function createCard({ name, birthday, phone, gender, avatar, ref, consent, photo, occupation, instagram } = {}) {
     const v = validateJoin({ name, phone, gender, consent });
     if (photo) checkPhoto(photo, v.gender);
     const referrer = ref ? byCode(ref) : null;
@@ -511,12 +513,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       stamps: 0, rewards: 0, total_stamps: 0, total_redeemed: 0, visits: 0, cards_done: 0, last_visit_at: null,
       offer_text: null, offer_at: null, notice_text: null, notice_at: null,
       referred_by: referrer?.id || null, referral_paid: 0, wallet: false, push: false, consent_at: nowIso(), created_at: nowIso(),
+      occupation: occupation ? String(occupation).slice(0, 20) : null, instagram: instagram ? String(instagram).replace(/^@/, '').slice(0, 40) : null,
     };
     S.cards.push(card);
     logEvent(card.id, 'join', 1);
     const s = settings();
     if (s.points_enabled) {
-      awardOnce(card, 'welcome', s);
+      joinGift(card, s);
       if (card.birthday) awardOnce(card, 'birthday', s);
     }
     if (photo) savePhoto(card, photo);
@@ -700,6 +703,10 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (!s.points_enabled || value <= 0 || pointsDone(card.id).has(key)) return null;
     return { key, points: value, ...addPointsRaw(card, value, key, null, s) };
   }
+  const permsMissing = (card, s) => ((s.require_perms === false || card.is_staff) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean));
+  // هدية الانضمام: لما يكتمل التسجيل فعلاً
+  const joinGift = (card, s = settings()) => (permsMissing(card, s).length ? null : awardOnce(card, 'welcome', s));
+  function finishJoin(card) { const gift = joinGift(card); if (gift) announcePoints(card, { ...gift, reason: 'welcome' }); return gift; }
   function visitBonuses(card, s) {
     const out = []; const vals = s.points_values || {};
     const hour = localParts().hour; const from = Number(s.quiet_from); const to = Number(s.quiet_to);
@@ -745,29 +752,56 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   function welcomeText(card, s = settings()) {
     const f = card.gender === 'f';
     const welcomePts = Number(s.points_values?.welcome) || 0;
-    const gift = s.points_enabled && welcomePts > 0 && card.total_points >= welcomePts ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.` : '';
+    const gift = !s.points_enabled || welcomePts <= 0 ? ''
+      : pointsDone(card.id).has('welcome') ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
+        : ` وهدية الانضمام ${welcomePts} نقطة ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
     return renderText(String(s.welcome_text || DEFAULT_WELCOME).replace(/\{gift\}/g, gift), textContext(card, s));
   }
   const sendWelcome = (card) => sendToCard(card, 'welcome', welcomeText(card), { setOffer: false, notify: false });
   function grantPermission(card, kind) {
-    if (kind === 'notify_na') { if (!card.notify_ok) card.notify_ok = `na:${nowIso()}`; return { card, award: null }; }
+    if (kind === 'notify_na') { if (!card.notify_ok) card.notify_ok = `na:${nowIso()}`; return { card, award: null, welcome: finishJoin(card) }; }
     const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
     if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
     if (!card[col]) card[col] = nowIso();
     const award = awardOnce(card, kind);
     if (award) announcePoints(card, { ...award, reason: kind });
-    return { card, award };
+    return { card, award, welcome: finishJoin(card) };
   }
   function markReviewClick(card) {
     if (!card.review_at) card.review_at = nowIso();
     logEvent(card.id, 'review_click', 1);
     return card;
   }
+  function claimReview(card, googleName) {
+    const s = settings();
+    if (!s.points_enabled || !(Number(s.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية حالياً');
+    if (!card.review_at) throw customerError(card.gender, 'review_first', '[افتح|افتحي] صفحة المحل على Google و[اكتب|اكتبي] [تقييمك|تقييمچ] أول');
+    if (pointsDone(card.id).has('review')) throw customerError(card.gender, 'review_done', '[أخذت|أخذتي] نقاط التقييم من قبل 💛', 409);
+    if (S.reviewClaims.some((r) => r.card_id === card.id && r.status === 'removed')) throw customerError(card.gender, 'review_ask_staff', 'هالمرة [ورّي تقييمك|ورّي تقييمچ] للكاشير، وهو يضيف النقاط', 409);
+    const name = cleanText(googleName, 60);
+    if (!name || name.length < 2) throw customerError(card.gender, 'bad_google_name', '[اكتب اسمك|اكتبي اسمچ] مثل ما يطلع على Google، حتى نلگى التقييم');
+    S.reviewClaims.push({ id: (S.reviewClaims.at(-1)?.id || 0) + 1, card_id: card.id, google_name: name, status: 'new', at: nowIso() });
+    const award = awardOnce(card, 'review', s);
+    announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, s);
+    return award;
+  }
+  const reviewClaims = () => S.reviewClaims.filter((r) => r.status === 'new').sort((a, b) => b.id - a.id).map((r) => { const c = S.cards.find((x) => x.id === r.card_id); return c && { id: r.id, googleName: r.google_name, at: r.at, code: c.code, name: c.name, gender: c.gender }; }).filter(Boolean);
+  function decideReviewClaim(id, found) {
+    const r = S.reviewClaims.find((x) => x.id === Number(id) && x.status === 'new');
+    if (!r) throw new LoyaltyError('no_claim', 'هذا التقييم انراجع من قبل', 404);
+    r.status = found ? 'ok' : 'removed'; if (found) return 0;
+    const card = S.cards.find((x) => x.id === r.card_id);
+    const ev = S.events.find((e) => e.card_id === card.id && e.type === 'points' && e.staff === 'review'); const n = ev?.amount || 0;
+    if (ev) { ev.staff = 'review_old'; card.points = Math.max(0, card.points - n); card.total_points = Math.max(0, card.total_points - n); logEvent(card.id, 'points', -n, 'review_void'); }
+    const f = card.gender === 'f';
+    sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${n} نقطة. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
+    return n;
+  }
   function reviewPoints(card) {
     const s = settings();
     if (!s.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
     if (!(Number(s.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
-    markReviewClick(card);
+    markReviewClick(card); for (const r of S.reviewClaims) if (r.card_id === card.id) r.status = 'ok';
     const award = awardOnce(card, 'review', s);
     if (!award) throw new LoyaltyError('review_done', card.gender === 'f' ? 'أخذت نقاط التقييم من قبل' : 'أخذ نقاط التقييم من قبل', 409);
     announcePoints(card, { ...award, reason: 'review', gift: true, why: POINT_REASON.review }, s);
@@ -1296,6 +1330,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         S.giftCups = S.giftCups.filter((g) => g.card_id !== card.id);
         S.nameRequests = S.nameRequests.filter((r) => r.card_id !== card.id);
         S.feedback = S.feedback.filter((f) => f.card_id !== card.id);
+        S.reviewClaims = S.reviewClaims.filter((r) => r.card_id !== card.id);
         for (const k of Object.keys(P)) P[k] = P[k].filter((x) => x.card_id !== card.id);
         return [200, { ok: true }];
       }
@@ -1320,8 +1355,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       }
       if (seg[2] === 'perm' && M === 'POST') {
         const r = grantPermission(card, String(body?.kind || ''));
-        return [200, { card: publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null }];
+        return [200, { card: publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null, welcome: r.welcome ? r.welcome.points : 0 }];
       }
+      if (seg[2] === 'review' && seg[3] === 'done' && M === 'POST') { const r = claimReview(card, body?.name); return [201, { card: publicCard(card), points: r.points, stamps: r.stamps }]; }
       if (seg[2] === 'review' && M === 'POST') { markReviewClick(card); return [200, { ok: true, url: settings().review_url || null }]; }
       if (seg[2] === 'share.svg') return [200, { svg: cardImageSvg(card, { kind: 'broadcast', variant: Math.abs(Number(q('v')) || 0) % VARIANTS.length, headline: 'كارت الوفاء مالتي' }) }];
     }
@@ -1337,6 +1373,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       need('cashier');
       const status = ['new', 'done', 'all'].includes(q('status')) ? q('status') : 'new';
       return [200, { items: feedbackList({ role, status }), count: feedbackCount(role), role }];
+    }
+    if (seg[0] === 'staff' && seg[1] === 'review-claims') {
+      if (!role) return [401, { error: 'login' }];
+      if (seg.length === 2) return [200, { items: reviewClaims() }];
+      if (M === 'POST') { const removed = decideReviewClaim(seg[2], body?.found === true); return [200, { removed, items: reviewClaims() }]; }
     }
     if (seg[0] === 'staff' && seg[1] === 'feedback' && seg.length === 3 && M === 'POST') {
       need('cashier');

@@ -197,6 +197,16 @@ CREATE TABLE IF NOT EXISTS name_requests (
   decided_at TEXT
 );
 CREATE INDEX IF NOT EXISTS name_requests_card ON name_requests(card_id, status);
+CREATE TABLE IF NOT EXISTS review_claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- الزبون گال نشرت تقييمي على Google: النقاط تنضاف فوراً، والمحل يتأكد ويكدر يسحبها
+  card_id TEXT NOT NULL,
+  google_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', -- new | ok | removed
+  at TEXT NOT NULL,
+  decided_at TEXT,
+  decided_by TEXT
+);
+CREATE INDEX IF NOT EXISTS review_claims_card ON review_claims(card_id, status);
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- سجل العمليات الحساسة: حذف حساب، تعديل اسم، تحديد موظف، هدية أختام
   at TEXT NOT NULL,
@@ -350,7 +360,7 @@ export const DEFAULT_SETTINGS = {
     { label: '🏆 الفوز بمسابقة', points: 50 },
     { label: '💛 اعتذار عن تأخير', points: 30 },
   ],
-  // ---------- تقييم Google: الكاشير يضيف points_values.review بعد ما يشوف التقييم المنشور (على التقييم نفسه، مو على إنه إيجابي) ----------
+  // ---------- تقييم Google: الزبون يأكد إنه نشر تقييمه وتنضاف points_values.review فوراً، والمحل يراجع القائمة (النقاط على التقييم نفسه، مو على إنه إيجابي) ----------
   review_url: 'https://share.google/XdlniHyhUIdYT2CyD',
   // ---------- الواتساب من رقم المحل (WhatsApp Business Cloud API) ----------
   wa_enabled: true, // يشتغل لما تنضاف مفاتيح Meta بالسيرفر
