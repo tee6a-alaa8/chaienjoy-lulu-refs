@@ -16,11 +16,11 @@ export const hasPiece = (p) => p === 'ice' || p === 'strawberry' || p === 'match
 const pics = {};
 function pic(n) { if (!pics[n]) { const im = new Image(); im.decoding = 'async'; im.src = url(`img/${n}.webp`); pics[n] = im; im.ready = im.decode().then(() => { im.ok = true; }, () => { delete pics[n]; }); } return pics[n]; }
 const ribs = {};
-/** لقطات السائل: المتباعدة أول حتى يبدي يتحرك بسرعة */
+/** لقطات السائل: 8 صور، والصورة m بيها اللقطات m و m+8 و m+16 (فوك الجزء اللي گدام الكوب، وجوه اللي وراه)، فمن أول صورة يبدي يتحرك */
+const FW = 640, FH = 587;
 function rib(kind, all) {
-  const r = (ribs[kind] ??= { f: [], b: [] }); if (!all || r.on) return r; r.on = true; const seen = new Set(), q = [];
-  for (const s of [8, 4, 2, 1]) for (let k = s - 1; k < RN; k += s) if (!seen.has(k)) { seen.add(k); q.push(k); }
-  Promise.all([0, 1, 2, 3].map(async () => { while (q.length) { const k = q.shift(), nn = String(k).padStart(2, '0'), a = pic(`l/${kind}/f${nn}`), b = pic(`l/${kind}/b${nn}`); await Promise.all([a.ready, b.ready]); if (a.ok && b.ok) { r.f[k] = a; r.b[k] = b; } } })); return r;
+  const r = (ribs[kind] ??= { f: [], b: [] }); if (!all || r.on) return r; r.on = true; const q = [7, 3, 5, 1, 6, 2, 4, 0];
+  Promise.all([0, 1, 2].map(async () => { while (q.length) { const m = q.shift(), im = pic(`l/${kind}/${m}`); await im.ready; if (im.ok) for (let c = 0; c < 3; c++) { r.f[m + c * 8] = { im, x: c * FW, y: 0 }; r.b[m + c * 8] = { im, x: c * FW, y: FH }; } } })); return r;
 }
 const pick = (r, k) => { for (let q = 0; q < RN; q++) { if (r.f[k - q]) return k - q; if (r.f[k + q]) return k + q; } return -1; };
 
@@ -60,10 +60,10 @@ export class Scene {
     if (o.pour > 0) { const set = rib('milk'), f = pick(set, Math.round(o.pour * 14)); if (f >= 0) out.push({ f: set.f[f], b: set.b[f], flip: 0, y: 0, id: 'milk' + f }); }
     return out;
   }
-  place(r, im, y, a) { const { x, o } = this, v = clamp(this.o.top / 2.13, 0.66, 1.02); x.save(); x.globalAlpha = a; x.scale(r.flip ? -1 : 1, v); x.drawImage(im, -3, -2.75 + r.y + y, 6, 5.5); x.restore(); }
+  place(r, im, y, a) { const { x, o } = this, v = clamp(this.o.top / 2.13, 0.66, 1.02); x.save(); x.globalAlpha = a; x.scale(r.flip ? -1 : 1, v); if (im.im) x.drawImage(im.im, im.x, im.y, FW, FH, -3, -2.75 + r.y + y, 6, 5.5); else x.drawImage(im, -3, -2.75 + r.y + y, 6, 5.5); x.restore(); }
   ribbon(r, side) { this.place(r, r[side], 0, 1); }
   /** ظل السائل على الكوب */
-  shade(r) { const { sx } = this; if (this.sid !== r.id) { this.sid = r.id; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, 96, 88); sx.drawImage(r.f, 0, 0, 96, 88); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#1c0a03'; sx.fillRect(0, 0, 96, 88); } this.place(r, this.sh, 0.16, 0.42); }
+  shade(r) { const { sx } = this; if (this.sid !== r.id) { this.sid = r.id; sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, 96, 88); sx.drawImage(r.f.im, r.f.x, r.f.y, FW, FH, 0, 0, 96, 88); sx.globalCompositeOperation = 'source-in'; sx.fillStyle = '#1c0a03'; sx.fillRect(0, 0, 96, 88); } this.place(r, this.sh, 0.16, 0.42); }
 
   at(p, t, y) { const { o } = this, e = ease(t), a = p.a + o.spin - (1 - e) * 2.1, R = mix(0.15, p.R, e), Y = mix(o.top - 0.15, y, e) + Math.sin(Math.PI * e) * 0.85 + Math.sin(o.time * 0.9 + p.w * 3) * 0.05 * e, X = Math.cos(a) * R, Z = Math.sin(a) * R, k = 8.5 / (8.5 - Z * CE - Y * SE); return { x: X * k, y: (-Y * CE + Z * SE) * k, k: k * Math.min(1, 0.25 + e * 1.6), front: Z > 0 && e > 0.3, z: Z }; }
   sprite(im, sx, sy, sw, sh, q, s, rot, a = 1) { const { x } = this, w = s * q.k, h = (w * sh) / sw, c = Math.cos(rot), i = Math.sin(rot); x.globalAlpha = a; x.transform(c, i, -i, c, q.x, q.y); x.drawImage(im, sx, sy, sw, sh, -w / 2, -h / 2, w, h); const D = 1; x.transform(c * D, -i * D, i * D, c * D, 0, 0); x.translate(-q.x, -q.y); }

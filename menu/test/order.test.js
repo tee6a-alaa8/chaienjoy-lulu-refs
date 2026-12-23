@@ -49,7 +49,7 @@ test('لقطات اللفّة كاملة، وكل صورة يطلبها المش
   const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)), two = (k) => String(k).padStart(2, '0');
   const { FILMS } = await import('../js/film.js'); assert.deepEqual(readdirSync(new URL('../js/films/', import.meta.url)).map((f) => f.replace('.js', '')), FILMS);
   for (const id of FILMS) { const m = (await import(`../js/films/${id}.js`)).default; assert.ok(byId[id]); assert.ok(m.cup.every((v) => v >= 0 && v <= 1)); for (let k = 0; k < m.n; k++) assert.ok(has(`f/${id}/${String(k).padStart(3, '0')}.webp`), id + k); assert.ok(!has(`f/${id}/${String(m.n).padStart(3, '0')}.webp`)); }
-  for (const n of ['milk', 'coffee', 'choco', 'caramel', 'tea', 'jasmine']) for (let k = 0; k < 24; k++) assert.ok(has(`l/${n}/f${two(k)}.webp`) && has(`l/${n}/b${two(k)}.webp`), n + k);
+  for (const n of ['milk', 'coffee', 'choco', 'caramel', 'tea', 'jasmine']) for (let k = 0; k < 8; k++) assert.ok(has(`l/${n}/${k}.webp`), n + k);
   for (const n of ['cubes', 'berry', 'berry_half', 'grain', 'bubble', 'bobo', 'sago']) assert.ok(has(`i/${n}.webp`), n);
 });
 
