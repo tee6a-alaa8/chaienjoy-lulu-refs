@@ -47,7 +47,7 @@ function renderChars() {
   const item = (c) => `<label${c.star ? ' class="own"' : ''}>
       <input type="radio" name="char" value="${esc(c.key)}" ${c.key === avatarKey ? 'checked' : ''}>
       <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span>
-      <b>${esc(c.name)}</b><small>${esc(c.line)}</small></label>`;
+      <b>${esc(c.name)}</b><small>${esc(c.line)}</small>${c.real ? `<small class="real">${esc(c.real[1])}</small>` : ''}</label>`;
   // مجموعتين: شخصيات البنات وشخصيات الولد (جنس الزبون أول)
   const groups = (gender === 'm' ? ['m', 'f'] : ['f', 'm']).map((k) => {
     const cs = list.filter((c) => c.gender === k); if (!cs.length) return '';

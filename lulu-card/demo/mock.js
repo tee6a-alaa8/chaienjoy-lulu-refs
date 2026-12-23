@@ -36,7 +36,7 @@ askCss.textContent = `.phone-ask{width:min(310px,calc(100vw - 48px));border:0;bo
 .phone-ask div{display:grid;gap:8px}.phone-ask button{min-height:48px;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:17px;cursor:pointer;background:light-dark(#f0e7dd,#453a34);color:inherit}.phone-ask button[data-v=granted]{background:#1F7A46;color:#fff}
 .phone-ask small{display:block;margin-top:12px;font-size:12.5px;opacity:.65}`;
 document.head.append(askCss);
-const ASK = { notify: ['🔔', 'يريد يرسل إلك إشعارات', 'الهدايا والعروض وتذكير الكوب المجاني'], geo: ['📍', 'يريد يعرف موقعك', 'حتى يذكرك لما تكون قريب من المحل'] };
+const ASK = { notify: ['🔔', 'يريد يرسل إشعارات', 'الهدايا والعروض وتذكير الكوب المجاني'], geo: ['📍', 'يريد يعرف موقعك', 'حتى يذكرك لما تكون قريب من المحل'] };
 function askLikePhone(kind) {
   asking = asking.then(() => new Promise((done) => {
     const [icon, title, why] = ASK[kind]; const d = document.createElement('dialog'); d.className = 'phone-ask'; d.setAttribute('aria-labelledby', 'paT');

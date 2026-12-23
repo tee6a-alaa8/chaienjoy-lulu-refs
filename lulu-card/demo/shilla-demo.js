@@ -39,7 +39,8 @@ export function sampleShilla(cards, now) {
   msg(1500, b, 'duel', String(old), { duel: old }); msg(1380, null, 'duelend', String(old), { duel: old }); msg(1370, b, 'sticker', 'luna-pout'); msg(1366, a, 'say', 'praise', { to: me.id, hearts: [b.id] });
   msg(190, c, 'say', 'fill', { hearts: [a.id, b.id] }); msg(95, a, 'meet', 'today8', { yes: [a.id, c.id], no: [] });
   const open = duel({ drink: 16, a: b.id, b: me.id, a_score: 78, at: ago(42) }); const last = msg(42, b, 'duel', String(open), { duel: open }); msg(40, b, 'sticker', 'lulu-dare');
-  D.members.filter((m) => m.shilla_id === s1).forEach((m) => { m.seen_id = m.card_id === me.id ? last - 2 : last + 1; });
+  const open2 = duel({ drink: 8, a: c.id, b: a.id, a_score: 72, at: ago(31) }); msg(31, c, 'duel', String(open2), { duel: open2 });
+  D.members.filter((m) => m.shilla_id === s1).forEach((m) => { m.seen_id = m.card_id === me.id ? last - 2 : m.card_id === a.id ? last + 1 : last + 2; });
   D.cups.push({ shilla_id: s1, week: ymdPlus(weekStart(new Date(now).toISOString().slice(0, 10)), -7), drops: 41, at: ago(8 * day) });
   return D;
 }

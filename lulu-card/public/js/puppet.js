@@ -159,6 +159,9 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     spin: [1.1, (t, o) => { const c = Math.cos(ease(t) * Math.PI * 2); o.sx *= Math.max(.06, Math.abs(c)) * (c < 0 ? -1 : 1); o.hop += Math.sin(t * Math.PI) * .04; }],
     sad: [2.4, (t, o) => { const e = Math.sin(t * Math.PI); o.pitch += .17 * e; o.roll += .06 * e; o.lean += .03 * e; o.gy += .5 * e; o.sy *= 1 - .012 * e; o.blink = Math.max(o.blink, .35 * e); }],
     wow: [1.3, (t, o) => { const e = Math.sin(Math.min(1, t * 2.4) * Math.PI / 2) * (1 - ease(clamp((t - .7) / .3, 0, 1))); o.pitch -= .09 * e; o.talk = Math.max(o.talk, .8 * e); o.hop += .012 * Math.sin(Math.min(1, t * 4) * Math.PI); }],
+    tickle: [1.7, (t, o) => { const e = Math.sin(t * Math.PI), w = Math.sin(t * Math.PI * 15); o.roll += w * .085 * e; o.sway += w * .022 * e; o.hop += Math.abs(Math.sin(t * Math.PI * 9)) * .02 * e; o.arm += Math.sin(t * Math.PI * 11) * .26 * e; o.happy = 1; o.blink = Math.max(o.blink, e > .3 ? 1 : 0); o.talk = Math.max(o.talk, .6 * Math.abs(Math.sin(t * Math.PI * 8)) * e); }],
+    munch: [2.1, (t, o) => { const e = Math.min(1, t * 6, (1 - t) * 6); o.talk = Math.max(o.talk, .5 * Math.abs(Math.sin(t * Math.PI * 9)) * e); o.pitch += Math.sin(t * Math.PI * 9) * .03 * e; o.roll += Math.sin(t * Math.PI * 3) * .06 * e; o.happy = 1; o.blink = Math.max(o.blink, t > .25 && t < .8 ? 1 : 0); }],
+    pounce: [.72, (t, o) => { const j = Math.sin(clamp((t - .12) / .6, 0, 1) * Math.PI), q = t < .12 ? Math.sin(t / .12 * Math.PI) : t > .72 ? Math.sin((t - .72) / .28 * Math.PI) : 0; o.hop += j * .13; o.sy *= 1 - q * .09 + j * .045; o.sx *= 1 + q * .07 - j * .03; o.arm += j * .6; o.roll += j * .07; o.talk = Math.max(o.talk, j * .55); }],
     sleepy: [3, (t, o) => { const e = Math.sin(t * Math.PI); o.pitch += .15 * e; o.blink = Math.max(o.blink, e); o.breath += e * .6; }],
   };
   function step(now) {

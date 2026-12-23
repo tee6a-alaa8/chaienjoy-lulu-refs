@@ -1,10 +1,14 @@
 // لونا وبندق: حيوانات العائلة. واحد منهم يوگف يم الشخصية كل يوم، والاثنين بكارتهم الخاص ومسحة اليوم
 import { $, api, esc, gx, toast } from './common.js';
 import { createPuppet } from './puppet.js';
-import { play, unlock, soundOn } from './sound.js';
+import { play, unlock, soundOn, preload } from './sound.js';
 
 const live = {}; // المكان ← { cv, puppet, id }. اللوحة تبقى نفسها حتى لو الصفحة انرسمت من جديد
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let awake = 0; let playing = false; // إذا لعب وياهم وهم نايمين، يصحون شوية
+const asleepStage = (p) => (p.key === 'luna' ? 2 : 3) === p.stage;
+const nowOf = (p) => (asleepStage(p) && Date.now() < awake ? { ...p, stage: 1 } : p);
 const still = (p) => `img/live/${p.key}-${p.stage}.webp`;
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const daysLeft = (n) => (n === 1 ? 'نقطة صداقة وحدة' : n === 2 ? 'نقطتين صداقة' : `${n} ${n <= 10 ? 'نقاط' : 'نقطة'} صداقة`);
@@ -14,7 +18,8 @@ export function hearts(box, n = 5) {
   for (let i = 0; i < n; i++) { const h = document.createElement('span'); h.className = 'hs-heart'; h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8.500 2.300c0 6.100-8.500 11.200-8.500 11.200z"/></svg>'; h.style.left = `${26 + Math.random() * 48}%`; h.style.animationDelay = `${i * 70}ms`; box.append(h); setTimeout(() => h.remove(), 1900); }
 }
 
-async function put(slot, p) {
+async function put(slot, p0) {
+  const p = nowOf(p0);
   const box = $(`[data-pet="${slot}"]`); if (!box) return; const id = `${p.key}-${p.stage}`; const s = (live[slot] ||= {});
   box.dataset.key = p.key; box.dataset.stage = p.stage; box.setAttribute('aria-label', `${p.name}: ${gx(who)('العب', 'العبي')} ${p.key === 'luna' ? 'وياها' : 'وياه'}`);
   if (s.cv && s.puppet) { if (s.cv.parentNode !== box) box.replaceChildren(s.cv); if (s.id !== id) { s.id = id; await s.puppet.set({ key: p.key, stage: p.stage }).catch(() => flat(slot, p)); } return; }
@@ -26,20 +31,31 @@ function flat(slot, p) { live[slot]?.puppet?.destroy(); live[slot] = {}; const b
 
 // صوت خفيف: لونا تموّي أو تگرگر، وبندق يصفّر
 async function voice(key, puppet, soft) {
-  if (!soundOn()) return puppet?.talk(700); const h = await play(key === 'bunduq' ? 'p-otter' : soft ? 'p-purr' : 'p-meow', { vol: .7 }); if (h && !soft) puppet?.voice(() => h.level()); else if (!h) puppet?.talk(700);
+  if (!soundOn()) return puppet?.talk(700); const h = await play(soft && key === 'luna' ? 'p-purr' : rnd(key === 'bunduq' ? ['p-otter', 'p-chirp', 'p-squeaks'] : ['p-meow', 'p-mews', 'p-meow']), { vol: .7, rate: .94 + Math.random() * .14 }); if (h && !soft) puppet?.voice(() => h.level()); else if (!h) puppet?.talk(700);
 }
 
 let last = null, who = 'm';
+const GAMES = [
+  { k: 'ball', m: 'ارمي الكرة', f: 'ارمي الكرة', pic: '<img src="img/live/toy-ball.webp" alt="">' },
+  { k: 'treat', m: 'انطيهم فراولة', f: 'انطيهم فراولة', pic: '<img src="img/live/toy-treat.webp" alt="">' },
+  { k: 'tickle', m: 'دغدغهم', f: 'دغدغيهم', pic: '<img src="img/stickers/luna-laugh.webp" alt="">' },
+];
+const PLAY_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.700v12.600a1 1 0 0 0 1.500.900l10-6.300a1 1 0 0 0 0-1.700L10 4.800a1 1 0 0 0-1.500.900z"/></svg>';
+const LOCK_I = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h.500A1.500 1.500 0 0 1 19 11.500v7a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18.500v-7A1.500 1.500 0 0 1 6.500 10zm2 0h6V8a3 3 0 0 0-6 0z"/></svg>';
+// لحظة اليوم أول، بعدها المفتوحة، وبعدها المقفولة
+const clipsOf = (p) => [...(p.clips || [])].sort((a, b) => (b.key === p.clip) - (a.key === p.clip) || b.open - a.open);
 export function petsCard(c, g) {
-  const p = c.kitchen?.enabled && c.kitchen.pet; if (!p) return ''; const pct = p.to == null ? 100 : Math.round(((p.love - p.from) / (p.to - p.from)) * 100);
+  const p = c.kitchen?.enabled && c.kitchen.pet; if (!p) return ''; const pct = p.to == null ? 100 : Math.max(4, Math.round(((p.love - p.from) / (p.to - p.from)) * 100));
   const lead = p.pets.find((x) => x.key === p.lead) || p.pets[0]; const other = p.pets.find((x) => x !== lead);
   return `<section class="pc" aria-labelledby="pcT" data-mood="${p.mood}">
     <div class="pc-sc"><i class="win" aria-hidden="true"></i><i class="rug" aria-hidden="true"></i>
-      <button type="button" class="pc-p l" data-pet="luna"></button><button type="button" class="pc-p b" data-pet="bunduq"></button></div>
+      <button type="button" class="pc-p l" data-pet="luna"></button><button type="button" class="pc-p b" data-pet="bunduq"></button><p class="pc-say" id="pcSay" role="status"></p></div>
+    <div class="pc-go" role="group" aria-label="${g('العب', 'العبي')} ويا لونا وبندق">${GAMES.map((x) => `<button type="button" data-toy="${x.k}">${x.pic}<span>${g(x.m, x.f)}</span></button>`).join('')}</div>
     <div class="pc-tx"><h2 id="pcT">لونا وبندق</h2><p>${esc(lead.line)} ${esc(other.line)}</p>
       <div class="pc-f"><span><b>${esc(p.levelName)}</b><small>${p.to == null ? 'أعلى مستوى، تعلموا كل الحركات' : `باقي ${daysLeft(p.to - p.love)} ويتعلمون: ${esc(p.nextTrick)}`}</small></span><i style="--v:${pct}%"></i></div>
       <button type="button" class="btn pc-c" id="petCare"${p.cared ? ' disabled' : ''}>${p.cared ? `${g('مسحت', 'مسحتي')} عليهم اليوم، ${g('ارجع', 'ارجعي')} باچر` : `${g('امسح', 'امسحي')} على راسهم`}</button>
-      <small class="pc-n">الصداقة تكبر بالزيارة واللعب ومسحة كل يوم.</small></div></section>`;
+      <small class="pc-n">الصداقة تكبر بالزيارة واللعب ومسحة كل يوم.</small></div>
+    <div class="pc-cl"><h3>لحظات لونا وبندق</h3><div class="pc-row">${clipsOf(p).map((x) => `<button type="button" data-clip="${x.key}"${x.open ? '' : ' class="no"'} aria-label="${esc(x.name)}${x.open ? '' : `، تنفتح بعد ${daysLeft(x.left)}`}"><img src="clips/${x.key}.webp" alt="" loading="lazy">${x.open ? PLAY_I : LOCK_I}${x.key === p.clip ? '<em>لحظة اليوم</em>' : ''}<span>${x.open ? esc(x.name) : `باقي ${daysLeft(x.left)}`}</span></button>`).join('')}</div></div></section>`;
 }
 
 export async function updatePets(c) {
@@ -49,16 +65,87 @@ export async function updatePets(c) {
 
 export function petsClicks(root, ctx) {
   root.addEventListener('click', async (e) => {
+    const toy = e.target.closest('[data-toy]'); const clip = e.target.closest('[data-clip]');
+    if (toy) { unlock(); return playWith(toy.dataset.toy); }
+    if (clip) { unlock(); return openClip(clip.dataset.clip, clip); }
     const b = e.target.closest('[data-pet]'); const care = e.target.closest('#petCare'); if (!b && !care) return; unlock();
-    if (b) { const s = live[b.dataset.pet]; const asleep = s?.puppet?.rig?.asleep; hearts(b, asleep ? 2 : 4); voice(b.dataset.key, s?.puppet, asleep); s?.puppet?.act(rnd(last?.acts || ['wave'])); return; }
+    if (b) { const s = live[b.dataset.pet]; const asleep = s?.puppet?.rig?.asleep; hearts(b, asleep ? 2 : 4); voice(b.dataset.key, s?.puppet, asleep); s?.puppet?.act(rnd([...(last?.acts || ['wave']), 'laugh', 'tickle'])); return; }
     care.disabled = true;
     try {
-      const was = last?.level; const r = await api(`/card/${encodeURIComponent(ctx.token)}/pets`, { method: 'POST', body: {} }); ctx.refresh(r.card);
+      const was = last?.level; const had = (last?.clips || []).filter((x) => x.open).length; const r = await api(`/card/${encodeURIComponent(ctx.token)}/pets`, { method: 'POST', body: {} }); ctx.refresh(r.card);
       for (const k of ['luna', 'bunduq']) { const x = $(`[data-pet="${k}"]`); if (x) hearts(x, 6); live[k]?.puppet?.act(r.card.kitchen.pet.acts.at(-1)); } voice('luna', live.luna?.puppet, true);
-      const n = r.card.kitchen.pet; toast(n.level > was ? `صرتوا «${n.levelName}»! لونا وبندق تعلموا: ${n.trick}` : n.to == null ? 'فرحوا بالمسحة هواي' : 'فرحوا بالمسحة، وصداقتكم كبرت نقطة', 'ok');
+      const n = r.card.kitchen.pet; const fresh = n.clips.filter((x) => x.open)[had]; toast(fresh ? `انفتحت لحظة جديدة: «${fresh.name}»` : n.level > was ? `صرتوا «${n.levelName}»! لونا وبندق تعلموا: ${n.trick}` : n.to == null ? 'فرحوا بالمسحة هواي' : 'فرحوا بالمسحة، وصداقتكم كبرت نقطة', 'ok');
       const t = $('#pcT'); t?.setAttribute('tabindex', '-1'); t?.focus({ preventScroll: true });
     } catch (err) { care.disabled = false; toast(err.message, 'err'); }
   });
+}
+
+// ---------- نلعب وياهم ----------
+const SAY = {
+  ball: ['لونا: تسديدة قوية!', 'بندق: أني حارس المرمى!', 'لونا: مرة ثانية، مرة ثانية!', 'بندق: هاي چانت بوبل لو كرة؟'],
+  treat: { luna: ['لونا: يمّي! أكو بعد؟', 'لونا: هاي أطيب من السمچ!'], bunduq: ['بندق: هاي حصتي أني!', 'بندق: أخبيلي وحدة لباچر!'] },
+  tickle: ['بندق: كافي كافي، بطني!', 'لونا: لا مو يم الأذن!', 'بندق: أكدر أتحمل… لا ما أكدر!'],
+  wake: ['لونا: ها؟ منو صحّاني؟', 'بندق: خمس دقايق بعد…'],
+};
+let sayT = 0; const tellPets = (t) => { const e = $('#pcSay'); if (!e) return; e.textContent = t; e.classList.add('on'); clearTimeout(sayT); sayT = setTimeout(() => $('#pcSay')?.classList.remove('on'), 2600); };
+const pup = (k) => live[k]?.puppet;
+// ترمي شي بالمشهد من نقطة لنقطة بقوس
+function toss(el, a, b, { ms = 620, up = 78, spin = 360, from = 1, to = 1 } = {}) {
+  return new Promise((ok) => {
+    const t0 = performance.now(); const f = (now) => {
+      const t = Math.min(1, (now - t0) / ms); const x = a[0] + (b[0] - a[0]) * t; const y = a[1] + (b[1] - a[1]) * t - 4 * up * t * (1 - t);
+      el.style.transform = `translate(${x}px,${y}px) rotate(${spin * t}deg) scale(${from + (to - from) * t})`; if (t < 1 && el.isConnected) requestAnimationFrame(f); else ok();
+    }; requestAnimationFrame(f);
+  });
+}
+let turn = 0;
+async function playWith(k) {
+  const sc = $('.pc-sc'); if (!sc || playing || !last) return; playing = true; preload(['p-bounce', 'p-giggle', 'p-munch', 'p-squeaks', 'p-boing', 'p-mews']);
+  try {
+    if (last.pets.some((x) => asleepStage(x)) && Date.now() > awake) { awake = Date.now() + 40000; play('p-yawn', { vol: .7 }); tellPets(rnd(SAY.wake)); await Promise.all(['luna', 'bunduq'].map((s, i) => put(s, last.pets[i]))); await wait(900); } else if (awake) awake = Date.now() + 40000;
+    const box = sc.getBoundingClientRect(); const spot = (s) => { const r = $(`[data-pet="${s}"]`).getBoundingClientRect(); return [r.left - box.left + r.width / 2 - 17, r.top - box.top + r.height * .38]; };
+    const L = spot('luna'), B = spot('bunduq'); const el = document.createElement('img'); el.className = 'toy'; el.alt = '';
+    if (k === 'tickle') {
+      tellPets(rnd(SAY.tickle)); play('p-giggle', { vol: .8 }); setTimeout(() => play('p-squeaks', { vol: .6 }), 380);
+      for (const s of ['luna', 'bunduq']) { pup(s)?.act('tickle'); hearts($(`[data-pet="${s}"]`), 4); } await wait(1500); return;
+    }
+    if (k === 'treat') {
+      const s = turn++ % 2 ? 'bunduq' : 'luna'; const o = s === 'luna' ? 'bunduq' : 'luna'; const at = s === 'luna' ? L : B; el.src = 'img/live/toy-treat.webp';
+      for (const x of ['luna', 'bunduq']) pup(x)?.look(s === 'luna' ? .8 : -.8, -.9, 1100); pup(o)?.act('wow');
+      if (!calm()) { sc.append(el); await toss(el, [at[0] + (s === 'luna' ? 70 : -70), -40], [at[0], at[1] + 6], { ms: 760, up: 16, spin: 260, to: .5 }); el.remove(); }
+      play('p-munch', { vol: .85 }); pup(s)?.act('munch'); hearts($(`[data-pet="${s}"]`), 5); tellPets(rnd(SAY.treat[s])); await wait(700); pup(o)?.act('sad'); await wait(900); return;
+    }
+    el.src = 'img/live/toy-ball.webp'; if (calm()) { play('p-bounce'); tellPets(rnd(SAY.ball)); return; }
+    let side = turn++ % 2; const at = [L, B]; const nm = ['luna', 'bunduq']; sc.append(el); let from = [box.width / 2 - 17, box.height + 10];
+    for (let i = 0; i < 5; i++) {
+      const s = nm[side]; const to = at[side]; pup(s)?.look(side ? .7 : -.7, -.8, 500); pup(nm[1 - side])?.look(side ? -.8 : .8, -.2, 700);
+      setTimeout(() => pup(s)?.act('pounce'), 220); await toss(el, from, to, { ms: 560 + (i === 4 ? 120 : 0), up: 58 + (i % 2) * 22, spin: side ? -420 : 420 }); play('p-bounce', { vol: .8, rate: .92 + i * .06 }); from = to; side = 1 - side; if (i === 1) tellPets(rnd(SAY.ball));
+    }
+    const miss = nm[side]; await toss(el, from, [side ? -60 : box.width + 30, box.height - 60], { ms: 620, up: 40, spin: 700 }); el.remove(); play('p-boing', { vol: .7 }); pup(miss)?.act('wow'); await wait(260); play('p-giggle', { vol: .75 }); pup(nm[1 - side])?.act('laugh'); hearts($(`[data-pet="${nm[1 - side]}"]`), 5); await wait(500);
+  } finally { document.querySelectorAll('.pc-sc .toy').forEach((x) => x.remove()); playing = false; }
+}
+// كل شوية يسوون شي من كيفهم: يباوعون على بعض وينطون
+setInterval(() => {
+  if (document.hidden || playing || calm() || !last) return; const k = rnd(['home', 'luna', 'bunduq']); const p = pup(k); if (!p) return;
+  if (k !== 'home') { p.look(k === 'luna' ? -.9 : .9, 0, 1500); pup(k === 'luna' ? 'bunduq' : 'luna')?.look(k === 'luna' ? .9 : -.9, 0, 1700); } setTimeout(() => p.act(rnd(['hop', 'nod', 'wave', 'laugh', 'pounce'])), 450);
+}, 8500);
+
+// ---------- لحظة فيديو ----------
+function openClip(key, from) {
+  const c = last?.clips?.find((x) => x.key === key); if (!c) return; const g = gx(who);
+  if (!c.open) { from?.animate?.([{ transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 220); toast(`«${c.name}» تنفتح بعد ${daysLeft(c.left)}. ${g('العب وامسح', 'العبي وامسحي')} على راسهم كل يوم.`); return; }
+  const d = document.createElement('dialog'); d.className = 'pc-v'; d.setAttribute('aria-label', c.name); const open = last.clips.filter((x) => x.open); const nx = open[(open.findIndex((x) => x.key === key) + 1) % open.length];
+  d.innerHTML = `<video src="clips/${key}.mp4" poster="clips/${key}.webp" playsinline preload="auto" style="background:#2A110A url(clips/${key}.webp) center/cover"></video><div class="b"><h2>${esc(c.name)}</h2><button type="button" class="x" data-v="close" aria-label="سد">✕</button></div>
+    <div class="r"><button type="button" class="btn" data-v="again">${g('شوفها', 'شوفيها')} مرة ثانية</button>${nx.key === key ? '' : `<button type="button" class="btn ghost" data-v="next">${esc(nx.name)}</button>`}<button type="button" class="btn ghost" data-v="share">${g('شاركها', 'شاركيها')}</button></div>`;
+  document.body.append(d); const v = $('video', d); v.muted = !soundOn(); const go = () => { v.currentTime = 0; v.play().catch(() => { v.muted = true; v.play().catch(() => { v.controls = true; }); }); };
+  let blob = null; const file = async () => (blob ||= await fetch(`clips/${key}.mp4`).then((r) => { if (!r.ok) throw new Error('clip'); return r.blob(); }));
+  v.addEventListener('error', async () => { if (v.dataset.b) return; v.dataset.b = 1; try { v.src = URL.createObjectURL(new Blob([await file()], { type: 'video/mp4' })); go(); } catch { toast(`ما ${g('كدرت', 'كدرت')} أفتح المقطع. ${g('تأكد', 'تأكدي')} من الإنترنت`, 'err'); } });
+  d.addEventListener('close', () => { v.pause(); d.remove(); from?.isConnected && from.focus({ preventScroll: true }); });
+  d.addEventListener('click', async (e) => {
+    if (e.target === d) return d.close(); const a = e.target.closest('[data-v]')?.dataset.v; if (!a) return; if (a === 'close') return d.close(); if (a === 'again') return go(); if (a === 'next') { d.close(); return openClip(nx.key, from); }
+    const text = `لونا وبندق بـ CHA i ENJOY: ${c.name}`; try { const f = new File([await file()], `cha-i-enjoy-${key}.mp4`, { type: 'video/mp4' }); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }); else { const l = document.createElement('a'); l.href = URL.createObjectURL(f); l.download = f.name; l.click(); toast('انحفظ المقطع بالجهاز', 'ok'); } } catch (err) { if (err.name !== 'AbortError') toast('ما اشتغلت المشاركة، نجرب بعد شوية', 'err'); }
+  });
+  d.showModal(); $('[data-v="again"]', d).focus({ preventScroll: true }); if (!calm()) go(); else v.controls = true;
 }
 
 // مفاجأة باللعبة: لونا أو بندق يطلعون عالكاونتر، ومسحة وحدة تزيد وقت الجولة. إذا ما انتبهلهم، يروحون لوحدهم

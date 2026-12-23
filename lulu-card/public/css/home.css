@@ -197,3 +197,27 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .shc .tx em,.shc .ch em{font-style:normal;font-weight:800;color:#4a1d08;background:linear-gradient(#FFD996,#F0A93C);border-radius:15px;box-shadow:0 3px 0 #a8641a}.shc .tx em{margin-top:8px;font-size:16px;min-height:44px;padding:0 16px;display:inline-flex;align-items:center}
 .shc .ch{display:flex;align-items:center;gap:11px;padding:10px 16px 13px;background:rgba(40,8,4,.42);color:inherit;text-decoration:none}.shc .ch img{width:34px;height:auto}.shc .ch span{flex:1;display:grid;min-width:0}.shc .ch b{font-size:16px;line-height:1.35}.shc .ch small{font-size:14px;color:#FFE3BC}.shc .ch em{padding:8px 15px}
 .shc a:focus-visible{outline:3px solid #FFC46B;outline-offset:-3px;border-radius:24px}
+
+/* ---- نلعب ويا لونا وبندق ---- */
+.pc-sc .toy{position:absolute;left:0;top:0;width:36px;height:36px;z-index:3;pointer-events:none;filter:drop-shadow(0 6px 4px rgba(50,14,4,.45))}
+.pc-say{position:absolute;top:12px;left:50%;transform:translate(-50%,-14px);max-width:calc(100% - 28px);margin:0;padding:7px 15px;border-radius:15px;background:#FFF8EE;color:#4A2A17;font-weight:700;font-size:15px;line-height:1.4;text-align:center;box-shadow:0 8px 16px -8px rgba(60,20,6,.6);opacity:0;pointer-events:none;transition:opacity .2s,transform .3s cubic-bezier(.2,.9,.3,1.4);z-index:4;width:max-content}
+.pc-say.on{opacity:1;transform:translate(-50%,0)}
+.pc-go{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:14px 16px 0}
+.pc-go button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:84px;padding:9px 4px 10px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--field) 60%,#fff 12%),var(--field));color:inherit;font:inherit;font-size:14px;font-weight:800;line-height:1.3;cursor:pointer;box-shadow:0 3px 0 color-mix(in srgb,var(--line) 85%,#8a4a22 15%);-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.pc-go button:active{transform:translateY(3px);box-shadow:none}.pc-go img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 4px 3px rgba(60,20,6,.3))}
+.pc-cl{border-top:1px solid var(--line);padding:14px 0 18px}.pc-cl h3{margin:0 18px 10px;font-size:17px}
+.pc-row{display:flex;gap:10px;overflow-x:auto;padding:2px 18px 6px;scroll-snap-type:x proximity;scrollbar-width:none}.pc-row::-webkit-scrollbar{display:none}
+.pc-row button{position:relative;flex:0 0 132px;border:0;padding:0;border-radius:18px;overflow:hidden;background:#2A110A;color:#FFF8EE;font:inherit;cursor:pointer;scroll-snap-align:start;aspect-ratio:4/5;box-shadow:0 8px 16px -10px rgba(50,14,4,.8)}
+.pc-row img{width:100%;height:100%;object-fit:cover;display:block}.pc-row button>svg{position:absolute;left:50%;top:42%;width:42px;height:42px;transform:translate(-50%,-50%);padding:9px;border-radius:50%;background:rgba(255,248,238,.94);fill:#8E3B15;box-shadow:0 6px 12px -4px rgba(0,0,0,.6)}
+.pc-row span{position:absolute;inset:auto 0 0;padding:26px 8px 9px;font-size:14px;font-weight:800;line-height:1.3;text-align:center;background:linear-gradient(transparent,rgba(30,8,3,.88))}
+.pc-row em{position:absolute;top:8px;inset-inline-start:8px;font-style:normal;font-size:12px;font-weight:800;padding:2px 9px;border-radius:9px;background:#FFC46B;color:#4A2A17}
+.pc-row .no img{filter:grayscale(.75) brightness(.55) blur(1.5px);transform:scale(1.05)}.pc-row .no>svg{background:rgba(255,196,107,.95)}
+.pc-v{width:min(420px,calc(100vw - 28px));padding:0;border:0;border-radius:28px;overflow:hidden;background:var(--card);color:inherit;box-shadow:0 30px 70px -20px rgba(20,4,0,.8)}.pc-v::backdrop{background:rgba(26,8,3,.72);backdrop-filter:blur(5px)}
+.pc-v video{width:100%;aspect-ratio:1;display:block;object-fit:cover;background:#2A110A}.pc-v .b{display:flex;align-items:center;justify-content:space-between;padding:12px 18px 0}.pc-v h2{margin:0;font-size:20px}
+.pc-v .x{width:44px;height:44px;border:0;border-radius:14px;background:var(--field);color:inherit;font-size:17px;cursor:pointer}.pc-v .r{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:12px 18px 18px}.pc-v .r .btn:first-child{grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){.pc-say{transition:none}}
+
+/* عمر شخصية حقيقية: توقيع ذهبي صغير يم الترحيب */
+.hs-hello{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.hs-hello>div{min-width:0}
+.hs-real{flex:none;margin-top:2px;padding:5px 11px 6px;border-radius:12px;border:1px solid rgba(255,214,140,.5);background:rgba(50,14,8,.58);text-align:center;font-size:13px;font-weight:800;line-height:1.35;color:#FFDF9E;white-space:nowrap}
+.hs-real[hidden]{display:none}.hs-real small{display:block;font-size:12px;font-weight:500;color:#FFF0DA}

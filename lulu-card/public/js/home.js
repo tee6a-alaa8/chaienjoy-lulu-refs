@@ -8,6 +8,7 @@ import { unlock, say, blip, soundOn, setSound } from './sound.js';
 import { hearts } from './pets.js';
 import { drinkById, STYLES } from '/shared/kitchen.js';
 import { dropsN } from '/shared/shilla.js';
+import { characterByKey } from '/shared/program.js';
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
@@ -40,7 +41,7 @@ export function mountHome(root, c) {
   el = root; ctx = c;
   el.innerHTML = `<div class="hs-bg" aria-hidden="true"><i class="floor"></i><i class="gold"></i></div>
     <header class="hs-top"><div class="hs-logo">${logoLockup({ size: 0.86 })}</div><div class="hs-tools"><button class="hs-ic tx" type="button" data-h="wardrobe">${ICON.hanger}<span></span></button><button class="hs-ic" type="button" data-h="sound"></button></div></header>
-    <div class="hs-hello"><h1 id="hsHello"></h1><p id="hsTier"></p></div>
+    <div class="hs-hello"><div><h1 id="hsHello"></h1><p id="hsTier"></p></div><span class="hs-real" id="hsReal" hidden></span></div>
     <button class="hs-char" id="hsChar" type="button"></button>
     <img class="hs-cup" id="hsCup" alt="" hidden>
     <button class="hs-pet" type="button" data-pet="home" hidden></button>
@@ -57,6 +58,7 @@ export async function updateHome(prev) {
   el.dataset.time = timeOf(); $('#hsHello').textContent = first ? `${g('هلا بيك', 'هلا بيچ')} يا ${first}` : g('هلا بيك', 'هلا بيچ');
   $('#hsTier').innerHTML = `<span>${c.tier.emoji} ${esc(c.tier.name)}</span>`;
   el.classList.toggle('own', c.character.key === 'omar'); // عمر: هالة ذهبية ثلاثية الأبعاد وراه
+  const real = characterByKey(c.character.key)?.real; const rl = $('#hsReal', el); rl.hidden = !real; rl.innerHTML = real ? `<small>${esc(real[0])}</small>${esc(real[1])}` : ''; // سطر ذهبي صغير يم الترحيب
   const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
   const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
   if (!answer) speak();

@@ -160,7 +160,8 @@ export function createShilla(store, kitchen) {
     const me = store.memberOf(card.id); if (me?.shilla_id === s.id) return view(card);
     if (me) throw err(card, 'in_shilla', `[إنت|إنتِ] بشلّة «${store.shilla(me.shilla_id)?.name}». [اطلع|اطلعي] منها أول وبعدين [ادخل|ادخلي] هاي`, 409);
     if (store.members(s.id).length >= H.SHILLA_MAX) throw err(card, 'full', `الشلّة كملت ${H.SHILLA_MAX} أشخاص`, 409);
-    store.addMember({ shilla_id: s.id, card_id: card.id }); sys(s, 'joined', card); ping(s, card.id, () => `👋 ${firstName(card.name)} ${card.gender === 'f' ? 'دخلت' : 'دخل'} شلّة «${s.name}»`); return view(card);
+    const old = store.msgs(s.id, 1).at(-1)?.id || 0; store.addMember({ shilla_id: s.id, card_id: card.id }); store.setMember(store.memberOf(card.id), { seen_id: old }); // السوالف القديمة مو «جديدة» عليه
+    sys(s, 'joined', card); ping(s, card.id, () => `👋 ${firstName(card.name)} ${card.gender === 'f' ? 'دخلت' : 'دخل'} شلّة «${s.name}»`); return view(card);
   }
   function drop(s, m, key, by) {
     const c = store.card(m.card_id); store.removeMember(m); const left = store.members(s.id);

@@ -57,7 +57,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   body{min-height:0;height:100vh;height:100dvh;display:flex;flex-direction:column}
   .top,.stage figcaption,footer{display:none}
   .tabs{display:flex;flex:none;max-width:none;margin:0;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:var(--lac-grad);justify-content:center}
-  .tabs button{min-height:40px;max-width:190px;border-color:rgba(255,220,170,.25);background:rgba(40,8,4,.35);color:#FFE9D6;font-size:14.5px;padding:0 6px}
+  .tabs button{white-space:nowrap;min-height:40px;max-width:190px;border-color:rgba(255,220,170,.25);background:rgba(40,8,4,.35);color:#FFE9D6;font-size:14.5px;padding:0 6px}
   .tabs button[aria-selected=true]{background:#FFC46B;color:#4A2A17;border-color:#FFC46B}
   .tabs .tl{flex:0 0 auto;padding:0 12px;background:rgba(255,248,238,.14)}
   .stage{flex:1;min-height:0;display:block;max-width:none;width:100%;padding:0;margin:0}
@@ -86,7 +86,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
     <p>ثلاث شاشات مربوطة ببعض: الزبون، الكاشير، وصاحب المحل. أي شي يصير بشاشة يبين بالباقي بنفس اللحظة. 10 أختام وبعدها الكوب المجاني، والكلام يتغير حسب الزبون: ولد لو بنت.</p>
     <ol class="steps">
       <li><b>1</b>افتحوا كارت جاهز من فوك شاشة الزبون، أو سجّلوا كارت جديد</li>
-      <li><b>2</b>جرّبوا «مطبخ لولو» وغيّروا ملابس الشخصية</li>
+      <li><b>2</b>جرّبوا «مطبخ لولو» و«شلّة لولو»، والعبوا ويا لونا وبندق</li>
       <li><b>3</b>بالكاشير «ختّمه بالكاشير» وبعدين «ضيف ختم»: النقاط المعلّقة تنضاف</li>
       <li><b>4</b>لوحة صاحب المحل: تبويب «مطبخ لولو» والبطل والرسائل</li>
     </ol>
@@ -96,15 +96,15 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 <nav class="tabs" role="tablist" aria-label="الشاشات">
   <button role="tab" id="t-customer" data-tab="customer" aria-selected="true">الزبون</button>
   <button role="tab" id="t-staff" data-tab="staff" aria-selected="false">الكاشير</button>
-  <button role="tab" id="t-admin" data-tab="admin" aria-selected="false">صاحب المحل</button>
-  <button type="button" class="tl" id="openTools" aria-haspopup="dialog">أدوات التجربة</button>
+  <button role="tab" id="t-admin" data-tab="admin" aria-selected="false">المالك</button>
+  <button type="button" class="tl" id="openTools" aria-haspopup="dialog">التجربة ⚙</button>
 </nav>
 
 <main class="stage wrap">
   <figure id="p-customer" class="on">
     <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small>
       <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">🪪 كارت جاهز:
-        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button></span>
+        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
       <span class="helper where" role="group" aria-label="مكان الزبون">📍 مكان الزبون:
         <button type="button" data-where="near" aria-pressed="true">🏮 يم المحل</button><button type="button" data-where="far" aria-pressed="false">🏠 بعيد</button></span></figcaption>
     <div class="device"><iframe name="lulu-customer" title="شاشة الزبون" src="join.html"></iframe></div>
@@ -123,7 +123,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 
 <dialog id="tools" aria-labelledby="toolsT">
   <h2 id="toolsT">أدوات التجربة</h2>
-  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button></span>
+  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
   <span class="helper where" role="group" aria-label="مكان الزبون">مكان الزبون: <button type="button" data-where="near" aria-pressed="true">يم المحل</button><button type="button" data-where="far" aria-pressed="false">بعيد</button></span>
   <span class="helper" id="helper2"></span>
   <p>الأسماء والأرقام وهمية، وتنحفظ بس بهذا المتصفح. الإشعارات الحقيقية والمحافظ تشتغل بالنسخة المنشورة على السيرفر.</p>
@@ -229,6 +229,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-ready]'); if (!b) return; tools.close(); showTab('customer');
     const f = byName('lulu-customer'); if (b.dataset.ready === 'new') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html'; return; }
+    if (b.dataset.ready === 'invite') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html?shilla=LULU24'; return; }
     const url = D.openReady(b.dataset.ready); if (url) f.src = url;
   });
   document.addEventListener('click', async (e) => {

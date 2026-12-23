@@ -60,7 +60,7 @@ const sharedPlugin = {
 
 // الصور والأصوات. صفحة التجربة تتحمل 512 ملف، فالملفات اللي يطلبها الكود بس (مو الـ HTML) تنلزق ورا بعض بملفات أقل،
 // والبديل (mock.js) يقص كل وحدة من مكانها: [الملف، البداية، الطول]
-for (const dir of ['img', 'icons', 'snd']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
+for (const dir of ['img', 'icons', 'snd', 'clips']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
 const PACK = {};
 function pack(target, files) {
   const parts = []; let at = 0;
@@ -81,7 +81,7 @@ await esbuild.build({
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
 fs.mkdirSync(path.join(out, 'css'));
-for (const f of ['kitchen.css', 'home.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
+for (const f of ['kitchen.css', 'home.css', 'shilla.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 
@@ -90,12 +90,12 @@ function relativize(code) {
   return code
     .replace(/(location\.(?:href\s*=\s*|replace\())(['"`])\/\2/g, '$1$2join.html$2')
     .replace(/href=(\\?["'])\/\1/g, 'href=$1join.html$1')
-    .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen)\.html/g, '$1$2.html')
+    .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen|shilla)\.html/g, '$1$2.html')
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
 
 const MOCK = '<script src="js/demo-mock.js"></script>';
-const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html' };
+const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html', 'shilla.html': 'shilla.html' };
 
 for (const [src, dest] of Object.entries(pages)) {
   let html = read(path.join(pub, src));
