@@ -76,7 +76,6 @@ export function checkForm(f) {
   return bad;
 }
 
-const TYPE_AR = { delivery: 'توصيل', pickup: 'استلام من المحل' };
 const UNIT_AR = { slice: 'شريحة', piece: 'قطعة' };
 const ICON = { drinks: '🧋', sweets: '🍰', dumplings: '🥟' };
 const LANG_AR = { en: 'English', ku: 'کوردی' };
@@ -94,24 +93,25 @@ const COUNT = { drinks: cups, sweets: (n) => (n === 1 ? 'حلى واحد' : `${n
 /** بطاقة الطلب اللي توصل للواتساب. دائماً بالعربي حتى الكادر يقراها، والعنوان والخاتمة يتبدلون (voice.js) */
 export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Date() } = {}) {
   const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim(), iqd = (n) => `${money(n)} د.ع`;
-  const [title, line] = hello(ref, now), del = form.type === 'delivery', tab = form.type === 'table';
-  const out = ['*CHA i ENJOY 茶乙己*', `*${title}*`, line, '', `*طلب رقم ${ref}*`, tab ? `داخل المحل، الطابق الثاني، *طاولة ${tableNo(form.table)}*` : TYPE_AR[form.type], `الاسم: ${one(form.name)}`];
+  const [title, line] = hello(ref, now), del = form.type === 'delivery', tab = form.type === 'table', rule = '────────────';
+  const out = ['*CHA i ENJOY 茶乙己*', `✨ *${title}*`, line, '', `🧾 *طلب جديد رقم ${ref}*`, rule];
+  cart.forEach((l, i) => {
+    const d = byId[l.id], pick = pickOf(d, l.pick), size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : d.unit ? ` (${UNIT_AR[d.unit]})` : pick?.price ? ` (${pick.ar})` : '';
+    if (i) out.push(''); out.push(`${ICON[d.food ?? 'drinks']} *${l.qty} × ${d.ar}*${size}`);
+    if (pick && !pick.price) out.push(`▫️ ${(pick.full ?? pick).ar}`);
+    if (!d.food) out.push(`▫️ ${SUGARS.find((s) => s.id === l.sugar).ar}`, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `▫️ إضافة ${extraName(e, d, 'ar')}`));
+    if (l.note) out.push(`▫️ ملاحظة: ${one(l.note)}`);
+    out.push(l.qty > 1 ? `السعر: ${l.qty} × ${money(unitPrice(l))} = *${iqd(lineTotal(l))}*` : `السعر: *${iqd(lineTotal(l))}*`);
+  });
+  out.push(rule, '💰 *الحساب*', `العدد: ${DEPTS.map((d) => [d.id, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => COUNT[k](n)).join(' + ')}`, `مجموع الطلب: *${iqd(cartTotal(cart))}*`);
+  if (del) out.push(...(freeDelivery(cart) ? ['سعر التوصيل: *مجاني*، هدية طلبك'] : ['سعر التوصيل: *ينضاف بعد ما نتأكد من منطقتك*', 'حتى تدفع حسب منطقتك وبس، ونبلغك بالسعر قبل ما يطلع الطلب.']));
+  out.push(`الدفع: ${tab ? 'عند الكاشير قبل التحضير' : 'كاش عند الاستلام'}`, rule);
+  out.push(tab ? `🪑 *داخل المحل، الطابق الثاني، طاولة ${tableNo(form.table)}*` : del ? '🛵 *توصيل*' : '🛍️ *استلام من المحل*', `الاسم: ${one(form.name)}`);
   if (iraqPhone(form.phone)) out.push(`الموبايل: ${iraqPhone(form.phone)}`);
   if (del) out.push(`العنوان: ${one(form.address)}`);
-  out.push('', '*الاختيارات*');
-  cart.forEach((l) => {
-    const d = byId[l.id], pick = pickOf(d, l.pick), size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : d.unit ? ` (${UNIT_AR[d.unit]})` : pick?.price ? ` (${pick.ar})` : '';
-    out.push(`${ICON[d.food ?? 'drinks']} *${l.qty} × ${d.ar}*${size}`);
-    if (pick && !pick.price) out.push((pick.full ?? pick).ar);
-    if (!d.food) out.push([SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)].join('، '));
-    if (l.note) out.push(`ملاحظة: ${one(l.note)}`);
-    out.push(l.qty > 1 ? `${l.qty} × ${money(unitPrice(l))} = *${iqd(lineTotal(l))}*` : `*${iqd(lineTotal(l))}*`, '');
-  });
-  out.push('*الحساب*', DEPTS.map((d) => [d.id, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => COUNT[k](n)).join(' + '), `مجموع الطلب: *${iqd(cartTotal(cart))}*`);
-  if (del) out.push(freeDelivery(cart) ? 'التوصيل: *مجاني*، هدية طلبك' : 'التوصيل: نحدده بعد ما نتأكد من العنوان الكامل، ونبلغك بيه قبل ما يطلع الطلب');
-  out.push(`الدفع: ${tab ? 'عند الكاشير قبل التحضير' : 'كاش عند الاستلام'}`);
   if (one(form.note)) out.push(`ملاحظات: ${one(form.note)}`);
   if (LANG_AR[lang]) out.push(`لغة الزبون: ${LANG_AR[lang]}`);
+  if (del) out.push('📍 ارسل موقعك (اللوكيشن) بعد هاي الرسالة، ويوصلك طلبك أسرع.');
   out.push('', bye(ref, now));
   return out.join('\n');
 }

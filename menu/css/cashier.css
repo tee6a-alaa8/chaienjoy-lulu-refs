@@ -90,3 +90,5 @@ h1,h2,h3{font-family:var(--disp);line-height:1.25}
 .stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}.stat div{background:#ffffff12;border-radius:16px;padding:12px 6px;font-size:14px;font-weight:600;color:var(--dim)}.stat b{display:block;font:900 22px/1.3 var(--disp);color:var(--paper)}
 .toast{position:fixed;z-index:60;inset:auto 14px calc(18px + env(safe-area-inset-bottom));max-width:440px;margin:auto;border-radius:16px;background:var(--paper);color:var(--ink);font-weight:700;padding:14px 18px;opacity:0;visibility:hidden;transform:translateY(12px);transition:.22s;text-align:center}.toast.on{opacity:1;visibility:visible;transform:none}.toast.bad{background:#a3230b;color:#fff}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.call::before,.call::after{display:none}}
+
+dialog .toast{inset:calc(12px + env(safe-area-inset-top)) 14px auto}

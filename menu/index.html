@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>منيو CHA i ENJOY</title>
-<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. One full-screen stage: the cup floats in a sunlit corner of the shop, swipe sideways between 44 drinks in 9 categories, 15 cakes, cheesecakes and cookies, and beef or chicken dumplings, and scrolling turns each one while its ingredients swirl around it. A mood picker and pairings suggest what to try next. Customers choose size, sugar and extras per cup, dumpling sauce and cookie flavour, and send the order to the shop on WhatsApp. Arabic, English and Kurdish.">
+<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. One full-screen stage: a real photographed cup floats in the shop, scrolling brings it close, turns it all the way round with condensation on the plastic, then its ingredients come out one by one along a visible story line. 44 drinks in 9 categories, 15 cakes, cheesecakes and cookies, and beef or chicken dumplings in a bamboo steamer. Drinks with two sizes show a large and extra-large switch. A mood picker and pairings suggest what to try next. A two-step cart sends the order to the shop and to WhatsApp. Arabic and English.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="منيو CHA i ENJOY الموصل: مشاريب وحلويات ودامبلنغ. اختار، خصّص، واطلب بالواتساب.">
 <meta name="theme-color" content="#1a110a">
@@ -17,8 +17,7 @@
   <div class="langs" role="group" id="langs"></div>
   <div class="mid"><a class="brand" href="#top" aria-label="CHA i ENJOY"><span class="cjk" aria-hidden="true"></span><b>CHA i ENJOY</b></a><button class="isle" id="isle" type="button" hidden></button></div>
   <div class="tools"><button class="cartbtn" id="mebtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.7"/><path d="M4.8 20.4c.7-4 3.6-6 7.2-6s6.5 2 7.2 6" stroke-linecap="round"/></svg></button>
-  <button class="cartbtn" id="cartbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 8h11.6l-1 11.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6.2 8Z"/><path d="M9 8V6.6a3 3 0 0 1 6 0V8"/></svg><span id="cartn" hidden>0</span></button></div>
-  <i class="bar" id="bar" aria-hidden="true"></i>
+  <button class="cartbtn bag" id="cartbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 8h11.6l-1 11.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6.2 8Z"/><path d="M9 8V6.6a3 3 0 0 1 6 0V8"/></svg><b id="carts" hidden></b><span id="cartn" hidden>0</span></button></div>
 </header>
 <main id="top">
   <section class="stage" id="stage">
@@ -26,22 +25,23 @@
       <div class="cafe" id="cafe" aria-hidden="true"><picture><source media="(min-aspect-ratio:1/1)" srcset="img/b/corner_w.webp"><img src="img/b/corner_p.webp" alt="" draggable="false"></picture><picture><source media="(min-aspect-ratio:1/1)" srcset="img/b/corner_w_far.webp"><img class="far" src="img/b/corner_p_far.webp" alt="" draggable="false"></picture></div>
       <div class="haze" aria-hidden="true"></div>
       <div class="word" id="word" aria-hidden="true"></div>
-      <div class="cups" id="cups" aria-hidden="true"></div>
+      <img class="flat" id="flat" alt="" hidden>
       <canvas id="film" aria-hidden="true"></canvas>
-      <div class="air" id="air" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="veil" id="veil" aria-hidden="true"></div>
       <nav class="nav" id="nav"><div class="depts" id="depts"></div><div class="cats" id="cats"></div></nav>
       <h1 class="sr" id="hname" aria-live="polite"></h1>
-      <ol class="steps" id="steps"></ol>
+      <div class="rail"><i class="rl" aria-hidden="true"><b id="fill"></b></i><ol class="steps" id="steps"></ol><i class="knob" id="knob" aria-hidden="true"></i></div>
       <button class="arr prev" id="prev" type="button"></button>
       <button class="arr next" id="next" type="button"></button>
       <div class="deck" id="deck">
         <div class="soft" id="soft">
           <p class="slog" id="slog"></p>
           <p class="desc" id="desc"></p>
-          <input type="range" id="dial" min="0" step="1" value="0">
+          <p class="pos" id="pos"></p>
         </div>
+        <fieldset class="sizes" id="sizes" hidden></fieldset>
         <div class="row" id="cta"></div>
-        <div class="foot2"><p class="hint" id="hint"><span data-t="hint"></span></p><div class="after" id="after" inert></div></div>
+        <div class="foot2"><button class="hint" id="hint" type="button"><i aria-hidden="true"></i><span data-t="hint"></span></button><div class="after" id="after" inert></div></div>
       </div>
     </div>
   </section>

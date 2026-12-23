@@ -81,15 +81,15 @@ test('كل صنف إله ثلاث لغات وصورة ومكونات معرّف�
   }
 });
 
-test('لقطات اللفّة كاملة، وكل صورة يطلبها المشهد موجودة', async () => {
-  const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)), two = (k) => String(k).padStart(2, '0');
-  const { FILMS } = await import('../js/film.js'); assert.deepEqual(readdirSync(new URL('../js/films/', import.meta.url)).map((f) => f.replace('.js', '')), FILMS);
-  for (const id of FILMS) { const m = (await import(`../js/films/${id}.js`)).default; assert.ok(byId[id]); assert.ok(m.cup.every((v) => v >= 0 && v <= 1)); for (let k = 0; k < m.n; k++) assert.ok(has(`f/${id}/${String(k).padStart(3, '0')}.webp`), id + k); assert.ok(!has(`f/${id}/${String(m.n).padStart(3, '0')}.webp`)); }
-  for (const n of ['milk', 'coffee', 'choco', 'caramel', 'tea', 'jasmine', 'pistachio', 'lotus', 'berry', 'soy', 'spicy']) for (let k = 0; k < 8; k++) assert.ok(has(`l/${n}/${k}.webp`), n + k);
-  for (const n of ['cubes', 'berry', 'berry_half', 'grain', 'bubble', 'bobo', 'sago', 'cocoa', 'biscuit', 'cream', 'violet', 'bits', 'cookie', 'dump', 'sauce']) assert.ok(has(`i/${n}.webp`), n);
-  for (const n of ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein']) assert.ok(has(`i/f/${n}.webp`), n); for (const n of ['p', 'w']) for (const k of ['', '_far']) assert.ok(has(`b/corner_${n}${k}.webp`));
-  const { hasPiece } = await import('../js/scene.js'); for (const d of DRINKS) for (const x of d.parts) assert.ok(hasPiece(x), d.id + ' ' + x); // كل مكوّن بالمشاريب إله قطعة حقيقية تطير
-  for (const n of ['z', 'd/box', 'd/bag']) assert.ok(has(`${n}.webp`), n); assert.deepEqual(readdirSync(new URL('../img/c/', import.meta.url)).map((x) => x.replace('.webp', '')).sort(), ITEMS.map((d) => d.id).sort());
+test('كل صورة يطلبها المشهد موجودة: الصنف وصورته الصغيرة وظهر الكوب والمكونات', async () => {
+  const names = (dir) => readdirSync(new URL('../img/' + dir, import.meta.url)).filter((x) => x.endsWith('.webp')).map((x) => x.replace('.webp', '')).sort(), ids = ITEMS.map((d) => d.id).sort();
+  assert.deepEqual(names('c/'), ids); assert.deepEqual(names('t/'), ids); assert.deepEqual(names('k/'), DRINKS.map((d) => d.id).sort());
+  assert.deepEqual(names('l/'), ['berry', 'caramel', 'choco', 'coffee', 'jasmine', 'lotus', 'map', 'milk', 'pistachio', 'soy', 'spicy', 'tea']);
+  assert.deepEqual(names('i/f/'), ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein', 'strawberry']);
+  assert.deepEqual(names('i/'), ['biscuit', 'bits', 'bobo', 'bubble', 'cocoa', 'cookie', 'cream', 'cubes', 'dew', 'dump', 'grain', 'sago', 'sauce', 'steam', 'th', 'violet']);
+  const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)); for (const n of ['p', 'w']) for (const k of ['', '_far']) assert.ok(has(`b/corner_${n}${k}.webp`)); for (const n of ['z', 'd/box', 'd/bag']) assert.ok(has(`${n}.webp`), n);
+  const { hasPiece } = await import('../js/scene.js'), { meta } = await import('../js/gl.js'); for (const d of ITEMS) for (const x of d.parts) assert.ok(hasPiece(x), d.id + ' ' + x); // كل مكوّن إله قطعة حقيقية تطير
+  for (const d of DRINKS) { const m = meta(d.id); assert.ok(m && m.q > 0.3 && m.q < 1 && m.r > 0 && m.r < 0.45 && m.E.length === 128, d.id); }
 });
 
 test('الاقتراحات أصناف موجودة، وما تقترح نفس الكوب', () => {
@@ -179,43 +179,48 @@ test('رسالة الواتساب كاملة وبالعربي: كل صنف بع�
   const c = [line({ id: 'yellow_peach_four_seasons', sugar: 'less', extras: ['bobo', 'bubble'] }), line({ id: 'hot_chocolate', sugar: 'none', qty: 2, note: 'بدون\nغطا' })];
   const now = new Date('2026-12-23T17:19:00Z'), t = O.waText(c, { type: 'delivery', name: 'نور', phone: '٠٧٧٠١٢٣٤٥٦٧', address: 'حي\nالزهور' }, { lang: 'en', ref: 'A1230', now });
   const [title, say] = V.hello('A1230', now); assert.ok(V.HELLO.evening.some((h) => h[0] === title));
+  const rule = '─'.repeat(12);
   assert.equal(t, `*CHA i ENJOY 茶乙己*
-*${title}*
+✨ *${title}*
 ${say}
 
-*طلب رقم A1230*
-توصيل
+🧾 *طلب جديد رقم A1230*
+${rule}
+🧋 *1 × ربيع الخوخ* (كبير)
+▫️ سكر قليل
+▫️ إضافة بوبو بوبس
+السعر: *6,500 د.ع*
+
+🧋 *2 × هوت شوكليت*
+▫️ بدون سكر
+▫️ ملاحظة: بدون غطا
+السعر: 2 × 5,000 = *10,000 د.ع*
+${rule}
+💰 *الحساب*
+العدد: 3 أكواب
+مجموع الطلب: *16,500 د.ع*
+سعر التوصيل: *ينضاف بعد ما نتأكد من منطقتك*
+حتى تدفع حسب منطقتك وبس، ونبلغك بالسعر قبل ما يطلع الطلب.
+الدفع: كاش عند الاستلام
+${rule}
+🛵 *توصيل*
 الاسم: نور
 الموبايل: 07701234567
 العنوان: حي الزهور
-
-*الاختيارات*
-🧋 *1 × ربيع الخوخ* (كبير)
-سكر قليل، + بوبو بوبس
-*6,500 د.ع*
-
-🧋 *2 × هوت شوكليت*
-بدون سكر
-ملاحظة: بدون غطا
-2 × 5,000 = *10,000 د.ع*
-
-*الحساب*
-3 أكواب
-مجموع الطلب: *16,500 د.ع*
-التوصيل: نحدده بعد ما نتأكد من العنوان الكامل، ونبلغك بيه قبل ما يطلع الطلب
-الدفع: كاش عند الاستلام
 لغة الزبون: English
+📍 ارسل موقعك (اللوكيشن) بعد هاي الرسالة، ويوصلك طلبك أسرع.
 
 ${V.bye('A1230', now)}`);
-  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.match(tb, /داخل المحل، الطابق الثاني، \*طاولة 5\*\n/); assert.match(tb, /مجموع الطلب: \*16,500 د\.ع\*\nالدفع: عند الكاشير قبل التحضير\n/); assert.ok(!t.includes('الكاشير'));
-  assert.match(O.waText([line({ id: 'americano', qty: 5 })], { type: 'delivery' }, { ref: 'A' }), /التوصيل: \*مجاني\*/);
+  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.ok(tb.includes('🪑 *داخل المحل، الطابق الثاني، طاولة 5*\nالاسم: نور')); assert.ok(tb.includes('مجموع الطلب: *16,500 د.ع*\nالدفع: عند الكاشير قبل التحضير')); assert.ok(!t.includes('الكاشير')); assert.ok(!/توصيل/.test(tb));
+  assert.match(O.waText([line({ id: 'yellow_peach_four_seasons', size: 'xl' })], { type: 'pickup' }, { ref: 'A' }), /ربيع الخوخ\* \(كبير جداً\)\n[^]*السعر: \*6,500 د\.ع\*[^]*🛍️ \*استلام من المحل\*/);
+  assert.match(O.waText([line({ id: 'americano', qty: 5 })], { type: 'delivery' }, { ref: 'A' }), /سعر التوصيل: \*مجاني\*/);
   assert.equal(new URL(O.waLink(t)).searchParams.get('text'), t);
   assert.match(O.orderRef(new Date(2026, 0, 1, 9, 5), 0), /^A0905$/);
 });
 
 test('رسالة الواتساب للأكل: النكهة والحجم والصوص والعدد لكل قسم', () => {
   const t = O.waText([line({ id: 'dumpling_chicken', qty: 2 }), line({ id: 'dumpling_beef', pick: 'soy' }), line({ id: 'butter_cookies', pick: 'double' }), line({ id: 'chinese_cake', pick: 'family' }), line({ id: 'pizza_cookie' }), line({ id: 'americano' })], { type: 'pickup', name: 'نور', phone: '07701234567' }, { ref: 'B1' });
-  for (const x of ['🥟 *2 × دامبلنغ دجاج*\nصويا صوص وسبايسي مايونيز\n2 × 5,000 = *10,000 د.ع*', '🥟 *1 × دامبلنغ لحم*\nصويا صوص بس\n*6,000 د.ع*', '🍰 *1 × كوكيز بالزبدة* (قطعة)\nدبل چوكليت\n*3,500 د.ع*', '🍰 *1 × كيك صيني* (حجم عائلي)\n*20,000 د.ع*', '🍰 *1 × بيتزا كوكيز* (شريحة)\n*3,500 د.ع*\n\n🧋 *1 × أمريكانو*\nسكر اعتيادي\n*4,000 د.ع*', 'كوب واحد + 3 حلويات + 3 علب دامبلنغ\nمجموع الطلب: *47,000 د.ع*']) assert.ok(t.includes(x), x + '\n' + t);
+  for (const x of ['🥟 *2 × دامبلنغ دجاج*\n▫️ صويا صوص وسبايسي مايونيز\nالسعر: 2 × 5,000 = *10,000 د.ع*', '🥟 *1 × دامبلنغ لحم*\n▫️ صويا صوص بس\nالسعر: *6,000 د.ع*', '🍰 *1 × كوكيز بالزبدة* (قطعة)\n▫️ دبل چوكليت\nالسعر: *3,500 د.ع*', '🍰 *1 × كيك صيني* (حجم عائلي)\nالسعر: *20,000 د.ع*', '🍰 *1 × بيتزا كوكيز* (شريحة)\nالسعر: *3,500 د.ع*\n\n🧋 *1 × أمريكانو*\n▫️ سكر اعتيادي\nالسعر: *4,000 د.ع*', 'العدد: كوب واحد + 3 حلويات + 3 علب دامبلنغ\nمجموع الطلب: *47,000 د.ع*']) assert.ok(t.includes(x), x + '\n' + t);
 });
 
 test('الكلام يتبدل حسب الوقت والطلب، وما ينعاد نفس الشي كل مرة', () => {
