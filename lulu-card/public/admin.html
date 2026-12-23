@@ -107,6 +107,20 @@
   #lbPeriod{min-width:230px;gap:6px}
   #lbPeriod label{min-height:38px;font-size:14px;padding:0 10px}
   .grid2>.stack{align-content:start}
+  /* المناسبات */
+  #tab-seasons .grid2{align-items:start}#tab-seasons details>summary{cursor:pointer;font-weight:800;color:light-dark(#8E3B15,#FFC98A);min-height:44px;display:flex;align-items:center}
+  #tab-seasons .two{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+  .schip{flex:none;border-radius:99px;padding:4px 11px;font-size:13px;font-weight:800;white-space:nowrap}
+  .schip.ok{background:light-dark(#DDF1E4,#173C27);color:light-dark(#145A32,#A9E5C1)}.schip.wait{background:light-dark(#FFE9BF,#4A3410);color:light-dark(#6B4300,#FFD98A)}.schip.off{background:var(--line);color:var(--ink)}
+  .segs{display:flex;flex-wrap:wrap;gap:8px}.segs button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+  .segs button[aria-pressed=true]{background:var(--rust);border-color:var(--rust);color:#fff}
+  .occs{list-style:none;margin:0;padding:0;display:grid;gap:8px}.occ{border:1px solid var(--line);border-radius:16px;overflow:hidden}.occ.on{border-color:var(--gold)}
+  .ohead{width:100%;min-height:62px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+  .ohead .oe{font-size:24px;line-height:1}.ohead .ot{flex:1;min-width:0;display:grid;gap:2px}.ohead small{color:var(--soft);font-size:13.500px}
+  .obody{padding:4px 14px 16px}.btn.green{background:#1F7A46;color:#fff}.btn.ghost.danger{color:var(--err)}
+  .snext li{border-color:color-mix(in srgb,var(--line) 70%,transparent)}.snext li span{line-height:1.65}
+  dialog.stest{border:0;border-radius:24px;padding:20px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--ink);box-shadow:0 30px 70px -20px rgba(0,0,0,.6)}dialog.stest[open]{display:grid;gap:14px}dialog.stest::backdrop{background:rgba(40,10,4,.55)}dialog.stest h3{margin:0}
+  .phonemsg{display:flex;gap:12px;border-radius:18px;padding:12px 14px;background:light-dark(#F3E9DC,#3A2618)}.phonemsg img{border-radius:10px;flex:none}.phonemsg p{margin:3px 0 0;line-height:1.65}
   .phrasenow{border:1px dashed var(--gold2);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
   .topbar .t{white-space:nowrap}
   @media (max-width:420px){.topbar .sub{display:none}}
@@ -122,6 +136,7 @@
   <nav class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
     <button role="tab" aria-selected="true" data-tab="home">الرئيسية</button>
     <button role="tab" aria-selected="false" data-tab="send">💌 الرسائل</button>
+    <button role="tab" aria-selected="false" data-tab="seasons">🌙 المناسبات</button>
     <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
     <button role="tab" aria-selected="false" data-tab="contest">🏆 الأوفياء والسحوبات</button>
     <button role="tab" aria-selected="false" data-tab="game">🧋 مطبخ لولو</button>
@@ -134,6 +149,7 @@
   <section class="tab" id="tab-home"></section>
 
   <section class="tab" id="tab-game" hidden></section>
+  <section class="tab" id="tab-seasons" hidden></section>
   <section class="tab" id="tab-team" hidden></section>
 
   <section class="tab" id="tab-send" hidden>

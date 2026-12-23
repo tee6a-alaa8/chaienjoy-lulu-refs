@@ -213,7 +213,7 @@ test('owner: settings validation, gendered preview, broadcast, gift, export', as
   assert.equal(s.stamps_per_reward, 10);
   assert.equal(s.latitude, '36.385262');
   assert.deepEqual(s.nearby_phrases_f, ['لولو تسلم عليچ 🐸', '{name}، CHA i ENJOY قريب منچ']);
-  assert.equal(s.nearby_phrases_m.length, 8); // قائمة الولد ما تغيرت
+  assert.equal(s.nearby_phrases_m.length, 12); // قائمة الولد ما تغيرت
   assert.equal(s.nearby_radius_m, 50); // مسافة تذكير القرب الافتراضية
   assert.equal((await (await fetch(`${base}/api/brand`)).json()).shop.radius, 50);
   r = await fetch(`${base}/api/admin/settings`, json('PUT', { nearby_radius_m: 5 }, cookie));

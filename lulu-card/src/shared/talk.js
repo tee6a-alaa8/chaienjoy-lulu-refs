@@ -2,6 +2,7 @@
 // [للولد|للبنت]. كل موقف إله أكثر من صيغة وتتبدل كل يوم، حتى ما يمل.
 import { hash, drinkById, DRINKS } from './kitchen.js';
 import { stampsWord } from './program.js';
+import { leftWord } from './occasions.js';
 
 // العدد ويا المعدود: نقطة، نقطتين، 3 نقاط، 11 نقطة
 const count = (one, two, few, many) => (n) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);
@@ -40,6 +41,19 @@ const S = [
   { key: 'champion', mood: 'cheer', when: (x) => x.k?.champion?.me,
     say: ['بـ[طل|طلة] الأسبوع يمي! [كلهم يسألون عنك|كلهم يسألون عنچ].', 'التاج يلبگ[لك|لچ]. [تدافع|تدافعين] عنه هذا الأسبوع؟'],
     re: () => [R('أكيد!', 'هيچ [أريدك|أريدچ]! صنف اليوم ينتظر[ك|چ].', { go: 'play' }), R('وين هديتي؟', '[كوبك|كوبچ] صار بالكارت، [راويه|راويه] للكاشير.')] },
+  // المواسم: بعد الهدايا والميلاد، وقبل أي كلام عن اللعب
+  { key: 'occasion', mood: 'cheer', when: (x) => x.season?.kind === 'occasion',
+    say: ['{season}', '{season}'],
+    re: () => [R('الله يسلمكم!', 'الله يسلم[ك|چ]! كل العائلة تسلم علي[ك|چ].'), R('وين المحل؟', PLACE, { go: 'map' })] },
+  { key: 'fasting', mood: 'cheer', when: (x) => x.season?.kind === 'ramadan' && x.season.before,
+    say: ['رمضان كريم يا {name}! باقي {iftarleft} على الفطور، الله يقوّي[ك|چ].', 'صياماً مقبولاً يا {name}. الفطور اليوم {iftar}، وبعده [ننتظرك|ننتظرچ].'],
+    re: () => [R('شكراً، وإنتوا بخير', 'وإنت[|ِ] بألف خير! لا [تنسانا|تنسينا] من دعائ[ك|چ].'), R('أريد أحجز شي للفطور', '[مر|مري] علينا قبل الأذان ونجهزه [إلك|إلچ] للبيت.', { go: 'map' })] },
+  { key: 'ramadan', mood: 'cheer', when: (x) => x.season?.kind === 'ramadan' && !x.season.before,
+    say: ['تقبّل الله يا {name}! السهرة أحلى يمنا، شنو [تشتهي|تشتهين]؟', 'فطور هني يا {name}! باقي الحلو والقهوة يمنا.'],
+    re: () => [R('شي بارد', 'ينعش بعد يوم صيام:', { drink: 'sagomango' }), R('شي حار', 'دافي ويريّح:', { drink: 'cornmilk' }), R('وين المحل؟', PLACE, { go: 'map' })] },
+  { key: 'friday', mood: 'cheer', when: (x) => x.season?.kind === 'friday',
+    say: ['جمعة مباركة! {season}.', 'جمعة طيبة علي[ك|چ]. {season}.'],
+    re: () => [R('آمين', 'تقبّل الله منا ومن[ك|چ]، ونشوف[ك|چ] على خير.'), R('جمعة مباركة عليكم', 'علينا وعلي[ك|چ] يا {name}! العائلة كلها تسلم.')] },
   { key: 'duel', mood: 'cheer', when: (x) => x.shilla?.turn,
     say: ['{rival} {dares} بـ{dueldrink}! نرد {onhim}؟', '[عندك|عندچ] تحدي مفتوح ويا {rival} بـ{dueldrink}. يلا؟'],
     re: () => [R('يلا نلعب', '[ورّي|ورّي] الشلّة شغل الشيفات!', { go: 'duel' }), R('خلي أشوف الشلّة', 'كلهم ينتظرون[ك|چ]:', { go: 'shilla' })] },
@@ -56,11 +70,14 @@ const S = [
     say: ['عند[ك|چ] {pending} تنتظر أول زيارة. مشروب واحد وتنضاف كلها.', '{pending} من اللعب محجوزة [إلك|إلچ] لحد {until}.'],
     re: () => [R('شلون أفعّلها؟', '[اشترِ|اشتري] أي مشروب، ومن الكاشير يحط الختم تنضاف لوحدها.'), R('شنو أشتري؟', 'هذا يمشي ويا الجو:', { drink: 'cornmilk' })] },
   { key: 'exams', mood: 'cheer', when: (x) => x.student && x.exams,
-    say: ['[شد حيلك|شدي حيلچ] بالامتحان! وبعده [تعال ارتاح|تعالي ارتاحي] يمنا.', 'كم مادة بقت؟ [إنت گدها|إنتِ گدها].'],
+    say: ['[شد حيلك|شدي حيلچ] بالامتحان! وبعده [تعال ارتاح|تعالي ارتاحي] يمنا.', 'كم مادة بقت؟ [إنت گدها|إنتِ گدها].', 'الله يفتح علي[ك|چ] ويسهّل كل سؤال يا {name}.', 'تعب[ك|چ] ما يضيع يا {name}، والله وي[اك|اچ].', 'ربي يذكّر[ك|چ] كل شي [درسته|درستيه]، وفخورين [بيك|بيچ] من هسه.'],
     re: () => [R('[ادعولي|ادعولي]', 'بالتوفيق من كل عائلة لولو!'), R('أريد شي يصحّيني', 'هذا يصحصح[ك|چ]:', { drink: 'americano' })] },
   { key: 'away', mood: 'sad', when: (x) => x.daysAway >= 10,
     say: ['وين[ك|چ]؟ اشتقنا[لك|لچ]! شنو [مشتهي|مشتهية] اليوم؟', '{days} ما شفنا[ك|چ]. المكان ناقص بدون[ك|چ].'],
     re: () => [R('شي حار', 'دافي وحلو من أول رشفة:', { drink: 'cornmilk' }), R('شي بارد', 'مانجو وساغو، ينعش:', { drink: 'sagomango' })] },
+  { key: 'proud', mood: 'cheer', when: (x) => x.visits >= 3 && x.day % 4 === 1,
+    say: ['تعرف[|ين] شي يا {name}؟ فخورين إن[ك|چ] ويانا.', 'كل مرة [تجي|تجين] المكان يحلى يا {name}.', '[إنت مو زبون|إنتِ مو زبونة]، [إنت|إنتِ] من أهل البيت.'],
+    re: () => [R('وأني فخور[|ة] بيكم', 'هالكلمة تكفينا سنة كاملة!'), R('شنو جديدكم؟', 'هذا يستاهل [تجربه|تجربينه]:', { drink: 'matchastraw' })] },
   { key: 'invite', mood: 'think', when: (x) => x.shilla?.enabled && !x.shilla.joined && x.day % 3 === 2,
     say: ['اللعب ويا الربع أحلى! [سوّي|سوّي] شلّة و[ادعُ|ادعي] أصدقاء[ك|چ].', 'شلّة من 3 أشخاص تعبّي الكوب الكبير أسرع. ندعي أصدقاء[ك|چ]؟'],
     re: () => [R('شنو الشلّة؟', '2 لـ 6 أصدقاء يلعبون سوية ويربحون نقاط سوية.', { go: 'shilla' }), R('بعدين', 'براحت[ك|چ]!')] },
@@ -83,10 +100,13 @@ export function characterTalk(x) {
   const f = x.gender === 'f'; const h = hash(x.seed || ''); const day = Math.floor(Date.parse(`${x.ymd}T12:00:00Z`) / 86400000);
   const ctx = { ...x, k: x.kitchen, day: day + (h % 3) };
   // صاحب الموقف الأهم أول، وباقي المواقف تجي بعده من [يدوس|تدوس] الزبون على الشخصية
-  const fit = S.filter((s) => s.when(ctx));
+  // وقت الصيام ما نقترح مشروبات ولا نسأل عن المزاج
+  const fasting = x.season?.kind === 'ramadan' && x.season.before;
+  const fit = S.filter((s) => s.when(ctx) && !(fasting && ['away', 'one', 'late', 'mood', 'cup', 'pending', 'proud'].includes(s.key)));
   const until = x.kitchen?.pending?.until; const daily = drinkById(x.kitchen?.daily);
   const m = x.kitchen?.mission; const turn = x.shilla?.turn; const rival = turn && (turn.my === 'a' ? turn.b : turn.a);
   const fill = (t) => gend(t, f)
+    .replace('{season}', String(x.season?.text || '').replace(/[.!؟\s]+$/, '')).replace('{iftar}', x.season?.iftar || '').replace('{iftarleft}', leftWord(x.season?.left || 0))
     .replace('{name}', x.name || (f ? 'صديقتنا' : 'صديقنا'))
     .replace('{rewards}', x.rewards === 1 ? 'كوب مجاني' : x.rewards === 2 ? 'كوبين مجانيين' : `${x.rewards} أكواب مجانية`)
     .replace('{lastday}', pts(x.kitchen?.pending?.lastDay ?? 0)).replace('{pending}', pts(x.kitchen?.pending?.points ?? 0))

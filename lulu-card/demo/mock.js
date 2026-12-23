@@ -254,6 +254,8 @@ window.LuluDemo = {
   engine,
   get where() { return hostWhere; },
   setWhere(v) { hostWhere = v === 'far' ? 'far' : 'near'; try { ls.setItem('lulu_demo_where', hostWhere); } catch { /* ignore */ } },
+  preview(kind, token) { const text = engine.previewDay(kind, token); saveState(); return text; },
+  get previewing() { return engine.state.preview || ''; },
   on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
   serve(frames) {
     window.addEventListener('message', async (e) => {

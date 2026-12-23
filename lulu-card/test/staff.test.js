@@ -353,12 +353,16 @@ test('Friday message: a different phrase each Friday, once a day, in the custome
   r = await runAutomations({ force: true, now: fri1 });
   assert.equal(r.friday, undefined);
   // الجمعة الجاية جملة غير (غالباً) وصاحب المحل يكدر يكتب جمله
-  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_texts_m: ['جملتي {name}'], friday_texts_f: ['جملتي {name} يا بنت'] }, owner));
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_texts_m: ['جملتي {name}'], friday_texts_f: ['جملتي {name} يا بنت'], friday_dua: false }, owner));
   r = await runAutomations({ force: true, now: new Date('2027-01-01T09:00:00Z') });
   assert.equal(L.getCardById(m.id).notice_text, 'جملتي كرار');
   assert.equal(L.getCardById(f.id).notice_text, 'جملتي هبة يا بنت');
+  // ويا الدعاء: التهنئة ودعاء الأسبوع بجملة وحدة
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_dua: true, friday_duas_m: ['الله يحفظك'], friday_duas_f: ['الله يحفظچ'], winback_enabled: false }, owner));
+  r = await runAutomations({ force: true, now: new Date('2027-01-15T09:00:00Z') });
+  assert.equal(L.getCardById(f.id).notice_text, 'جملتي هبة يا بنت. الله يحفظچ 🤲');
   await fetch(`${base}/api/admin/settings`, json('PUT', { friday_enabled: false }, owner));
-  r = await runAutomations({ force: true, now: new Date('2027-01-08T09:00:00Z') });
+  r = await runAutomations({ force: true, now: new Date('2027-01-22T09:00:00Z') });
   assert.equal(r.friday, undefined);
 });
 
@@ -381,7 +385,7 @@ test('release announcement: existing customers are told on the first deploy, one
   assert.equal(r.sent, false); // ما يتكرر
 
   const v = await (await fetch(`${base}/api/version`)).json();
-  assert.equal(v.version, '1.7.1');
+  assert.equal(v.version, '1.8.0');
   assert.equal(v.whatsNew.version, WHATS_NEW.version);
   assert.ok(v.whatsNew.items.length >= 3);
 });

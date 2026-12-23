@@ -6,7 +6,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
 import { GAME_DEFAULTS } from './shared/kitchen.js';
 import { SHILLA_DEFAULTS } from './shared/shilla.js';
-import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
+import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F } from './shared/program.js';
+import { SEASON_DEFAULTS, FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F } from './shared/occasions.js';
+import { RETIRED_LINES } from './retired-lines.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -55,6 +57,7 @@ CREATE TABLE IF NOT EXISTS cards (
   instagram TEXT,                   -- حساب الانستا (اختياري): نعرفه من الستوريات ونعطيه نقاط
   profile_at TEXT,                  -- متى كمّل معلوماته الإضافية
   survey_at TEXT,                   -- آخر مرة جاوب على استبيان الرضا
+  greet_off INTEGER NOT NULL DEFAULT 0, -- 1 = ما يريد تهاني الجمعة ورمضان والأعياد
   look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
@@ -352,7 +355,8 @@ export const DEFAULT_SETTINGS = {
   survey_enabled: true, // سؤال الرضا كل فترة
   survey_every_days: 30,
   friday_enabled: true, // رسالة الجمعة
-  friday_texts_m: FRIDAY_TEXTS_M, friday_texts_f: FRIDAY_TEXTS_F, // صاحب المحل يكدر يعدل الجمل
+  friday_texts_m: FRIDAY_GREETINGS_M, friday_texts_f: FRIDAY_GREETINGS_F, // صاحب المحل يكدر يعدل الجمل
+  ...SEASON_DEFAULTS, // الجمعة ودعاؤها، رمضان، المناسبات، الامتحانات، فخورين بيك
   announce_updates: true, // إشعار «صار شي جديد» بعد كل تحديث
   announce_text: null, // نص «شنو الجديد» (بدونه ما ينرسل إشعار التحديث)
   announce_version: null, // آخر نسخة انرسل عنها إشعار
@@ -389,32 +393,40 @@ export const DEFAULT_SETTINGS = {
   nearby_radius_m: 50, // التذكير يطلع ضمن هالمسافة (متر) من باب المحل
   nearby_rotate_days: 3,
   nearby_phrases_m: [
-    'يا ذوق الشاي {name} 茶 CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',
+    'يا صاحب الذوق {name} ✨ CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',
     'يا بطل ☕ خطوتين وتوصل، وباقي {left} على كوبك المجاني',
-    'فارس الشاي ما يعبر بدون كوب 🏮 مر علينا يا {name}',
-    'ريحة الشاي واصلتك؟ 🫖 تعال خذ ختمك يا {name}',
+    'فارس مثلك ما يعبر بدون كوب 🏮 مر علينا يا {name}',
+    'ريحة القهوة واصلتك؟ ☕ تعال خذ ختمك يا {name}',
     'يا أسطورة الموصل 🐉 مكانك محجوز بـ CHA i ENJOY',
     'صاحب الذوق الرفيع قريب؟ 👌 كوبك الدافي ينتظرك يا {name}',
     'شيف باو يگول: الأبطال ما يفوّتون ختمهم 🐼 باقي {left} بس',
-    'جدو يگول: الشاي الطيب لأهل الذوق 🫖 وانت منهم يا {name}',
+    'جدو يگول: الطعم الطيب لأهل الذوق 🧋 وانت منهم يا {name}',
+    'هلا بابن الموصل الأصيل 🏮 فخورين إنك جارنا يا {name}، مر سلّم علينا',
+    '{name}، دقيقة من وقتك تفرّح عائلة كاملة 💛 لولو شافتك من الباب',
+    'قريب كلش يا {name} 👀 والباب مفتوح إلك دائماً',
+    'يا {name}، تعب اليوم ينتهي عند أول رشفة ☕ تعال ارتاح شوية',
   ],
   nearby_phrases_f: [
     'يا ست البنات 🌸 CHA i ENJOY صار قريب منچ، باقي {left} على كوبچ المجاني',
     'صاحبة الذوق الرفيع ☕ مري علينا يا {name}، كوبچ ينتظرچ',
-    'يا أميرة الشاي 👑 خطوتين وتوصلين، ختم اليوم يقربچ لـ {next}',
-    'ريحة الشاي واصلتچ؟ 🫖 تعالي خذي ختمچ يا {name}',
+    'يا أميرة المكان 👑 خطوتين وتوصلين، ختم اليوم يقربچ لـ {next}',
+    'ريحة القهوة واصلتچ؟ ☕ تعالي خذي ختمچ يا {name}',
     'يا لؤلؤة الموصل 🫧 مكانچ المفضل جاهز بـ CHA i ENJOY',
     'يومچ يستاهل كوب يشبهچ ☕ لولو تنتظرچ يا {name}',
     'شيف ميمي حضّرتلچ شي حلو 🐼💗 مري علينا اليوم',
-    'تيتا تگول: لا تعبرين بدون ما تسلمين 🫖 CHA i ENJOY قريب منچ',
+    'تيتا تگول: لا تعبرين بدون ما تسلمين 🏮 CHA i ENJOY قريب منچ',
+    'هلا ببنت الموصل الأصيلة 🏮 فخورين إنچ جارتنا يا {name}، مري سلّمي علينا',
+    '{name}، دقيقة من وقتچ تفرّح عائلة كاملة 💛 لولو شافتچ من الباب',
+    'قريبة كلش يا {name} 👀 والباب مفتوح إلچ دائماً',
+    'يا {name}، تعب اليوم ينتهي عند أول رشفة ☕ تعالي ارتاحي شوية',
   ],
   nearby_phrases: [
     '{name}، [انت قريب|انتِ قريبة] من CHA i ENJOY ☕ باقي {left} على [كوبك|كوبچ] المجاني',
-    'ريحة الشاي واصلتك؟ 茶 [مر|مري] علينا يا {name}، لولو تنتظرك',
+    'ريحة القهوة [واصلتك|واصلتچ]؟ ☕ [مر|مري] علينا يا {name}، لولو [تنتظرك|تنتظرچ]',
     'خطوتين [وتوصل|وتوصلين] لـ CHA i ENJOY 🏮 ختم جديد [يقربك|يقربچ] من رتبة {next}',
     'الجو [يناديك|يناديچ] لكوب دافي ☕ [تعال|تعالي] [خذ|خذي] [ختمك|ختمچ] اليوم',
     'شيف باو [حضّرلك|حضّرلچ] مكان 🐼 باقي {left} و[كوبك|كوبچ] المجاني صار [إلك|إلچ]',
-    'تيتا تگول: لا [تعبر|تعبرين] بدون ما [تسلم|تسلمين] 🫖 CHA i ENJOY [قريب منك|قريب منچ]',
+    'تيتا تگول: لا [تعبر|تعبرين] بدون ما [تسلم|تسلمين] 🏮 CHA i ENJOY [قريب منك|قريب منچ]',
   ],
   // موقع CHA i ENJOY (Plus Code 95P3+433 الموصل، دقة ~3 متر). منه تطلع رسالة "قريب من المحل" بـ Apple Wallet و Google Wallet
   latitude: '36.385262',
@@ -470,6 +482,7 @@ export function openDb(file) {
   migrate(db);
   db.exec(SCHEMA);
   fixStoryPreset(db);
+  freshLines(db);
   db.exec('CREATE INDEX IF NOT EXISTS cards_rank ON cards(cards_done DESC, total_stamps DESC)');
   // رقم الواتساب ما يتكرر. (إذا قاعدة قديمة بيها أرقام مكررة، نكتفي بالفحص بالكود)
   try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cards_phone ON cards(phone) WHERE phone IS NOT NULL'); } catch (e) {
@@ -492,7 +505,7 @@ const V3_COLUMNS = {
 };
 // النسخة الرابعة: حسابات الموظفين، رقم الطلب، معلومات الزبون الإضافية
 const V4_COLUMNS = {
-  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT',
+  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT', greet_off: 'INTEGER NOT NULL DEFAULT 0',
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
@@ -505,6 +518,19 @@ function fixStoryPreset(d) {
     const kept = list.filter((p) => !/ستوري/.test(String(p?.label || '')));
     if (kept.length !== list.length) d.prepare("UPDATE settings SET value = ? WHERE key = 'points_presets'").run(JSON.stringify(kept));
   } catch { /* نخليها مثل ما هي */ }
+}
+
+// قوائم الجمل المحفوظة بالإعدادات: إذا صاحب المحل ما غيّر بيها شي (كلها من جملنا القديمة)، نمسح النسخة المحفوظة
+// حتى توصله الجمل الجديدة. وإذا كتب جمله الخاصة تبقى مثل ما هي، بس تنشال منها الجمل اللي أوقفناها.
+function freshLines(d) {
+  const retired = new Set(RETIRED_LINES);
+  for (const key of ['birthday_texts', 'winback_texts', 'nudge_texts', 'nearby_phrases', 'friday_texts'].flatMap((k) => [`${k}_m`, `${k}_f`])) {
+    const row = d.prepare('SELECT value FROM settings WHERE key = ?').get(key); if (!row) continue;
+    let list; try { list = JSON.parse(row.value); } catch { continue; } if (!Array.isArray(list)) continue;
+    const known = new Set(DEFAULT_SETTINGS[key]); const own = list.filter((x) => !known.has(x) && !retired.has(x)); const kept = list.filter((x) => !retired.has(x));
+    if (own.length ? kept.length === list.length : list.length > 0 && kept.length === list.length && list.length === known.size) continue;
+    if (!own.length) d.prepare('DELETE FROM settings WHERE key = ?').run(key); else d.prepare('UPDATE settings SET value = ? WHERE key = ?').run(JSON.stringify(kept), key);
+  }
 }
 
 function migrate(d) {

@@ -2,6 +2,7 @@
 // store: طبقة التخزين. شوف src/kitchen.js و demo/engine.js
 import * as K from './kitchen.js';
 import { characterTalk } from './talk.js';
+import { seasonFor, examView } from './occasions.js';
 import { ymdPlus, ymdDiff, tierInfo, genderize } from './program.js';
 
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
@@ -175,7 +176,7 @@ export function createKitchen(store) {
       name: firstName(card.name), gender: card.gender, rewards: card.rewards, left: per - card.stamps, stamps: card.stamps, seed: `${card.code}${lp.ymd}`,
       birthday: card.birthday === lp.md, hour: lp.hour, ymd: lp.ymd, student: card.occupation === 'student',
       daysAway: card.last_visit_at ? ymdDiff(lp.ymd, store.lp(new Date(card.last_visit_at)).ymd) : null,
-      exams: Boolean(settings.exam_from && settings.exam_to && lp.ymd >= settings.exam_from && lp.ymd <= settings.exam_to),
+      exams: examView(settings, lp.ymd).on, season: store.season ? store.season(card) : seasonFor(card, settings, lp.ymd), visits: card.visits,
       kitchen: b || brief(card, settings), shilla: friends,
     });
   }

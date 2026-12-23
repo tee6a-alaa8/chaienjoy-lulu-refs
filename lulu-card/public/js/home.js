@@ -84,7 +84,7 @@ function react(a, c) {
 
 async function dress(over = trying || {}) {
   const c = card(); const o = lookOpts(c, over); const id = JSON.stringify(o); const l = { ...(c.look || {}), ...over };
-  const cup = $('#hsCup'); cup.hidden = l.prop !== 'cup'; if (l.prop === 'cup') cup.src = cupPic(c.kitchen?.daily || 8);
+  const cup = $('#hsCup'); cup.hidden = l.prop !== 'cup' || (c.season?.kind === 'ramadan' && c.season.before); /* ماكو مشروب گدام صايم */ if (l.prop === 'cup') cup.src = cupPic(c.kitchen?.daily || 8);
   if (id === shown || building) return; building = true; shown = id; const box = $('#hsChar');
   try {
     if (puppet) await puppet.set(o); else {

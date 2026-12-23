@@ -1,5 +1,6 @@
 // صفحة كارت الزبون (كارت الوفاء بالطابع الصيني)
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
+import { seasonBanner, greetSection, toggleGreet, noteSeason } from './season.js';
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,
   gx, charImg, fullCharImg, apiImg, avatarSrc, moonHtml, sealsHtml, resizeImage, cardsWord, mountMaker,
@@ -647,6 +648,7 @@ function draw({ pop = -1 } = {}) {
   paintNav();
   app.innerHTML = `
     <div class="tab" data-tb="home">
+    ${seasonBanner(card, g)}
     <section class="ccard" aria-label="كارت الوفاء"><span class="glare" aria-hidden="true"></span>
       <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${card.tier.emoji} ${esc(card.tier.name)} <span class="zh">${card.tier.zh}</span></span></div>
       <div class="cbody">
@@ -737,6 +739,7 @@ function draw({ pop = -1 } = {}) {
 
     ${profileSection(card, g)}
     ${nameSection(card, g)}
+    ${greetSection(card, g)}
     ${feedbackSection(card, g)}
 
     <nav class="links" aria-label="روابط">
@@ -785,6 +788,8 @@ function openCode() {
 document.addEventListener('click', (e) => {
   if (!state) return; const t = e.target.closest('[data-tab]:not(main):not(body)'); if (t) { setTab(t.dataset.tab, { focus: t.closest('#tabs') !== null }); return; }
   if (e.target.closest('[data-code]')) openCode();
+  const sw = e.target.closest('#greetSw');
+  if (sw) { const on = sw.getAttribute('aria-checked') !== 'true'; sw.disabled = true; toggleGreet(token, on, gx(state.card.gender)).then((c) => { state.card = c; noteSeason(c); render(); $('#greetSw')?.focus({ preventScroll: true }); }, (err) => { sw.disabled = false; toast(err.message, 'err'); }); }
 });
 document.body.dataset.tab = tab; app.dataset.tab = tab;
 mountHome($('#hs'), {
@@ -798,10 +803,12 @@ petsClicks(document, { token, refresh(card) { state.card = card; render(); } });
 // لحظة النقاط: لكل ربح جديد نجمة ذهبية ويا السبب
 const gains = () => showGains(state.card, token, { label: (w) => (POINT_WHY[w] || w || 'هدية من CHA i ENJOY').replace(/ ?(🔥|🌙|✍️)$/u, ''), g: gx(state.card.gender) });
 
+// البانر ينرسم من جديد لما يتبدل الموسم أو يصير الأذان (مو كل دقيقة)
+const sk = (c) => `${c.greetings}|${c.season?.kind}|${c.season?.key}|${c.season?.day}|${c.season?.before}`;
 async function load({ quiet = false } = {}) {
   try {
     const prev = state?.card;
-    state = await api(`/card/${encodeURIComponent(token)}`);
+    state = await api(`/card/${encodeURIComponent(token)}`); noteSeason(state.card);
     localStorage.setItem('lulu_card', token);
     // موبايل ما يدعم الإشعارات أبداً (متصفح قديم، مو آيفون): نعلّمه حتى ما ينقفل حسابه
     if (state.card.requirePerms !== false && !state.card.perms.notify && state.channels.vapidPublicKey && !pushSupported() && !isIOS()) {
@@ -820,7 +827,7 @@ async function load({ quiet = false } = {}) {
     }
     const changed = !prev || ['stamps', 'rewards', 'cardsDone', 'hasPhoto', 'hasStyled'].some((k) => prev[k] !== c[k])
       || prev.offer?.at !== c.offer?.at || JSON.stringify(prev.avatar) !== JSON.stringify(c.avatar) || JSON.stringify(prev.birthdayGift) !== JSON.stringify(c.birthdayGift) || JSON.stringify(prev.giftCups) !== JSON.stringify(c.giftCups)
-      || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
+      || sk(prev) !== sk(c) || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
       || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback)
       || JSON.stringify(prev.kitchen) !== JSON.stringify(c.kitchen) || JSON.stringify(prev.look) !== JSON.stringify(c.look) || JSON.stringify(prev.talk) !== JSON.stringify(c.talk)
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;

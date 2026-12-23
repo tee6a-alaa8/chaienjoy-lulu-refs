@@ -1,13 +1,14 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush, keepTyping } from './common.js';
 import { loadGame } from './admin-game.js';
+import { loadSeasons } from './admin-seasons.js';
 import { loadClaims } from './review-claims.js';
 import { ensureRole, logout } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
 
-const KIND = { friday: '🕌 رسالة الجمعة', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { friday: '🕌 رسالة الجمعة', ramadan: '🌙 رمضان', occasion: '🎉 مناسبة', exam: '📚 امتحانات', pride: '💛 فخورين بيك', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -41,6 +42,7 @@ function showTab(name) {
   if (name === 'wallet') loadWallet();
   if (name === 'team') loadTeam();
   if (name === 'game') loadGame();
+  if (name === 'seasons') loadSeasons();
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
@@ -687,17 +689,15 @@ async function loadSettings() {
           <div class="two">${txt('staff_cup_discount', 'خصم كوب الموظف %', s.staff_cup_discount, '', 'type="number" min="5" max="100" inputmode="numeric"')}${txt('staff_cup_per_day', 'كم كوب باليوم؟', s.staff_cup_per_day, '', 'type="number" min="1" max="5" inputmode="numeric"')}</div>
           <small class="muted">كوب الموظف للي تحددونهم من «الزبائن ← إدارة ← موظف». رمز كل موظف تسوونه من تبويب «👥 الفريق والمراجعة».</small>
         </div>
-        <div class="card stack"><h3>📬 رضا الزبائن والجمعة والتحديثات</h3>
+        <div class="card stack"><h3>📬 رضا الزبائن والتحديثات</h3>
           ${sw('survey_enabled', 'نسأل الزبون كل فترة عن رضاه وشنو نضيف (الجواب يوصلكم بس)', s.survey_enabled)}
           ${txt('survey_every_days', 'كل كم يوم نسأله؟', s.survey_every_days, '', 'type="number" min="7" max="180" inputmode="numeric"')}
-          ${sw('friday_enabled', '🕌 رسالة الجمعة لكل الزبائن (جملة مختلفة كل أسبوع)', s.friday_enabled)}
-          ${area('friday_texts_m', '👦 جمل الجمعة للولد (كل سطر جملة)', lines('friday_texts_m'), 'تتبدل كل جمعة. تكدرون تستخدمون {name} و{left} و{reward}.', 120)}
-          ${area('friday_texts_f', '👧 جمل الجمعة للبنات (كل سطر جملة)', lines('friday_texts_f'), '', 120)}
+          <p class="muted" style="margin:0">🌙 الجمعة ورمضان والأعياد والامتحانات صارت بتبويب <button type="button" class="linkbtn" data-goto="seasons">«المناسبات»</button>.</p>
           ${sw('announce_updates', '✨ إشعار «نزل تحديث جديد» للزبائن بعد كل تحديث', s.announce_updates)}
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
           ${sw('birthday_enabled', 'إشعار تهنئة بيوم ميلاد الزبون', s.birthday_enabled)}
-          ${area('birthday_texts_m', '👦 جمل التهنئة للولد (كل سطر جملة)', lines('birthday_texts_m'), 'كل زبون توصله جملة، وتتبدل كل سنة. لحد 12 جملة، وتكدرون تستخدمون {name}.', 130)}
+          ${area('birthday_texts_m', '👦 جمل التهنئة للولد (كل سطر جملة)', lines('birthday_texts_m'), 'كل زبون توصله جملة، وتتبدل كل سنة. لحد 40 جملة، وتكدرون تستخدمون {name}.', 130)}
           ${area('birthday_texts_f', '👧 جمل التهنئة للبنات (كل سطر جملة)', lines('birthday_texts_f'), '', 130)}
           <div class="field"><label for="f-bgt">🎁 هدية الميلاد (انتم تقررونها)</label>
             <select class="input" id="f-bgt" name="birthday_gift_type">${[['none', 'بدون هدية (تهنئة بس)'], ['cup', '☕ مشروب مجاني'], ['discount', '🏷️ خصم على الطلب (بنسبة تحددونها)'], ['custom', '🎁 هدية تكتبونها']]
@@ -713,8 +713,8 @@ async function loadSettings() {
         <div class="card stack"><h3>📍 لما يكون قريب من المحل</h3>
           ${sw('nearby_enabled', 'تذكير لما يقرب من CHA i ENJOY', s.nearby_enabled)}
           <div class="phrasenow"><b>الجملة اللي تطلع هسه:</b><div id="phraseNow" class="pv2" style="margin-top:6px"></div></div>
-          ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 12 جملة. وتكدرون تستخدمون {name}.', 130)}
-          ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 12 جملة.', 130)}
+          ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 40 جملة. وتكدرون تستخدمون {name}.', 130)}
+          ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 40 جملة.', 130)}
           ${txt('nearby_rotate_days', 'كل كم يوم تتبدل الجملة؟', s.nearby_rotate_days, '', 'type="number" min="1" max="30" inputmode="numeric"')}
           ${txt('nearby_radius_m', 'المسافة من باب المحل (متر)', nearRadius(s), 'التذكير يطلع لما يدخل الزبون ضمن هالمسافة. الافتراضي 50 متر (من 20 لحد 500).', 'type="number" min="20" max="500" inputmode="numeric"')}
           <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" dir="ltr"')}</div>
@@ -1137,7 +1137,7 @@ $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
-if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team'].includes(start)) showTab(start);
+if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team', 'game', 'seasons'].includes(start)) showTab(start);
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };

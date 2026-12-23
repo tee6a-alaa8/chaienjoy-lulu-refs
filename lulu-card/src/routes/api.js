@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { config, BRAND, appleConfigured, googleConfigured } from '../config.js';
 import * as WA from '../whatsapp.js';
 import { renderCardImage, VARIANTS } from '../cardimage.js';
-import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
+import { getSettings, setSetting, DEFAULT_SETTINGS, getDb } from '../db.js';
 import * as L from '../loyalty.js';
 import * as G from '../kitchen.js';
 import { shilla } from '../shilla.js';
@@ -18,6 +18,8 @@ import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
 import * as WS from '../wallet/setup.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
+import * as SE from '../occasions.js';
+import { SeasonError } from '../shared/occasions.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
   requireRole, loginWithPin, reservedPins, setSession, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
@@ -169,6 +171,12 @@ api.post('/card/:token/survey', rateLimit({ windowMs: 3600000, max: 10 }), small
   const r = L.submitSurvey(card, { rating: b.rating, liked: b.liked, suggestion: b.suggestion });
   tellOwner(`⭐ تقييم ${Math.trunc(Number(b.rating))}/5 من زبون`, `${card.name}${b.suggestion ? `: ${String(b.suggestion).slice(0, 80)}` : ''}`, { audience: 'owner', tag: 'survey' });
   res.status(201).json({ card: L.publicCard(r.card) });
+});
+// الزبون يطفي تهاني الجمعة ورمضان والأعياد، أو يرجعها
+api.post('/card/:token/greetings', small, (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  getDb().prepare('UPDATE cards SET greet_off = ? WHERE id = ?').run(req.body?.on === false ? 1 : 0, card.id);
+  res.json({ card: L.publicCard(L.getCardById(card.id)) });
 });
 api.post('/card/:token/survey/skip', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -542,9 +550,9 @@ const EDITABLE = {
   wa_welcome: 'bool', welcome_text: 'longtext',
   require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
+  friday_hour: 'int:6:22', friday_dua: 'bool', friday_duas_m: 'lines', friday_duas_f: 'lines', pride_enabled: 'bool', pride_days: 'int:7:90', pride_texts_m: 'lines', pride_texts_f: 'lines',
   announce_updates: 'bool',
   shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
-  exam_from: 'date', exam_to: 'date',
 };
 
 function publicSettings() {
@@ -659,7 +667,8 @@ api.get('/admin/settings', owner, (req, res) => res.json({
 
 // الإعدادات اللي تنكتب داخل كارت المحفظة نفسه: إذا تغيرت نحدّث الكروت هسه، مو بعد كم يوم
 const WALLET_KEYS = ['latitude', 'longitude', 'nearby_enabled', 'nearby_radius_m', 'nearby_phrases_m', 'nearby_phrases_f'];
-api.put('/admin/settings', owner, small, (req, res) => {
+const settingsBody = express.json({ limit: '200kb' }); // قوائم الجمل طويلة
+api.put('/admin/settings', owner, settingsBody, (req, res) => {
   const body = req.body || {};
   const errors = [];
   const walletBefore = JSON.stringify(WALLET_KEYS.map((k) => getSettings()[k]));
@@ -681,7 +690,7 @@ api.put('/admin/settings', owner, small, (req, res) => {
       const t = String(v || '').trim();
       if (!t || /^https:\/\/[^\s]+$/.test(t)) setSetting(key, t); else errors.push(key);
     } else if (type === 'lines') {
-      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
+      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 40);
       if (list.length) setSetting(key, list); else errors.push(key);
     } else if (type === 'starpoints') {
       // نقاط النجمة والنجمتين والثلاث: من 0 لـ 20، وما تنقص كل ما زادت النجوم
@@ -718,6 +727,22 @@ api.put('/admin/settings', owner, small, (req, res) => {
   if (walletChanged) refreshAllWallets().catch((e) => console.warn('[wallet refresh]', e.message));
   res.json({ settings: publicSettings(), walletRefresh: walletChanged });
 });
+
+// ================= المواسم: الجمعة، رمضان، المناسبات، الامتحانات =================
+// ماكو تهنئة موسم توصل للزبائن إلا بعد ما صاحب المحل يحدد التاريخ ويوافق
+const seasonRoute = (fn) => wrap(async (req, res) => {
+  try { res.json(await fn(req)); } catch (e) {
+    if (e instanceof SeasonError) return res.status(e.code === 'not_found' ? 404 : 400).json({ error: e.code, message: e.message });
+    throw e;
+  }
+});
+api.get('/admin/seasons', owner, seasonRoute(() => SE.seasons()));
+api.put('/admin/seasons/ramadan', owner, settingsBody, seasonRoute((req) => SE.saveRamadan(req.body || {})));
+api.put('/admin/seasons/exam', owner, small, seasonRoute((req) => SE.saveExam(req.body || {})));
+api.put('/admin/seasons/occasion/:key', owner, small, seasonRoute((req) => SE.saveOccasion(req.params.key, req.body || {})));
+api.post('/admin/seasons/own', owner, small, seasonRoute((req) => SE.addOccasion(req.body || {})));
+api.delete('/admin/seasons/own/:id', owner, seasonRoute((req) => SE.removeOccasion(req.params.id)));
+api.post('/admin/seasons/test', owner, small, seasonRoute((req) => SE.testSend(req.body || {})));
 
 // ================= تفعيل المحافظ (Apple Wallet و Google Wallet) =================
 // الملفات توصل base64 داخل JSON. المفاتيح الخاصة ما ترجع بأي رد.

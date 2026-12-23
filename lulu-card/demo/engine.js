@@ -9,6 +9,7 @@ import {
   birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus, birthdayGiftOf, winbackPhrase, nudgePhrase,
   BIRTHDAY_TEXTS_M, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, giftCupLabel, dayLabel,
 } from '../src/shared/program.js';
+import * as O from '../src/shared/occasions.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
 import { createShilla } from '../src/shared/shilla-core.js';
@@ -39,7 +40,8 @@ const EDITABLE = {
   review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
   wa_welcome: 'bool', welcome_text: 'longtext',
   shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
-  exam_from: 'date', exam_to: 'date',
+  survey_enabled: 'bool', survey_every_days: 'int:7:180', announce_updates: 'bool', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
+  friday_hour: 'int:6:22', friday_dua: 'bool', friday_duas_m: 'lines', friday_duas_f: 'lines', pride_enabled: 'bool', pride_days: 'int:7:90', pride_texts_m: 'lines', pride_texts_f: 'lines',
 };
 
 const SEGMENTS = {
@@ -151,7 +153,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   S.play = S.play || {}; // مطبخ لولو
   for (const k of ['rounds', 'points', 'stickers', 'missions', 'champions']) S.play[k] = S.play[k] || [];
   S.shilla = S.shilla || sampleShilla(S.cards, Date.now());
-  for (const [k, v] of Object.entries({ ...SHILLA_DEFAULTS, ...GAME_DEFAULTS })) if (S.settings[k] === undefined) S.settings[k] = v;
+  for (const [k, v] of Object.entries({ ...SHILLA_DEFAULTS, ...GAME_DEFAULTS, ...O.SEASON_DEFAULTS })) if (S.settings[k] === undefined) S.settings[k] = v;
   S.giftCups = S.giftCups || [];
   S.seq.gift = Math.max(S.seq.gift || 1, ...S.giftCups.map((g) => g.id + 1), 1);
 
@@ -280,7 +282,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }), { openDrinks: (id) => kitchen.openDrinks(id), outfit: (c) => { const l = kitchen.lookOf(c); return l.outfit ?? l.rank; } });
   const bot = shillaBot(S, shilla, byId);
   const kitchen = createKitchen({
-    extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
+    season: (c) => seasonOf(c), extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
     lp: (d) => localParts(d), settings: () => settings(), card: byId, id: () => randomString(16, TOKEN_ALPHABET),
     error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
     rounds: (id) => P.rounds.filter((r) => r.card_id === id),
@@ -336,6 +338,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       reviewUrl: s.review_url || null,
       character: characterBlock(card, s),
       whatsapp: { optOut: Boolean(card.wa_opt_out) },
+      greetings: !card.greet_off, season: seasonOf(card, s),
       status: { key: status, ...STATUSES[status] },
       rank: rankOf(card), leaderboard: board,
       cardsDone: card.cards_done, totalStamps: card.total_stamps, totalRedeemed: card.total_redeemed, visits: card.visits,
@@ -389,6 +392,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const usedToday = state.events.filter((e) => e.card_id === card.id && e.type === 'staff_cup' && localParts(new Date(e.at)).ymd === today).length;
     return { discount, perDay, usedToday, available: usedToday < perDay };
   }
+  // S.preview: يوم وهمي من أدوات التجربة (جمعة، رمضان، عيد)
+  function seasonOf(card, s = settings()) { const ymd = localParts().ymd; return S.preview && !card.greet_off ? O.previewSeason(S.preview, card, s, ymd)?.season || null : O.seasonFor(card, s, ymd); }
   function surveyDue(card, s2 = settings()) {
     if (s2.survey_enabled === false) return false;
     if (card.total_stamps < 3 && card.visits < 2) return false;
@@ -524,7 +529,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       id: crypto.randomUUID(), code: newCode(), token: randomString(24, TOKEN_ALPHABET),
       name: v.name, birthday: normalizeBirthday(birthday), birth_year: normalizeBirthday(birthday) ? birthYearOf(birthday) : null, phone: v.phone, gender: v.gender,
       avatar: cleanAvatar(avatar) || `char:${defaultChar(v.gender)}`, photo_v: 0, styled_v: 0,
-      points: 0, total_points: 0, notify_ok: null, location_ok: null, review_at: null, wa_opt_out: 0, wa_count: 0, wa_last_at: null,
+      points: 0, total_points: 0, notify_ok: null, location_ok: null, review_at: null, wa_opt_out: 0, greet_off: 0, wa_count: 0, wa_last_at: null,
       stamps: 0, rewards: 0, total_stamps: 0, total_redeemed: 0, visits: 0, cards_done: 0, last_visit_at: null,
       offer_text: null, offer_at: null, notice_text: null, notice_at: null,
       referred_by: referrer?.id || null, referral_paid: 0, wallet: false, push: false, consent_at: nowIso(), created_at: nowIso(),
@@ -1031,7 +1036,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     let delivered = 0;
     for (const c of cards) {
       if (prepare) prepare(c);
-      const text = typeof template === 'function' ? template(c) : template;
+      const text = O.quietRamadan(s, typeof template === 'function' ? template(c) : template);
       const r = sendToCard(c, kind, renderText(text, textContext(c, s)), { setOffer: true, messageId: msg.id });
       if (reached(r)) delivered++;
     }
@@ -1041,11 +1046,42 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   const giftOne = (c, why, today) => { addGiftCup(c, why, today); logEvent(c.id, 'bonus', 1, why); };
   const sentSince = (c, kind, since) => S.cardMessages.some((m) => m.card_id === c.id && m.kind === kind && m.at >= since);
 
+  // الجمعة ورمضان والمناسبات والامتحانات: نفس قرار السيرفر (planSeason)
+  function runSeasonal(force) {
+    const s = settings(); const plan = O.planSeason(s, { lp: localParts(), now: Date.now(), force }); const out = {}; Object.assign(s, plan.put);
+    for (const x of plan.sends) {
+      const cards = S.cards.filter(x.to); let delivered = 0; if (!cards.length) { out[x.name] = { audience: 0, delivered: 0 }; continue; }
+      const msg = addMessage({ kind: x.kind, body: x.log, segment: 'auto', audience: cards.length });
+      for (const c of cards) if (reached(sendToCard(c, x.kind, renderText(x.text(c), textContext(c, s)), { setOffer: false, messageId: msg.id, whatsapp: false }))) delivered++;
+      msg.delivered = delivered; out[x.name] = { ...(x.key ? { key: x.key } : {}), ...(x.step ? { step: x.step } : {}), audience: cards.length, delivered };
+    }
+    return out;
+  }
+  const seasons = () => O.seasonsAdmin(settings(), localParts().ymd);
+  function seasonRoute(seg, M, body = {}) {
+    const s = settings(); const ymd = localParts().ymd;
+    try {
+      if (seg.length === 2 && M === 'GET') return [200, seasons()];
+      if (seg[2] === 'ramadan') { Object.assign(s, O.ramadanPatch(s, body, ymd)); return [200, seasons()]; }
+      if (seg[2] === 'exam') { Object.assign(s, O.examPatch(s, body, ymd)); return [200, seasons()]; }
+      if (seg[2] === 'occasion') { s.occasions = O.applyOccasion(s, seg[3], body, ymd); return [200, seasons()]; }
+      if (seg[2] === 'own' && M === 'POST') {
+        const id = `own${Date.now().toString(36)}`; s.occasions_own = O.addOwnOccasion(s, body, id);
+        if (body.date || body.texts_m || body.texts_f) s.occasions = O.applyOccasion(s, id, { date: body.date || undefined, texts_m: body.texts_m, texts_f: body.texts_f }, ymd);
+        return [200, { ...seasons(), added: id }];
+      }
+      if (seg[2] === 'own' && M === 'DELETE') { const { [seg[3]]: gone, ...rest } = s.occasions || {}; s.occasions = rest; s.occasions_own = (s.occasions_own || []).filter((x) => x.id !== seg[3]); return [200, seasons()]; }
+      if (seg[2] === 'test') return [200, { text: O.testMessage(s, body, ymd), devices: 0 }];
+    } catch (e) { if (e instanceof O.SeasonError) return [e.code === 'not_found' ? 404 : 400, { error: e.code, message: e.message }]; throw e; }
+    return null;
+  }
+
   function runAutomations() {
-    const s = settings(); const lp = localParts(); const per = perOf(s);
+    const s = settings(); const lp = localParts(); const per = perOf(s); const seasonal = runSeasonal(true);
     s.last_auto_run = lp.ymd;
     const empty = { audience: 0, delivered: 0 };
-    const result = { skipped: false, date: lp.ymd, birthday: empty, winback: empty, nudge: empty, monthly: empty, lastday: empty, nearby: { rotated: false, refreshed: 0 } };
+    const result = { skipped: false, date: lp.ymd, birthday: empty, winback: empty, nudge: empty, monthly: empty, lastday: empty, nearby: { rotated: false, refreshed: 0 }, ...seasonal };
+    const t0 = new Date(`${lp.ymd}T00:00:00+03:00`).toISOString(); const greeted = new Set(S.cardMessages.filter((m) => O.GREETINGS.includes(m.kind) && m.at >= t0).map((m) => m.card_id));
     result.expired = expireGiftCups({ today: lp.ymd }).length;
     const done = new Set();
     const won = kitchen.pickChampion();
@@ -1077,7 +1113,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       const cutoff = daysAgoIso(Math.max(3, Number(s.winback_days) || 14));
       const cards = S.cards.filter((c) => {
         const ref = c.last_visit_at || c.created_at;
-        return ref <= cutoff && !done.has(c.id) && !sentSince(c, 'winback', ref);
+        return ref <= cutoff && !done.has(c.id) && !greeted.has(c.id) && !sentSince(c, 'winback', ref);
       });
       cards.forEach((c) => done.add(c.id));
       result.winback = sendMany(cards, 'winback', (c) => winbackPhrase(s, c, c.last_visit_at || c.created_at), null, '🥺 اشتقنالك (جمل متعددة)');
@@ -1085,7 +1121,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (s.nudge_enabled) {
       const cutoff = daysAgoIso(Math.max(2, Number(s.nudge_days) || 5));
       const cards = S.cards.filter((c) => c.stamps > 0 && c.stamps >= per - 2 && c.last_visit_at && c.last_visit_at <= cutoff
-        && !done.has(c.id) && !sentSince(c, 'nudge', c.last_visit_at));
+        && !done.has(c.id) && !greeted.has(c.id) && !sentSince(c, 'nudge', c.last_visit_at));
+      cards.forEach((c) => done.add(c.id));
       result.nudge = sendMany(cards, 'nudge', (c) => nudgePhrase(s, c, c.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
     }
     // ⏳ اليوم آخر يوم لهدية (كوب هدية أو هدية الميلاد): تذكير وحدة لكل زبون
@@ -1106,6 +1143,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. [مر|مري] علينا قبل 12 بالليل [وخذها|وخذيها] ☕ مفتحين 24 ساعة`,
         (c) => { done.add(c.id); for (const g of cups) if (g.card_id === c.id) g.reminded_at = nowIso(); },
         '⏳ اليوم آخر يوم للهدية');
+    }
+    if (s.pride_enabled !== false) {
+      const gap = daysAgoIso(Math.max(7, Number(s.pride_days) || 21)); const quiet = daysAgoIso(2);
+      const cards = S.cards.filter((c) => c.visits >= 2 && c.created_at <= daysAgoIso(7) && !done.has(c.id) && !greeted.has(c.id) && O.prideDay(c, Date.now()) && !sentSince(c, 'pride', gap) && !O.PRIDE_QUIET.some((k) => sentSince(c, k, quiet)));
+      result.pride = sendMany(cards, 'pride', (c) => O.prideMessage(s, c, lp.ymd), null, '💛 فخورين بيك (جمل متعددة)');
     }
     const idx = Math.floor(Date.now() / DAY / Math.max(1, Number(s.nearby_rotate_days) || 3));
     if (s.nearby_enabled && idx !== Number(s.nearby_phrase_index)) { s.nearby_phrase_index = idx; result.nearby.rotated = true; }
@@ -1225,7 +1267,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   const listMessages = (limit = 40) => S.messages
-    .filter((m) => ['broadcast', 'birthday', 'winback', 'nudge', 'gift', 'monthly'].includes(m.kind) && m.audience > 0)
+    .filter((m) => ['broadcast', 'birthday', 'winback', 'nudge', 'gift', 'monthly', 'friday', 'ramadan', 'occasion', 'exam', 'pride', 'update'].includes(m.kind) && m.audience > 0)
     .sort((a, b) => b.id - a.id).slice(0, limit)
     .map(({ id, kind, body, segment, audience, delivered, at }) => ({ id, kind, body, segment, audience, delivered, at }));
 
@@ -1262,7 +1304,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         const t = String(v || '').trim();
         if (!t || /^https:\/\/[^\s]+$/.test(t)) S.settings[key] = t; else errors.push(key);
       } else if (type === 'lines') {
-        const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
+        const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 40);
         if (list.length) S.settings[key] = list; else errors.push(key);
       } else if (type === 'starpoints') {
         const list = (Array.isArray(v) ? v : []).map((x) => Math.trunc(Number(x)));
@@ -1340,6 +1382,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         if (instagram) card.instagram = String(instagram).replace(/^@/, '').replace(/[^\w.]/g, '').slice(0, 30);
         return [200, { card: publicCard(updateProfile(card, rest)) }];
       }
+      if (seg[2] === 'greetings' && M === 'POST') { card.greet_off = body?.on === false ? 1 : 0; return [200, { card: publicCard(card) }]; }
       if (seg[2] === 'survey' && seg.length === 3 && M === 'POST') { card.survey_at = new Date().toISOString(); return [201, { card: publicCard(card) }]; }
       if (seg[2] === 'survey' && seg[3] === 'skip' && M === 'POST') { card.survey_at = new Date().toISOString(); return [200, { card: publicCard(card) }]; }
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
@@ -1515,6 +1558,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/settings' && M === 'GET') return [200, { settings: publicSettings() }];
       if (p === '/admin/settings' && M === 'PUT') return putSettings(body);
       if (p === '/admin/preview') return [200, preview(body?.text)];
+      if (seg[1] === 'seasons') { const x = seasonRoute(seg, M, body || {}); if (x) return x; }
       if (p === '/admin/kitchen') return [200, kitchen.stats()];
       if (p === '/admin/shillas') return [200, shilla.admin()];
       if (seg[1] === 'shillas' && seg.length === 3 && M === 'DELETE') return shilla.adminDelete(seg[2]) ? [200, shilla.admin()] : notFound('الشلّة مو موجودة');
@@ -1540,5 +1584,10 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     } catch (err) { return asError(err); }
   }
 
-  return { handle, state: S, byToken };
+  // أدوات التجربة: يوم وهمي (جمعة، رمضان، عيد) حتى تشوفون شلون يطلع للزبون. null = يرجع لليوم الحقيقي
+  function previewDay(kind, token) {
+    S.preview = kind || null; const card = byToken(token); if (!kind || !card) return null;
+    const p = O.previewSeason(kind, card, settings(), localParts().ymd); return p ? renderText(p.text, textContext(card, settings())) : null;
+  }
+  return { handle, state: S, byToken, previewDay };
 }

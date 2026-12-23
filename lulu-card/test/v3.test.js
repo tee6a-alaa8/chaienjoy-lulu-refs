@@ -78,9 +78,9 @@ test('the character talks to her as a girl and to him as a boy, and pushes to th
 test('nearby phrases: different words and compliments for girls and boys', () => {
   const s = db.getSettings();
   const now = Date.UTC(2026, 0, 1);
-  assert.equal(s.nearby_phrases_m.length, 8);
-  assert.equal(s.nearby_phrases_f.length, 8);
-  for (let d = 0; d < 8 * 3; d += 3) {
+  assert.equal(s.nearby_phrases_m.length, 12);
+  assert.equal(s.nearby_phrases_f.length, 12);
+  for (let d = 0; d < 12 * 3; d += 3) {
     const m = P.nearbyPhrase(s, now + d * 86400000, 'm');
     const f = P.nearbyPhrase(s, now + d * 86400000, 'f');
     assert.ok(m && f && m !== f);

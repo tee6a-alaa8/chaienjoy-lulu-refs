@@ -11,6 +11,7 @@ import {
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
   birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
 } from './shared/program.js';
+import { seasonFor } from './shared/occasions.js';
 import { kitchen as Kit } from './kitchen.js';
 import { shilla as Sh } from './shilla.js';
 
@@ -221,6 +222,8 @@ export function publicCard(card, settings = getSettings()) {
     reviewUrl: settings.review_url || null,
     character: characterBlock(card, settings),
     whatsapp: { optOut: Boolean(card.wa_opt_out) },
+    greetings: !card.greet_off,
+    season: seasonFor(card, settings, localParts().ymd),
     status: { key: status, ...STATUSES[status] },
     rank: rankOf(card),
     leaderboard: board,
@@ -809,7 +812,7 @@ export async function giftReward(card, { staff = null, note = null, source = 'ow
 // يرسل رسالة لكارت واحد: يحفظها، يحدّث كارت Apple و Google، ويدز إشعار ويب، وواتساب من رقم المحل إذا مطلوب.
 // notify=false: يتحدث كارت Apple بصمت (بدون إشعار) وما ينرسل إشعار ويب.
 // whatsapp: true/false، أو بدون = حسب الإعدادات ونوع الرسالة (الكوب المجاني، الرتبة، الرسائل التلقائية)
-export async function sendToCard(card, kind, body, { setOffer = true, messageId = null, notify = true, whatsapp } = {}) {
+export async function sendToCard(card, kind, body, { setOffer = true, messageId = null, notify = true, whatsapp, ttl } = {}) {
   const db = getDb();
   const now = nowIso();
   let mid = messageId;
@@ -822,7 +825,7 @@ export async function sendToCard(card, kind, body, { setOffer = true, messageId 
   touch(card.id);
   const settings = getSettings();
   const fresh = getCardById(card.id);
-  const result = await deliver(fresh, { title: settings.program_name, body, kind }, { web: notify });
+  const result = await deliver(fresh, { title: settings.program_name, body, kind }, { web: notify, ttl });
   const wantWa = whatsapp === undefined ? waWanted(kind, settings) : Boolean(whatsapp);
   result.whatsapp = wantWa ? (await sendWhatsApp(fresh, { kind, body })).status : null;
   if (!messageId && reached(result)) db.prepare('UPDATE messages SET delivered = 1 WHERE id = ?').run(mid);
@@ -1223,7 +1226,7 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
 
 export function listMessages(limit = 30) {
   return getDb().prepare(
-    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
+    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','ramadan','occasion','exam','pride','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
   ).all(limit);
 }
 
