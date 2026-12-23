@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>منيو CHA i ENJOY</title>
-<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. One full-screen stage: the cup floats in a sunlit corner of the shop, swipe sideways between 44 drinks in 9 categories, and scrolling turns the cup while its ingredients swirl around it. A mood picker and pairings suggest what to try next. Customers choose size, sugar and extras per cup and send the order to the shop on WhatsApp. Arabic, English and Kurdish.">
+<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. One full-screen stage: the cup floats in a sunlit corner of the shop, swipe sideways between 44 drinks in 9 categories, 15 cakes, cheesecakes and cookies, and beef or chicken dumplings, and scrolling turns each one while its ingredients swirl around it. A mood picker and pairings suggest what to try next. Customers choose size, sugar and extras per cup, dumpling sauce and cookie flavour, and send the order to the shop on WhatsApp. Arabic, English and Kurdish.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="منيو CHA i ENJOY الموصل: اختار مشروبك، خصّصه، واطلبه بالواتساب.">
+<meta name="description" content="منيو CHA i ENJOY الموصل: مشاريب وحلويات ودامبلنغ. اختار، خصّص، واطلب بالواتساب.">
 <meta name="theme-color" content="#1a110a">
 <link rel="preload" href="fonts/alexandria-ar.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/menu.css">
@@ -36,6 +36,7 @@
       <div class="deck" id="deck">
         <div class="soft" id="soft">
           <p class="slog" id="slog"></p>
+          <p class="desc" id="desc"></p>
           <input type="range" id="dial" min="0" step="1" value="0">
         </div>
         <div class="row" id="cta"></div>
@@ -45,6 +46,7 @@
   </section>
   <section class="menu" id="menu">
     <h2 class="huge" data-t="all"></h2>
+    <nav class="jump" id="jump"></nav>
     <div id="reorder"></div>
     <div id="list"></div>
   </section>

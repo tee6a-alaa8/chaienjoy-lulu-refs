@@ -6,7 +6,7 @@ export const SHOP = {
   phone: '0777 599 7700',
   instagram: 'chaienjoy_mosul',
   map: 'https://maps.app.goo.gl/XVxUKbdBfa3AGNrH6',
-  freeFrom: 5, // من 5 أكواب التوصيل مجاني
+  freeFrom: 5, // من 5 أكواب التوصيل مجاني (الحلويات والدامبلنغ ما تنحسب أكواب)
 };
 
 export const DEPTS = [
@@ -16,15 +16,20 @@ export const DEPTS = [
 ];
 
 export const CATS = [
-  { id: 'fruit_tea', ar: 'شاي الفواكه', en: 'Fruit tea', ku: 'چایی میوە' },
-  { id: 'fresh_milk', ar: 'فريش ميلك', en: 'Fresh milk', ku: 'فرێش میلک' },
-  { id: 'smoothie', ar: 'سموذي', en: 'Smoothie', ku: 'سموزی' },
-  { id: 'milkshake', ar: 'ميلك شيك', en: 'Milkshake', ku: 'میلک شەیک' },
-  { id: 'sago', ar: 'ساغو', en: 'Fresh sago', ku: 'ساگۆ' },
-  { id: 'coffee', ar: 'قهوة ولاتيه', en: 'Coffee', ku: 'قاوە و لاتێ' },
-  { id: 'bubble_milk', ar: 'بوبل ميلك', en: 'Bubble milk', ku: 'بەبڵ میلک' },
-  { id: 'protein', ar: 'بروتين', en: 'Protein shake', ku: 'پڕۆتین' },
-  { id: 'hot', ar: 'المشروبات الساخنة', en: 'Hot drinks', ku: 'خواردنەوە گەرمەکان' },
+  { dept: 'drinks', id: 'fruit_tea', ar: 'شاي الفواكه', en: 'Fruit tea', ku: 'چایی میوە' },
+  { dept: 'drinks', id: 'fresh_milk', ar: 'فريش ميلك', en: 'Fresh milk', ku: 'فرێش میلک' },
+  { dept: 'drinks', id: 'smoothie', ar: 'سموذي', en: 'Smoothie', ku: 'سموزی' },
+  { dept: 'drinks', id: 'milkshake', ar: 'ميلك شيك', en: 'Milkshake', ku: 'میلک شەیک' },
+  { dept: 'drinks', id: 'sago', ar: 'ساغو', en: 'Fresh sago', ku: 'ساگۆ' },
+  { dept: 'drinks', id: 'coffee', ar: 'قهوة ولاتيه', en: 'Coffee', ku: 'قاوە و لاتێ' },
+  { dept: 'drinks', id: 'bubble_milk', ar: 'بوبل ميلك', en: 'Bubble milk', ku: 'بەبڵ میلک' },
+  { dept: 'drinks', id: 'protein', ar: 'بروتين', en: 'Protein shake', ku: 'پڕۆتین' },
+  { dept: 'drinks', id: 'hot', ar: 'المشروبات الساخنة', en: 'Hot drinks', ku: 'خواردنەوە گەرمەکان' },
+  { dept: 'sweets', id: 'cake', ar: 'كيك', en: 'Cakes', ku: 'کێک' },
+  { dept: 'sweets', id: 'cheesecake', ar: 'تشيز كيك', en: 'Cheesecake', ku: 'چیزکێک' },
+  { dept: 'sweets', id: 'layer', ar: 'لير كيك', en: 'Layer cake', ku: 'لەیەر کێک' },
+  { dept: 'sweets', id: 'cookies', ar: 'كوكيز', en: 'Cookies', ku: 'کوکیز' },
+  { dept: 'dumplings', id: 'dumplings', ar: 'الدامبلنغ', en: 'Dumplings', ku: 'دەمپلینگ' },
 ];
 
 // تقسيم الساخن مثل شاشة المحل
@@ -58,7 +63,8 @@ export const SIZES = [
   { id: 'xl', ar: 'اكسترا', en: 'Extra', ku: 'ئێکسترا' },
 ];
 
-// المكونات: a = تنبيه (milk حليب، nuts مكسرات)، c = لون الخلفية من يطلع المكوّن
+// المكونات: a = تنبيه (milk حليب، nuts مكسرات، wheat قمح، egg بيض، soy صويا)، c = لون الخلفية من يطلع المكوّن
+// how = وصف مو مكوّن: يطلع بالقصة وما ينكتب بقائمة المكونات
 export const ING = {
   ice: { ar: 'ثلج', en: 'Ice', ku: 'سەهۆڵ', c: '#2f8fb8' },
   jasmine: { ar: 'شاي الياسمين', en: 'Jasmine tea', ku: 'چایی یاسەمین', c: '#dfe6a0' },
@@ -91,6 +97,45 @@ export const ING = {
   walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', c: '#94592c', a: 'nuts' },
   corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی', c: '#ffc72c' },
   ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },
+  // الحلويات
+  chocoCake: { ar: 'كيك چوكليت', en: 'Chocolate cake', ku: 'کێکی چۆکلێت', c: '#5a2f1c', a: ['wheat', 'milk'] },
+  cocoaCake: { ar: 'كيك كاكاو', en: 'Cocoa cake', ku: 'کێکی کاکاو', c: '#5a2f1c', a: ['wheat', 'milk'] },
+  saltedCaramel: { ar: 'كراميل مملّح', en: 'Salted caramel', ku: 'کارامیلی سوێر', c: '#d98324', a: 'milk' },
+  hazelnutSauce: { ar: 'صوص البندق الأبيض', en: 'White hazelnut sauce', ku: 'سۆسی فندقی سپی', c: '#f0dfc0', a: ['nuts', 'milk'] },
+  belgian: { ar: 'چوكليت بلجيكي', en: 'Belgian chocolate', ku: 'چۆکلێتی بەلجیکی', c: '#7a4326', a: 'milk' },
+  belgianSauce: { ar: 'صوص بلجيكي', en: 'Belgian sauce', ku: 'سۆسی بەلجیکی', c: '#8a5230', a: 'milk' },
+  nutella: { ar: 'نوتيلا', en: 'Nutella', ku: 'نوتێلا', c: '#6b3a1e', a: ['nuts', 'milk'] },
+  cream: { ar: 'كريمة', en: 'Cream', ku: 'کرێم', c: '#f3ead8', a: 'milk' },
+  cloudCream: { ar: 'كريمة مثل الغيم', en: 'Cloud cream', ku: 'کرێمی وەک هەور', c: '#f3ead8', a: 'milk' },
+  violetCream: { ar: 'كريمة بنفسجية', en: 'Violet cream', ku: 'کرێمی وەنەوشەیی', c: '#c9b0d6', a: 'milk' },
+  blueberry: { ar: 'بلوبيري', en: 'Blueberry', ku: 'بلوبێری', c: '#5f4a9c' },
+  rose: { ar: 'ورد مجفف', en: 'Dried rose', ku: 'گوڵی وشککراوە', c: '#a32743' },
+  chocolateBits: { ar: 'چوكليت', en: 'Chocolate', ku: 'چۆکلێت', c: '#5a2c1a', a: 'milk' },
+  biscuit: { ar: 'قطع بسكت', en: 'Biscuit pieces', ku: 'پارچە بسکیت', c: '#d9a55a', a: 'wheat' },
+  cotton: { ar: 'خفيفة كالقطن', en: 'Light as cotton', ku: 'سووک وەک لۆکە', c: '#f6dd9a', a: ['wheat', 'egg', 'milk'], how: true },
+  goldenTop: { ar: 'وجه ذهبي مخبوز', en: 'Golden baked top', ku: 'ڕووی زێڕینی برژاو', c: '#e09a2c', how: true },
+  dutchCheese: { ar: 'جبن هولندي', en: 'Dutch cheese', ku: 'پەنیری هۆڵەندی', c: '#f6ebcf', a: 'milk' },
+  biscuitBase: { ar: 'قاعدة بسكت', en: 'Biscuit base', ku: 'بنکەی بسکیت', c: '#c98d45', a: 'wheat' },
+  pistachioSauce: { ar: 'صوص فستق', en: 'Pistachio sauce', ku: 'سۆسی فستق', c: '#8ea63a', a: 'nuts' },
+  pistachioNut: { ar: 'فستق حلبي', en: 'Pistachio nuts', ku: 'فستقی حەڵەبی', c: '#a9bf4f', a: 'nuts' },
+  darkSauce: { ar: 'صوص چوكليت غامق', en: 'Dark chocolate sauce', ku: 'سۆسی چۆکلێتی تۆخ', c: '#4a2413', a: 'milk' },
+  chocoSauce: { ar: 'صوص چوكليت', en: 'Chocolate sauce', ku: 'سۆسی چۆکلێت', c: '#6b3a1e', a: 'milk' },
+  hazelnut: { ar: 'بندق', en: 'Hazelnut', ku: 'فندق', c: '#e3c48c', a: 'nuts' },
+  lotusSauce: { ar: 'صوص لوتس', en: 'Lotus sauce', ku: 'سۆسی لۆتس', c: '#c9762a', a: 'wheat' },
+  lotusCrumbs: { ar: 'فتات بسكت لوتس', en: 'Lotus crumbs', ku: 'وردەی بسکیتی لۆتس', c: '#d18a3a', a: 'wheat' },
+  cocoaBiscuit: { ar: 'فتات بسكت كاكاو', en: 'Cocoa biscuit crumbs', ku: 'وردەی بسکیتی کاکاو', c: '#4b3a34', a: 'wheat' },
+  cookie: { ar: 'كوكيز', en: 'Cookie', ku: 'کوکی', c: '#d99a48', a: ['wheat', 'milk'] },
+  almond: { ar: 'لوز', en: 'Almonds', ku: 'بادەم', c: '#ecd3a4', a: 'nuts' },
+  redVelvet: { ar: 'ريد ڤيلڤت', en: 'Red velvet', ku: 'ڕێد ڤێڵڤێت', c: '#8f2f2b', a: ['wheat', 'milk'] },
+  newYork: { ar: 'نيويورك', en: 'New York', ku: 'نیویۆرک', c: '#dcae5a', a: ['wheat', 'milk'] },
+  doubleChoc: { ar: 'دبل چوكليت', en: 'Double chocolate', ku: 'دەبڵ چۆکلێت', c: '#6b4426', a: ['wheat', 'milk'] },
+  // الدامبلنغ
+  steamed: { ar: 'يستوي عالبخار', en: 'Steam cooked', ku: 'بە هەڵم دەکوڵێت', c: '#f3e6d2', how: true },
+  dough: { ar: 'عجينة طرية', en: 'Soft dough', ku: 'هەویری نەرم', c: '#efd9b8', a: 'wheat' },
+  beefFill: { ar: 'حشوة لحم', en: 'Beef filling', ku: 'ناوپڕی گۆشت', c: '#a5532e' },
+  chickenFill: { ar: 'حشوة دجاج', en: 'Chicken filling', ku: 'ناوپڕی مریشک', c: '#e0a860' },
+  soySauce: { ar: 'صويا صوص', en: 'Soy sauce', ku: 'سۆسی سۆیا', c: '#3a1c10', a: ['soy', 'wheat'] },
+  spicyMayo: { ar: 'سبايسي مايونيز', en: 'Spicy mayo', ku: 'مایۆنێزی توون', c: '#ef8a3c', a: 'egg' },
 };
 
 // parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب.
@@ -152,17 +197,70 @@ export const DRINKS = [
   p('caramel_ginger_milk_tea', 'شاي الحليب بالكراميل والزنجبيل', 'Caramel Ginger Milk Tea', 'چایی شیر بە کاراملی و زەنجەفیل', 5000, 'hot', '#dca266', ['ginger', 'blackTea', 'milk', 'caramel'], { g: 'milk', isNew: true }),
 ];
 
-export const byId = Object.fromEntries(DRINKS.map((d) => [d.id, d]));
-export const inCat = (c) => DRINKS.filter((d) => d.cat === c);
+// خيار واحد لكل صنف أكل. أول خيار هو الافتراضي، وprice يبدّل سعر الصنف. must = لازم الزبون يختار بنفسه
+const SAUCE = { id: 'sauce', ar: 'الصوص', en: 'Sauce', ku: 'سۆس', list: [
+  { id: 'both', ar: 'الصوصين', en: 'Both sauces', ku: 'هەردوو سۆسەکە', full: { ar: 'صويا صوص وسبايسي مايونيز', en: 'Soy sauce and spicy mayo', ku: 'سۆسی سۆیا و مایۆنێزی توون' } },
+  { id: 'soy', ar: 'صويا صوص بس', en: 'Soy sauce only', ku: 'تەنها سۆسی سۆیا' },
+  { id: 'spicy', ar: 'سبايسي مايونيز بس', en: 'Spicy mayo only', ku: 'تەنها مایۆنێزی توون' },
+] };
+const COOKIE = { id: 'flavor', must: true, ar: 'أي نكهة؟', en: 'Which flavour?', ku: 'کام تام؟', list: [
+  { id: 'red', ar: 'ريد ڤيلڤت', en: 'Red velvet', ku: 'ڕێد ڤێڵڤێت', sub: { ar: 'حشوة چوكليت أبيض بلجيكي', en: 'Belgian white chocolate filling', ku: 'ناوپڕی چۆکلێتی سپی بەلجیکی' } },
+  { id: 'ny', ar: 'نيويورك', en: 'New York', ku: 'نیویۆرک', sub: { ar: 'حشوة دارك بلجيكي', en: 'Belgian dark chocolate filling', ku: 'ناوپڕی دارک چۆکلێتی بەلجیکی' } },
+  { id: 'double', ar: 'دبل چوكليت', en: 'Double chocolate', ku: 'دەبڵ چۆکلێت', sub: { ar: 'چوكليت بلجيكي سويت', en: 'Sweet Belgian chocolate', ku: 'چۆکلێتی شیرینی بەلجیکی' } },
+] };
+const CHINESE = { id: 'size', ar: 'الحجم', en: 'Size', ku: 'قەبارە', list: [
+  { id: 'piece', ar: 'قطعة', en: 'Piece', ku: 'پارچە', price: 5000 },
+  { id: 'small', ar: 'قالب صغير', en: 'Small whole cake', ku: 'قاڵبی بچووک', price: 7000 },
+  { id: 'family', ar: 'حجم عائلي', en: 'Family size', ku: 'قەبارەی خێزانی', price: 20000 },
+] };
 
-/** تنبيهات الحليب والمكسرات حسب المكونات والإضافات */
-export function allergensOf(d, extras = []) {
-  const s = new Set(d.parts.map((i) => ING[i].a).filter(Boolean));
+// الحلويات من منيو الحلويات الرسمي (كانون الأول 2026)، والدامبلنغ مثل ما وصلنا من المحل.
+// الترتيب هنا نفس ترتيب خرائط العمق بـ img/z.webp، فالصنف الجديد ينضاف بالآخر
+const f = (id, ar, en, ku, price, cat, tint, parts, desc, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, desc: { ar: desc[0], en: desc[1], ku: desc[2] }, food: CATS.find((c) => c.id === cat).dept, ...o });
+export const FOOD = [
+  f('london_cake', 'لندن كيك', 'London Cake', 'لەندەن کێک', 5000, 'cake', '#d39a62', ['chocoCake', 'saltedCaramel', 'hazelnutSauce', 'belgianSauce'], ['طبقات من الچوكليت الخاص مع الكراميل المملّح وصوص البندق الأبيض، مغلّفة بالصوص البلجيكي.', 'Layers of our chocolate cake with salted caramel and white hazelnut sauce, coated in Belgian sauce.', 'چینەکانی چۆکلێتی تایبەت لەگەڵ کارامیلی سوێر و سۆسی فندقی سپی، بە سۆسی بەلجیکی داپۆشراوە.'], { trend: true }),
+  f('matilda_cake', 'ماتيلدا كيك', 'Matilda Cake', 'ماتیلدا کێک', 4000, 'cake', '#bd8357', ['chocoCake', 'belgian'], ['كيك چوكليت محشوّ بالچوكليت البلجيكي ومغطّى بطبقة كاملة منه، چوكليت في كل لقمة.', 'Chocolate cake filled with Belgian chocolate and covered in a full layer of it. Chocolate in every bite.', 'کێکی چۆکلێت بە چۆکلێتی بەلجیکی پڕکراوە و بە چینێکی تەواوی داپۆشراوە.']),
+  f('chocolate_cake', 'كيك الچوكليت', 'Chocolate Cake', 'کێکی چۆکلێت', 3000, 'cake', '#b98d6b', ['cocoaCake', 'nutella', 'cream'], ['كيك كاكاو بطبقتين وحشوة نوتيلا، مزيّن بالكريمة.', 'Two layers of cocoa cake with a Nutella filling, topped with cream.', 'کێکی کاکاوی دوو چین بە ناوپڕی نوتێلا، بە کرێم ڕازاوەتەوە.']),
+  f('blueberry_cake', 'بلوبيري كيك', 'Blueberry Cake', 'بلوبێری کێک', 3500, 'cake', '#bda2cc', ['blueberry', 'violetCream', 'rose'], ['نكهة بلوبيري مركّزة مع حبيبات البلوبيري، متوّجة بكريمة بنفسجية وورد مجفف.', 'Deep blueberry flavour with blueberry bits, crowned with violet cream and dried rose.', 'تامی چڕی بلوبێری لەگەڵ دەنکە بلوبێری، بە کرێمی وەنەوشەیی و گوڵی وشککراوە.'], { a: ['wheat'] }),
+  f('lazy_cake', 'ليزي كيك', 'Lazy Cake', 'لەیزی کێک', 3500, 'cake', '#c69355', ['nutella', 'chocolateBits', 'biscuit'], ['نوتيلا وچوكليت مع قطع البسكت في قطعة واحدة كثيفة.', 'Nutella and chocolate with biscuit pieces in one dense slice.', 'نوتێلا و چۆکلێت لەگەڵ پارچە بسکیت لە یەک پارچەی چڕدا.']),
+  f('chinese_cake', 'كيك صيني', 'Chinese Cake', 'کێکی چینی', 5000, 'cake', '#efb544', ['cotton', 'goldenTop'], ['كيكة هشّة بقوام فلفي خفيف كالقطن، ووجه ذهبي مخبوز.', 'A soft, fluffy cake as light as cotton, with a golden baked top.', 'کێکێکی نەرم و سووک وەک لۆکە، بە ڕوویەکی زێڕینی برژاو.'], { opts: CHINESE }),
+
+  f('cheesecake_pistachio', 'تشيز كيك بستاشيو', 'Pistachio Cheesecake', 'چیزکێکی فستق', 5000, 'cheesecake', '#aebf52', ['biscuitBase', 'dutchCheese', 'pistachioSauce', 'pistachioNut', 'rose'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص فستق ينساب على الأطراف، وفستق حلبي وورد مجفف.', 'High quality Dutch cheese on a biscuit base, with pistachio sauce running down the sides, pistachio nuts and dried rose.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی فستق، فستقی حەڵەبی و گوڵی وشککراوە.']),
+  f('cheesecake_chocolate', 'تشيز كيك چوكليت', 'Chocolate Cheesecake', 'چیزکێکی چۆکلێت', 5000, 'cheesecake', '#b98257', ['biscuitBase', 'dutchCheese', 'darkSauce', 'hazelnut'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص چوكليت غامق ينساب على الأطراف وحبة بندق.', 'High quality Dutch cheese on a biscuit base, with dark chocolate sauce running down the sides and a hazelnut.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی چۆکلێتی تۆخ و دەنکە فندقێک.']),
+  f('cheesecake_lotus', 'تشيز كيك لوتس', 'Lotus Cheesecake', 'چیزکێکی لۆتس', 5000, 'cheesecake', '#d8913f', ['biscuitBase', 'dutchCheese', 'lotusSauce', 'lotusCrumbs'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص لوتس ينساب على الأطراف وفتات بسكت لوتس.', 'High quality Dutch cheese on a biscuit base, with Lotus sauce running down the sides and Lotus crumbs.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی لۆتس و وردەی بسکیتی لۆتس.']),
+
+  f('layer_chocolate', 'لير كيك چوكليت', 'Chocolate Layer Cake', 'لەیەر کێکی چۆکلێت', 3000, 'layer', '#c08e5f', ['chocoCake', 'cream', 'chocoSauce', 'hazelnut', 'cocoaBiscuit'], ['كيك چوكليت بطبقات من الكريمة، مع صوص چوكليت وبندق مجروش وفتات بسكت كاكاو. يُقدَّم في علبته الذهبية.', 'Chocolate cake layered with cream, with chocolate sauce, crushed hazelnut and cocoa biscuit crumbs. Served in its golden box.', 'کێکی چۆکلێت بە چینی کرێم، لەگەڵ سۆسی چۆکلێت، فندقی وردکراو و وردەی بسکیتی کاکاو. لە قوتووە زێڕینەکەیدا.']),
+  f('layer_cloud', 'لير كيك الغيمة', 'Cloud Layer Cake', 'لەیەر کێکی هەور', 3000, 'layer', '#e6d9b4', ['chocoCake', 'cloudCream'], ['كيك چوكليت بطبقات من الكريمة، فوگه كريمة بيضاء منفوشة مثل الغيم. يُقدَّم في علبته الذهبية.', 'Chocolate cake layered with cream, topped with white cream fluffed like a cloud. Served in its golden box.', 'کێکی چۆکلێت بە چینی کرێم، لەسەرەوەی کرێمی سپی وەک هەور. لە قوتووە زێڕینەکەیدا.']),
+  f('layer_lotus', 'لير كيك لوتس', 'Lotus Layer Cake', 'لەیەر کێکی لۆتس', 3000, 'layer', '#dba04c', ['chocoCake', 'cream', 'lotusSauce', 'lotusCrumbs', 'cocoaBiscuit'], ['كيك چوكليت بطبقات من الكريمة، مع صوص لوتس وفتات لوتس وبسكت كاكاو. يُقدَّم في علبته الذهبية.', 'Chocolate cake layered with cream, with Lotus sauce, Lotus crumbs and cocoa biscuit. Served in its golden box.', 'کێکی چۆکلێت بە چینی کرێم، لەگەڵ سۆسی لۆتس، وردەی لۆتس و بسکیتی کاکاو. لە قوتووە زێڕینەکەیدا.']),
+  f('layer_pistachio', 'لير كيك بستاشيو', 'Pistachio Layer Cake', 'لەیەر کێکی فستق', 3000, 'layer', '#b5c561', ['chocoCake', 'cream', 'pistachioSauce', 'pistachioNut', 'cocoaBiscuit'], ['كيك چوكليت بطبقات من الكريمة، مع صوص فستق وقطع فستق وفتات بسكت كاكاو. يُقدَّم في علبته الذهبية.', 'Chocolate cake layered with cream, with pistachio sauce, pistachio pieces and cocoa biscuit crumbs. Served in its golden box.', 'کێکی چۆکلێت بە چینی کرێم، لەگەڵ سۆسی فستق، پارچە فستق و وردەی بسکیتی کاکاو. لە قوتووە زێڕینەکەیدا.']),
+
+  f('pizza_cookie', 'بيتزا كوكيز', 'Pizza Cookie', 'پیتزا کوکی', 3500, 'cookies', '#dd9540', ['cookie', 'almond', 'nutella'], ['كوكيز بحجم البيتزا مع اللوز وحشوة النوتيلا، تُقدَّم شرائح.', 'A cookie the size of a pizza, with almonds and a Nutella filling, served by the slice.', 'کوکییەک بە قەبارەی پیتزا، لەگەڵ بادەم و ناوپڕی نوتێلا، بە پارچە پێشکەش دەکرێت.'], { unit: 'slice' }),
+  f('butter_cookies', 'كوكيز بالزبدة', 'Butter Cookies', 'کوکیزی کەرە', 3500, 'cookies', '#cf8159', ['redVelvet', 'newYork', 'doubleChoc', 'belgian'], ['مخبوزة بالزبدة الحيوانية: ريد ڤيلڤت بحشوة چوكليت أبيض بلجيكي، نيويورك بحشوة دارك بلجيكي، ودبل چوكليت بلجيكي سويت.', 'Baked with real butter: red velvet with Belgian white chocolate, New York with Belgian dark chocolate, and sweet Belgian double chocolate.', 'بە کەرەی ئاژەڵی برژاوە: ڕێد ڤێڵڤێت بە چۆکلێتی سپی بەلجیکی، نیویۆرک بە دارکی بەلجیکی، و دەبڵ چۆکلێتی بەلجیکی.'], { unit: 'piece', opts: COOKIE }),
+
+  f('dumpling_beef', 'دامبلنغ لحم', 'Beef Dumplings', 'دەمپلینگی گۆشت', 6000, 'dumplings', '#df9152', ['steamed', 'dough', 'beefFill', 'soySauce', 'spicyMayo'], ['عجينة طرية محشوة لحم، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', 'Soft dough filled with beef, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', 'هەویری نەرم بە ناوپڕی گۆشت، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
+  f('dumpling_chicken', 'دامبلنغ دجاج', 'Chicken Dumplings', 'دەمپلینگی مریشک', 5000, 'dumplings', '#e9b870', ['steamed', 'dough', 'chickenFill', 'soySauce', 'spicyMayo'], ['عجينة طرية محشوة دجاج، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', 'Soft dough filled with chicken, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', 'هەویری نەرم بە ناوپڕی مریشک، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
+];
+export const ITEMS = [...DRINKS, ...FOOD];
+
+export const byId = Object.fromEntries(ITEMS.map((d) => [d.id, d]));
+export const inCat = (c) => ITEMS.filter((d) => d.cat === c);
+export const catsOf = (dept) => CATS.filter((c) => c.dept === dept);
+export const deptOf = (cat) => CATS.find((c) => c.id === cat).dept;
+/** الخيار اللي اختاره الزبون لصنف الأكل، أو أول خيار */
+export const pickOf = (d, id) => d.opts && (d.opts.list.find((x) => x.id === id) ?? d.opts.list[0]);
+/** أقل سعر للصنف يختلف حسب الحجم؟ نكتب «من» */
+export const fromPrice = (d) => !!d.xl || !!d.opts?.list.some((x) => x.price);
+
+/** مكونات الطلب نفسه: الصوص اللي ما ينختار ما ينحسب */
+export const partsOf = (d, pick) => { const skip = d.opts?.id === 'sauce' ? { soy: 'spicyMayo', spicy: 'soySauce' }[pick] : ''; return d.parts.filter((i) => i !== skip); };
+/** تنبيهات الحساسية حسب المكونات والإضافات */
+export function allergensOf(d, extras = [], pick) {
+  const s = new Set([...(d.a ?? []), ...partsOf(d, pick).flatMap((i) => ING[i].a ?? [])]);
   if (extras.includes('protein')) { s.add('milk'); if (d.cat === 'protein') s.add('nuts'); }
   return [...s];
 }
 const MORE = { ar: 'زيادة ', en: 'More ', ku: 'زیادە ' };
 /** الإضافات المسموحة لهذا المشروب */
-export const extrasOf = (d) => EXTRAS.filter((e) => !d.no?.includes(e.id));
+export const extrasOf = (d) => (d.food ? [] : EXTRAS.filter((e) => !d.no?.includes(e.id)));
 /** إذا الإضافة موجودة أصلاً بالمشروب تنكتب «زيادة بوبل» حتى ما يتخربط الزبون ولا الكادر */
 export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? PROTEIN_PLUS[lang] : d?.parts.includes(e.id) ? MORE[lang] + (lang === 'en' ? e.en.toLowerCase() : e[lang]) : e[lang]);

@@ -1,4 +1,4 @@
-// جملة تسويقية لكل كوب: [عربي، إنكليزي، كردي]. قصيرة، وما بيها ادعاء صحي أو مكوّن مو موجود
+// جملة تسويقية لكل صنف: [عربي، إنكليزي، كردي]. قصيرة، وما بيها ادعاء صحي أو مكوّن مو موجود
 export const SLOGAN = {
   passion_fruit_jasmine_tea: ['حموضة الباشن تصحّيك', 'Passion fruit that wakes you up', 'ترشی پاشن فروت بەئاگات دێنێتەوە'],
   pomegranate_lemon_tea: ['حبات رمان بكل رشفة', 'Pomegranate in every sip', 'دەنکە هەنار لە هەر قومێکدا'],
@@ -52,4 +52,26 @@ export const SLOGAN = {
   hot_chocolate: ['الشتا ينحب ويا هذا الكوب', 'The cup that makes winter lovable', 'زستان لەگەڵ ئەم کوپە خۆشە'],
   corn_milk: ['ذرة حلوة بكوب يدفّيك', 'Sweet corn in a warming cup', 'گەنمەشامی شیرین لە کوپێکی گەرمدا'],
   caramel_ginger_milk_tea: ['زنجبيل يدفّي من جوّه', 'Ginger that warms you inside', 'زەنجەبیلێک لە ناوەوە گەرمت دەکاتەوە'],
+
+  london_cake: ['ترند السوشيال ميديا صار عدنا', 'The viral cake is here', 'کێکی ترێندی سۆشیال میدیا لێرەیە'],
+  matilda_cake: ['لعشاق الچوكليت الحقيقيين', 'For true chocolate lovers', 'بۆ عاشقانی ڕاستەقینەی چۆکلێت'],
+  chocolate_cake: ['الكلاسيك اللي ترجعله كل مرة', 'The classic you keep coming back to', 'کلاسیکێک کە هەمیشە بۆی دەگەڕێیتەوە'],
+  blueberry_cake: ['حامض حلو، ولونه يسبق طعمه', 'Sweet, tart and prettier than you expect', 'ترش و شیرین، ڕەنگی پێش تامی دێت'],
+  lazy_cake: ['أسهل قرار بالمنيو', 'The easiest choice on the menu', 'ئاسانترین بڕیار لە مینیو'],
+  chinese_cake: ['خفيفة مثل القطن، وتذوب بالفم', 'Light as cotton, melts in your mouth', 'سووک وەک لۆکە، لە دەم دەتوێتەوە'],
+
+  cheesecake_pistachio: ['فستق ينساب على كل لقمة', 'Pistachio running over every bite', 'فستق بەسەر هەر لقمەیەکدا'],
+  cheesecake_chocolate: ['كريمي من جوّه، وچوكليت غامق فوگه', 'Creamy inside, dark chocolate on top', 'ناوی کرێمی، سەری چۆکلێتی تۆخ'],
+  cheesecake_lotus: ['لوتس يگرمش فوگ جبن كريمي', 'Lotus crunch on creamy cheese', 'کرچەی لۆتس لەسەر پەنیری کرێمی'],
+
+  layer_chocolate: ['چوكليت، طبقة فوگ طبقة', 'Chocolate, layer on layer', 'چۆکلێت، چین لەسەر چین'],
+  layer_cloud: ['غيمة كريمة بعلبة ذهبية', 'A cloud of cream in a golden box', 'هەورێکی کرێم لە قوتووی زێڕیندا'],
+  layer_lotus: ['لوتس لحد آخر ملعقة', 'Lotus to the last spoon', 'لۆتس هەتا دوا کەوچک'],
+  layer_pistachio: ['الفستق الأخضر بكل ملعقة', 'Green pistachio in every spoon', 'فستقی سەوز لە هەر کەوچکێکدا'],
+
+  pizza_cookie: ['اسحب الشريحة، وشوف النوتيلا تمتد', 'Pull a slice, watch the Nutella stretch', 'پارچەکە ڕاکێشە و نوتێلاکە ببینە'],
+  butter_cookies: ['زبدة حيوانية وقلب چوكليت بلجيكي', 'Real butter, Belgian chocolate heart', 'کەرەی ئاژەڵی و دڵی چۆکلێتی بەلجیکی'],
+
+  dumpling_beef: ['آخر وحدة؟ لا تتقاسمها', 'The last one? Don’t share it', 'دوا دانە؟ بەشی مەکە'],
+  dumpling_chicken: ['طرية من برّه، ومليانة من جوّه', 'Soft outside, full inside', 'دەرەوەی نەرم، ناوەوەی پڕ'],
 };

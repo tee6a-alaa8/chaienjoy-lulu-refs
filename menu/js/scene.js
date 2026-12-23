@@ -7,11 +7,17 @@ const ease = (x) => x * x * (3 - 2 * x);
 const mix = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2, CE = Math.cos(0.2), SE = Math.sin(0.2);
 
-const RIB = { milk: 'milk', yogurt: 'milk', espresso: 'coffee', coffee: 'coffee', chocolate: 'choco', caramel: 'caramel', tea: 'tea', blackTea: 'tea', goldenFlower: 'tea', jasmine: 'jasmine' };
+const RIB = { milk: 'milk', yogurt: 'milk', espresso: 'coffee', coffee: 'coffee', chocolate: 'choco', caramel: 'caramel', tea: 'tea', blackTea: 'tea', goldenFlower: 'tea', jasmine: 'jasmine',
+  saltedCaramel: 'caramel', hazelnutSauce: 'milk', belgian: 'choco', belgianSauce: 'choco', nutella: 'choco', cream: 'milk', cloudCream: 'milk', dutchCheese: 'milk', darkSauce: 'choco', chocoSauce: 'choco', pistachioSauce: 'pistachio', lotusSauce: 'lotus', blueberry: 'berry', soySauce: 'soy', spicyMayo: 'spicy' };
 const BALL = { bubble: [18, 0.2], bobo: [18, 0.18], sago: [46, 0.075] };
+// الأكل: فتات ناعم، وقطع حقيقية مقصوصة من صور أصنافكم (السطر بصورة bits)، والكوكيز، وصحون الصوص
+const DUST = { chocoCake: 'cocoa', cocoaCake: 'cocoa', chocolateBits: 'cocoa', cocoaBiscuit: 'cocoa', biscuit: 'biscuit', biscuitBase: 'biscuit', cookie: 'biscuit', goldenTop: 'biscuit', cotton: 'cream', violetCream: 'violet' };
+const BITS = { pistachioNut: 0, lotusCrumbs: 1, hazelnut: 2, almond: 2, rose: 3, hazelnutSauce: 2 };
+const COOK = { redVelvet: 0, newYork: 1, doubleChoc: 2 };
+const SAUCE = { soySauce: 0, spicyMayo: 1 };
 const RN = 24; // لقطات كل سائل
 /** المكون إله قطعة واقعية تطلع من الكوب؟ */
-export const hasPiece = (p) => p === 'ice' || p === 'strawberry' || p === 'matcha' || p in RIB || p in BALL;
+export const hasPiece = (p) => p === 'ice' || p === 'strawberry' || p === 'matcha' || p in RIB || p in BALL || p in DUST || p in BITS || p in COOK || p === 'dough';
 
 const pics = {};
 function pic(n) { if (!pics[n]) { const im = new Image(); im.decoding = 'async'; im.src = url(`img/${n}.webp`); pics[n] = im; im.ready = im.decode().then(() => { im.ok = true; }, () => { delete pics[n]; }); } return pics[n]; }
@@ -31,13 +37,16 @@ const BERRIES = [[2.35, 1.85, 0.05, 1.12, 0], [0.62, 1.95, -1.75, 1.02, -1], [4.
 const GRAINS = Array.from({ length: 170 }, () => { const big = rnd(); return { a: rnd() * TAU, R: 1.62 + gauss() * 0.42, h: gauss() * 0.42, s: big > 0.9 ? 0.15 + rnd() * 0.07 : 0.035 + rnd() * 0.075, n: (rnd() * 24) | 0, d: rnd() * 0.45, w: rnd() * TAU }; });
 const BALLS = Array.from({ length: 46 }, () => ({ a: rnd() * TAU, R: 1.45 + rnd() * 0.75, h: gauss() * 0.75, s: 0.75 + rnd() * 0.5, d: rnd() * 0.45, w: rnd() * TAU }));
 const RAIN = Array.from({ length: 34 }, (_, i) => ({ x: gauss() * 2.3, d: rnd() * 0.56, k: i % 7 === 0 ? 'berry' : i % 3 === 0 ? 'ice' : 'grain', n: (rnd() * 30) | 0, s: rnd(), w: rnd() * TAU }));
+const CHIPS = Array.from({ length: 30 }, (_, i) => ({ a: (i / 30) * TAU + rnd() * 0.5, R: 1.35 + rnd() * 0.85, h: gauss() * 0.8, s: i % 5 ? 0.13 + rnd() * 0.15 : 0.3 + rnd() * 0.1, n: (rnd() * 8) | 0, d: rnd() * 0.45, w: rnd() * TAU }));
+const DISCS = [[2.5, 1.5, 0.35, 1.05], [0.35, 1.75, -0.5, 0.72], [4.6, 1.45, 0.75, 0.62]].map(([a, R, y, s], i) => ({ a, R, y, s, w: 0.8 + i * 0.2 }));
+const DUMPS = [[2.45, 1.6, 0.1, 0.92, 0], [0.55, 1.72, -0.75, 0.86, 1], [4.55, 1.5, 0.95, 0.72, 2], [5.6, 1.9, 0.2, 0.66, 3], [3.5, 1.95, -0.85, 0.6, 4], [1.5, 1.75, 0.8, 0.64, 5]].map(([a, R, y, s, n]) => ({ a, R, y, s, n, w: 0.6 + n * 0.17 }));
 
 export class Scene {
   constructor(canvas) { this.c = canvas; this.x = canvas.getContext('2d'); this.sh = document.createElement('canvas'); this.sh.width = 96; this.sh.height = 88; this.sx = this.sh.getContext('2d'); }
   size(W, H) { const d = Math.min(devicePixelRatio || 1, this.max ?? 2); if (this.W === W && this.H === H && this.d === d) return; Object.assign(this, { W, H, d }); this.c.width = Math.round(W * d); this.c.height = Math.round(H * d); }
   clear() { if (this.empty) return; this.empty = true; this.x.setTransform(1, 0, 0, 1, 0, 0); this.x.clearRect(0, 0, this.c.width, this.c.height); }
   /** يحضّر صور مكونات المشروب */
-  warm(parts) { for (const p of parts) { if (p === 'ice') pic('i/cubes'); if (p === 'strawberry') { pic('i/berry'); pic('i/berry_half'); } if (p === 'matcha') pic('i/grain'); if (p in BALL) pic('i/' + p); if (p in RIB) rib(RIB[p], true); } }
+  warm(parts) { for (const p of parts) { if (p === 'ice') pic('i/cubes'); if (p === 'strawberry') { pic('i/berry'); pic('i/berry_half'); } if (p === 'matcha') pic('i/grain'); if (p in BALL) pic('i/' + p); if (p in RIB) rib(RIB[p], true); if (p in DUST) pic('i/' + DUST[p]); if (p in BITS) pic('i/bits'); if (p in COOK) pic('i/cookie'); if (p in SAUCE) pic('i/sauce'); if (p === 'dough') pic('i/dump'); } }
   intro() { rib('milk', true); return Promise.all(['i/cubes', 'i/berry', 'i/grain'].map((n) => pic(n).ready)); }
 
   /** o: { x, y مركز الكوب، hw نص عرضه، top نص ارتفاعه بوحدة hw، rot، cup(ctx)، parts، q تقدم المكونات، s، time، rain، pour } */
@@ -71,6 +80,12 @@ export class Scene {
     const { o } = this, T = (j) => ramp(o.q, j, j + 0.8); if (o.q <= 0) return;
     o.parts.forEach((p, j) => {
       const t = T(j); if (t <= 0) return; const A = clamp(t * 5);
+      const old = 1 - 0.62 * ease(ramp(o.q - j, 1, 1.8)); // المكوّن اللي قبله يخف حتى يبين الجديد
+      if (p in DUST) { const im = pic('i/' + DUST[p]); if (im.ok) for (let i = 0; i < GRAINS.length; i += j > 1 ? 2 : 1) { const g = GRAINS[i], tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + j * 2.1, R: g.R, w: g.w }, tt, g.h + 0.55 * Math.sin(g.a + o.spin + 0.9 + j * 2)); if (q.front !== side > 0) continue; this.sprite(im, (g.n % 8) * 48, ((g.n / 8) | 0) * 48, 48, 48, q, g.s * 1.1, g.w + o.spin * 2, A * old); } }
+      if (p in BITS) { const im = pic('i/bits'); if (im.ok) for (const g of CHIPS) { const tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + j * 1.7, R: g.R, w: g.w }, tt, g.h + 0.45 * Math.sin(g.a + o.spin + j)); if (side < 0 && q.front && Math.abs(q.x) < 1 && g.s > 0.25) this.blobs.push([q.x, q.y, g.s * 1.3, 0.3 * t]); if (q.front !== side > 0) continue; this.sprite(im, g.n * 132, BITS[p] * 132, 132, 132, q, g.s * 1.25 * (0.55 + 0.45 * old), g.w + o.spin * 1.6 + o.time * 0.25, A); } }
+      if (p in COOK) { const im = pic('i/cookie'); if (im.ok) for (const [i, c] of DISCS.entries()) { const q = this.at({ a: c.a + j * 2.1, R: c.R, w: c.w }, t, c.y + (j - 1) * 0.35); if (i && old < 0.99) q.k *= old + 0.2; if (side < 0 && q.front && Math.abs(q.x) < 1.2) this.blobs.push([q.x, q.y, c.s, 0.4 * t]); if (q.front !== side > 0) continue; this.sprite(im, COOK[p] * 330, 0, 330, 330, q, c.s, c.a + o.spin * 0.9 * c.w + Math.sin(o.time * 0.5 + c.a) * 0.12, A); } }
+      if (p === 'dough') { const im = pic('i/dump'); if (im.ok) for (const c of DUMPS) { const q = this.at(c, t, c.y); if (side < 0 && q.front && Math.abs(q.x) < 1.2) this.blobs.push([q.x, q.y, c.s, 0.36 * t]); if (q.front !== side > 0) continue; this.sprite(im, (c.n % 3) * 300, ((c.n / 3) | 0) * 300, 300, 300, q, c.s, Math.sin(c.a + o.spin * 0.7) * 0.5 + Math.sin(o.time * 0.6 + c.a) * 0.1, A); } }
+      if (p in SAUCE) { const im = pic('i/sauce'), q = this.at({ a: 1.15 + SAUCE[p] * 0.95 - j * 0.35 - o.spin * 0.72, R: 1.5, w: 1.3 + SAUCE[p] }, t, -0.5 + SAUCE[p] * 0.15); if (im.ok && q.front === side > 0) this.sprite(im, SAUCE[p] * 300, 0, 300, 300, q, 0.95, Math.sin(o.time * 0.7 + j) * 0.08, A); }
       if (p === 'ice') { const im = pic('i/cubes'); if (im.ok) for (const c of CUBES) { const q = this.at(c, t, o.top + c.y - 0.55 * ease(ramp(o.q - j, 1, 2))); if (q.front !== side > 0) continue; if (side < 0) q.dim = 1; this.sprite(im, c.n * 260, 0, 260, 260, q, c.s, c.a + o.spin * 0.8 * c.w + Math.sin(o.time * 0.5 + c.a) * 0.12, A); } }
       else if (p === 'strawberry') {
         const im = pic('i/berry'), hf = pic('i/berry_half');
