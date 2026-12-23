@@ -58,15 +58,28 @@ const sharedPlugin = {
   setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); },
 };
 
+// الصور والأصوات. صفحة التجربة تتحمل 512 ملف، فالملفات اللي يطلبها الكود بس (مو الـ HTML) تنلزق ورا بعض بملفات أقل،
+// والبديل (mock.js) يقص كل وحدة من مكانها: [الملف، البداية، الطول]
+for (const dir of ['img', 'icons', 'snd']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
+const PACK = {};
+function pack(target, files) {
+  const parts = []; let at = 0;
+  for (const f of files) { const b = fs.readFileSync(path.join(out, f)); PACK[f] = [target, at, b.length]; parts.push(b); at += b.length; fs.rmSync(path.join(out, f)); }
+  fs.writeFileSync(path.join(out, target), Buffer.concat(parts));
+}
+const inDir = (dir, re) => fs.readdirSync(path.join(out, dir)).filter((f) => re.test(f)).sort().map((f) => `${dir}/${f}`);
+pack('snd/all.mp3', inDir('snd', /\.mp3$/));
+for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
+for (const [name, re] of [['cold', /^(col|top)-/], ['coffee', /^(ccol|ctop)-/], ['hot', /^(hcol|htop)-/], ['bits', /^bit-/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re));
+
 // 2) المحرك + البديل عن fetch
 await esbuild.build({
   entryPoints: [path.join(root, 'demo/mock.js')],
   bundle: true, format: 'iife', platform: 'browser', target: 'es2020', minify: true, legalComments: 'none',
-  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed), __DEMO_VERSION__: JSON.stringify({ ...VERSION, id: `${VERSION.version}+demo` }) }, plugins: [sharedPlugin],
+  outfile: path.join(out, 'js/demo-mock.js'), define: { __SEED__: JSON.stringify(seed), __PACK__: JSON.stringify(PACK), __DEMO_VERSION__: JSON.stringify({ ...VERSION, id: `${VERSION.version}+demo` }) }, plugins: [sharedPlugin],
 });
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
-for (const dir of ['img', 'icons', 'snd']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
 fs.mkdirSync(path.join(out, 'css'));
 for (const f of ['kitchen.css', 'home.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))

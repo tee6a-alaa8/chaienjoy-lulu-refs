@@ -253,11 +253,23 @@ window.LuluDemo = {
 
 // ---------- fetch ----------
 const realFetch = window.fetch?.bind(window);
+// ملفات الصور والأصوات الملزوقة ورا بعض (scripts/build-demo.js): نقص الجزء المطلوب
+const packs = new Map();
+async function packed(f, type) {
+  const [file, at, len] = __PACK__[f];
+  if (!packs.has(file)) packs.set(file, realFetch(file).then((r) => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); }).catch((e) => { packs.delete(file); throw e; }));
+  return new Blob([(await packs.get(file)).slice(at, at + len)], { type });
+}
+const imgSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+Object.defineProperty(HTMLImageElement.prototype, 'src', { ...imgSrc, set(v) {
+  if (!Object.hasOwn(__PACK__, v)) { imgSrc.set.call(this, v); return; }
+  packed(v, 'image/webp').then((b) => { const u = URL.createObjectURL(b); this.addEventListener('load', () => setTimeout(() => URL.revokeObjectURL(u), 5000), { once: true }); imgSrc.set.call(this, u); }, () => this.dispatchEvent(new Event('error')));
+} });
 window.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   const path = new URL(url, location.href).pathname;
   const i = path.indexOf('/api/');
-  if (i < 0) return realFetch(input, init);
+  if (i < 0) return Object.hasOwn(__PACK__, url) ? new Response(await packed(url, 'audio/mpeg')) : realFetch(input, init);
   const apiPath = path.slice(i) + (new URL(url, location.href).search || '');
   const method = (init.method || 'GET').toUpperCase();
   const body = init.body ? JSON.parse(init.body) : undefined;
