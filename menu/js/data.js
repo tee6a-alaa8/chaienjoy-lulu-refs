@@ -93,7 +93,7 @@ export const ING = {
   bobo: { ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس', c: '#ff6f61' },
   sago: { ar: 'ساغو', en: 'Sago', ku: 'ساگۆ', c: '#efe3cf' },
   protein: { ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', c: '#e9c9a4', a: 'milk' },
-  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b' },
+  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b', a: ['wheat', 'soy'] },
   walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', c: '#94592c', a: 'nuts' },
   corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی', c: '#ffc72c' },
   ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },

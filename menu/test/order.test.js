@@ -118,6 +118,7 @@ test('الجوز ينضاف بس ويا بروتين بلس', () => {
   for (const id of ['strawberry_protein', 'oreo_protein']) {
     assert.ok(!byId[id].parts.includes('walnut'));
     assert.ok(!allergensOf(byId[id]).includes('nuts'));
+    assert.equal(allergensOf(byId[id]).includes('wheat'), id === 'oreo_protein');
     assert.ok(allergensOf(byId[id], ['protein']).includes('nuts'));
   }
   assert.ok(!allergensOf(byId.americano, ['protein']).includes('nuts'));
