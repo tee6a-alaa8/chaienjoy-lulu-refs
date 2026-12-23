@@ -54,9 +54,16 @@ export class Scene {
     const { x, d } = this; this.empty = false; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, this.c.width, this.c.height);
     const c = Math.cos(o.rot) * o.hw * d, s = Math.sin(o.rot) * o.hw * d; x.setTransform(c, s, -s, c, o.x * d, o.y * d); x.imageSmoothingQuality = 'high';
     const list = this.ribbons(o); this.o = o; this.blobs = [];
-    for (const r of list) this.ribbon(r, 'b'); this.pieces(-1); if (o.rain > 0) this.rain(o); x.globalAlpha = 1; o.cup(x);
+    for (const r of list) this.ribbon(r, 'b'); this.pieces(-1); if (o.rain > 0) this.rain(o); x.globalAlpha = 1; if (o.steam?.back) this.steam(o); o.cup(x);
     x.globalCompositeOperation = 'source-atop'; for (const r of list) this.shade(r); for (const [bx, by, bs, ba] of this.blobs) { const g = x.createRadialGradient(bx, by + bs * 0.22, 0, bx, by + bs * 0.22, bs * 0.75); g.addColorStop(0, `rgba(20,8,2,${ba})`); g.addColorStop(1, 'rgba(20,8,2,0)'); x.fillStyle = g; x.fillRect(bx - bs, by - bs, bs * 2, bs * 2.2); }
-    x.globalCompositeOperation = 'source-over'; for (const r of list) this.ribbon(r, 'f'); this.pieces(1); x.globalAlpha = 1;
+    x.globalCompositeOperation = 'source-over'; for (const r of list) this.ribbon(r, 'f'); this.pieces(1); x.globalAlpha = 1; if (o.steam && !o.steam.back) this.steam(o);
+  }
+  /** بخار من محاكاة سائل: 40 لقطة تذوب وحدة بالثانية وتنعاد بدون قطع. x وy مكان طلوعه بوحدة hw */
+  steam({ x: cx, y: cy, rot, hw, time, steam: { a, y = 0, w, h } }) {
+    const im = pic('i/steam'), { x, d } = this; if (!im.ok || a < 0.01) return; const SW = 128, SH = 192, f = (time * 9) % 40, i = f | 0, m = f - i;
+    x.save(); x.setTransform(d, 0, 0, d, (cx - Math.sin(rot) * y * hw) * d, (cy + Math.cos(rot) * y * hw) * d); w *= hw; h *= hw;
+    for (const [k, q] of [[i, 1 - m], [(i + 1) % 40, m]]) { x.globalAlpha = a * q; x.drawImage(im, (k % 8) * SW, ((k / 8) | 0) * SH, SW, SH, -w / 2, -h, w, h); }
+    x.restore();
   }
 
   /** السوائل الملتفة: الكوب الطويل يشيل ثنتين والقصير وحدة، واللي قبلها ترجع للكوب حتى الكوب يبقى واضح */

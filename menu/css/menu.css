@@ -53,8 +53,6 @@ h1,h2,h3,h4{font-family:var(--disp);line-height:1.3;text-wrap:balance}
 .air i{position:absolute;width:66%;aspect-ratio:2/1;left:17%;top:0;background:radial-gradient(closest-side,#ffffffb8,#fff0);filter:blur(16px);animation:cold 7s linear infinite;opacity:0}
 .air i:nth-child(2){left:-4%;animation-delay:-2.4s}.air i:nth-child(3){left:36%;animation-delay:-4.8s}
 @keyframes cold{0%{transform:translate(0,-20%) scale(.6);opacity:0}25%{opacity:.7}100%{transform:translate(-8%,240%) scale(1.3);opacity:0}}
-.hot .air{z-index:-1}.hot .air i{width:26%;left:36%;aspect-ratio:1/2;animation-name:steam}.hot .air i:nth-child(2){left:28%}.hot .air i:nth-child(3){left:45%}
-@keyframes steam{0%{transform:translate(0,-55%) scale(.5);opacity:0}25%{opacity:.8}100%{transform:translate(14%,-150%) scale(1.5);opacity:0}}
 
 .nav{position:absolute;z-index:6;inset:var(--head) 0 auto;opacity:var(--shelf,1)}.deep .nav{visibility:hidden}
 .depts{display:flex;justify-content:safe center;gap:clamp(0px,2vw,22px);padding:0 6px;overflow-x:auto;scrollbar-width:none}.depts::-webkit-scrollbar{display:none}:lang(ckb) .depts>*{font-size:clamp(13px,3.5vw,17px);padding:0 clamp(5px,1.6vw,14px)}
@@ -177,7 +175,6 @@ input[type=text],input[type=tel]{width:100%;min-height:54px;border-radius:16px;b
  .drink .hd img{height:auto;flex:1;min-height:0;margin:20px 0 -30px}.drink .body{overflow:auto;width:100%;max-width:none;padding:30px 30px 14px}.drink .body .lab{padding-inline-end:50px}
 }
 /* الأكل: الصورة أعرض من الكوب، والبخار فوگ الدامبلنغ */
-.bun .air i{width:34%;left:33%;aspect-ratio:2/3;animation-name:steam;animation-duration:5.6s;filter:blur(14px)}.bun .air i:nth-child(2){left:18%}.bun .air i:nth-child(3){left:49%}
 .sheet .desc{font-size:16.5px;line-height:1.75;margin:0 0 18px;max-width:none;text-shadow:none}
 .mate{display:block}.opt.mate span{flex-direction:row;justify-content:flex-start;gap:13px;text-align:start;padding:9px 16px 9px 12px}[dir=ltr] .opt.mate span{padding:9px 16px 9px 12px}.mate img{width:58px;height:66px;object-fit:contain;flex:none}.mate b{flex:1;font:700 16px/1.4 var(--disp)}.mate b small{display:block;font:500 14px/1.45 var(--body);margin-top:2px}.mate em{font:800 15.5px/1 var(--disp);white-space:nowrap}
 .in{margin-top:22px}.desc+fieldset{margin-top:0}

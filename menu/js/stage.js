@@ -46,7 +46,7 @@ export class Stage {
   go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; this.i = n; this.select(); }
   jump(s) { const r = this.el.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + s * (r.height - this.box.H), behavior: this.o.reduced ? 'auto' : 'smooth' }); }
   select() {
-    const d = this.d; this.geo = null; this.pin.classList.toggle('hot', d.cat === 'hot'); this.pin.classList.toggle('bun', d.food === 'dumplings');
+    const d = this.d; this.geo = null;
     const n = d.parts.length; this.el.style.height = this.o.reduced ? '100svh' : `${250 + n * 75}svh`;
     this.relabel(); this.ready(d); this.o.change(d, this.cat); this.measure();
   }
@@ -87,12 +87,12 @@ export class Stage {
     if (!text || (!again && text === this.word)) return; const alt = this.word && !again; this.word = text; const { W, H, low, wide, top, head, floor, floor2, word, word2, cup } = this.box, F = this.d.food; if (!W) return;
     this.pen.font = `900 100px ${getComputedStyle(this.wordEl).fontFamily}`; const n = document.createElement('div'), cols = [];
     if (wide) {
-      const fw = F ? this.size(this.i) * (this.geo?.r ?? 0.55) : 0, half = deep ? (F ? Math.min((floor2 - head) * 0.82 * (this.geo?.r ?? 0.55), W * 0.155) * 1.2 : Math.min((floor2 - head) * 0.9, 900) * 0.25 * 1.35) : F ? fw * 1.06 : cup * 0.36, w = Math.min(560, (deep ? W * 0.445 : F ? W * 0.45 : W * 0.41 - cup * 0.2) - half - W * 0.03), y = deep ? head : top, h = (deep ? floor2 : floor) - y, ws = text.split(' '), name = text === this.o.name(this.d) || text === this.o.hook();
+      const fw = F ? this.size(this.i) * (this.geo?.r ?? 0.55) : 0, half = deep ? (F ? Math.min((floor2 - head) * 0.82 * (this.geo?.r ?? 0.55), W * 0.155) * 1.2 : Math.min((floor2 - head) * 0.9, 900) * Math.max(0.25, this.geo?.r ?? 0) * 1.35) : F ? fw * 1.06 : cup * 0.36, w = Math.min(560, (deep ? W * 0.445 : F ? W * 0.45 : W * 0.41 - cup * 0.2) - half - W * 0.03), y = deep ? head : top, h = (deep ? floor2 : floor) - y, ws = text.split(' '), name = text === this.o.name(this.d) || text === this.o.hook();
       if (name && ws.length > 1) { let b = null; for (let k = 1; k < ws.length; k++) { const p = this.fit(ws.slice(0, k).join(' '), w, h * 0.6), q = this.fit(ws.slice(k).join(' '), w, h * 0.6), px = Math.min(p.px, q.px); if (!b || px > b.px) b = { px, p, q }; } cols.push([b.p.L, 0, b.px], [b.q.L, 1, b.px]); }
       else { if (alt) this.flip = !this.flip; const p = this.fit(text, w, h * 0.62); cols.push([p.L, this.flip ? 1 : 0, Math.min(p.px, H * 0.24)]); }
       for (const c of cols) { const start = c[1] === 0, left = start === (this.rtl > 0); Object.assign(c, { css: `left:${left ? W / 2 - half - w : W / 2 + half}px;width:${w}px;top:${y}px;height:${h}px` }); }
     } else {
-      const room = deep ? word2 : word, ww = low ? W * 0.5 : Math.min(W, 1240) * (deep ? 0.88 : 0.92), p = this.fit(text, ww, room), y = deep ? head + 4 : top;
+      const room = deep ? word2 : word, ww = low ? W * 0.5 : Math.min(W, 1240) * (deep ? 0.88 : 0.92), p = this.fit(text, ww, low ? room * 0.84 : room), y = deep ? head + 4 : top;
       cols.push(Object.assign([p.L, 0, p.px], { css: low ? `left:${this.rtl > 0 ? W * 0.07 : W * 0.43}px;width:${W * 0.5}px;top:${y}px;height:${room}px` : `left:0;width:100%;top:${y}px;height:${room}px` }));
     }
     n.innerHTML = cols.map(([L, , px], c) => `<p style="font-size:${px}px;--i:${c};${cols[c].css}">${L.map((x) => `<span>${x}</span>`).join('')}</p>`).join('');
@@ -158,7 +158,7 @@ export class Stage {
     const g = this.geo, o = (this.i - this.pos) * this.rtl, off = Math.abs(o), F = d.food, h0 = this.size(this.i), y0 = wide ? head + 6 : wordEnd, room = floor2 - y0;
     const hD = Math.min(room * (wide ? 0.82 : 0.9), (W * (F ? (wide ? 0.155 : low ? 0.17 : 0.31) : wide ? 0.2 : g.r > 0.31 ? 0.24 : 0.262)) / g.r, 900), hN = F ? (wide ? hD * 1.16 : Math.max(hD * 1.42, h0 * 1.2)) : Math.max(hD * 1.5, h0 * 1.25), up = Math.min(out(ramp(u, 0.03, 0.5)), out(this.land));
     const h = mix(mix(h0, hD, D), hN, near) * (1 - Math.min(off, 1) * 0.25), hw = h * g.r;
-    const y = mix(mix(floor - 10 - h0 / 2, y0 + room * (wide ? 0.5 : 0.54), D), y0 + 8 + (F ? Math.max(hN, room * 0.96) : hN) / 2, near) - off * off * 9 + bob * 5 + (1 - up) * H * 1.05, x = cx + Math.sign(o) * this.gap() * off ** 0.86 - (F && !wide && !low ? this.rtl * -W * 0.1 * ease(ramp(s, 0.88, 0.94)) : 0);
+    const y = mix(mix(floor - 10 - h0 / 2, y0 + room * (wide ? 0.5 : 0.54), D), y0 + 8 + (F ? Math.max(hN, room * 0.96) : hN + (wide ? 0 : hN * g.r * 0.26 + 12)) / 2, near) - off * off * 9 + bob * 5 + (1 - up) * H * 1.05, x = cx + Math.sign(o) * this.gap() * off ** 0.86 - (F && !wide && !low ? this.rtl * -W * 0.1 * ease(ramp(s, 0.88, 0.94)) : 0);
     const rot = still ? 0 : (Math.sin(time * 0.75) * 1.5 - near * 5 + D * Math.sin(q * 1.15) * 3.2 + o * 6 + (1 - up) * 26 - Math.sin(ramp(u, 0.3, 0.84) * Math.PI) * 5) * (Math.PI / 180);
     const spin = ramp(s, 0.05, 0.9), turn = still ? 0 : Math.sin(time * 0.6) * 0.1 * (1 - D * 0.5) - Math.sin(spin * TAU2) * 0.36 * (1 - ramp(s, 0.9, 1)) + clamp(o * 0.7, -0.36, 0.36) + Math.sin(ramp(u, 0.1, 0.8) * Math.PI * 2) * 0.34;
     // الأكل: يميل بدل ما يلف، والكيك الصيني يرجف مثل ما يرجف بالحقيقة
@@ -168,8 +168,11 @@ export class Stage {
       const f = still ? 0 : mix(2.2 + 2.2 * Math.sin(time * 0.6) + off * 10, 20, u < 1 ? 1 - ease(ramp(u, 0.12, 0.72)) : ease(ramp(s, 0.05, 0.86))), [a, b, m] = this.film.at(f); if (!a) return; c.drawImage(a, -g.c * wU, -g.y * hU, wU, hU); if (b && b !== a && m > 0.02) { const al = c.globalAlpha; c.globalAlpha = al * m; c.drawImage(b, -g.c * wU, -g.y * hU, wU, hU); c.globalAlpha = al; }
     };
     if (s > 0.004 && this.warmed !== d.id) { this.warmed = d.id; this.scene.warm(d.parts); }
-    this.scene.draw({ x, y, hw, top: 0.5 / g.r, rot, cup: draw, parts: d.parts, q: still ? 0 : q, s, spin: s * 5.2 + (still ? 0 : time * 0.12), time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? Math.sin(ramp(u, 0.44, 0.94) * Math.PI) : 0 });
-    const steam = d.hot || d.cat === 'hot'; this.air.style.opacity = (F && !steam ? 0 : F ? 0.55 + 0.45 * near : 0.3 + near * 0.7) * (1 - ramp(s, F ? 0.5 : 0.3, F ? 0.62 : 0.42)) * (off < 0.3 ? 1 : 0) * ramp(u, 0.7, 1); this.air.style.left = cx + 'px'; this.air.style.top = (F ? y - h * 0.2 : d.cat === 'hot' ? y - h / 2 : y - h * 0.42) + 'px';
+    // البارد يطلع منه هوا بارد، والحار بخار: ورا الكوب، وفوك الدامبلنغ
+    const hot = F || d.cat === 'hot', st = (F ? d.hot : true) && !still ? (F ? 0.8 + 0.12 * near : 0.8) * (1 - ramp(s, F ? 0.52 : 0.34, F ? 0.66 : 0.46)) * clamp(1 - off * 2.4) * ramp(u, 0.7, 1) : 0;
+    const steam = hot && st > 0.01 ? F ? { a: st, y: 0.3, w: 2.1, h: 2.7 } : { a: st, back: true, y: -0.5 / g.r + 0.16, w: 1.5, h: 2.1 } : null;
+    this.scene.draw({ steam, x, y, hw, top: 0.5 / g.r, rot, cup: draw, parts: d.parts, q: still ? 0 : q, s, spin: s * 5.2 + (still ? 0 : time * 0.12), time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? Math.sin(ramp(u, 0.44, 0.94) * Math.PI) : 0 });
+    this.air.style.opacity = hot ? 0 : (0.3 + near * 0.7) * (1 - ramp(s, 0.3, 0.42)) * (off < 0.3 ? 1 : 0) * ramp(u, 0.7, 1); this.air.style.left = cx + 'px'; this.air.style.top = y - h * 0.42 + 'px';
   }
 }
 const TAU2 = Math.PI * 2;
