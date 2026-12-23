@@ -79,10 +79,10 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
     <h1>جرّبوا كارت الوفاء</h1>
     <p>ثلاث شاشات مربوطة ببعض: الزبون، الكاشير، وصاحب المحل. أي شي يصير بشاشة يبين بالباقي بنفس اللحظة. 10 أختام وبعدها الكوب المجاني، والكلام يتغير حسب الزبون: ولد لو بنت.</p>
     <ol class="steps">
-      <li><b>1</b>سجّلوا من شاشة الزبون وختاروا شخصية أو صورة</li>
-      <li><b>2</b>بالكاشير «ختّمه بالكاشير» وبعدين «ضيف ختم»</li>
-      <li><b>3</b>شوفوا الكارت والإشعار يتحدثون</li>
-      <li><b>4</b>لوحة التحكم: الرتب، الرسائل والواتساب، والسحوبات</li>
+      <li><b>1</b>افتحوا كارت جاهز من فوك شاشة الزبون، أو سجّلوا كارت جديد</li>
+      <li><b>2</b>جرّبوا «مطبخ لولو» وغيّروا ملابس الشخصية</li>
+      <li><b>3</b>بالكاشير «ختّمه بالكاشير» وبعدين «ضيف ختم»: النقاط المعلّقة تنضاف</li>
+      <li><b>4</b>لوحة صاحب المحل: تبويب «مطبخ لولو» والبطل والرسائل</li>
     </ol>
   </div>
 </header>
@@ -96,6 +96,8 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 <main class="stage wrap">
   <figure id="p-customer" class="on">
     <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small>
+      <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">🪪 كارت جاهز:
+        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button></span>
       <span class="helper where" role="group" aria-label="مكان الزبون">📍 مكان الزبون:
         <button type="button" data-where="near" aria-pressed="true">🏮 يم المحل</button><button type="button" data-where="far" aria-pressed="false">🏠 بعيد</button></span></figcaption>
     <div class="device"><iframe name="lulu-customer" title="شاشة الزبون" src="join.html"></iframe></div>
@@ -203,7 +205,12 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   const whereNow = () => D.where;
   const markWhere = () => { for (const b of document.querySelectorAll('[data-where]')) b.setAttribute('aria-pressed', String(b.dataset.where === whereNow())); };
   markWhere();
-  document.querySelector('.where').addEventListener('click', async (e) => {
+  document.querySelector('#p-customer').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ready]'); if (!b) return;
+    const f = byName('lulu-customer'); if (b.dataset.ready === 'new') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html'; return; }
+    const url = D.openReady(b.dataset.ready); if (url) f.src = url;
+  });
+  document.querySelector('#p-customer').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-where]'); if (!b || b.dataset.where === whereNow()) return;
     D.setWhere(b.dataset.where); markWhere();
     showTab('customer');

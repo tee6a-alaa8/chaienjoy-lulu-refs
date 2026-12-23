@@ -8,7 +8,7 @@ import { createEngine, stateFromSeed } from './engine.js';
 import { patternDataUrl, cloudPatternDataUrl } from '../public/js/art.js';
 
 /* global __SEED__ */
-const STORE_KEY = 'lulu_demo_v3';
+const STORE_KEY = 'lulu_demo_v4';
 const isHost = window.LULU_HOST === true;
 const isFrame = !isHost && window.name.startsWith('lulu-');
 const page = location.pathname.split('/').pop() || 'index.html';
@@ -236,8 +236,16 @@ window.LuluDemo = {
       e.source.postMessage({ lulu: 'res', id: m.id, status, data }, '*');
     });
   },
+  // كارت جاهز بلعب وأختام، حتى الواحد يشوف الواجهة واللعبة بدون ما يسجل
+  openReady(gender) {
+    const c = engine.state.cards.filter((x) => !x.is_staff).slice(0, 12).find((x) => x.gender === gender); if (!c) return null;
+    if (gender === 'm') c.avatar = 'char:omar';
+    c.notify_ok = 1; c.location_ok = 1; // مفعّلة، حتى الكود يبين
+    try { ls.setItem('lulu_card', c.token); ls.setItem('lulu_demo_perm', 'granted'); ls.setItem('lulu_demo_geo', 'granted'); } catch { /* ignore */ }
+    saveState(); return `card.html?t=${encodeURIComponent(c.token)}`;
+  },
   reset() {
-    for (const k of [STORE_KEY, 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam', 'lulu_demo_where']) { try { ls.removeItem(k); } catch { /* ignore */ } }
+    for (const k of [STORE_KEY, 'lulu_demo_v3', 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam', 'lulu_demo_where']) { try { ls.removeItem(k); } catch { /* ignore */ } }
     for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^lulu_(stage|push)_/.test(k || '')) ls.removeItem(k); }
     location.reload();
   },

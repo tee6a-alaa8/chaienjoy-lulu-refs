@@ -189,4 +189,4 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .kc-c small{display:block;font-size:13px;color:#F5D9B0}
 .wd-i[data-w=char][data-v=omar] .p{box-shadow:0 0 0 2px #FFC46B,0 0 18px -2px rgba(255,196,107,.7)}
 @media (prefers-reduced-motion:reduce){.hs.own .hs-bg .gold{animation:none}}
-@media (max-height:680px){.hs-own{bottom:12px}.hs.own .hs-char{bottom:36px;height:calc(100% - 140px)}}
+@media (max-height:680px){.hs-own{bottom:36px}.hs.own .hs-char{bottom:58px;height:calc(100% - 158px)}}

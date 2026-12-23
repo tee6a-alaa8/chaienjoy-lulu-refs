@@ -98,7 +98,7 @@ export function startSnow(host = document.body, { density = 1 } = {}) {
 const SCENES = [
   // صاحب المحل يستقبل الضيوف بنفسه: أول دخولية بالكريسمس وبعده
   { id: 'hostx', xmas: true, sky: 'night', props: ['tree'], cast: [
-    { k: 'omar', x: 50, s: 1.16, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'bao', x: 82, s: .86, enter: 'right', d: 750 }],
+    { k: 'omar', x: 50, s: 1.4, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'bao', x: 82, s: .86, enter: 'right', d: 750 }],
     lines: [
       { w: 0, at: 800, m: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل', f: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل' },
       { w: 1, at: 2700, m: 'حتى عمر لبس قبعة بابا نويل! 😄', f: 'حتى عمر لبس قبعة بابا نويل! 😄' },
@@ -122,7 +122,7 @@ const SCENES = [
       { w: 1, at: 2600, m: 'كل 10 أختام = كوب مجاني ☕', f: 'كل 10 أختام = كوب مجاني ☕' },
       { w: 2, at: 4300, m: 'وبالكريسمس أحلى بعد! 🎄', f: 'وبالكريسمس أحلى بعد! 🎄' }] },
   { id: 'host', sky: 'warm', props: ['lanterns'], cast: [
-    { k: 'omar', x: 50, s: 1.16, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'zain', x: 82, s: .98, enter: 'right', d: 750 }],
+    { k: 'omar', x: 50, s: 1.4, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'zain', x: 82, s: .98, enter: 'right', d: 750 }],
     lines: [
       { w: 0, at: 800, m: 'هلا {name}! أني عمر، صاحب المحل 🤝', f: 'هلا {name}! أني عمر، صاحب المحل 🤝' },
       { w: 1, at: 2700, m: 'وأني لولو! نلعب سوية؟ 🐸', f: 'وأني لولو! نلعب سوية؟ 🐸' },
@@ -156,7 +156,7 @@ const SCENES = [
     lines: [
       { w: 0, at: 800, m: 'دامبلنغ طازة من البخّار 🥟', f: 'دامبلنغ طازة من البخّار 🥟' },
       { w: 1, at: 2400, m: 'وحدة بس؟ ما أگدر أوقف 😄', f: 'وحدة بس؟ ما أگدر أوقف 😄' },
-      { w: 2, at: 3900, m: 'ويا الصوص أطيب {name} 😋', f: 'ويا الصوص أطيب يا {name} 😋' },
+      { w: 2, at: 3900, m: 'ويا الصوص أطيب يا {name} 😋', f: 'ويا الصوص أطيب يا {name} 😋' },
       { w: 3, at: 5300, m: 'وكوب قهوة… بصحتك ☕', f: 'وكوب قهوة… بصحتچ ☕' }] },
   { id: 'race', sky: 'warm', props: ['cups'], cast: [
     { k: 'leo', x: 28, s: .95, enter: 'right', d: 250 }, { k: 'zain', x: 72, s: .95, enter: 'left', d: 400 }, { k: 'bao', x: 50, s: .8, enter: 'rise', d: 650 }],
@@ -201,15 +201,16 @@ export function playIntro({ name = '', gender = 'm', force = null } = {}) {
   const say = (l) => {
     root.querySelectorAll('.bub.show').forEach((b) => b.classList.remove('show'));
     const b = root.querySelector(`#b${l.w}`); if (!b) return; b.innerHTML = `<span>${fill(l)}</span>`; b.style.setProperty('--bx', '0px'); b.classList.add('show');
-    const fr = b.closest('.ic').getBoundingClientRect(); const W = innerWidth; const half = Math.min(b.offsetWidth, W * 0.64) / 2; const cx = fr.left + fr.width / 2;
+    // المكان من التخطيط نفسه، مو من الحركة: إذا الموبايل بطيء والشخصية بعدها داخلة، الفقاعة تبقى بمكانها الصح
+    const box = (ic) => { const w = ic.offsetWidth; const im = ic.querySelector('.im'); return { l: ic.offsetLeft - w / 2, r: ic.offsetLeft + w / 2, top: ic.offsetTop + im.offsetTop, bottom: ic.offsetTop + ic.offsetHeight, h: ic.offsetHeight }; };
+    const own = b.closest('.ic'); const fr = box(own); const W = root.clientWidth; const half = Math.min(b.offsetWidth, W * 0.64) / 2; const cx = own.offsetLeft;
     const shift = cx - half < 10 ? 10 - (cx - half) : cx + half > W - 10 ? (W - 10) - (cx + half) : 0;
     if (shift) b.style.setProperty('--bx', `${shift}px`);
     // الفقاعة تطلع فوك أطول شخصية يمها، حتى ما تغطي وجه أحد
-    const im = b.closest('.ic').querySelector('.im'); const ir = im.getBoundingClientRect();
     const bl = cx - half + shift - 8; const br = cx + half + shift + 8;
-    let top = ir.top;
-    root.querySelectorAll('.ic .im').forEach((o) => { const r = o.getBoundingClientRect(); if (r.right > bl && r.left < br) top = Math.min(top, r.top); });
-    b.style.bottom = `calc(${((fr.bottom - top) / fr.height) * 100}% + 6px)`;
+    let top = fr.top;
+    root.querySelectorAll('.ic').forEach((o) => { const r = box(o); if (r.r > bl && r.l < br) top = Math.min(top, r.top); });
+    b.style.bottom = `${fr.bottom - top + 6}px`;
     root.querySelectorAll('.ic.said').forEach((x) => x.classList.remove('said')); b.closest('.ic').classList.add('said', 'talk'); setTimeout(() => b.closest('.ic')?.classList.remove('talk'), 1400);
   };
   for (const l of sc.lines) timers.push(setTimeout(() => say(l), l.at));

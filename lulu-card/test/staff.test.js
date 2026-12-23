@@ -375,13 +375,13 @@ test('release announcement: existing customers are told on the first deploy, one
   db.setSetting('announce_version', '1.0.0');
   r = await announceRelease();
   assert.equal(r.sent, true);
-  assert.match(L.getCardById(c.id).notice_text, /ميس.*نزل تحديث جديد/);
+  assert.match(L.getCardById(c.id).notice_text, /ميس.*مطبخ لولو.*حضّري/);
   assert.ok(db.getDb().prepare("SELECT 1 FROM messages WHERE kind = 'update'").get());
   r = await announceRelease();
   assert.equal(r.sent, false); // ما يتكرر
 
   const v = await (await fetch(`${base}/api/version`)).json();
-  assert.equal(v.version, '1.5.0');
+  assert.equal(v.version, '1.6.0');
   assert.equal(v.whatsNew.version, WHATS_NEW.version);
   assert.ok(v.whatsNew.items.length >= 3);
 });
