@@ -119,3 +119,20 @@ test('owner can delete a group and switch the feature off; deleting an account l
   setSetting('shilla_enabled', false); assert.equal(S.view(g2.l[1]).enabled, false); assert.equal(code(() => S.create(l[0], { name: 'هلا بيكم' })), 'shilla_off'); assert.equal(L.publicCard(fresh(l[0])).shilla.enabled, false); setSetting('shilla_enabled', true);
   assert.ok(api);
 });
+
+test('quick replies fit the last message, and the card shows the newest unread line', () => {
+  const { l } = group(3, 'ردود سريعة'); const [a, b] = l;
+  // كل مفتاح بالردود السريعة موجود فعلاً، وبصيغة صاحبه
+  for (const s of H.SAY) for (const from of ['m', 'f']) {
+    const q = H.quickReplies({ kind: 'say', key: s.k, from: { id: 'x', name: 'زينب', gender: 'f' } }, { from }); assert.equal(q.length, 3, s.k);
+    for (const x of q) { assert.ok(x.text && !/[[\]|{}]/.test(x.text), `${s.k}: ${x.text}`); assert.ok(x.sticker ? H.stickerByKey(x.sticker) : H.sayByKey(x.say)); assert.ok(x.sticker || !x.to || H.sayByKey(x.say).one); }
+  }
+  for (const x of [null, { kind: 'sys', key: 'made' }, { kind: 'sys', key: 'joined' }, { kind: 'sys', key: 'cupfull' }, { kind: 'sys', key: 'met' }, { kind: 'sys', key: 'renamed' }, { kind: 'sticker', key: 'luna-joy' }, { kind: 'duelend' }]) assert.equal(H.quickReplies(x).length, 3);
+  for (const x of [{ kind: 'sys', key: 'left' }, { kind: 'sys', key: 'joined', mine: true }]) assert.equal(H.quickReplies(x)[0].say, 'morning'); // خبر ما يستاهل «هههه»
+  assert.deepEqual(H.quickReplies({ kind: 'say', key: 'praise', mine: true }), []); assert.deepEqual(H.quickReplies({ kind: 'meet', key: 'now' }), []);
+  // آخر سالفة تبين بالصفحة الرئيسية لحد ما تنفتح الشلّة
+  assert.equal(S.brief(a).last, null); S.post(b, { kind: 'say', key: 'way' });
+  const last = S.brief(a).last; assert.equal(last.text, H.sayText('way')); assert.ok(last.name); assert.equal(S.brief(b).last, null);
+  S.post(b, { kind: 'sticker', key: 'bunduq-run' }); assert.equal(S.brief(a).last.text, 'ملصق «جاييكم!»'); S.post(b, { kind: 'meet', key: 'today8' }); assert.match(S.brief(a).last.text, /اليوم الساعة 8/);
+  S.seen(a); assert.equal(S.brief(a).last, null);
+});

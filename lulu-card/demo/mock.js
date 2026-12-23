@@ -269,6 +269,13 @@ window.LuluDemo = {
   },
   // كارت جاهز بلعب وأختام، حتى الواحد يشوف الواجهة واللعبة بدون ما يسجل
   openReady(gender) {
+    // شلّة من الصفر: زبون بعد ما عنده شلّة، حتى تبين الخطوات كلها
+    if (gender === 'shilla') {
+      const inOne = new Set(engine.state.shilla.members.map((m) => m.card_id)); const c = engine.state.cards.find((x) => !x.is_staff && !inOne.has(x.id)); if (!c) return null;
+      if (!/^char:/.test(c.avatar || '')) c.avatar = c.gender === 'f' ? 'char:noor' : 'char:leo'; c.notify_ok = 1; c.location_ok = 1;
+      try { ls.setItem('lulu_card', c.token); ls.setItem('lulu_demo_perm', 'granted'); ls.setItem('lulu_demo_geo', 'granted'); } catch { /* ignore */ }
+      saveState(); return `shilla.html?t=${encodeURIComponent(c.token)}`;
+    }
     const c = engine.state.cards.filter((x) => !x.is_staff).slice(0, 12).find((x) => x.gender === gender); if (!c) return null;
     if (gender === 'm') c.avatar = 'char:omar';
     c.notify_ok = 1; c.location_ok = 1; // مفعّلة، حتى الكود يبين

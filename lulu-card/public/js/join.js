@@ -205,6 +205,6 @@ if (invite) {
     const box = $('#shInvite'); box.hidden = false; $('main').prepend(box); $('.shop').hidden = true; $('#refNote').hidden = true; if (saved) $('#haveCard').hidden = true;
     const names = s.members.map((m) => m.name); const who = names.length > 3 ? `${names.slice(0, 2).join(' و')} و${names.length - 2} غيرهم` : names.join(' و');
     box.innerHTML = `<div class="crew">${s.members.slice(0, 3).map((m) => `<img src="${esc(m.char ? fullCharImg(m.char, m.stage || 0) : '/img/live/luna-0.webp')}" alt="">`).join('')}</div><h2>دعوة من ${esc(s.by)} لشلّة «${esc(s.name)}»</h2>
-      <p>${s.full ? 'الشلّة كملت، بس تكدرون تسوون شلّة ثانية بعد التسجيل.' : `بيها ${esc(who)}. نلعب سوية، ونربح نقاط لمشروب مجاني.`}</p>${s.full ? '' : saved ? `<a class="btn block" href="/shilla.html?t=${encodeURIComponent(saved)}&join=${invite}">ادخل الشلّة</a>` : '<small>سجّلوا الكارت تحت، وتدخلون الشلّة مباشرة. الأصدقاء يشوفون الاسم الأول والشخصية والنتيجة بس.</small>'}`;
+      <p>${s.full ? 'الشلّة كملت، بس تكدرون تسوون شلّة ثانية بعد التسجيل.' : `بيها ${esc(who)}. نسولف ونلعب سوية، ونربح نقاط لمشروب مجاني.`}</p>${s.full ? '' : saved ? `<a class="btn block" href="/shilla.html?t=${encodeURIComponent(saved)}&join=${invite}">ادخل الشلّة</a>` : '<small>سجّلوا الكارت تحت، وتدخلون الشلّة مباشرة. الأصدقاء يشوفون الاسم الأول والشخصية والنتيجة بس.</small>'}`;
   }).catch(() => toast('رمز دعوة الشلّة انتهى. اطلبوا دعوة جديدة من صديقكم.', 'err'));
 }

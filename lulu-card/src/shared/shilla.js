@@ -58,6 +58,29 @@ export function sayText(k, { from = 'm', to = null } = {}) {
   return fem(x.t, from);
 }
 
+// ---------- رد سريع: 3 ردود تناسب آخر رسالة من صديق ('s:' = ملصق) ----------
+const QUICK = {
+  praise: ['thanks', 's:luna-kiss', 's:omar-heart'], congrats: ['thanks', 's:luna-joy', 'paid'], thanks: ['s:omar-heart', 's:lulu-love', 'praise'], miss: ['way', 's:bunduq-run', 's:teta-kiss'], luck: ['thanks', 's:teta-pray', 'luck'],
+  turn: ['hard', 's:leo-strong', 's:luna-sleepy'], fill: ['turn', 's:lulu-cheer', 's:leo-strong'], win: ['praise', 's:lulu-cheer', 's:bunduq-toast'], hard: ['praise', 's:lulu-dare', 's:bunduq-shock'],
+  here: ['way', 'cant', 's:bunduq-run'], way: ['here', 's:omar-welcome', 's:bunduq-top'], paid: ['thanks', 's:luna-joy', 's:bunduq-clap'], pay: ['paid', 's:omar-pay', 's:luna-please'], cant: ['miss', 's:luna-pout', 's:bunduq-top'],
+  crave: ['here', 'crave', 's:luna-please'], coffee: ['way', 's:bunduq-toast', 'coffee'], haha: ['s:leo-laugh', 's:luna-laugh', 's:teta-laugh'], morning: ['morning', 's:bunduq-hello', 'coffee'], night: ['night', 's:luna-sleepy', 's:teta-kiss'],
+};
+const QUICK_ANY = { sticker: ['haha', 's:luna-laugh', 's:lulu-love'], joined: ['s:omar-welcome', 's:bunduq-hello', 'turn'], cupfull: ['congrats', 's:luna-joy', 's:bunduq-toast'], met: ['s:bunduq-toast', 'paid', 's:lulu-love'], duelend: ['praise', 's:leo-strong', 's:lulu-dare'], first: ['morning', 'crave', 's:bunduq-hello'] };
+// x = آخر رسالة بالشلّة. الموعد والتحدي عدهم أزرارهم، فما يحتاجون رد سريع
+export function quickReplies(x, { from = 'm' } = {}) {
+  // بداية السوالف، أو خبر ما ينرد عليه (واحد طلع، تغير الاسم، أو أني اللي دخلت)
+  if (!x || (x.kind === 'sys' && (x.mine || !QUICK_ANY[x.key]))) return QUICK_ANY.first.map((k) => quickOf(k, from, null));
+  if (x.mine || x.kind === 'meet' || x.kind === 'duel') return [];
+  const list = x.kind === 'say' ? QUICK[x.key] : QUICK_ANY[x.kind === 'sys' ? x.key : x.kind]; const to = x.kind === 'say' && x.from?.id ? x.from : null;
+  return (list || QUICK_ANY.sticker).map((k) => quickOf(k, from, to));
+}
+function quickOf(k, from, to) {
+  if (k.startsWith('s:')) return { sticker: k.slice(2), text: stickerByKey(k.slice(2))?.t || '' };
+  const one = Boolean(to && sayByKey(k)?.one); return { say: k, to: one ? to.id : '', text: sayText(k, { from, to: one ? to : null }) };
+}
+// سطر واحد يلخص الرسالة (لكارت الصفحة الرئيسية والتنبيه)
+export const shortText = (x) => (x.kind === 'say' ? x.text : x.kind === 'sticker' ? `ملصق «${stickerByKey(x.key)?.t || ''}»` : x.kind === 'meet' ? `نتلاقى بالمحل ${x.meet?.when || ''}؟` : x.kind === 'duel' ? `تحدي بـ${x.duel?.drinkName || 'مطبخ لولو'}` : x.kind === 'duelend' ? 'خلص التحدي' : '');
+
 // ---------- الملصقات (ثلاثية الأبعاد) ----------
 export const STICKERS = [
   { k: 'luna-laugh', t: 'هههههه' }, { k: 'luna-kiss', t: 'أحبكم' }, { k: 'luna-pout', t: 'زعلانة منكم' }, { k: 'luna-joy', t: 'يااااي!' }, { k: 'luna-sleepy', t: 'نعست' }, { k: 'luna-please', t: 'تكفون!' },

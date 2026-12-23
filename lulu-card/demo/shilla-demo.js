@@ -53,8 +53,14 @@ export function shillaBot(S, shilla, byId) {
   };
   const FUN = ['luna-laugh', 'bunduq-clap', 'leo-top', 'teta-laugh', 'bunduq-toast', 'omar-heart']; let turn = 0;
   return (card, act, body, res) => {
-    if (!['post', 'duel'].includes(act) || typeof setTimeout !== 'function') return;
-    const D = S.shilla; const me = D.members.find((m) => m.card_id === card.id); const rest = me ? D.members.filter((m) => m.shilla_id === me.shilla_id && m.card_id !== card.id) : []; if (!rest.length) return;
+    if (!['create', 'post', 'duel'].includes(act) || typeof setTimeout !== 'function') return;
+    const D = S.shilla;
+    // شلّة جديدة بالعرض: صديقين «يضغطون الرابط» ويدخلون، ويسلّمون
+    if (act === 'create') {
+      const free = S.cards.filter((c) => !c.is_staff && c.id !== card.id && !D.members.some((m) => m.card_id === c.id)); const pick = [free.find((c) => c.gender === card.gender), free.find((c) => c.gender !== card.gender)].filter(Boolean);
+      pick.forEach((c, i) => setTimeout(() => { try { if (!/^char:/.test(c.avatar || '')) c.avatar = c.gender === 'f' ? 'char:lulu' : 'char:zain'; shilla.join(c, res.code); setTimeout(() => { try { shilla.act(c, 'post', i ? { kind: 'sticker', key: 'bunduq-hello' } : { kind: 'say', key: 'crave' }); } catch { /* عرض بس */ } }, 2600); } catch { /* عرض بس */ } }, 7000 + i * 9000)); return;
+    }
+    const me = D.members.find((m) => m.card_id === card.id); const rest = me ? D.members.filter((m) => m.shilla_id === me.shilla_id && m.card_id !== card.id) : []; if (!rest.length) return;
     const who = byId(rest[(turn += 1) % rest.length].card_id); if (!who) return; const say = (fn) => setTimeout(() => { try { fn(); } catch { /* عرض بس */ } }, 1900);
     if (act === 'duel') { const d = D.duels.find((x) => x.id === res.duelId); const f = d && byId(d.b); if (f) say(() => { shilla.onRound(f.id, { drink: d.drink, score: 70 }); shilla.act(f, 'post', { kind: 'say', key: 'hard' }); }); return; }
     if (body.kind === 'meet') { const m = D.msgs.filter((x) => x.kind === 'meet' && x.card_id === card.id).at(-1); if (m) say(() => { shilla.act(who, 'rsvp', { id: m.id, yes: true }); shilla.act(who, 'post', { kind: 'sticker', key: 'luna-joy' }); }); return; }

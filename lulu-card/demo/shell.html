@@ -104,7 +104,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   <figure id="p-customer" class="on">
     <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small>
       <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">🪪 كارت جاهز:
-        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
+        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
       <span class="helper where" role="group" aria-label="مكان الزبون">📍 مكان الزبون:
         <button type="button" data-where="near" aria-pressed="true">🏮 يم المحل</button><button type="button" data-where="far" aria-pressed="false">🏠 بعيد</button></span>
       <span class="helper where" role="group" aria-label="جو اليوم">🗓️ جو اليوم:
@@ -125,7 +125,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 
 <dialog id="tools" aria-labelledby="toolsT">
   <h2 id="toolsT">أدوات التجربة</h2>
-  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
+  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
   <span class="helper where" role="group" aria-label="جو اليوم">جو اليوم: <button type="button" data-day="" aria-pressed="true">عادي</button><button type="button" data-day="friday" aria-pressed="false">🕌 جمعة</button><button type="button" data-day="fasting" aria-pressed="false">🌙 قبل الفطور</button><button type="button" data-day="iftar" aria-pressed="false">🌙 بعد الفطور</button><button type="button" data-day="fitr" aria-pressed="false">🎉 عيد الفطر</button><button type="button" data-day="mosul" aria-pressed="false">🏛️ مناسبة</button></span>
   <span class="helper where" role="group" aria-label="مكان الزبون">مكان الزبون: <button type="button" data-where="near" aria-pressed="true">يم المحل</button><button type="button" data-where="far" aria-pressed="false">بعيد</button></span>
   <span class="helper" id="helper2"></span>
@@ -241,8 +241,9 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-day]'); if (!b) return; tools.close(); showTab('customer');
     const f = byName('lulu-customer'); let t = currentToken;
-    if (!t) { const url = D.openReady('m'); t = decodeURIComponent((url || '').split('t=')[1] || ''); f.src = url; } else if (!/card\.html/.test(f.contentWindow.location.pathname)) f.src = `card.html?t=${encodeURIComponent(t)}`; else setTimeout(() => f.contentWindow.location.reload(), 30);
-    const text = D.preview(b.dataset.day, t); markDay(); if (text) setTimeout(() => showBanner(text), 1500);
+    if (!t) { const url = D.openReady('m'); t = decodeURIComponent((url || '').split('t=')[1] || ''); }
+    const text = D.preview(b.dataset.day, t); markDay(); f.src = `card.html?t=${encodeURIComponent(t)}&nointro=1&day=${b.dataset.day || 'none'}${Date.now() % 1e6}`; // بدون الدخولية، حتى يبين البانر مباشرة
+    if (text) setTimeout(() => showBanner(text), 1500);
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest?.('[data-where]'); if (!b || b.dataset.where === whereNow()) return;

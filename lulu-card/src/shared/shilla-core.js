@@ -141,7 +141,9 @@ export function createShilla(store, kitchen) {
   function brief(card) {
     const g = cfg(); if (!g.enabled) return { enabled: false }; const me = store.memberOf(card.id); const s = me && store.shilla(me.shilla_id); if (!s) return { enabled: true, joined: false, cupPoints: g.cupPoints };
     const members = store.members(s.id); const cup = cupOf(s, members); const P = new Map(members.map((m) => [m.card_id, person(m)]));
-    return { enabled: true, joined: true, name: s.name, emblem: s.emblem, members: members.map((m) => ({ ...P.get(m.card_id), me: m.card_id === card.id })), pct: Math.min(100, Math.round((cup.have / cup.goal) * 100)), left: Math.max(0, cup.goal - cup.have), full: cup.full, unread: unreadOf(s, me), turn: openDuels(s.id).map((d) => duelView(d, card.id, P)).find((d) => d.turn) || null };
+    const unread = unreadOf(s, me); const lm = unread ? store.msgs(s.id, 60).filter((x) => x.card_id && x.card_id !== card.id && x.kind !== 'sys' && P.has(x.card_id)).at(-1) : null;
+    const last = lm ? { name: P.get(lm.card_id).name, text: H.shortText(msgView(lm, card.id, P, store.duels(s.id))) } : null; // آخر سالفة ما انشافت
+    return { enabled: true, joined: true, last, name: s.name, emblem: s.emblem, members: members.map((m) => ({ ...P.get(m.card_id), me: m.card_id === card.id })), pct: Math.min(100, Math.round((cup.have / cup.goal) * 100)), left: Math.max(0, cup.goal - cup.have), full: cup.full, unread, turn: openDuels(s.id).map((d) => duelView(d, card.id, P)).find((d) => d.turn) || null };
   }
   // بطاقة الدعوة: تنشاف قبل الدخول
   function preview(code) {

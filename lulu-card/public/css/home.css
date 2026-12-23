@@ -196,6 +196,7 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .shc .tx i{width:100%;height:9px;border-radius:6px;background:rgba(255,235,205,.22);overflow:hidden;margin-top:4px}.shc .tx i::after{content:"";display:block;height:100%;width:var(--v);border-radius:6px;background:linear-gradient(90deg,#FF9E57,#FFD98A)}
 .shc .tx em,.shc .ch em{font-style:normal;font-weight:800;color:#4a1d08;background:linear-gradient(#FFD996,#F0A93C);border-radius:15px;box-shadow:0 3px 0 #a8641a}.shc .tx em{margin-top:8px;font-size:16px;min-height:44px;padding:0 16px;display:inline-flex;align-items:center}
 .shc .ch{display:flex;align-items:center;gap:11px;padding:10px 16px 13px;background:rgba(40,8,4,.42);color:inherit;text-decoration:none}.shc .ch img{width:34px;height:auto}.shc .ch span{flex:1;display:grid;min-width:0}.shc .ch b{font-size:16px;line-height:1.35}.shc .ch small{font-size:14px;color:#FFE3BC}.shc .ch em{padding:8px 15px}
+.shc q{quotes:none;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;background:rgba(255,248,238,.14);border-radius:14px 14px 14px 4px;padding:6px 11px}.shc q strong{color:#FFD98A}
 .shc a:focus-visible{outline:3px solid #FFC46B;outline-offset:-3px;border-radius:24px}
 
 /* ---- نلعب ويا لونا وبندق ---- */
