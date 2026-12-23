@@ -1041,7 +1041,7 @@ export function stats() {
     rewardsWaiting: one('SELECT COALESCE(SUM(rewards),0) n FROM cards').n,
     returningRate: visited ? Math.round((returning / visited) * 100) : 0,
     withWallet: one('SELECT COUNT(DISTINCT card_id) n FROM apple_regs').n,
-    withGoogle: one('SELECT COUNT(*) n FROM google_objects').n,
+    withGoogle: one('SELECT COUNT(*) n FROM google_objects WHERE saved_at IS NOT NULL').n,
     withPush: one('SELECT COUNT(DISTINCT card_id) n FROM push_subs').n,
     withPhone: one('SELECT COUNT(*) n FROM cards WHERE phone IS NOT NULL').n,
     inactive: cards.filter((c) => c.statusKey === 'away').length,
@@ -1209,7 +1209,7 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
     away: (a, b) => (a.last_visit_at || a.created_at).localeCompare(b.last_visit_at || b.created_at),
   }[sort] || ((a, b) => 0);
   rows.sort(by);
-  const wallet = new Set(db.prepare('SELECT DISTINCT card_id FROM apple_regs UNION SELECT card_id FROM google_objects').all().map((r) => r.card_id));
+  const wallet = new Set(db.prepare('SELECT DISTINCT card_id FROM apple_regs UNION SELECT card_id FROM google_objects WHERE saved_at IS NOT NULL').all().map((r) => r.card_id));
   const push = new Set(db.prepare('SELECT DISTINCT card_id FROM push_subs').all().map((r) => r.card_id));
   return rows.slice(0, lim).map((c) => ({
     code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, birthYear: c.birth_year || null, age: ageOf(c.birth_year, c.birthday), phone: prettyPhone(c.phone), phoneIntl: c.phone,

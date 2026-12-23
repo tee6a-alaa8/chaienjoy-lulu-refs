@@ -28,7 +28,8 @@ const { PNG } = (await import('pngjs')).default;
 const pushed = [];
 setApnsTransportForTests(async (token) => { pushed.push(token); return { status: 200, body: '' }; });
 const gCalls = [];
-G.setGoogleTransportForTests(async (req) => { gCalls.push(req); return { status: 200, json: {} }; });
+let gReply = () => ({ status: 200, json: { hasUsers: true } }); // hasUsers: Google تگول الكارت بمحفظة واحد
+G.setGoogleTransportForTests(async (req) => { gCalls.push(req); return gReply(req); });
 
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -167,8 +168,9 @@ test('download button endpoint serves the pass by card token', async () => {
   assert.equal((await fetch(`${base}/wallet/pass/unknown-token`)).status, 404);
 });
 
-test('Google Wallet: signed save link with the loyalty class and her card', async () => {
+test('Google Wallet: the card is created at Google first, and the save link stays short', async () => {
   const c = L.createCard(person({ name: 'سجى' }));
+  gCalls.length = 0;
   const r = await fetch(`${base}/wallet/google/${c.token}`, { redirect: 'manual' });
   assert.equal(r.status, 302);
   const loc = r.headers.get('location');
@@ -180,10 +182,14 @@ test('Google Wallet: signed save link with the loyalty class and her card', asyn
   assert.equal(payload.aud, 'google');
   assert.equal(payload.typ, 'savetowallet');
   assert.equal(payload.iss, 'wallet@test-project.iam.gserviceaccount.com');
-  const cls = payload.payload.loyaltyClasses[0];
-  const obj = payload.payload.loyaltyObjects[0];
-  assert.equal(cls.id, '3388000000012345678.chaienjoy_loyalty');
-  assert.equal(obj.classId, cls.id);
+  // الحد الآمن عند Google 1800 حرف: الرابط يحمل رقم الكارت بس
+  assert.ok(jwt.length < G.SAFE_JWT, `jwt ${jwt.length}`);
+  assert.deepEqual(payload.payload, { loyaltyObjects: [{ id: G.objectId(c), classId: '3388000000012345678.chaienjoy_loyalty' }] });
+  assert.equal(gCalls.length, 1);
+  assert.equal(gCalls[0].method, 'POST');
+  assert.ok(gCalls[0].url.endsWith('/loyaltyObject'));
+  const obj = gCalls[0].body;
+  assert.equal(obj.classId, '3388000000012345678.chaienjoy_loyalty');
   assert.equal(obj.barcode.value, c.code);
   assert.equal(obj.loyaltyPoints.balance.string, '0 / 10');
   assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌸 زهرة الشاي');
@@ -203,7 +209,7 @@ test('Google Wallet: signed save link with the loyalty class and her card', asyn
 
 test('Google Wallet: every stamp updates the card and sends the message as a notification', async () => {
   const c = L.createCard(person({ name: 'زهراء' }));
-  G.saveUrl(c);
+  await G.saveUrl(c);
   gCalls.length = 0;
   await L.addStamps(L.getCardById(c.id), { count: 9 });
   assert.equal(gCalls.length, 2);
@@ -219,4 +225,55 @@ test('Google Wallet: every stamp updates the card and sends the message as a not
   gCalls.length = 0;
   await L.addStamps(other);
   assert.equal(gCalls.length, 0);
+});
+
+test('Google Wallet: pressing the button is not the same as saving; only a real save counts', async () => {
+  const keep = gReply; const c = L.createCard(person({ name: 'نبأ' })); const before = G.googleSaves();
+  const state = async () => (await (await fetch(`${base}/api/card/${c.token}`)).json()).channels.googleSaved;
+  const check = async () => (await (await fetch(`${base}/api/card/${c.token}/google-check`, { method: 'POST' })).json()).saved;
+  try {
+    assert.equal(await check(), false); // ما ضغط الزر أصلاً
+    gReply = () => ({ status: 200, json: { hasUsers: false } });
+    await G.saveUrl(c);
+    assert.equal(G.googleSaves().tried, before.tried + 1);
+    assert.equal(G.googleSaves().saved, before.saved);
+    assert.equal(await state(), false);
+    // الختم يحدّث الكارت عند Google، بس ما ينحسب «وصل» وما تنرسل رسالة
+    gCalls.length = 0;
+    assert.equal(await G.pushGoogleUpdate(L.getCardById(c.id), 'هلا'), 0);
+    assert.deepEqual(gCalls.map((x) => x.method), ['PATCH']);
+    // رجع من Google والكارت انحفظ
+    gReply = () => ({ status: 200, json: { hasUsers: true } });
+    assert.equal(await check(), true);
+    assert.equal(await state(), true);
+    assert.equal(G.googleSaves().saved, before.saved + 1);
+    assert.equal(await G.pushGoogleUpdate(L.getCardById(c.id), 'هلا'), 1);
+    // مسحه من المحفظة
+    gReply = () => ({ status: 200, json: { hasUsers: false } });
+    assert.equal(await G.pushGoogleUpdate(L.getCardById(c.id), 'هلا'), 0);
+    assert.equal(await state(), false);
+  } finally { gReply = keep; }
+});
+
+test('Google Wallet: existing card is updated, a missing class is created, and a refusal is kept for the owner', async () => {
+  const keep = gReply; const c = L.createCard(person({ name: 'رسل' }));
+  try {
+    gReply = (r) => (r.method === 'POST' ? { status: 409, json: {} } : { status: 200, json: {} });
+    gCalls.length = 0; await G.saveUrl(c);
+    assert.deepEqual(gCalls.map((x) => x.method), ['POST', 'PATCH']);
+    let made = false;
+    gReply = (r) => { if (r.url.endsWith('/loyaltyClass')) { made = true; return { status: 200, json: {} }; } return made ? { status: 200, json: {} } : { status: 404, json: { error: { message: 'Class not found' } } }; };
+    gCalls.length = 0; await G.saveUrl(c);
+    assert.deepEqual(gCalls.map((x) => x.url.split('/').at(-1)), ['loyaltyObject', 'loyaltyClass', 'loyaltyObject']);
+    assert.equal(G.googleSaves().last.ok, true);
+    gReply = () => ({ status: 403, json: { error: { message: 'Permission denied' } } });
+    const u = await G.saveUrl(c);
+    assert.match(u, /^https:\/\/pay\.google\.com\/gp\/v\/save\//);
+    assert.equal(G.googleSaves().last.ok, false);
+    assert.equal(G.googleSaves().last.status, 403);
+    assert.equal(G.googleSaves().last.detail, 'Permission denied');
+    gReply = () => { throw new Error('network down'); };
+    await G.saveUrl(c);
+    assert.equal(G.googleSaves().last.detail, 'network down');
+  } finally { gReply = keep; }
 });

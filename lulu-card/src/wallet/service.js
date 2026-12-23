@@ -32,11 +32,11 @@ walletRouter.get('/pass/:token', (req, res) => {
 });
 
 // زر "إضافة إلى Google Wallet" (أندرويد)
-walletRouter.get('/google/:token', (req, res) => {
+walletRouter.get('/google/:token', async (req, res, next) => {
   if (!googleConfigured()) return res.status(503).json({ error: 'google_not_configured', message: 'Google Wallet بعده مو مفعّل' });
   const card = getCardByToken(req.params.token);
   if (!card) return res.status(404).json({ error: 'not_found' });
-  res.redirect(302, saveUrl(card));
+  try { res.set('Cache-Control', 'no-store').redirect(302, await saveUrl(card)); } catch (e) { next(e); }
 });
 
 // صورة الكارت اللي يسحبها Google Wallet (رابط موقّع بدل سر الكارت)

@@ -11,7 +11,7 @@ import forge from 'node-forge';
 import { config, appleConfigured, googleConfigured } from '../config.js';
 import { getDb, nowIso } from '../db.js';
 import { resetApnsSession } from './apns.js';
-import { resetGoogleToken, checkGoogleAccess } from './google.js';
+import { resetGoogleToken, checkGoogleAccess, googleSaves } from './google.js';
 import { buildPass } from './pass.js';
 
 // شهادة Apple الوسيطة (WWDR) اللي توقّع شهادات الكروت. السيرفر ينزلها من Apple (https) ويتأكد إنها هي اللي وقّعت الشهادة.
@@ -346,6 +346,7 @@ export function walletStatus() {
     },
     google: {
       enabled: googleConfigured(),
+      saves: googleSaves(),
       source: source.google,
       issuerId: source.google === 'env' ? config.google.issuerId : (g?.issuerId || null),
       email: source.google === 'env' ? config.google.serviceAccountEmail : (g?.email || null),

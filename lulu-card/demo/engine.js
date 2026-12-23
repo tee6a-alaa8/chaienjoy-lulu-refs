@@ -1328,10 +1328,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg.length === 2 && M === 'GET') {
         const s = settings();
         return [200, {
-          card: publicCard(card), brand: brandInfo(), channels: { apple: true, google: true, vapidPublicKey: 'demo', whatsapp: true },
+          card: publicCard(card), brand: brandInfo(), channels: { apple: true, google: true, googleSaved: Boolean(card.google_saved), vapidPublicKey: 'demo', whatsapp: true },
           nearby: s.nearby_enabled ? renderText(nearbyPhrase(s, Date.now(), card.gender), textContext(card, s)) : '', joinUrl: 'join.html',
         }];
       }
+      if (seg[2] === 'google-check' && M === 'POST') { card.google_saved = 1; return [200, { saved: true }]; }
       if (seg.length === 2 && M === 'PATCH') {
         const { name, occupation, instagram, ...rest } = body || {};
         if (name !== undefined) requestNameChange(card, name); // الاسم يحتاج موافقة صاحب المحل
@@ -1462,7 +1463,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return [200, {
           https: true,
           apple: { enabled: true, source: 'dashboard', passTypeId: 'pass.com.chaienjoy.card', teamId: 'DEMO123456', name: 'CHA i ENJOY', validTo, daysLeft: 330, installedAt: new Date().toISOString(), csrPending: false, csrAt: null },
-          google: { enabled: true, source: 'dashboard', issuerId: '3388000000022000000', email: 'chaienjoy-wallet@chaienjoy.iam.gserviceaccount.com', lastTest: { ok: true, created: false, at: new Date().toISOString() }, pending: null },
+          google: { enabled: true, saves: { tried: 14, saved: 11, last: { ok: true, at: new Date().toISOString() } }, source: 'dashboard', issuerId: '3388000000022000000', email: 'chaienjoy-wallet@chaienjoy.iam.gserviceaccount.com', lastTest: { ok: true, created: false, at: new Date().toISOString() }, pending: null },
         }];
       }
       if (seg[1] === 'wallet') throw new LoyaltyError('demo', 'بالنسخة التجريبية ما ننرفع شهادات. هذا يشتغل بالنسخة الحقيقية من لوحة التحكم ← 📲 المحافظ.', 400);

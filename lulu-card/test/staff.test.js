@@ -381,7 +381,7 @@ test('release announcement: existing customers are told on the first deploy, one
   assert.equal(r.sent, false); // ما يتكرر
 
   const v = await (await fetch(`${base}/api/version`)).json();
-  assert.equal(v.version, '1.7.0');
+  assert.equal(v.version, '1.7.1');
   assert.equal(v.whatsNew.version, WHATS_NEW.version);
   assert.ok(v.whatsNew.items.length >= 3);
 });

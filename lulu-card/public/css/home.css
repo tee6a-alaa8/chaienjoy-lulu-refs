@@ -219,5 +219,9 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 
 /* عمر شخصية حقيقية: توقيع ذهبي صغير يم الترحيب */
 .hs-hello{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.hs-hello>div{min-width:0}
-.hs-real{flex:none;margin-top:2px;padding:5px 11px 6px;border-radius:12px;border:1px solid rgba(255,214,140,.5);background:rgba(50,14,8,.58);text-align:center;font-size:13px;font-weight:800;line-height:1.35;color:#FFDF9E;white-space:nowrap}
-.hs-real[hidden]{display:none}.hs-real small{display:block;font-size:12px;font-weight:500;color:#FFF0DA}
+.hs-real{appearance:none;position:relative;z-index:3;flex:none;margin-top:2px;min-height:44px;padding:5px 12px 6px;border-radius:12px;border:1px solid rgba(255,214,140,.55);background:linear-gradient(180deg,rgba(84,30,14,.72),rgba(50,14,8,.72));text-align:center;font-family:Tajawal,sans-serif;line-height:1.35;color:#FFDF9E;white-space:nowrap;cursor:pointer}
+.hs-real[hidden]{display:none}.hs-real b{display:block;font-size:15px;font-weight:800}.hs-real small{display:block;font-size:12px;font-weight:500;color:#FFF0DA}.hs-real:active{transform:scale(.98)}
+dialog.sign{width:min(360px,92vw);padding:0 20px 20px;text-align:center;overflow:hidden auto;max-height:92dvh;color:#FFF3DC;border:1px solid rgba(255,214,140,.55);background:radial-gradient(90% 46% at 50% 24%,rgba(255,196,107,.42),transparent 70%),linear-gradient(180deg,#5E130D,#2C0A06)}
+dialog.sign .sg-p{height:250px;margin:14px 0 0;display:grid;place-items:end center}dialog.sign .sg-p img{height:250px;width:auto;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(20,4,0,.55))}
+.sg-l{margin:12px 0 0;font-size:15px;font-weight:700;color:#FFD48A}dialog.sign h2{margin:2px 0 0;font-size:28px;line-height:1.3;color:#FFF3DC}.sg-r{margin:0;font-size:15px;font-weight:700;color:#FFDFA0}
+.sg-m{margin:12px auto 0;max-width:30ch;font-size:15px;line-height:1.7;text-wrap:balance}.sg-b{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}dialog.sign .btn.ghost{color:#FFF3DC;border-color:rgba(255,226,170,.5);background:none}

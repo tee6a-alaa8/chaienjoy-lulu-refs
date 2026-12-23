@@ -103,7 +103,8 @@ CREATE TABLE IF NOT EXISTS apple_regs (
 );
 CREATE TABLE IF NOT EXISTS google_objects (
   card_id TEXT PRIMARY KEY,         -- كروت ضغط أصحابها "إضافة إلى Google Wallet"
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  saved_at TEXT                     -- Google أكدت إن الكارت صار بمحفظته (hasUsers)
 );
 CREATE TABLE IF NOT EXISTS gift_cups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- كوب هدية إله مدة (الترقية، الإمبراطور الشهري، هدية المحل، جائزة السحب)
@@ -516,6 +517,8 @@ function migrate(d) {
   for (const [col, type] of Object.entries(V4_COLUMNS)) {
     if (!have.has(col)) d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`);
   }
+  const haveG = new Set(d.prepare('PRAGMA table_info(google_objects)').all().map((c) => c.name));
+  if (haveG.size && !haveG.has('saved_at')) d.exec('ALTER TABLE google_objects ADD COLUMN saved_at TEXT');
   const haveEv = new Set(d.prepare('PRAGMA table_info(events)').all().map((c) => c.name));
   for (const [col, type] of Object.entries(V4_EVENT_COLUMNS)) {
     if (haveEv.size && !haveEv.has(col)) d.exec(`ALTER TABLE events ADD COLUMN ${col} ${type}`);

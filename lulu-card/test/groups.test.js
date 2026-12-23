@@ -150,7 +150,7 @@ test('refreshAllWallets: touches every card that is in a wallet, and only those'
   const { refreshAllWallets } = await import('../src/automations.js');
   const inWallet = L.createCard(person({ name: 'ورد' }));
   const notInWallet = L.createCard(person({ name: 'سما' }));
-  exec('INSERT INTO google_objects (card_id, created_at) VALUES (?, ?) ON CONFLICT(card_id) DO NOTHING', inWallet.id, new Date().toISOString());
+  exec('INSERT INTO google_objects (card_id, created_at, saved_at) VALUES (?, ?, ?) ON CONFLICT(card_id) DO NOTHING', inWallet.id, new Date().toISOString(), new Date().toISOString());
   exec('UPDATE cards SET updated_ms = 1 WHERE id IN (?, ?)', inWallet.id, notInWallet.id);
   await refreshAllWallets();
   const ms = (id) => db.getDb().prepare('SELECT updated_ms FROM cards WHERE id = ?').get(id).updated_ms;

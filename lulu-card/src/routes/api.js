@@ -10,6 +10,7 @@ import * as G from '../kitchen.js';
 import { shilla } from '../shilla.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
+import { googleSaved, checkSaved } from '../wallet/google.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
 import { drinkByKey } from '../shared/kitchen.js';
@@ -86,11 +87,17 @@ api.get('/card/:token', (req, res) => {
   res.json({
     card: L.publicCard(card, settings),
     brand: brandInfo(settings),
-    channels: { apple: appleConfigured(), google: googleConfigured(), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
+    channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
     nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
     joinUrl: `${config.baseUrl}/`,
   });
 });
+
+// رجع من صفحة Google: هل الكارت صار بمحفظته صدگ؟
+api.post('/card/:token/google-check', wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ saved: googleConfigured() ? await checkSaved(card).catch(() => false) : false });
+}));
 
 api.patch('/card/:token', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;

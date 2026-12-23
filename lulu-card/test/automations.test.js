@@ -150,7 +150,7 @@ test('monthly: the top rank (emperor/empress) gets a free cup once a month', asy
 test('nearby phrase rotation refreshes Wallet cards silently', async () => {
   db.setSetting('nearby_phrase_index', -1);
   const c = L.createCard(person());
-  exec("INSERT INTO google_objects (card_id, created_at) VALUES (?, ?)", c.id, new Date().toISOString());
+  exec("INSERT INTO google_objects (card_id, created_at, saved_at) VALUES (?, ?, ?)", c.id, new Date().toISOString(), new Date().toISOString());
   const before = L.getCardById(c.id).updated_ms;
   const r = await runAutomations({ force: true });
   assert.equal(r.nearby.rotated, true);

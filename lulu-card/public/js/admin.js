@@ -999,17 +999,29 @@ function googleTest(t) {
     ${t.detail ? `<br><small dir="ltr" class="wdetail">${esc(t.status ? `${t.status} · ` : '')}${esc(t.detail)}</small>` : ''}</div>`;
 }
 
+// كم واحد ضغط الزر وكم واحد انحفظ الكارت بمحفظته فعلاً. إذا محد انحفظله: شنو يسوون بالترتيب
+function googleSavesBox(g) {
+  const s = g.saves; if (!s || !g.enabled) return '';
+  const bad = s.last && !s.last.ok; const none = s.tried > 0 && !s.saved;
+  return `<dl class="wfacts"><div><dt>ضغطوا الزر</dt><dd class="tnum">${s.tried}</dd></div><div><dt>انحفظ بالمحفظة</dt><dd class="tnum">${s.saved}</dd></div></dl>
+    ${bad ? `<div class="note wbad"><b>✗ آخر محاولة حفظ ما نجحت</b> ${esc(relTime(s.last.at))}<br><small dir="ltr" class="wdetail">${esc(`${s.last.status || ''} ${s.last.detail || ''}`.trim())}</small></div>` : ''}
+    ${none ? `<div class="note wwarn wsmall"><b>ولا كارت انحفظ لحد هسه.</b> بدون الحفظ ماكو تنبيه «قريب من المحل» بالأندرويد.
+      <ol class="steps"><li>افتحوا ${ext('https://pay.google.com/business/console', 'Google Pay & Wallet Console')} ← <b>Google Wallet API</b> ← <b>Manage</b>.</li>
+      <li>إذا مكتوب <b>demo mode</b>: الكارت ينضاف بس لحسابات Google اللي تكتبونها بـ <b>Set up test accounts</b>. اكتبوا إيميل موبايل التجربة هناك.</li>
+      <li>حتى يشتغل لكل الزبائن اضغطوا <b>Request publishing access</b> وانتظروا الموافقة.</li></ol></div>` : ''}`;
+}
+
 function googleBox(g) {
   const head = '<h3 id="wGoogleT">Google Wallet <small class="muted">(أندرويد)</small></h3>';
   const facts = `<dl class="wfacts"><div><dt>Issuer ID</dt><dd dir="ltr">${esc(g.issuerId || '—')}</dd></div><div><dt>Service Account</dt><dd dir="ltr" class="wbreak">${esc(g.email || '—')}</dd></div></dl>`;
   if (g.source === 'env') {
-    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}${facts}${googleTest(g.lastTest)}
+    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}${facts}${googleTest(g.lastTest)}${googleSavesBox(g)}
       <button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>`;
   }
   const pending = g.pending ? `<div class="stack"><b class="wsmall">آخر ملف رفعتوه (${esc(g.pending.issuerId)}):</b>${googleTest(g.pending.lastTest)}
       <button type="button" class="btn small" data-wact="gtest">🔎 افحص مرة ثانية</button></div>` : '';
   if (g.enabled) {
-    return `${head}${stateLine(true, 'مفعّل')}${facts}${googleTest(g.lastTest)}${pending}
+    return `${head}${stateLine(true, 'مفعّل')}${facts}${googleTest(g.lastTest)}${googleSavesBox(g)}${pending}
       <p class="muted wsmall">جرّبوه: من أندرويد افتحوا أي كارت واضغطوا «Add to Google Wallet». قبل موافقة Google على النشر، الكارت يطلع بكلمة TEST ONLY.</p>
       <div class="row wrapgap">
         ${g.pending ? '' : '<button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>'}

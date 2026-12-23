@@ -779,3 +779,5 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 @media (prefers-reduced-motion:reduce){.pm,.pm.out,.pm::after,.pm-star .spin,.pm-star .rays{animation:none}.pm-star s{display:none}.pm-bar i{transition:none}}
 
 .chars small.real{color:light-dark(#8A5410,#FFD07A);font-weight:800;margin-top:2px}
+
+.wnearhelp>summary{color:light-dark(#A4471B,#FFC98A)}

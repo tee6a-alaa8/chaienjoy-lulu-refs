@@ -103,7 +103,7 @@ function avatarSection(card, brand, g) {
     <div class="stack" style="margin-top:12px">
       <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label${c.star ? ' class="own"' : ''}>
         <input type="radio" name="char" value="${esc(c.key)}" ${c.key === curKey ? 'checked' : ''}>
-        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b>${c.real ? `<small class="real">${esc(c.real[1])}</small>` : ''}</label>`).join('')}</div>
+        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b>${c.real ? `<small class="real">${esc(c.real.line)}</small>` : ''}</label>`).join('')}</div>
       <div class="row">
         ${cameraSupported() ? `<button class="btn small" type="button" id="camShot">📷 ${g('صوّر', 'صوّري')}</button>` : ''}
         <label class="btn ghost small" for="photoFile">🖼️ ${card.hasPhoto ? g('بدّل صورتك من المعرض', 'بدّلي صورتچ من المعرض') : g('حط صورة من المعرض', 'حطي صورة من المعرض')}</label>
@@ -240,7 +240,7 @@ function permSteps(card, g, { wa: withWa = true, pre = '' } = {}) {
         : `${g('دز', 'دزي')} لرقم المحل رسالة جاهزة بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب`,
       btn: waBtn(card, g), help: '' },
     { k: 'notify', show: notifyShow, done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: notifyD, btn: notifyBtn, help: notifyHelp },
-    { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: locD, btn: locBtn, help: locHelp },
+    { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: card.perms.location ? nearPromise(g) : locD, btn: locBtn, help: locHelp },
   ].filter((r) => r.show);
   const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
       <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
@@ -456,8 +456,15 @@ function googleHelp(g) {
     <ol class="small" style="margin:8px 0 0;padding-inline-start:20px;display:grid;gap:6px">
       <li>${g('تأكد إن تطبيق «Google Wallet» (المحفظة) مثبت ومحدّث من متجر Play، وافتحه مرة وحدة وسجّل دخولك.', 'تأكدي إن تطبيق «Google Wallet» (المحفظة) مثبت ومحدّث من متجر Play، وافتحيه مرة وحدة وسجّلي دخولچ.')}</li>
       <li>${g('اضغط الزر مرة ثانية، وخلّ نفس حساب Google اللي بالتطبيق.', 'اضغطي الزر مرة ثانية، وخلّي نفس حساب Google اللي بالتطبيق.')}</li>
-      <li>${g('إذا استمر الخطأ، لا تشيل هم: اضغط «حط الكارت على الشاشة الرئيسية» بالأعلى، وتوصلك كل الإشعارات والتذكير بنفس الطريقة 💛', 'إذا استمر الخطأ، لا تشيلين هم: اضغطي «حطي الكارت على الشاشة الرئيسية» بالأعلى، وتوصلچ كل الإشعارات والتذكير بنفس الطريقة 💛')}</li>
+      <li>${g('إذا استمر الخطأ، لا تشيل هم: اضغط «حط الكارت على الشاشة الرئيسية» بالأعلى، وتوصلك كل الإشعارات. بس تذكير القرب والموبايل بالجيب يحتاج المحفظة 💛', 'إذا استمر الخطأ، لا تشيلين هم: اضغطي «حطي الكارت على الشاشة الرئيسية» بالأعلى، وتوصلچ كل الإشعارات. بس تذكير القرب والموبايل بالجيب يحتاج المحفظة 💛')}</li>
     </ol></details>`;
+}
+
+// شنو يشتغل فعلاً: صفحة الويب تعرف الموقع بس وهي مفتوحة. والموبايل بالجيب يحتاج الكارت بالمحفظة
+function nearPromise(g) {
+  const ch = state.channels; const wallet = isIOS() ? ch.apple : ch.google;
+  if (!isIOS() && ch.googleSaved) return `${g('نذكرك', 'نذكرچ')} يم المحل من Google Wallet، حتى لو الموبايل بالجيب`;
+  return `يشتغل والكارت مفتوح.${wallet ? ` والموبايل بالجيب؟ ${g('ضيف', 'ضيفي')} الكارت لـ <a href="/wallet/${isIOS() ? 'pass' : 'google'}/${encodeURIComponent(token)}"${isIOS() ? '' : ' data-gsave'}>${isIOS() ? 'Apple' : 'Google'} Wallet</a>` : ''}`;
 }
 
 // زر المحفظة قبل ما يتفعّل بالسيرفر: نشرح إنها قريباً، وشنو يسوي لحد ذاك الوقت
@@ -465,7 +472,7 @@ function googleHelp(g) {
 function walletNearHelp(channels, showApple, showGoogle, g) {
   const apple = showApple && channels.apple; const google = showGoogle && channels.google;
   if (!apple && !google) return '';
-  return `<details class="howto wnearhelp"><summary>📍 ${g('حتى يذكّرك', 'حتى يذكّرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} والموبايل بالجيب</summary><ol>
+  return `<details class="howto wnearhelp"${google && channels.googleSaved ? ' open' : ''}><summary>📍 ${g('حتى يذكّرك', 'حتى يذكّرچ')} لما ${g('تكون قريب', 'تكونين قريبة')} والموبايل بالجيب</summary><ol>
     ${apple ? `<li><b>آيفون:</b> ${g('افتح', 'افتحي')} Wallet ← الكارت ← ••• ← «تفاصيل البطاقة»، و${g('خلي', 'خلّي')} «التحديثات التلقائية» و«السماح بالإشعارات» و«اقتراح على شاشة القفل» شغّالة.</li>
     <li><b>آيفون:</b> ${g('خلي', 'خلّي')} خدمات الموقع شغّالة: الإعدادات ← الخصوصية والأمان ← خدمات الموقع.</li>` : ''}
     ${google ? `<li><b>أندرويد:</b> ${g('خلي', 'خلّي')} إشعارات تطبيق Google Wallet شغّالة.</li>
@@ -523,6 +530,18 @@ function stopNearWatch() {
   if (nearWatch === null) return;
   try { navigator.geolocation.clearWatch(nearWatch); } catch { /* ignore */ }
   nearWatch = null;
+}
+
+// ضغط «إضافة إلى Google Wallet» ورجع: نسأل Google إذا الكارت انحفظ صدگ، ونگوله بصراحة
+const G_KEY = 'lulu_gsave';
+document.addEventListener('click', (e) => { if (e.target.closest('[data-gsave]')) sessionStorage.setItem(G_KEY, String(Date.now())); });
+async function googleBack() {
+  const at = Number(sessionStorage.getItem(G_KEY)) || 0; if (!at || !state || state.channels.googleSaved) return; if (Date.now() - at > 15 * 60000) { sessionStorage.removeItem(G_KEY); return; }
+  const g = gx(state.card.gender);
+  try {
+    const r = await api(`/card/${encodeURIComponent(token)}/google-check`, { method: 'POST' });
+    if (r.saved) { sessionStorage.removeItem(G_KEY); state.channels.googleSaved = true; toast(g('كارتك صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرك يم المحل', 'كارتچ صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرچ يم المحل'), 'ok'); render(); }
+  } catch { /* نحاول بالمرة الجاية */ }
 }
 
 // إشعار القرب على الموبايل (مرة كل 4 ساعات، حتى ما يزعجه وهو جالس بالمحل)
@@ -698,7 +717,7 @@ function draw({ pop = -1 } = {}) {
     ${avatarSection(card, brand, g)}
     <section class="stack">
       ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
-      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}"` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} إضافة إلى Google Wallet</a>` : ''}
+      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}" data-gsave` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} ${channels.googleSaved ? `${g('كارتك', 'كارتچ')} بـ Google Wallet ✓` : 'إضافة إلى Google Wallet'}</a>` : ''}
       <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من <bdi class="nw">CHA i ENJOY</bdi> 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من <bdi class="nw">CHA i ENJOY</bdi> 🏮')}</p>
       ${walletNearHelp(channels, showApple, showGoogle, g)}
       ${showGoogle && channels.google ? googleHelp(g) : ''}
@@ -1030,11 +1049,11 @@ else {
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
   else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); if (params.get('shilla') && state.card.shilla?.joined) $('dialog.welcome')?.addEventListener('close', () => { toast(`${gx(state.card.gender)('دخلت', 'دخلتي')} شلّة «${state.card.shilla.name}» 🎉`, 'ok'); $('.shc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, { once: true }); }
   if (!isNewCard || wantStylize) autoPerms();
-  quietNearbyCheck();
+  quietNearbyCheck(); googleBack();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون
   setInterval(() => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); }, 8000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (!busy) load({ quiet: true }); quietNearbyCheck(); } else stopNearWatch();
+    if (document.visibilityState === 'visible') { if (!busy) googleBack().finally(() => load({ quiet: true })); quietNearbyCheck(); } else stopNearWatch();
   });
   if (pushSupported() && Notification.permission === 'granted') navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

@@ -4,7 +4,7 @@ import { getDb, getSettings, setSetting } from './db.js';
 import { broadcast } from './loyalty.js';
 
 export const WHATS_NEW = Object.freeze({
-  version: '1.7.0',
+  version: '1.7.1',
   title: 'مطبخ لولو وشلّة لولو 🧋',
   items: [
     '🧋 مطبخ لولو: 26 مشروب من المنيو، والجولة 45 ثانية، وكل نجمة بيها نقاط',

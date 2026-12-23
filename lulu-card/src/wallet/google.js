@@ -93,19 +93,61 @@ export function loyaltyObject(card, settings = getSettings()) {
   };
 }
 
-// رابط "إضافة إلى Google Wallet": JWT موقّع بيه الكلاس والكارت (Google ينشئهم إذا ما موجودين)
-export function saveUrl(card) {
-  const settings = getSettings();
-  const jwt = signJwt({
-    iss: config.google.serviceAccountEmail,
-    aud: 'google',
-    typ: 'savetowallet',
-    iat: Math.floor(Date.now() / 1000),
-    origins: [config.baseUrl],
-    payload: { loyaltyClasses: [loyaltyClass(settings)], loyaltyObjects: [loyaltyObject(card, settings)] },
-  });
+// رابط "إضافة إلى Google Wallet". Google تگول الحد الآمن للـ JWT بالرابط 1800 حرف، وكارتنا كامل بالعربي يطلع فوق 4700.
+// لهذا السيرفر يسوي الكارت عند Google أول (API)، والرابط يحمل رقمه بس.
+export const SAFE_JWT = 1800;
+const link = (payload) => `https://pay.google.com/gp/v/save/${signJwt({
+  iss: config.google.serviceAccountEmail, aud: 'google', typ: 'savetowallet', iat: Math.floor(Date.now() / 1000), origins: [config.baseUrl], payload,
+})}`;
+
+// آخر محاولة حفظ (تطلع لصاحب المحل بتبويب المحافظ)
+function noteSave(r) {
+  getDb().prepare("INSERT INTO wallet_secrets (key, value, updated_at) VALUES ('google_last_save', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+    .run(JSON.stringify(r), nowIso());
+}
+export function googleSaves() {
+  const db = getDb(); const one = (sql) => db.prepare(sql).get().n; let last = null;
+  try { const row = db.prepare("SELECT value, updated_at FROM wallet_secrets WHERE key = 'google_last_save'").get(); if (row) last = { ...JSON.parse(row.value), at: row.updated_at }; } catch { /* نتجاهل */ }
+  return { tried: one('SELECT COUNT(*) n FROM google_objects'), saved: one('SELECT COUNT(*) n FROM google_objects WHERE saved_at IS NOT NULL'), last };
+}
+export const googleSaved = (cardId) => Boolean(getDb().prepare('SELECT 1 FROM google_objects WHERE card_id = ? AND saved_at IS NOT NULL').get(cardId));
+
+// Google تگول hasUsers = الكارت موجود بمحفظة واحد على الأقل. هذا الدليل الوحيد إنه انحفظ صدگ
+function noteUsers(cardId, json) {
+  if (json?.hasUsers === true) getDb().prepare('UPDATE google_objects SET saved_at = COALESCE(saved_at, ?) WHERE card_id = ?').run(nowIso(), cardId);
+  else if (json?.hasUsers === false) getDb().prepare('UPDATE google_objects SET saved_at = NULL WHERE card_id = ?').run(cardId);
+}
+
+// ينشئ الكارت عند Google، وإذا موجود يحدّثه. وإذا الكلاس ناقص يسويه ويعيد
+async function putObject(card) {
+  const obj = loyaltyObject(card); const one = `${API}/loyaltyObject/${encodeURIComponent(obj.id)}`;
+  let r = await request('POST', `${API}/loyaltyObject`, obj);
+  if (r.status === 404 || (r.status === 400 && /class/i.test(JSON.stringify(r.json)))) {
+    const c = await request('POST', `${API}/loyaltyClass`, loyaltyClass());
+    if (c.status < 300 || c.status === 409) r = await request('POST', `${API}/loyaltyObject`, obj);
+  }
+  return r.status === 409 ? request('PATCH', one, obj) : r;
+}
+
+export async function saveUrl(card) {
   getDb().prepare('INSERT INTO google_objects (card_id, created_at) VALUES (?, ?) ON CONFLICT(card_id) DO NOTHING').run(card.id, nowIso());
-  return `https://pay.google.com/gp/v/save/${jwt}`;
+  let r;
+  try { r = await putObject(card); } catch (e) { r = { status: 0, json: { error: { message: String(e.message || e) } } }; }
+  if (r.status >= 200 && r.status < 300) {
+    noteSave({ ok: true }); noteUsers(card.id, r.json);
+    return link({ loyaltyObjects: [{ id: objectId(card), classId: classId() }] });
+  }
+  const detail = String(r.json?.error?.message || '').slice(0, 200);
+  noteSave({ ok: false, status: r.status, detail }); console.warn('[google] save', r.status, detail);
+  return link({ loyaltyClasses: [loyaltyClass()], loyaltyObjects: [loyaltyObject(card)] }); // الطريقة القديمة أحسن من لا شي
+}
+
+// بعد ما يرجع الزبون من Google: نتأكد إن الكارت صار بمحفظته
+export async function checkSaved(card) {
+  if (!getDb().prepare('SELECT 1 FROM google_objects WHERE card_id = ?').get(card.id)) return false;
+  const r = await request('GET', `${API}/loyaltyObject/${encodeURIComponent(objectId(card))}`);
+  if (r.status === 200) noteUsers(card.id, r.json);
+  return googleSaved(card.id);
 }
 
 async function request(method, url, body) {
@@ -114,6 +156,7 @@ async function request(method, url, body) {
     method,
     headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(8000),
   });
   return { status: res.status, json: await res.json().catch(() => null) };
 }
@@ -163,8 +206,10 @@ export async function pushGoogleUpdate(card, message = null) {
   if (!db.prepare('SELECT 1 FROM google_objects WHERE card_id = ?').get(card.id)) return 0;
   const id = encodeURIComponent(objectId(card));
   const r = await request('PATCH', `${API}/loyaltyObject/${id}`, loyaltyObject(card));
-  if (r.status === 404) return 0; // ضغط الزر بس ما حفظ الكارت
+  if (r.status === 404) return 0; // ضغط الزر والكارت ما انسوى عند Google
   if (r.status >= 300) { console.warn('[google]', r.status, JSON.stringify(r.json).slice(0, 300)); return 0; }
+  noteUsers(card.id, r.json);
+  if (!googleSaved(card.id)) return 0; // الكارت عند Google بس مو بمحفظة أحد: ما نحسبه «وصل»
   if (message) {
     await request('POST', `${API}/loyaltyObject/${id}/addMessage`, {
       message: { id: `m${Date.now()}`, header: getSettings().program_name, body: message, messageType: 'TEXT_AND_NOTIFY' },
