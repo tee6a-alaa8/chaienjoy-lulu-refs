@@ -190,7 +190,7 @@ export function publicCard(card, settings = getSettings()) {
     "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired','name') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
-  const kitchen = Kit.brief(card, settings);
+  const friends = Sh.brief(card); const kitchen = Kit.brief(card, settings);
   const board = settings.leaderboard_public
     ? leaderboard({ limit: 5 }).map((r) => ({ position: r.position, firstName: r.firstName || 'صديق لولو', avatar: r.avatar.kind === 'char' ? r.avatar : { kind: 'initial' }, tier: r.tier, cardsDone: r.cardsDone, me: r.code === card.code }))
     : [];
@@ -243,8 +243,8 @@ export function publicCard(card, settings = getSettings()) {
     surveyDue: surveyDue(card, settings),
     kitchen,
     look: kitchen.look || Kit.lookOf(card, settings),
-    shilla: Sh.brief(card),
-    talk: Kit.talk(card, settings, kitchen),
+    shilla: friends,
+    talk: Kit.talk(card, settings, kitchen, friends),
     history,
   };
 }

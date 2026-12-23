@@ -330,7 +330,13 @@ export const PET_LEVELS = [
   { at: 20, name: 'ربع ما يفترقون', act: 'spin', trick: 'فرّة' },
   { at: 50, name: 'عائلة وحدة', act: 'dance', trick: 'رگصة' },
 ];
+// لحظات لونا وبندق: مقاطع قصيرة تنفتح ويا نقاط الصداقة
+export const PET_CLIPS = [
+  { key: 'ball', at: 0, name: 'مباراة البوبل' }, { key: 'straw', at: 3, name: 'سرقة الفراولة' }, { key: 'cup', at: 7, name: 'مفاجأة بالكوب' },
+  { key: 'juggle', at: 13, name: 'بهلوان المطبخ' }, { key: 'chef', at: 21, name: 'شيف بندق' }, { key: 'dance', at: 34, name: 'رگصة العائلة' },
+];
 const PET_STAGE = { love: [0, 0], play: [1, 1], sleep: [2, 3], wait: [0, 2] };
+const rotate = (l, n) => l[((n % l.length) + l.length) % l.length];
 export function petState({ rounds = [], visits = 0, lastVisitDays = null, today, hour = 12, care = null }) {
   const days = new Set(rounds.filter((r) => r.done_at).map((r) => r.ymd));
   const lastPlay = [...days].sort().pop() || null;
@@ -344,6 +350,7 @@ export function petState({ rounds = [], visits = 0, lastVisitDays = null, today,
   return {
     mood, love, level, levelName: PET_LEVELS[level].name, from: PET_LEVELS[level].at, to: next?.at ?? null, trick: PET_LEVELS[level].trick, nextTrick: next?.trick || null,
     acts: PET_LEVELS.slice(0, level + 1).map((l) => l.act), cared: care?.d === today, lead: PETS[n % 2].key,
+    clips: PET_CLIPS.map((c) => ({ key: c.key, name: c.name, open: love >= c.at, left: Math.max(0, c.at - love) })), clip: rotate(PET_CLIPS.filter((c) => love >= c.at), n).key,
     pets: [{ ...PETS[0], stage: a, line: pickLine('luna', mood, a, n) }, { ...PETS[1], stage: b, line: pickLine('bunduq', mood, b, n) }],
   };
 }

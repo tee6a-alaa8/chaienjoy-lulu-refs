@@ -168,7 +168,7 @@ export function createKitchen(store) {
   }
 
   // شنو تگول الشخصية هسه: أهم موقف ينطبق على الزبون، ويا أزرار الرد
-  function talk(card, settings = store.settings(), b = null) {
+  function talk(card, settings = store.settings(), b = null, friends = null) {
     const lp = store.lp(); const per = Number(settings.stamps_per_reward) || 10;
     return characterTalk({
       char: /^char:/.test(card.avatar || '') ? card.avatar.slice(5) : card.gender === 'f' ? 'lulu' : 'zain',
@@ -176,7 +176,7 @@ export function createKitchen(store) {
       birthday: card.birthday === lp.md, hour: lp.hour, ymd: lp.ymd, student: card.occupation === 'student',
       daysAway: card.last_visit_at ? ymdDiff(lp.ymd, store.lp(new Date(card.last_visit_at)).ymd) : null,
       exams: Boolean(settings.exam_from && settings.exam_to && lp.ymd >= settings.exam_from && lp.ymd <= settings.exam_to),
-      kitchen: b || brief(card, settings),
+      kitchen: b || brief(card, settings), shilla: friends,
     });
   }
 

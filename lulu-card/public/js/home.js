@@ -7,6 +7,7 @@ import { isXmas, xmasCharSrc } from './xmas.js';
 import { unlock, say, blip, soundOn, setSound } from './sound.js';
 import { hearts } from './pets.js';
 import { drinkById, STYLES } from '/shared/kitchen.js';
+import { dropsN } from '/shared/shilla.js';
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICON = {
@@ -29,6 +30,7 @@ let el = null, ctx = null, puppet = null, shown = '', topic = 0, answer = null, 
 const card = () => ctx.state().card;
 const G = () => gx(card().gender);
 const charG = () => gx(ctx.state().brand.characters?.find((c) => c.key === card().character.key)?.gender || 'f');
+const shillaUrl = (q = '') => `/shilla.html?t=${encodeURIComponent(ctx.token)}${q}`;
 const kitchenUrl = (v = '') => `/kitchen.html?t=${encodeURIComponent(ctx.token)}${v ? `&v=${v}` : ''}`;
 
 // وقت اليوم يغيّر إضاءة المشهد: صبح، عصر، ليل
@@ -91,13 +93,13 @@ function speak() {
 }
 function reply(i) {
   const t = card().talk; const r = t[topic % t.length].replies[i]; if (!r) return; const g = G(); answer = r; blip('tap');
-  const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
+  const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), duel: g('العب التحدي', 'العبي التحدي'), shilla: g('افتح الشلّة', 'افتحي الشلّة'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
   $('#hsText').textContent = r.answer;
   $('#hsRe').innerHTML = `${r.drink ? drinkCard(r.drink) : ''}${go ? `<button type="button" class="on" data-go="${r.go}">${go}</button>` : ''}<button type="button" class="q" data-h="topic">${g('سولفلي بعد', 'سولفيلي بعد')}</button>`;
   puppet?.talk(1300 + r.answer.length * 26); puppet?.act(rnd(['nod', 'hop', 'laugh'])); idle = Date.now();
 }
 export function goTo(k) {
-  if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
+  if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = `${kitchenUrl()}&drink=${card().shilla?.turn?.drink || ''}`; else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
   else if (k === 'map') window.open(ctx.state().brand.mapsUrl, '_blank', 'noopener'); else if (k === 'qr') ctx.openCode();
 }
 function onClick(e) {
@@ -173,6 +175,17 @@ async function onSheet(e) {
   sheet?.querySelector(`[data-w="${t}"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true });
 }
 async function save(o) { try { const r = await api(`/card/${encodeURIComponent(ctx.token)}/look`, { method: 'PUT', body: o }); ctx.setCard(r.card); await dress(); } catch (err) { toast(err.message, 'err'); } }
+
+// ---------- شلّة لولو ----------
+export function shillaCard(c, g) {
+  const s = c.shilla; if (!s?.enabled) return ''; const f = (m) => `<img src="${esc(m.char ? fullCharImg(m.char, m.stage || 0) : 'img/live/luna-0.webp')}" alt="" loading="lazy">`;
+  if (!s.joined) return `<section class="shc new" aria-labelledby="shT"><a href="${esc(shillaUrl())}"><span class="crew" aria-hidden="true"><img src="img/stickers/leo-top.webp" alt=""><img src="img/stickers/lulu-cheer.webp" alt=""><img src="img/stickers/bunduq-toast.webp" alt=""></span>
+    <span class="tx"><small>جديد</small><b id="shT">شلّة لولو</b><span>${g('العب وسولف ويا أصدقاءك، وعبّوا كوب واحد سوية.', 'العبي وسولفي ويا صديقاتچ، وعبّوا كوب واحد سوية.')}</span><em>${g('سوّي شلّتك', 'سوّي شلّتچ')}</em></span></a></section>`;
+  const t = s.turn; const o = t && (t.my === 'a' ? t.b : t.a); const n = s.members.length;
+  return `<section class="shc" aria-labelledby="shT"><a href="${esc(shillaUrl())}"><span class="crew n${Math.min(n, 4)}" aria-hidden="true">${s.members.slice(0, 4).map(f).join('')}</span>
+    <span class="tx"><b id="shT">${esc(s.name)}</b><span>${n < 2 ? `${g('ادعُ', 'ادعي')} صديق حتى يبدي كوب الشلّة` : s.full ? 'امتلى كوب الشلّة هالأسبوع! 🎉' : `باقي ${dropsN(s.left)} ويمتلي كوب الشلّة`}</span><i style="--v:${s.pct}%"></i><em>${s.unread ? `${s.unread > 1 ? `${s.unread > 9 ? '+9' : s.unread} سوالف جديدة` : 'سالفة جديدة'}` : g('افتح الشلّة', 'افتحي الشلّة')}</em></span></a>
+    ${t ? `<a class="ch" href="${esc(kitchenUrl())}&drink=${t.drink}"><img src="${cupPic(t.drink)}" alt="" width="34" height="47"><span><b>${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}</b><small>${o.score != null ? `${o.gender === 'f' ? 'جابت' : 'جاب'} ${o.score} بـ` : ''}${esc(t.drinkName)}</small></span><em>${g('العب', 'العبي')}</em></a>`.replace(/تحداك</, g('تحداك<', 'تحداچ<')) : ''}</section>`;
+}
 
 // ---------- مطبخ لولو ----------
 export function kitchenCard(c, g) {

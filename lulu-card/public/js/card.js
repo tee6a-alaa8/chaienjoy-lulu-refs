@@ -8,7 +8,7 @@ import {
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
 import { initSeason, playIntro } from './xmas.js';
-import { mountHome, updateHome, kitchenCard, closeWardrobe, ICON } from './home.js';
+import { mountHome, updateHome, kitchenCard, shillaCard, closeWardrobe, ICON } from './home.js';
 import { petsCard, updatePets, petsClicks } from './pets.js';
 import { showGains } from './points-moment.js';
 
@@ -660,6 +660,7 @@ function draw({ pop = -1 } = {}) {
     ${codeGate(card, g)}
     ${unlockedNote(g)}
     ${kitchenCard(card, g)}
+    ${shillaCard(card, g)}
     ${petsCard(card, g)}
 
     ${card.offer ? `<section class="note rust"><div class="row between"><b>🏮 عرض عائلة لولو</b><span class="muted" style="font-size:13px">${esc(fmtDate(card.offer.at))}</span></div>
@@ -1027,7 +1028,7 @@ else {
   const wantStylize = params.get('stylize') === '1';
   if (params.get('new') || wantStylize) history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`);
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
-  else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); }
+  else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); if (params.get('shilla') && state.card.shilla?.joined) $('dialog.welcome')?.addEventListener('close', () => { toast(`${gx(state.card.gender)('دخلت', 'دخلتي')} شلّة «${state.card.shilla.name}» 🎉`, 'ok'); $('.shc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, { once: true }); }
   if (!isNewCard || wantStylize) autoPerms();
   quietNearbyCheck();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون

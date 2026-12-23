@@ -12,7 +12,7 @@ export function createShilla(store, kitchen) {
   const cfg = () => H.shillaSettings(store.settings());
   const err = (card, code, msg, status = 400) => store.error(card, code, msg, status);
   const charOf = (c) => (/^char:/.test(c?.avatar || '') ? c.avatar.slice(5) : null);
-  const person = (m) => { const c = store.card(m.card_id); return { id: m.pub, name: firstName(c?.name), gender: c?.gender || 'm', char: charOf(c) }; };
+  const person = (m) => { const c = store.card(m.card_id); return { id: m.pub, name: firstName(c?.name), gender: c?.gender || 'm', char: charOf(c), stage: c && kitchen.outfit ? kitchen.outfit(c) : 0 }; };
   const on = (card) => { if (!cfg().enabled) throw err(card, 'shilla_off', 'الشلّة مسكرة هسه. [جرب|جربي] بعدين', 409); };
   // شلّة الزبون، أو غلط واضح إذا ما عنده
   function mine(card) {
@@ -146,7 +146,7 @@ export function createShilla(store, kitchen) {
   // بطاقة الدعوة: تنشاف قبل الدخول
   function preview(code) {
     const s = cfg().enabled ? store.byInvite(H.cleanInvite(code)) : null; if (!s) return null; const m = store.members(s.id); const owner = store.card(s.owner_id);
-    return { name: s.name, emblem: s.emblem, members: m.map(person).map(({ name, char, gender }) => ({ name, char, gender })), by: firstName(owner?.name), full: m.length >= H.SHILLA_MAX };
+    return { name: s.name, emblem: s.emblem, members: m.map(person).map(({ name, char, gender, stage }) => ({ name, char, gender, stage })), by: firstName(owner?.name), full: m.length >= H.SHILLA_MAX };
   }
 
   // ---------- الأوامر ----------

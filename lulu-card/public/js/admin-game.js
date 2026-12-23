@@ -1,5 +1,5 @@
 // لوحة صاحب المحل: قسم «مطبخ لولو». شنو دا يصير باللعبة، والسؤال الأهم: اللي يلعبون يزورون أكثر؟
-import { $, $$, api, esc, toast } from './common.js';
+import { $, $$, api, esc, toast, confirmDialog } from './common.js';
 import { DRINKS, drinkById } from '/shared/kitchen.js';
 
 const dayAr = (ymd) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${ymd}T12:00:00Z`));
@@ -55,10 +55,27 @@ function formCard(set, s, day) {
     <button class="btn">حفظ إعدادات اللعبة</button></form>`;
 }
 
+// ---------- شلّة لولو ----------
+const whenAr = (iso) => new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad' }).format(new Date(iso));
+function shillaCards(x) {
+  const g = x.settings;
+  const report = (r) => `<li><span><b>${esc(r.reason)}</b><br><small class="muted">شلّة «${esc(r.shillaName)}» · من ${esc(r.by)}${r.about ? ` · عن ${esc(r.about)}` : ''} · ${esc(whenAr(r.at))}</small></span><span class="row">${r.open ? `<button type="button" class="btn small ghost" data-shdel="${r.shilla}">حذف الشلّة</button>` : ''}<button type="button" class="btn small" data-shdone="${r.id}">تمت المراجعة</button></span></li>`;
+  const row = (s) => `<tr><td><b>${esc(s.name)}</b><br><small class="muted">من ${esc(whenAr(s.at))}</small></td><td>${s.members.map((m) => esc(m.name)).join('، ')}</td><td class="tnum"><bdi dir="ltr">${s.have} / ${s.goal}</bdi></td><td class="tnum">${s.cups}</td><td><button type="button" class="btn small ghost" data-shdel="${s.id}" aria-label="حذف شلّة ${esc(s.name)}">حذف</button></td></tr>`;
+  return `<div class="card stack" id="shBox"><h3>شلّة لولو</h3>
+    <div class="kpis">${kpi('الشلل', x.shillas.length, `${x.people} زبون`)}${kpi('تلاقوا بالمحل', x.meets, 'آخر 30 يوم')}${kpi('نقاط انضافت للشلل', x.points.given, `تنتظر شراء: ${x.points.pending}`)}</div>
+    ${x.reports.length ? `<div class="note gold"><b>🚩 تبليغات تنتظركم (${x.reports.length})</b><ul class="list">${x.reports.map(report).join('')}</ul></div>` : ''}
+    ${x.shillas.length ? `<div class="tablewrap"><table><thead><tr><th>الشلّة</th><th>الأعضاء</th><th>كوب هالأسبوع</th><th>أكواب امتلت</th><th></th></tr></thead><tbody>${x.shillas.slice(0, 40).map(row).join('')}</tbody></table></div>` : '<p class="muted">بعد ماكو شلل. أول ما زبون يسوّي شلّة تطلع هنا.</p>'}
+    <form class="stack" id="shillaForm"><h3>إعدادات الشلّة</h3>${sw('shilla_enabled', 'الشلّة شغّالة للزبائن', g.enabled)}
+      <div class="two">${num('shilla_cup_points', 'نقاط امتلاء الكوب الكبير', g.cupPoints, 0, 50, 'لكل واحد شارك، وتنضاف بأول شراء.')}${num('shilla_meet_points', 'نقاط «نتلاقى بالمحل»', g.meetPoints, 0, 50, 'تنضاف مباشرة، لأنهم اشتروا.')}</div>
+      ${num('shilla_meet_need', 'كم صديق لازم يشترون بنفس اليوم؟', g.meetNeed, 2, 6)}
+      <p class="muted" style="margin:0">كل نقاط الشلّة تدخل بنفس حد اللعب الشهري للزبون. السوالف جمل وملصقات جاهزة بس، والأصدقاء يشوفون الاسم الأول والشخصية والنتيجة.</p>
+      <button class="btn">حفظ إعدادات الشلّة</button></form></div>`;
+}
+
 export async function loadGame() {
   const el = $('#tab-game');
   try {
-    const [g, { settings: s }] = await Promise.all([api('/admin/kitchen'), api('/admin/settings')]);
+    const [g, { settings: s }, sh] = await Promise.all([api('/admin/kitchen'), api('/admin/settings'), api('/admin/shillas')]);
     el.innerHTML = `${g.settings.enabled ? '' : '<div class="note gold">اللعبة مطفية هسه، والزبائن ما يشوفونها. شغّلوها من الإعدادات تحت.</div>'}
       <div class="kpis">
         ${kpi('لعبوا اليوم', g.today.players, roundsAr(g.today.rounds))}
@@ -68,6 +85,7 @@ export async function loadGame() {
       </div>
       <div class="grid2">${compareCard(g.compare)}${drinksCard(g.drinks)}</div>
       <div class="grid2">${boardCard(g.week.top)}${championsCard(g.champions)}</div>
+      ${shillaCards(sh)}
       ${formCard(g.settings, s, drinkById(g.daily))}`;
     const cap = $('#g-game_month_cap');
     const cost = () => {
@@ -83,7 +101,7 @@ export async function loadGame() {
 $('#tab-game').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target; const btn = $('button.btn', f); btn.disabled = true;
-  const body = { game_points: $$('[data-gp]', f).map((x) => Number(x.value) || 0) };
+  const body = f.id === 'gameForm' ? { game_points: $$('[data-gp]', f).map((x) => Number(x.value) || 0) } : {};
   for (const x of f.elements) {
     if (!x.name) continue;
     x.removeAttribute('aria-invalid');
@@ -91,10 +109,20 @@ $('#tab-game').addEventListener('submit', async (e) => {
   }
   try {
     await api('/admin/settings', { method: 'PUT', body });
-    toast('انحفظت إعدادات اللعبة ✅', 'ok');
+    toast('انحفظت الإعدادات ✅', 'ok');
     loadGame();
   } catch (err) {
     btn.disabled = false; toast(err.message, 'err');
     for (const k of err.body?.fields || []) f.elements[k]?.setAttribute('aria-invalid', 'true');
   }
+});
+
+$('#tab-game').addEventListener('click', async (e) => {
+  const del = e.target.closest('[data-shdel]'); const done = e.target.closest('[data-shdone]'); if (!del && !done) return;
+  if (del && !await confirmDialog('حذف هاي الشلّة؟', 'ينمسح كوبها وسوالفها، والزبائن تبقى كروتهم ونقاطهم. ما ترجع بعد الحذف.', { ok: 'إي، احذفوها' })) return;
+  try {
+    if (del) await api(`/admin/shillas/${del.dataset.shdel}`, { method: 'DELETE' });
+    else await api(`/admin/shillas/reports/${done.dataset.shdone}/done`, { method: 'POST', body: {} });
+    toast('تم ✅', 'ok'); loadGame();
+  } catch (err) { toast(err.message, 'err'); }
 });

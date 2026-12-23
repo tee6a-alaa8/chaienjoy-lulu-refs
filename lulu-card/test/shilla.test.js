@@ -25,7 +25,7 @@ test('invite: create, preview, join by code, one group each, at most six', () =>
   const { l, code: inv } = group(3);
   const p = S.preview(inv.toLowerCase());
   assert.equal(p.name, 'شلّة الاختبار'); assert.equal(p.by, 'صديق0'); assert.equal(p.members.length, 3); assert.equal(p.full, false);
-  assert.deepEqual(Object.keys(p.members[0]).sort(), ['char', 'gender', 'name']); // بدون كنية ولا رقم
+  assert.deepEqual(Object.keys(p.members[0]).sort(), ['char', 'gender', 'name', 'stage']); // بدون كنية ولا رقم
   assert.equal(S.preview('XXXXXX'), null); assert.equal(S.preview("' OR 1"), null);
   assert.equal(code(() => S.create(l[0], { name: 'ثانية' })), 'in_shilla');
   const other = group(2, 'غيرها'); assert.equal(code(() => S.join(l[1], other.code)), 'in_shilla');

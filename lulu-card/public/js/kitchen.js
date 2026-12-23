@@ -57,12 +57,13 @@ function lobby(id = chosen || st.daily) {
   run = null; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = id === st.daily; const guest = isDay ? st.guest.key : guestFor(d);
   if (!left && !lobby.practice) return done();
   Object.assign(stage.s, { drink: null, mode: 'idle', heart: null }); const steps = stepsOf(d); const L = levelOf(st.stars);
-  const line = isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
+  const duel = card.shilla?.turn?.drink === id ? card.shilla.turn : null; const rival = duel && (duel.my === 'a' ? duel.b : duel.a);
+  const line = rival ? (rival.score == null ? `تحدي ويا ${esc(rival.name)}! أحسن نتيجة تفوز.` : `${esc(rival.name)} ${rival.gender === 'f' ? 'جابت' : 'جاب'} ${rival.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
   show(`<div class="khud"><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button>
     <div class="kpill">${left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : `${left} محاولات`}`}</span><span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: Math.min(6, st.tries.total) }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
     <div class="kbub" data-top>${line}</div>
     <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="ضيف اليوم"></button></div>
-    <section class="ksheet">${levelBar(L)}<div class="krow"><h1>${esc(d.name)} ${isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1><button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button></div>
+    <section class="ksheet">${levelBar(L)}<div class="krow"><h1>${esc(d.name)} ${rival ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1><button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button></div>
       <ol class="krec">${steps.map((s, i) => `<li><i style="background:${s.pick ? INGREDIENTS[s.pick].c : s.tool === 'steam' ? '#E9E1D6' : '#2F9E62'}"></i>${i + 1}. ${esc(stepName(s, d))}</li>`).join('')}</ol>
       <button class="kbtn" data-a="start">${left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
       <div class="krow" style="margin-top:6px"><button class="klink out" data-a="card">${I.exit} رجوع للكارت</button><button class="klink" data-a="how">شلون ألعب؟</button><button class="klink" data-a="week">الترتيب</button><button class="klink" data-a="album">الألبوم</button></div></section>`, { scene: true });
@@ -231,6 +232,8 @@ function result(R) {
   else if (R.gained) notes.push(`<div class="knote"><span class="big">+${R.gained}</span><div><b>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</b>${g('اشترِ', 'اشتري')} أي مشروب لحد ${dayName(p.until)} وتنضاف ${g('لكارتك', 'لكارتچ')}.</div></div>`);
   else if (R.capped) notes.push(`<div class="knote">${I.gift}<div><b>${g('وصلت', 'وصلتي')} حد نقاط اللعب لهذا الشهر</b>النجوم والملابس والترتيب بعدها تنحسب.</div></div>`);
   else if (R.stars) notes.push(`<div class="knote">${I.gift}<div>نقاط اليوم تنحسب من أحسن محاولة ${g('إلك', 'إلچ')}، وهاي ما غيرتها.</div></div>`);
+  if (R.duel) { const o = R.duel; const f = o.gender === 'f'; const won = o.theirs != null && o.mine > o.theirs; const tie = o.mine === o.theirs;
+    notes.unshift(`<a class="knote duel" href="/shilla.html?t=${encodeURIComponent(token)}&tab=chat"><span class="big">${o.theirs == null ? '🎯' : won ? '👑' : tie ? '🤝' : '💪'}</span><div><b>${o.theirs == null ? `نتيجتك وصلت لـ${esc(o.name)}`.replace('نتيجتك', g('نتيجتك', 'نتيجتچ')) : won ? `${g('فزت', 'فزتي')} على ${esc(o.name)}!` : tie ? `تعادل ويا ${esc(o.name)}` : `${esc(o.name)} ${f ? 'فازت' : 'فاز'} هالمرة`}</b>${o.theirs == null ? `ننتظر ${f ? 'دورها' : 'دوره'}` : `<bdi dir="ltr">${o.mine} : ${o.theirs}</bdi>`} · ${g('شوف', 'شوفي')} الشلّة</div></a>`); card.shilla.turn = null; }
   const news = [...(R.opened || []).slice(0, 2).map((x) => `مشروب جديد: ${esc(drinkById(x).name)}`), ...(R.wear || []).slice(0, 2).map((x) => `${x.kind === 'color' ? 'لون ملابس جديد' : 'إكسسوار جديد'}: ${esc(x.name)}`)]; if (news.length) notes.push(`<div class="knote">${I.gift}<div><b>انفتح ${g('إلك', 'إلچ')}</b>${news.join(' · ')}</div></div>`);
   show(`<div class="khud" data-top><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button><span style="flex:1"></span>${R.stars ? `<button class="kic" data-a="share" aria-label="${g('شارك', 'شاركي')} النتيجة">${I.share}</button>` : ''}${soundBtn()}</div>
     <div class="kduo res"><span style="width:44%"></span><button class="who" data-a="tap" aria-label="الضيف"></button></div>
@@ -292,6 +295,7 @@ function done() {
     ${b ? `<div class="kbox khow"><span><img src="${thumb(chosen || st.daily)}" alt=""></span><div><p style="margin:0">أحسن محاولة اليوم</p><b style="font-size:24px">${b.score} من 100</b><span class="kd" style="display:inline-flex;border:0;padding:0;background:none">${starRow(b.stars)}</span></div></div>` : ''}
     ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} لحد ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
     <a class="kbtn" href="${esc(brand.mapsUrl)}" target="_blank" rel="noopener">${I.pin} ${g('شوف', 'شوفي')} الطريق للمحل</a>` : ''}
+    ${card.shilla?.turn ? `<div class="kbox"><h2>تحديك ينتظر</h2><p style="margin:0">${esc((card.shilla.turn.my === 'a' ? card.shilla.turn.b : card.shilla.turn.a).name)} بـ${esc(card.shilla.turn.drinkName)}. باچر تلعبه، باقي ${card.shilla.turn.hours} ساعة.</p></div>`.replace('تحديك', g('تحديك', 'تحديچ')).replace('تلعبه', g('تلعبه', 'تلعبينه')) : ''}
     <button class="kbtn line" data-a="practice">${g('تدرب', 'تدربي')} بدون نقاط</button><div class="ktwo" style="margin:0"><button class="kbtn line" data-a="week">بطل الأسبوع</button><button class="kbtn line" data-a="album">ألبوم المنيو</button></div></div>`);
 }
 function offline(again) { offline.again = again; show(`${head('ماكو إنترنت', '', 'card')}<div class="kbody2"><div class="kbox"><h2>المحاولة ما انحسبت</h2><p style="margin:0">${g('تأكد', 'تأكدي')} من الاتصال و${g('جرّب', 'جرّبي')} مرة ثانية.</p></div><button class="kbtn" data-a="retry">${g('جرّب', 'جرّبي')} مرة ثانية</button></div>`); }
@@ -322,7 +326,7 @@ async function boot() {
   if (!token) { location.replace('/'); return; }
   try { const [k, c] = await Promise.all([api(`/card/${token}/kitchen`), api(`/card/${token}`)]); st = k; card = c.card; brand = c.brand; g = gx(card.gender); } catch (e) { return e.status === 0 ? offline() : fail(e); }
   if (!st.enabled) return fail({ message: 'المطبخ مسكّر هسه، نرجع قريباً' });
-  const v = params.get('v'); if (v === 'album') return album(); if (v === 'week') return week(); if (v === 'drinks') return drinks(); if (!seen.get('lulu_kitchen_how')) return howto(); lobby();
+  const v = params.get('v'); if (v === 'album') return album(); if (v === 'week') return week(); if (v === 'drinks') return drinks(); const want = Number(params.get('drink')); if (st.drinks.find((x) => x.id === want)?.open) chosen = want; if (!seen.get('lulu_kitchen_how')) return howto(); lobby();
 }
 window.addEventListener('pageshow', (e) => { if (e.persisted) boot(); });
 boot();

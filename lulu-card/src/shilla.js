@@ -53,4 +53,4 @@ export const shilla = createShilla({
   tellOwner: (body, s) => later(notifyStaff(['owner'], { title: `🚩 تبليغ عن شلّة «${s.name}»`, body, tag: 'shilla', kind: 'feedback', url: '/admin' })),
   // سوالف الشلّة: إشعار بالموبايل بس. الأحداث الكبيرة (big): كل القنوات
   notify: (c, body, { big = false } = {}) => later(big ? sendToCard(c, 'shilla', body, { setOffer: false, whatsapp: false }) : sendWebPush(c.id, { title: getSettings().program_name, body, kind: 'shilla', url: `/shilla.html?t=${c.token}` })),
-}, { openDrinks: (id) => kitchen.openDrinks(id) });
+}, { openDrinks: (id) => kitchen.openDrinks(id), outfit: (c) => { const l = kitchen.lookOf(c); return l.outfit ?? l.rank; } });

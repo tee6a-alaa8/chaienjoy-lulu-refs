@@ -119,7 +119,7 @@
 .kbars u{display:block;height:6px;border-radius:6px;background:light-dark(#EBDCC6,#4a301c);margin-top:5px;overflow:hidden;text-decoration:none}
 .kbars u i{display:block;height:100%;border-radius:6px;background:var(--good)}
 .knote{display:flex;gap:10px;align-items:center;background:var(--sun);border:1px solid var(--sun-line);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;margin:0 0 10px}
-.knote b{display:block}.knote>svg{width:28px;height:28px;flex:none;color:light-dark(#A4471B,#FFC46B)}
+a.knote{color:inherit;text-decoration:none;border-color:#E9B44C;box-shadow:inset 0 0 0 1px #E9B44C}.knote b{display:block}.knote>svg{width:28px;height:28px;flex:none;color:light-dark(#A4471B,#FFC46B)}
 .knote .big{font-size:22px;font-weight:800;color:light-dark(#8E3B15,#FFC46B);flex:none;direction:ltr}
 .ktwo{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
 .ktwo .kbtn{min-height:52px;font-size:16px;padding:8px 10px}

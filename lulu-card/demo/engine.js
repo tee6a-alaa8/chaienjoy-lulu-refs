@@ -277,7 +277,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     rounds: (id) => P.rounds.filter((r) => r.card_id === id), points: (id) => P.points.filter((x) => x.card_id === id),
     visitDays: (id, from) => eventsOf(id, ['stamp']).map((e) => dayOf(e.at)).filter((y) => y >= from),
     notify: (c, body) => sendToCard(c, 'shilla', body, { setOffer: false }), give: (id, n, reason) => { const c = byId(id); const s = settings(); if (c && s.points_enabled && n > 0) announcePoints(c, { points: n, reason, ...addPointsRaw(c, n, reason, null, s), gift: true, why: POINT_REASON[reason] }, s); },
-  }), { openDrinks: (id) => kitchen.openDrinks(id) });
+  }), { openDrinks: (id) => kitchen.openDrinks(id), outfit: (c) => { const l = kitchen.lookOf(c); return l.outfit ?? l.rank; } });
   const bot = shillaBot(S, shilla, byId);
   const kitchen = createKitchen({
     extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
@@ -314,7 +314,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   function publicCard(card) {
     const s = settings(); const per = perOf(s);
-    const play = kitchen.brief(card, s);
+    const friends = shilla.brief(card); const play = kitchen.brief(card, s);
     const history = eventsOf(card.id, ['stamp', 'redeem', 'bonus', 'reward', 'rankup', 'points', 'gift_expired', 'name']).slice(-15).reverse()
       .map(({ type, amount, staff, at }) => ({ type, amount, staff, at }));
     const status = statusOf(card);
@@ -346,7 +346,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
       occupation: card.occupation || null, instagram: card.instagram || null, profileMissing: profileMissing(card),
       isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s), surveyDue: surveyDue(card, s),
-      kitchen: play, shilla: shilla.brief(card), look: play.look || kitchen.lookOf(card, s), talk: kitchen.talk(card, s, play),
+      kitchen: play, shilla: friends, look: play.look || kitchen.lookOf(card, s), talk: kitchen.talk(card, s, play, friends),
     };
   }
 

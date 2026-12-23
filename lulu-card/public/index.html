@@ -26,6 +26,11 @@
   .tabs2 button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:800;cursor:pointer}
   .tabs2 button[aria-selected="true"]{background:var(--lac-grad);color:var(--gold-light)}
   #preview{margin-top:4px}
+  .shin{margin-top:14px;border-radius:26px;overflow:hidden;text-align:center;color:#FFF8EE;background:radial-gradient(70% 60% at 50% 34%,rgba(255,217,138,.42),transparent 72%),linear-gradient(160deg,#9C2F1B,#5E130D 75%);box-shadow:var(--shadow);padding:0 16px 18px}
+  .shin .crew{display:flex;justify-content:center;align-items:flex-end;height:178px;overflow:hidden}
+  .shin .crew img{height:190px;width:auto;max-width:none;margin:0 -20px -18px;filter:drop-shadow(0 10px 8px rgba(30,6,2,.45))}
+  .shin h2{margin:12px 0 2px;font-size:24px;line-height:1.3;text-wrap:balance}.shin p{margin:0;font-size:16px;line-height:1.55;color:#FFE9CC}
+  .shin .btn{margin-top:12px;background:linear-gradient(#FFD996,#F0A93C);color:#4a1d08;box-shadow:0 4px 0 #a8641a}.shin small{display:block;margin-top:10px;font-size:14px;color:#FFE3BC}
 </style>
 </head>
 <body>
@@ -49,6 +54,7 @@
   </div>
 
   <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
+  <section id="shInvite" class="shin" hidden aria-live="polite"></section>
   <div id="haveCard" class="note" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
 
   <form id="join" class="card stack" style="margin-top:16px" novalidate>

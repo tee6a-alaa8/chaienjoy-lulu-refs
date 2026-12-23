@@ -20,7 +20,7 @@ export const dropsN = (n) => (n === 1 ? 'قطرة وحدة' : n === 2 ? 'قطر�
 // صورة الشلّة
 export const EMBLEMS = [
   { key: 'luna', name: 'لونا', img: 'img/live/luna-0.webp' }, { key: 'bunduq', name: 'بندق', img: 'img/live/bunduq-0.webp' },
-  { key: 'bobo', name: 'بوبل', img: 'img/kitchen/d-8.webp' }, { key: 'matcha', name: 'ماتشا الفراولة', img: 'img/kitchen/d-10.webp' },
+  { key: 'bobo', name: 'بوبل', img: 'img/kitchen/d-9.webp' }, { key: 'matcha', name: 'ماتشا الفراولة', img: 'img/kitchen/d-10.webp' },
   { key: 'mango', name: 'سموذي المانجو', img: 'img/kitchen/d-16.webp' }, { key: 'star', name: 'النجمة', img: 'img/star.webp' },
 ];
 export const emblemOf = (k) => EMBLEMS.find((x) => x.key === k) || EMBLEMS[0];

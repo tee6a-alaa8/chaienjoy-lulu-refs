@@ -40,6 +40,12 @@ const S = [
   { key: 'champion', mood: 'cheer', when: (x) => x.k?.champion?.me,
     say: ['بـ[طل|طلة] الأسبوع يمي! [كلهم يسألون عنك|كلهم يسألون عنچ].', 'التاج يلبگ[لك|لچ]. [تدافع|تدافعين] عنه هذا الأسبوع؟'],
     re: () => [R('أكيد!', 'هيچ [أريدك|أريدچ]! صنف اليوم ينتظر[ك|چ].', { go: 'play' }), R('وين هديتي؟', '[كوبك|كوبچ] صار بالكارت، [راويه|راويه] للكاشير.')] },
+  { key: 'duel', mood: 'cheer', when: (x) => x.shilla?.turn,
+    say: ['{rival} {dares} بـ{dueldrink}! نرد {onhim}؟', '[عندك|عندچ] تحدي مفتوح ويا {rival} بـ{dueldrink}. يلا؟'],
+    re: () => [R('يلا نلعب', '[ورّي|ورّي] الشلّة شغل الشيفات!', { go: 'duel' }), R('خلي أشوف الشلّة', 'كلهم ينتظرون[ك|چ]:', { go: 'shilla' })] },
+  { key: 'friends', mood: 'cheer', when: (x) => x.shilla?.joined && x.shilla.unread > 0,
+    say: ['شلّة «{shilla}» يسولفون! [شوف|شوفي] شنو دزوا[لك|لچ].', 'وصلت[ك|چ] سوالف جديدة من «{shilla}».'],
+    re: () => [R('افتح الشلّة', 'يلا نشوف شنو سولفوا!', { go: 'shilla' }), R('بعدين', 'تمام، ما تروح مكان.')] },
   { key: 'one', mood: 'cheer', when: (x) => x.left === 1,
     say: ['ختم واحد بس و[تاخذ|تاخذين] [كوبك|كوبچ] المجاني! لا [توقف|توقفين] هسه.', 'باقيل[ك|چ] ختم واحد! أني متحمس[|ة] أكثر من[ك|چ].'],
     re: () => [R('وين المحل؟', PLACE, { go: 'map' }), R('شنو آخذ؟', '[جرب|جربي] هذا، ناعم وبارد:', { drink: 'sagomango' })] },
@@ -55,6 +61,9 @@ const S = [
   { key: 'away', mood: 'sad', when: (x) => x.daysAway >= 10,
     say: ['وين[ك|چ]؟ اشتقنا[لك|لچ]! شنو [مشتهي|مشتهية] اليوم؟', '{days} ما شفنا[ك|چ]. المكان ناقص بدون[ك|چ].'],
     re: () => [R('شي حار', 'دافي وحلو من أول رشفة:', { drink: 'cornmilk' }), R('شي بارد', 'مانجو وساغو، ينعش:', { drink: 'sagomango' })] },
+  { key: 'invite', mood: 'think', when: (x) => x.shilla?.enabled && !x.shilla.joined && x.day % 3 === 2,
+    say: ['اللعب ويا الربع أحلى! [سوّي|سوّي] شلّة و[ادعُ|ادعي] أصدقاء[ك|چ].', 'شلّة من 3 أشخاص تعبّي الكوب الكبير أسرع. ندعي أصدقاء[ك|چ]؟'],
+    re: () => [R('شنو الشلّة؟', '2 لـ 6 أصدقاء يلعبون سوية ويربحون نقاط سوية.', { go: 'shilla' }), R('بعدين', 'براحت[ك|چ]!')] },
   { key: 'late', mood: 'sleepy', when: (x) => x.hour < 5,
     say: ['بعد[ك|چ] صاحي[|ة]؟ إحنا هم! متواجدين 24 ساعة.', 'سهرة؟ المحل بعده مفتّح ينتظر[ك|چ].'],
     re: () => [R('أريد شي دافي', 'خوش اختيار لهالوقت:', { drink: 'hotchoco' }), R('راح أنام', '[تصبح|تصبحين] على خير، ونشوف[ك|چ] باچر.')] },
@@ -76,7 +85,7 @@ export function characterTalk(x) {
   // صاحب الموقف الأهم أول، وباقي المواقف تجي بعده من [يدوس|تدوس] الزبون على الشخصية
   const fit = S.filter((s) => s.when(ctx));
   const until = x.kitchen?.pending?.until; const daily = drinkById(x.kitchen?.daily);
-  const m = x.kitchen?.mission;
+  const m = x.kitchen?.mission; const turn = x.shilla?.turn; const rival = turn && (turn.my === 'a' ? turn.b : turn.a);
   const fill = (t) => gend(t, f)
     .replace('{name}', x.name || (f ? 'صديقتنا' : 'صديقنا'))
     .replace('{rewards}', x.rewards === 1 ? 'كوب مجاني' : x.rewards === 2 ? 'كوبين مجانيين' : `${x.rewards} أكواب مجانية`)
@@ -84,6 +93,8 @@ export function characterTalk(x) {
     .replace('{until}', until ? `${Number(until.slice(8))} ${MONTHS[Number(until.slice(5, 7)) - 1]}` : '')
     .replace('{gap}', degs(x.kitchen?.week?.me?.gap ?? 0)).replace('{days}', x.daysAway > 10 ? `${x.daysAway} يوم` : `${x.daysAway} أيام`)
     .replace('{daily}', daily ? daily.name : '').replace('{mission}', m ? gend(m.text, f) : '')
+    .replace('{shilla}', x.shilla?.name || '').replace('{rival}', rival?.name || '').replace('{dueldrink}', x.shilla?.turn?.drinkName || '')
+    .replace('{dares}', `${rival?.gender === 'f' ? 'تتحدا' : 'يتحدا'}${f ? 'چ' : 'ك'}`).replace('{onhim}', rival?.gender === 'f' ? 'عليها' : 'عليه')
     .replace('{missiondone}', m && m.have ? `${f ? 'وصلتي' : 'وصلت'} ${m.have} من ${m.goal}.` : '').trim();
   const open = (VOICES[x.char] || VOICES.lulu).open;
   return fit.slice(0, 5).map((s, i) => ({

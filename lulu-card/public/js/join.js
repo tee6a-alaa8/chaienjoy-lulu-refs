@@ -1,12 +1,14 @@
 // صفحة التسجيل: أول مرة يمسح QR الكاونتر
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
-import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
 import { logoLockup } from './art.js';
+import { cleanInvite } from '/shared/shilla.js';
 import { normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
 
 const params = new URLSearchParams(location.search);
 const ref = params.get('ref');
+const invite = cleanInvite(params.get('shilla')); // دعوة شلّة من صديق
 let brand = { perReward: 10, characters: [], stylize: false, programName: 'كارت الوفاء' };
 let gender = null;
 let pick = 'char';
@@ -169,7 +171,7 @@ $('#join').addEventListener('submit', async (e) => {
     const r = await api('/join', {
       method: 'POST',
       body: {
-        name: $('#name').value, phone: $('#phone').value, gender, consent: true, ref,
+        name: $('#name').value, phone: $('#phone').value, gender, consent: true, ref, ...(invite && { shilla: invite }),
         birthday: d && m ? (y ? `${y}-${m}-${d}` : `${m}-${d}`) : null,
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
@@ -180,7 +182,7 @@ $('#join').addEventListener('submit', async (e) => {
     });
     localStorage.setItem('lulu_card', r.token);
     const stylize = pick === 'photo' && brand.stylize && $('#stylize').checked ? '&stylize=1' : '';
-    location.href = `/card.html?t=${encodeURIComponent(r.token)}&new=1${stylize}`;
+    location.href = `/card.html?t=${encodeURIComponent(r.token)}&new=1${stylize}${r.shilla ? '&shilla=1' : ''}`;
   } catch (ex) {
     if (ex.body?.error === 'phone_taken') goStep(1);
     err(ex.body?.error === 'phone_taken' ? '#err1' : '#err2', ex.message);
@@ -196,3 +198,13 @@ api('/brand').then((b) => {
   $('#stylizeRow').hidden = !b.stylize;
   applyGender();
 }).catch(() => applyGender());
+
+// دعوة شلّة: يشوف منو دعاه قبل ما يسجل. إذا عنده كارت، يدخل الشلّة بضغطة وحدة
+if (invite) {
+  api(`/shilla/${invite}`).then((s) => {
+    const box = $('#shInvite'); box.hidden = false; $('main').prepend(box); $('.shop').hidden = true; $('#refNote').hidden = true; if (saved) $('#haveCard').hidden = true;
+    const names = s.members.map((m) => m.name); const who = names.length > 3 ? `${names.slice(0, 2).join(' و')} و${names.length - 2} غيرهم` : names.join(' و');
+    box.innerHTML = `<div class="crew">${s.members.slice(0, 3).map((m) => `<img src="${esc(m.char ? fullCharImg(m.char, m.stage || 0) : '/img/live/luna-0.webp')}" alt="">`).join('')}</div><h2>دعوة من ${esc(s.by)} لشلّة «${esc(s.name)}»</h2>
+      <p>${s.full ? 'الشلّة كملت، بس تكدرون تسوون شلّة ثانية بعد التسجيل.' : `بيها ${esc(who)}. نلعب سوية، ونربح نقاط لمشروب مجاني.`}</p>${s.full ? '' : saved ? `<a class="btn block" href="/shilla.html?t=${encodeURIComponent(saved)}&join=${invite}">ادخل الشلّة</a>` : '<small>سجّلوا الكارت تحت، وتدخلون الشلّة مباشرة. الأصدقاء يشوفون الاسم الأول والشخصية والنتيجة بس.</small>'}`;
+  }).catch(() => toast('رمز دعوة الشلّة انتهى. اطلبوا دعوة جديدة من صديقكم.', 'err'));
+}
