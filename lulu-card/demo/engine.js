@@ -11,6 +11,9 @@ import {
 } from '../src/shared/program.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
+import { createShilla } from '../src/shared/shilla-core.js';
+import { SHILLA_DEFAULTS } from '../src/shared/shilla.js';
+import { shillaStore, sampleShilla, shillaBot } from './shilla-demo.js';
 import { samplePlay } from './play-seed.js';
 import { GAME_DEFAULTS, drinkByKey } from '../src/shared/kitchen.js';
 
@@ -35,7 +38,7 @@ const EDITABLE = {
   quiet_from: 'int:0:23', quiet_to: 'int:0:23', streak_visits: 'int:2:10', streak_days: 'int:2:30',
   review_url: 'url', wa_enabled: 'bool', wa_auto: 'bool', wa_milestones: 'bool', wa_min_days: 'int:0:30',
   wa_welcome: 'bool', welcome_text: 'longtext',
-  game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
+  shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
   exam_from: 'date', exam_to: 'date',
 };
 
@@ -61,7 +64,8 @@ const SEGMENTS = {
 const WA_MARKETING = new Set(['broadcast', 'winback', 'nudge']);
 const WA_AUTO = new Set(['birthday', 'winback', 'nudge', 'monthly', 'gift_lastday']);
 const WA_MILESTONE = new Set(['reward', 'rankup', 'gift']);
-const POINT_REASON = { play: '🧋 مطبخ لولو', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
+const VISIT_WHY = { play: '🧋 نقاط اللعب', shilla_meet: '👯 لمّة الشلّة', shilla_cup: '🧋 كوب الشلّة' };
+const POINT_REASON = { play: '🧋 مطبخ لولو', shilla_meet: '👯 تلاقيتوا بالمحل', shilla_cup: '🧋 امتلى كوب الشلّة', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 const DEFAULT_WELCOME = 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] من عائلة CHA i ENJOY 🏮{gift}';
 
 class LoyaltyError extends Error {
@@ -118,6 +122,7 @@ export function stateFromSeed(seed, now = Date.now()) {
     seq: { event: 1, message: 1, draw: 1, wa: 1, gift: 1 },
     brand: seed.brand,
     play: samplePlay(seed.cards, localParts(new Date(now)).ymd),
+    shilla: sampleShilla(seed.cards, now),
     settings: { ...seed.settings },
     cards: seed.cards.map((c) => ({
       ...c, created_at: at(c.created_ago), last_visit_at: at(c.last_visit_ago), offer_at: at(c.offer_ago), notice_at: at(c.notice_ago),
@@ -145,7 +150,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   S.seq.draw = Math.max(S.seq.draw || 1, ...S.draws.map((d) => d.id + 1), 1);
   S.play = S.play || {}; // مطبخ لولو
   for (const k of ['rounds', 'points', 'stickers', 'missions', 'champions']) S.play[k] = S.play[k] || [];
-  for (const [k, v] of Object.entries(GAME_DEFAULTS)) if (S.settings[k] === undefined) S.settings[k] = v;
+  S.shilla = S.shilla || sampleShilla(S.cards, Date.now());
+  for (const [k, v] of Object.entries({ ...SHILLA_DEFAULTS, ...GAME_DEFAULTS })) if (S.settings[k] === undefined) S.settings[k] = v;
   S.giftCups = S.giftCups || [];
   S.seq.gift = Math.max(S.seq.gift || 1, ...S.giftCups.map((g) => g.id + 1), 1);
 
@@ -265,7 +271,16 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   // ---------- مطبخ لولو: نفس محرك السيرفر، بس البيانات بالذاكرة ----------
   const P = S.play; const dayOf = (iso) => localParts(new Date(iso)).ymd;
+  const shilla = createShilla(shillaStore(S.shilla, {
+    lp: (d) => localParts(d), now: nowIso, settings: () => settings(), card: byId, code: () => randomString(6, CODE_ALPHABET), pub: () => randomString(8, TOKEN_ALPHABET),
+    error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
+    rounds: (id) => P.rounds.filter((r) => r.card_id === id), points: (id) => P.points.filter((x) => x.card_id === id),
+    visitDays: (id, from) => eventsOf(id, ['stamp']).map((e) => dayOf(e.at)).filter((y) => y >= from),
+    notify: (c, body) => sendToCard(c, 'shilla', body, { setOffer: false }), give: (id, n, reason) => { const c = byId(id); const s = settings(); if (c && s.points_enabled && n > 0) announcePoints(c, { points: n, reason, ...addPointsRaw(c, n, reason, null, s), gift: true, why: POINT_REASON[reason] }, s); },
+  }), { openDrinks: (id) => kitchen.openDrinks(id) });
+  const bot = shillaBot(S, shilla, byId);
   const kitchen = createKitchen({
+    extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
     lp: (d) => localParts(d), settings: () => settings(), card: byId, id: () => randomString(16, TOKEN_ALPHABET),
     error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
     rounds: (id) => P.rounds.filter((r) => r.card_id === id),
@@ -331,7 +346,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       nameRequest: nameRequestView(pendingNameRequest(card.id)), feedback: cardFeedback(card.id), history,
       occupation: card.occupation || null, instagram: card.instagram || null, profileMissing: profileMissing(card),
       isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s), surveyDue: surveyDue(card, s),
-      kitchen: play, look: play.look || kitchen.lookOf(card, s), talk: kitchen.talk(card, s, play),
+      kitchen: play, shilla: shilla.brief(card), look: play.look || kitchen.lookOf(card, s), talk: kitchen.talk(card, s, play),
     };
   }
 
@@ -656,6 +671,15 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (r.earned) earned += r.earned;
       if (r.rankUp && !rankUp) rankUp = r.rankUp;
     }
+    if (s.points_enabled) {
+      for (const [reason, points] of [['shilla_meet', shilla.onStamp(card.id)], ['shilla_cup', shilla.takePending(card.id)]]) {
+        if (!points) continue;
+        const r = addPointsRaw(card, points, reason, staff, s);
+        visitPoints.push({ reason, points });
+        if (r.earned) earned += r.earned;
+        if (r.rankUp && !rankUp) rankUp = r.rankUp;
+      }
+    }
     const sticker = drink ? kitchen.giveSticker(card.id, drink) : null;
     const body = stampMessage({
       name: card.name, gender: card.gender, left: perOf(s) - card.stamps, reward: rewardName(s, card.gender),
@@ -724,7 +748,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (!visitPoints.length) return '';
     const f = card.gender === 'f';
     const sum = visitPoints.reduce((a, v) => a + v.points, 0);
-    const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : v.reason === 'play' ? '🧋 نقاط اللعب' : '🔥 الحماس')).join(' و');
+    const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : VISIT_WHY[v.reason] || '🔥 الحماس')).join(' و');
     return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(s.points_per_stamp) || 100})`;
   }
   // نفس src/loyalty.js: نقاط الهدية توصل إشعار دائماً ويا السبب
@@ -1294,9 +1318,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (p === '/join' && M === 'POST') {
       const c = createCard(body || {});
       if (body?.location === true) grantPermission(c, 'location');
+      let joined = false; if (body?.shilla) { try { shilla.join(c, body.shilla); joined = true; } catch { /* الكارت انحسب */ } }
       setTimeout(() => sendWelcome(c), 1200); // رسالة الترحيب على واتساب المحل
-      return [201, { token: c.token, code: c.code }];
+      return [201, { token: c.token, code: c.code, shilla: joined }];
     }
+    if (seg[0] === 'shilla' && seg.length === 2 && M === 'GET') { const x = shilla.preview(seg[1]); return x ? [200, x] : [404, { error: 'bad_code', message: 'رمز الدعوة مو صحيح أو انتهى' }]; }
     if (seg[0] === 'card') {
       const card = byToken(seg[1]); if (!card) return notFound('الكارت مو موجود');
       if (seg.length === 2 && M === 'GET') {
@@ -1320,10 +1346,13 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'kitchen' && seg.length === 3 && M === 'GET') return [200, kitchen.state(card)];
       if (seg[2] === 'kitchen' && seg[3] === 'start' && M === 'POST') return [201, kitchen.start(card, body?.drink)];
       if (seg[2] === 'kitchen' && seg[3] === 'finish' && M === 'POST') return [200, kitchen.finish(card, body || {})];
+      if (seg[2] === 'shilla' && seg.length === 3 && M === 'GET') return [200, shilla.view(card)];
+      if (seg[2] === 'shilla' && seg.length === 4 && M === 'POST') { const r = shilla.act(card, seg[3], body); bot(card, seg[3], body || {}, r); return [200, r]; }
       if (seg[2] === 'pets' && M === 'POST') return [200, { card: publicCard(kitchen.carePets(card)) }];
       if (seg[2] === 'look' && M === 'PUT') return [200, { card: publicCard(kitchen.setLook(card, body || {})) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
       if (seg.length === 2 && M === 'DELETE') {
+        shilla.forget(card.id);
         S.cards = S.cards.filter((c) => c.id !== card.id);
         S.events = S.events.filter((e) => e.card_id !== card.id);
         S.cardMessages = S.cardMessages.filter((m) => m.card_id !== card.id);
@@ -1486,6 +1515,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/settings' && M === 'PUT') return putSettings(body);
       if (p === '/admin/preview') return [200, preview(body?.text)];
       if (p === '/admin/kitchen') return [200, kitchen.stats()];
+      if (p === '/admin/shillas') return [200, shilla.admin()];
+      if (seg[1] === 'shillas' && seg.length === 3 && M === 'DELETE') return shilla.adminDelete(seg[2]) ? [200, shilla.admin()] : notFound('الشلّة مو موجودة');
+      if (seg[1] === 'shillas' && seg[2] === 'reports') { shilla.adminReportDone(seg[3]); return [200, shilla.admin()]; }
       if (p === '/admin/automations/run') return [200, runAutomations()];
     }
     return [404, { error: 'not_found', message: 'هذي الميزة تشتغل بالنسخة الحقيقية بس، مو بالتجربة' }];

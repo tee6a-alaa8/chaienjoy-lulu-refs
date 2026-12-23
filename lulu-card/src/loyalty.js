@@ -12,6 +12,7 @@ import {
   birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
 } from './shared/program.js';
 import { kitchen as Kit } from './kitchen.js';
+import { shilla as Sh } from './shilla.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
 const RECENT_STAMP_SECONDS = 45;
@@ -242,6 +243,7 @@ export function publicCard(card, settings = getSettings()) {
     surveyDue: surveyDue(card, settings),
     kitchen,
     look: kitchen.look || Kit.lookOf(card, settings),
+    shilla: Sh.brief(card),
     talk: Kit.talk(card, settings, kitchen),
     history,
   };
@@ -377,7 +379,8 @@ export function setAvatarChoice(card, avatar) {
 
 export function deleteCard(card) {
   const db = getDb();
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  Sh.forget(card.id); // يطلع من شلته أول
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions', 'shilla_points', 'shilla_reports']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 
@@ -446,6 +449,16 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
     visitPoints.push({ reason: 'play', points: played });
     if (r.earned) earned += r.earned;
     if (r.rankUp && !rankUp) rankUp = r.rankUp;
+  }
+  // الشلّة: 3 أصدقاء اشتروا بنفس اليوم، ونقاط الكوب الكبير المعلقة
+  if (settings.points_enabled) {
+    for (const [reason, points] of [['shilla_meet', Sh.onStamp(card.id)], ['shilla_cup', Sh.takePending(card.id)]]) {
+      if (!points) continue;
+      const r = addPointsRaw(card.id, points, reason, staff, settings);
+      visitPoints.push({ reason, points });
+      if (r.earned) earned += r.earned;
+      if (r.rankUp && !rankUp) rankUp = r.rankUp;
+    }
   }
   const sticker = drink ? Kit.giveSticker(card.id, drink) : null;
   const updated = getCardById(card.id);
@@ -540,15 +553,16 @@ function visitBonuses(cardId, settings) {
   return out;
 }
 
+const VISIT_WHY = { play: '🧋 نقاط اللعب', shilla_meet: '👯 لمّة الشلّة', shilla_cup: '🧋 كوب الشلّة' };
 function pointsSuffix(card, visitPoints, settings) {
   if (!visitPoints.length) return '';
   const f = card.gender === 'f';
   const sum = visitPoints.reduce((a, v) => a + v.points, 0);
-  const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : v.reason === 'play' ? '🧋 نقاط اللعب' : '🔥 الحماس')).join(' و');
+  const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : VISIT_WHY[v.reason] || '🔥 الحماس')).join(' و');
   return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
 }
 
-const POINT_REASON = { play: '🧋 مطبخ لولو', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
+const POINT_REASON = { play: '🧋 مطبخ لولو', shilla_meet: '👯 تلاقيتوا بالمحل', shilla_cup: '🧋 امتلى كوب الشلّة', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
 // gift: نقاط هدية من الكاشير أو صاحب المحل. توصل إشعار دائماً، ويا السبب إذا انكتب (why)
@@ -699,6 +713,13 @@ export async function reviewPoints(card) {
 }
 
 // هدية نقاط من الكاشير أو صاحب المحل
+// نقاط تلقائية لزبون ثاني (مثلاً صديقه بالشلّة وصل هسه والاثنين صاروا بالمحل)
+export async function awardPoints(cardId, points, reason) {
+  const settings = getSettings(); const card = getCardById(cardId); if (!card || !settings.points_enabled || !(points > 0)) return null;
+  const r = addPointsRaw(cardId, points, reason, null, settings);
+  return announcePoints(card, { points, reason, ...r, gift: true, why: POINT_REASON[reason] || reason }, settings);
+}
+
 export async function giftPoints(card, { points, reason = '', staff = null } = {}) {
   const n = Math.trunc(Number(points));
   if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');

@@ -12,6 +12,10 @@ export function createKitchen(store) {
   const today = () => store.lp().ymd;
   const err = (card, code, msg, status = 400) => store.error(card, code, msg, status);
 
+  // نقاط الشلّة (الكوب الكبير ونتلاقى بالمحل) تدخل بنفس حد الشهر، والمعلقة منها تطلع ويا نقاط اللعب
+  const extra = (id) => store.extra?.(id) || [];
+  function openDrinks(cardId) { const card = store.card(cardId); const p = progress(card, { rounds: store.rounds(cardId), stickers: store.stickers(cardId), day: today() }); const daily = K.drinkOfDay(today(), K.gameSettings(store.settings())).id; return K.DRINKS.filter((x) => x.id === daily || p.stars >= K.starsNeeded(x.id)).map((x) => x.id); }
+
   function progress(card, { rounds, stickers, day }) {
     const p = K.progressOf({ rounds, stickers, missions: store.missions(card.id), champion: store.champions().filter((x) => x.card_id === card.id).length, today: day });
     return { ...p, gift: K.STYLES.find((x) => x.key === readLook(card)?.style)?.color || null };
@@ -39,7 +43,7 @@ export function createKitchen(store) {
     const mine = board.find((x) => x.cardId === card.id) || null;
     const started = rounds.filter((r) => r.ymd === day).length;
     const best = K.dailyBest(rounds).get(day) || null;
-    const pending = K.pendingOf(points, day);
+    const more = extra(card.id); const pending = K.pendingOf([...points, ...more], day); const duels = store.duelDrinks?.(card.id) || [];
     const daily = K.drinkOfDay(day, g);
     const guest = K.guestOfDay(day, card.code, started);
     const mission = K.missionState({ rounds, visits: store.visitDays(card.id, from), today: day, week: mine?.total || 0 });
@@ -54,11 +58,11 @@ export function createKitchen(store) {
       tries: { total: g.tries, left: Math.max(0, g.tries - started) },
       best: best ? { score: best.best, stars: best.stars, points: points.find((x) => x.ymd === day)?.points || 0 } : null,
       pointsFor: g.points, pendingDays: g.pendingDays,
-      month: { used: K.monthUsed(points, day), cap: g.monthCap },
+      month: { used: K.monthUsed([...points, ...more], day), cap: g.monthCap },
       pending: { points: pending.reduce((a, x) => a + x.points, 0), until: pending[0]?.until || null, items: pending.map((x) => ({ points: x.points, until: x.until })), lastDay: pending.filter((x) => x.until === day).reduce((a, x) => a + x.points, 0) },
       daily: daily.id, guest: { key: guest, line: lineOf },
       difficulty: K.difficulty(p.stars), stars: p.stars, streak: p.streakNow,
-      drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
+      drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id) || duels.includes(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
       album: { have: stickers.length, total: K.DRINKS.length },
       mission: { ...mission, text: genderize(mission.text, card.gender) },
       week: { from, to: ymdPlus(from, 6), top, players: board.length, me: mine ? { position: mine.position, total: mine.total, gap: mine.position > 1 ? board[mine.position - 2].total - mine.total : 0 } : null, on: g.champion, staff: Boolean(card.is_staff) },
@@ -107,10 +111,11 @@ export function createKitchen(store) {
     const mine = points.find((x) => x.ymd === row.ymd);
     let gained = 0;
     if (row.ymd === before.today && !mine?.taken_at) {
-      const want = K.dayPoints({ rounds, points, today: row.ymd, g });
+      const want = K.dayPoints({ rounds, points, today: row.ymd, g: { ...g, monthCap: Math.max(0, g.monthCap - K.monthUsed(extra(card.id), row.ymd)) } });
       gained = Math.max(0, want - (mine?.points || 0));
       if (gained) store.putPoints({ card_id: card.id, ymd: row.ymd, points: want, until: ymdPlus(row.ymd, g.pendingDays - 1) });
     }
+    const duel = store.afterRound?.(card.id, { drink: drink.id, score: res.score }) || null;
     const now = state(card, settings);
     const opened = now.drinks.filter((x) => x.open && !before.drinks.find((y) => y.id === x.id).open).map((x) => x.id);
     const w0 = before.wardrobe; const w1 = now.wardrobe;
@@ -119,7 +124,7 @@ export function createKitchen(store) {
       ...w1.props.filter((x, i) => x.open && !w0.props[i].open).map((x) => ({ kind: 'prop', key: x.key, name: x.name })),
     ];
     const result = {
-      ...res, drink: drink.id, ms: time, gained, opened, wear,
+      ...res, drink: drink.id, ms: time, gained, opened, wear, duel,
       bestToday: res.score >= (now.best?.score || 0), newRecord: res.stars > before.drinks.find((x) => x.id === drink.id).stars,
       capped: gained === 0 && !before.best?.points && K.pointsForStars(res.stars, g) > 0 && now.month.used >= now.month.cap,
     };
@@ -206,5 +211,5 @@ export function createKitchen(store) {
       champions: store.champions().slice(0, 6).map((x) => { const c = store.card(x.card_id); return { week: x.week, score: x.score, name: c?.name, code: c?.code }; }),
     };
   }
-  return { state, brief, start, finish, takePending, giveSticker, setLook, carePets, lookOf, talk, pickChampion, stats, weekRows };
+  return { state, brief, start, finish, takePending, giveSticker, setLook, carePets, lookOf, talk, pickChampion, stats, weekRows, openDrinks };
 }

@@ -7,6 +7,7 @@ import { renderCardImage, VARIANTS } from '../cardimage.js';
 import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
 import * as L from '../loyalty.js';
 import * as G from '../kitchen.js';
+import { shilla } from '../shilla.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
@@ -66,15 +67,17 @@ api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ..
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
-  const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram } = req.body || {};
+  const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram, shilla: invite } = req.body || {};
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
   let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent, occupation, instagram });
   if (photo) card = P.savePhoto(card, photo);
   // وافق على الموقع بالتسجيل والموبايل سمح: نثبتها (ونقاطها) من أول لحظة
   if (location === true) card = (await L.grantPermission(card, 'location')).card;
+  // جا من دعوة شلّة: يدخلها مباشرة. إذا الشلّة كملت أو الرمز انتهى، الكارت يبقى ويشوف السبب بصفحة الشلّة
+  let joined = false; if (invite) { try { shilla.join(card, invite); joined = true; } catch { /* الكارت انحسب */ } }
   // رسالة الترحيب على واتساب المحل (بالخلفية حتى يفتح الكارت بسرعة)
   L.sendWelcome(card).catch((e) => console.warn('[welcome]', e.message));
-  res.status(201).json({ token: card.token, code: card.code });
+  res.status(201).json({ token: card.token, code: card.code, shilla: joined });
 }));
 
 api.get('/card/:token', (req, res) => {
@@ -119,6 +122,21 @@ api.post('/card/:token/kitchen/start', rateLimit({ windowMs: 600000, max: 40 }),
 api.post('/card/:token/kitchen/finish', rateLimit({ windowMs: 600000, max: 80 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   res.json(G.finishRound(card, { round: req.body?.round, log: req.body?.log, ms: req.body?.ms }));
+}));
+// ---- شلّة لولو ----
+// بطاقة الدعوة قبل الدخول: الاسم والشخصيات بس
+api.get('/shilla/:code', rateLimit({ windowMs: 600000, max: 60 }), (req, res) => {
+  const s = shilla.preview(req.params.code);
+  if (!s) return res.status(404).json({ error: 'bad_code', message: 'رمز الدعوة مو صحيح أو انتهى' });
+  res.set('Cache-Control', 'no-store').json(s);
+});
+api.get('/card/:token/shilla', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.set('Cache-Control', 'no-store').json(shilla.view(card));
+});
+api.post('/card/:token/shilla/:act', rateLimit({ windowMs: 600000, max: 200 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(shilla.act(card, req.params.act, req.body));
 }));
 api.put('/card/:token/look', rateLimit({ windowMs: 600000, max: 120 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -408,6 +426,9 @@ api.post('/staff/card/:code/story', requireRole('cashier'), small, wrap(async (r
 // ================= صاحب المحل =================
 const owner = requireRole('owner');
 api.get('/admin/kitchen', owner, (req, res) => res.json(G.kitchenStats()));
+api.get('/admin/shillas', owner, (req, res) => res.json(shilla.admin()));
+api.delete('/admin/shillas/:id', owner, (req, res) => (shilla.adminDelete(req.params.id) ? res.json(shilla.admin()) : res.status(404).json({ error: 'not_found', message: 'الشلّة مو موجودة' })));
+api.post('/admin/shillas/reports/:id/done', owner, (req, res) => { shilla.adminReportDone(req.params.id); res.json(shilla.admin()); });
 
 api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
@@ -515,7 +536,7 @@ const EDITABLE = {
   require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
   announce_updates: 'bool',
-  game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
+  shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
   exam_from: 'date', exam_to: 'date',
 };
 

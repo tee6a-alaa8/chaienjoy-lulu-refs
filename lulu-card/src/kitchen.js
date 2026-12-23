@@ -5,6 +5,7 @@ import { localParts } from './time.js';
 import { createKitchen } from './shared/kitchen-core.js';
 import { ymdPlus, giftValidLine } from './shared/program.js';
 import { customerError, getCardById, logEvent, sendToCard, addGiftCup } from './loyalty.js';
+import { shilla } from './shilla.js';
 
 const all = (sql, ...a) => getDb().prepare(sql).all(...a);
 const run = (sql, ...a) => getDb().prepare(sql).run(...a);
@@ -39,6 +40,7 @@ export const kitchen = createKitchen({
      GROUP BY r.card_id, r.ymd`, from, to),
   visitDays: (id, from) => all("SELECT at FROM events WHERE card_id = ? AND type = 'stamp' AND at >= ?", id, utc(from)).map((r) => localParts(new Date(r.at)).ymd).filter((y) => y >= from),
   setLook: (id, json) => run('UPDATE cards SET look = ?, updated_ms = ? WHERE id = ?', json, Date.now(), id),
+  extra: (id) => all('SELECT * FROM shilla_points WHERE card_id = ? ORDER BY ymd', id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
   allRounds: (since) => all('SELECT card_id, drink, ymd, done_at FROM play_rounds WHERE ymd >= ?', since),
   allPoints: (since) => all('SELECT * FROM play_points WHERE ymd >= ?', since),
   visitCounts: (since) => all("SELECT c.id, COUNT(e.id) n FROM cards c LEFT JOIN events e ON e.card_id = c.id AND e.type = 'stamp' AND e.at >= ? WHERE c.is_staff = 0 GROUP BY c.id", utc(since)),

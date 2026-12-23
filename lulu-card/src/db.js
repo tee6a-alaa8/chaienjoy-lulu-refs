@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
 import { GAME_DEFAULTS } from './shared/kitchen.js';
+import { SHILLA_DEFAULTS } from './shared/shilla.js';
 import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
 
 const SCHEMA = `
@@ -132,6 +133,78 @@ CREATE TABLE IF NOT EXISTS play_rounds (
 );
 CREATE INDEX IF NOT EXISTS play_rounds_card ON play_rounds(card_id, ymd);
 CREATE INDEX IF NOT EXISTS play_rounds_day ON play_rounds(ymd, done_at);
+-- شلّة لولو: مجموعة أصدقاء من 2 لـ 6، بدعوة بس
+CREATE TABLE IF NOT EXISTS shillas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT UNIQUE NOT NULL,        -- رمز الدعوة
+  name TEXT NOT NULL,
+  emblem TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  closed_at TEXT                    -- طلع آخر واحد، أو حذفها صاحب المحل
+);
+CREATE TABLE IF NOT EXISTS shilla_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pub TEXT UNIQUE NOT NULL,         -- رقم يبين للأصدقاء بدل رقم الكارت
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT UNIQUE NOT NULL,     -- شلّة وحدة لكل زبون
+  joined_at TEXT NOT NULL,
+  seen_id INTEGER NOT NULL DEFAULT 0,
+  muted INTEGER NOT NULL DEFAULT 0,
+  pinged_at TEXT
+);
+CREATE INDEX IF NOT EXISTS shilla_members_s ON shilla_members(shilla_id);
+-- جمل وملصقات جاهزة بس (ماكو كتابة حرة)
+CREATE TABLE IF NOT EXISTS shilla_msgs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT,
+  kind TEXT NOT NULL,               -- say | sticker | meet | duel | duelend | sys
+  key TEXT NOT NULL,
+  data TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS shilla_msgs_s ON shilla_msgs(shilla_id, id);
+CREATE TABLE IF NOT EXISTS shilla_duels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  drink INTEGER NOT NULL,
+  a TEXT NOT NULL,
+  b TEXT NOT NULL,
+  a_score INTEGER,
+  b_score INTEGER,
+  winner TEXT,
+  day TEXT,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
+CREATE INDEX IF NOT EXISTS shilla_duels_s ON shilla_duels(shilla_id);
+CREATE TABLE IF NOT EXISTS shilla_cups (
+  shilla_id INTEGER NOT NULL,
+  week TEXT NOT NULL,
+  drops INTEGER NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (shilla_id, week)
+);
+CREATE TABLE IF NOT EXISTS shilla_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  key TEXT NOT NULL,                -- cup:الشلّة:الأسبوع أو meet:الشلّة:اليوم
+  ymd TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  until TEXT NOT NULL,
+  taken_at TEXT,
+  UNIQUE (card_id, key)
+);
+CREATE TABLE IF NOT EXISTS shilla_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT NOT NULL,
+  about_id TEXT,
+  reason TEXT NOT NULL,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
 -- نقاط اللعب: معلقة لحد ما يشتري (taken_at) أو يخلص وقتها (until)
 CREATE TABLE IF NOT EXISTS play_points (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -374,6 +447,7 @@ export const DEFAULT_SETTINGS = {
   tiers: null,
   rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
   emperor_monthly: true, // كوب مجاني كل شهر لأعلى رتبة
+  ...SHILLA_DEFAULTS, // شلّة لولو: نقاط الكوب الكبير ونتلاقى بالمحل
   ...GAME_DEFAULTS, // مطبخ لولو: المحاولات والنقاط والحد الشهري وصنف اليوم
   exam_from: '', exam_to: '', // فترة امتحانات الطلاب (YYYY-MM-DD)، الشخصية تشجعهم بيها
   leaderboard_public: true, // الزبون يشوف لوحة الأوفياء (الاسم الأول بس)
