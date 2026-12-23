@@ -34,7 +34,7 @@ export class Stage {
   enter() {
     if (this.o.reduced || !this.d) return; this.pin.classList.add('intro'); const I = this.intro = { u: 0, go: false, fast: false }; const skip = () => { I.fast = I.go = true; };
     for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(e, skip, { once: true, passive: true });
-    Promise.race([Promise.all([this.scene.intro(), this.film.rest, this.cafe.decode?.()]).catch(() => {}), new Promise((r) => { setTimeout(r, 2600); })]).then(() => { I.go = true; });
+    Promise.race([Promise.all([this.scene.intro(), this.film.rest, ...[...this.cafe.querySelectorAll('img')].map((x) => x.decode().catch(() => {}))]).catch(() => {}), new Promise((r) => { setTimeout(r, 2600); })]).then(() => { I.go = true; });
   }
   /** يفتح صنف */
   open(cat, id) {
@@ -72,7 +72,8 @@ export class Stage {
     const low = H < 520 && W > H, wide = !low && W >= 820 && W > H * 1.05; // low موبايل بالعرض، wide شاشة كبيرة: الكلام على الجهتين
     const word = low || wide ? floor - top : clamp(H * 0.185, 78, 230), word2 = low || wide ? floor2 - head : clamp(H * 0.2, 84, 240);
     this.box = { W, H, low, wide, top, head, floor, floor2, word, word2, cx: low ? W * (0.5 + 0.27 * this.rtl) : W / 2, wordEnd: head + 4 + (low || wide ? 10 : word2), cup: Math.max(low ? 90 : 120, Math.min(H * 0.62, floor - top - (low || wide ? 0 : word * 1.02))) };
-    const q = W > H ? 1.25 : 960 / 2280, ch = Math.max(H * 1.5, (W * 1.04) / q); this.cam = { h: ch, room: ch - H }; if (this.cafe) { this.cafe.style.height = ch + 'px'; this.cafe.style.width = ch * q + 'px'; }
+    const q = W > H ? 1.25 : 960 / 2824, ch = Math.max(H * 1.5, (W * (W > H ? 1.04 : 1.1)) / q); // كتابة المحل عالحائط بـ 0.337 من ارتفاع صورة الشاشة و0.576 من صورة الموبايل، وتوگف جوّه الاسم
+    this.cam = { h: ch, room: ch - H, y: clamp(ch * (W > H ? 0.337 : 0.576) - (low || wide ? top + H * 0.09 : top + word + H * 0.07), 0, ch - H), end: wide ? 0.06 : -0.16 }; if (this.cafe) { this.cafe.style.height = ch + 'px'; this.cafe.style.width = ch * q + 'px'; }
     this.scene.size(W, H); this.setWord(this.word, this.deep, true);
   }
 
@@ -141,8 +142,9 @@ export class Stage {
     // القصة: الاسم، يقترب ويا الجملة، وبعدها كل مكوّن بكلمته ولونه، والنهاية بالاسم من جديد
     const near = ease(ramp(s, 0.03, 0.16)) * (1 - ease(ramp(s, 0.26, 0.38))), D = ease(ramp(s, 0.26, 0.4)), n = d.parts.length, q = ramp(s, A, Z) * n;
     const k = s >= A && s < Z ? Math.min(n - 1, Math.floor(q)) : -1, part = d.parts[k];
-    // الكاميرا تنزل بالكافيه ويا الإصبع، وبالدخولية تنزل من الفوانيس
-    if (this.cafe) { const base = Math.min(this.cam.room * 0.4, Math.max(0, this.cam.h * 0.42 - (floor - cup * 0.5))), y = mix(mix(0, base, ease(ramp(u, 0, 0.78))), this.cam.room, ease(s) * 0.5 + s * 0.5), z = 1 + near * 0.16 + D * 0.05 + (1 - ease(ramp(u, 0, 0.8))) * 0.22, x = (this.pos - this.i) * this.rtl * -14; this.cafe.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px),${(-y).toFixed(1)}px,0) scale(${z.toFixed(4)})`; this.cafe.style.transformOrigin = `50% ${(y + H * 0.5 * ease(ramp(u, 0, 0.8))).toFixed(0)}px`; }
+    // بالدخولية الكاميرا تنزل من الخشب للكتابة والطاولات، ومن ينزل الزبون التركيز ينتقل للكوب والمحل يصير ناعم وراه
+    if (this.cafe) { const { room, y: base, end: to } = this.cam, y = clamp(mix(0, base, ease(ramp(u, 0, 0.78))) + H * to * (ease(s) * 0.5 + s * 0.5), 0, room), far = (low ? 0.85 : Math.max(ramp(s, 0.02, 0.2), 0.75 * (1 - ramp(u, 0.35, 0.85)))).toFixed(2);
+      if (far !== this.farV) this.cafe.style.setProperty('--far', this.farV = far); const z = 1 + near * 0.16 + D * 0.05 + (1 - ease(ramp(u, 0, 0.8))) * 0.22, x = (this.pos - this.i) * this.rtl * -14; this.cafe.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px),${(-y).toFixed(1)}px,0) scale(${z.toFixed(4)})`; this.cafe.style.transformOrigin = `50% ${(y + H * 0.5 * ease(ramp(u, 0, 0.8))).toFixed(0)}px`; }
     this.setWord(u < 0.72 ? this.o.hook() : s < 0.05 || s >= Z ? this.o.name(d) : part ? this.o.ing(part) : this.o.slogan(d), deep); this.setPaint(dusk(d.tint), part ? ING[part].c : d.tint);
     if (k !== this.k) { this.k = k; [...this.steps.children].forEach((li, i) => { if (i === k) li.firstChild.setAttribute('aria-current', 'step'); else li.firstChild.removeAttribute('aria-current'); }); }
 

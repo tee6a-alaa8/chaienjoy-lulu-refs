@@ -1,5 +1,5 @@
 // منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
-import { byId, DEPTS, EXTRAS, SUGARS, SIZES, SHOP, extraName, extrasOf, pickOf } from './data.js';
+import { byId, DEPTS, EXTRAS, SUGARS, SIZES, SHOP, extraName, extraPrice, extrasOf, pickOf } from './data.js';
 
 export const money = (n) => new Intl.NumberFormat('en-US').format(n);
 export const MAX_QTY = 50;
@@ -24,7 +24,7 @@ export const lineKey = (l) => [l.id, l.size, l.sugar, l.pick, l.extras.join('+')
 
 export function unitPrice(l) {
   const d = byId[l.id];
-  return (pickOf(d, l.pick)?.price ?? (l.size === 'xl' && d.xl ? d.xl : d.price)) + EXTRAS.filter((e) => l.extras.includes(e.id)).reduce((s, e) => s + e.price, 0);
+  return (pickOf(d, l.pick)?.price ?? (l.size === 'xl' && d.xl ? d.xl : d.price)) + EXTRAS.filter((e) => l.extras.includes(e.id)).reduce((s, e) => s + extraPrice(e, d), 0);
 }
 export const lineTotal = (l) => unitPrice(l) * l.qty;
 export const cartCount = (c) => c.reduce((s, l) => s + l.qty, 0);
@@ -62,13 +62,16 @@ export function iraqPhone(s) {
   return /^7[3-9]\d{8}$/.test(n) ? '0' + n : '';
 }
 
+/** رقم طاولة موجودة بالمحل (1 إلى 5)، أو 0 */
+export const tableNo = (v) => { const n = /^\d{1,2}$/.test(latinDigits(v).trim()) ? +latinDigits(v) : 0; return n <= SHOP.tables ? n : 0; };
+
 /** يرجع أسماء الحقول الناقصة أو الغلط */
 export function checkForm(f) {
   const bad = [];
   if (String(f.name ?? '').trim().length < 2) bad.push('name');
   if (f.type !== 'table' && !iraqPhone(f.phone)) bad.push('phone');
   if (f.type === 'delivery' && String(f.address ?? '').trim().length < 5) bad.push('address');
-  if (f.type === 'table' && !/^\d{1,3}$/.test(latinDigits(f.table).trim())) bad.push('table');
+  if (f.type === 'table' && !tableNo(f.table)) bad.push('table');
   return bad;
 }
 
@@ -86,7 +89,7 @@ export function orderRef(now = new Date(), rnd = Math.random()) {
 /** الرسالة دائماً بالعربي حتى الكادر يقراها، وإذا الزبون يستعمل لغة ثانية تنكتب بالآخر */
 export function waText(cart, form, { lang = 'ar', ref = orderRef() } = {}) {
   const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-  const out = [`طلب جديد من المنيو، رقم ${ref}`, form.type === 'table' ? `داخل المحل، طاولة ${latinDigits(form.table).trim()}` : TYPE_AR[form.type], ''];
+  const out = [`طلب جديد من المنيو، رقم ${ref}`, form.type === 'table' ? `داخل المحل، الطابق الثاني، طاولة ${tableNo(form.table)}` : TYPE_AR[form.type], ''];
   cart.forEach((l, i) => {
     const d = byId[l.id];
     const pick = pickOf(d, l.pick), size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : d.unit ? ` (${UNIT_AR[d.unit]})` : pick?.price ? ` (${pick.ar})` : '';
@@ -97,6 +100,7 @@ export function waText(cart, form, { lang = 'ar', ref = orderRef() } = {}) {
   });
   out.push('', ...DEPTS.map((d) => [d.id === 'drinks' ? 'عدد الأكواب' : d.ar, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`), `المجموع: ${money(cartTotal(cart))} د.ع`);
   if (form.type === 'delivery') out.push(freeDelivery(cart) ? 'التوصيل: مجاني' : 'التوصيل: حسب المنطقة', 'الدفع: كاش عند الاستلام');
+  if (form.type === 'table') out.push('الدفع: عند الكاشير قبل التحضير');
   out.push('', `الاسم: ${one(form.name)}`);
   if (iraqPhone(form.phone)) out.push(`الموبايل: ${iraqPhone(form.phone)}`);
   if (form.type === 'delivery') out.push(`العنوان: ${one(form.address)}`);

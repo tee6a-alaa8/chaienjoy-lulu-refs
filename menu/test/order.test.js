@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extrasOf } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
-import { TXT } from '../js/i18n.js';
+import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
 import * as O from '../js/order.js';
 
@@ -85,6 +85,8 @@ test('لقطات اللفّة كاملة، وكل صورة يطلبها المش
   for (const id of FILMS) { const m = (await import(`../js/films/${id}.js`)).default; assert.ok(byId[id]); assert.ok(m.cup.every((v) => v >= 0 && v <= 1)); for (let k = 0; k < m.n; k++) assert.ok(has(`f/${id}/${String(k).padStart(3, '0')}.webp`), id + k); assert.ok(!has(`f/${id}/${String(m.n).padStart(3, '0')}.webp`)); }
   for (const n of ['milk', 'coffee', 'choco', 'caramel', 'tea', 'jasmine', 'pistachio', 'lotus', 'berry', 'soy', 'spicy']) for (let k = 0; k < 8; k++) assert.ok(has(`l/${n}/${k}.webp`), n + k);
   for (const n of ['cubes', 'berry', 'berry_half', 'grain', 'bubble', 'bobo', 'sago', 'cocoa', 'biscuit', 'cream', 'violet', 'bits', 'cookie', 'dump', 'sauce']) assert.ok(has(`i/${n}.webp`), n);
+  for (const n of ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein']) assert.ok(has(`i/f/${n}.webp`), n); for (const n of ['p', 'w']) for (const k of ['', '_far']) assert.ok(has(`b/corner_${n}${k}.webp`));
+  const { hasPiece } = await import('../js/scene.js'); for (const d of DRINKS) for (const x of d.parts) assert.ok(hasPiece(x), d.id + ' ' + x); // كل مكوّن بالمشاريب إله قطعة حقيقية تطير
   for (const n of ['z', 'd/box', 'd/bag']) assert.ok(has(`${n}.webp`), n); assert.deepEqual(readdirSync(new URL('../img/c/', import.meta.url)).map((x) => x.replace('.webp', '')).sort(), ITEMS.map((d) => d.id).sort());
 });
 
@@ -110,6 +112,17 @@ test('النصوص كاملة باللغات الثلاث', () => {
   for (const l of ['en', 'ku']) assert.deepEqual(keys(TXT[l]), keys(TXT.ar), l);
 });
 
+test('أجوبة المحل: مكونات وإضافات وأكثر طلباً', () => {
+  for (const d of inCat('fruit_tea')) assert.deepEqual(extrasOf(d).map((e) => e.id), ['coconut', 'bobo'], d.id); // الآيس تي: كوكونات جلي وبوبو بوبس بس
+  for (const d of DRINKS) if (d.cat !== 'fruit_tea') assert.equal(extrasOf(d).length, 6, d.id);
+  const has = (id, ...x) => x.forEach((i) => assert.ok(byId[id].parts.includes(i), id + ' ' + i));
+  has('matcha_latte', 'coffee'); has('oreo_protein', 'bobo'); has('bubble_latte', 'caramel', 'bubble'); has('hot_bubble_latte', 'caramel', 'bubble'); has('strawberry_smoothie', 'coconut'); has('apricot_smoothie', 'coconut');
+  assert.deepEqual(inCat('smoothie').filter((d) => allergensOf(d).includes('milk')).map((d) => d.id), ['chocolate_smoothie']);
+  const best = DRINKS.filter((d) => d.best).map((d) => d.id).sort(); assert.equal(best.length, 13); assert.deepEqual([...MOODS[0].d].sort(), best); assert.equal(MOODS[0].id, 'best');
+  for (const id of ['dumpling_beef', 'dumpling_chicken']) { assert.match(byId[id].desc.ar, /^8 قطع/); assert.match(byId[id].desc.en, /^8 pieces/); } assert.match(byId.dumpling_beef.desc.ar, /لحم بقري/);
+  assert.deepEqual(LANGS.map((l) => l[0]), ['ar', 'en']); assert.equal(extraPrice(EXTRAS.find((e) => e.id === 'protein'), byId.mango_sago), 2000);
+});
+
 test('ماتشا الفراولة: فوك ثلج بس', () => {
   assert.deepEqual(byId.strawberry_matcha.parts, ['ice', 'matcha', 'milk', 'strawberry']);
 });
@@ -118,16 +131,17 @@ test('الجوز ينضاف بس ويا بروتين بلس', () => {
   for (const id of ['strawberry_protein', 'oreo_protein']) {
     assert.ok(!byId[id].parts.includes('walnut'));
     assert.ok(!allergensOf(byId[id]).includes('nuts'));
-    assert.equal(allergensOf(byId[id]).includes('wheat'), id === 'oreo_protein');
+    assert.ok(!allergensOf(byId[id], ['protein']).includes('wheat'), 'بدون گلوتين مثل ما گال المحل');
+    assert.equal(O.unitPrice(line({ id, extras: ['protein'] })), 6500, 'بروتين بلس بدون زيادة'); assert.equal(O.unitPrice(line({ id, extras: ['protein', 'espresso'] })), 7500);
     assert.ok(allergensOf(byId[id], ['protein']).includes('nuts'));
   }
-  assert.ok(!allergensOf(byId.americano, ['protein']).includes('nuts'));
+  assert.ok(!allergensOf(byId.americano, ['protein']).includes('nuts')); assert.equal(O.unitPrice(line({ id: 'americano', extras: ['protein'] })), 6000);
   assert.match(O.waText([line({ id: 'oreo_protein', extras: ['protein'] })], { type: 'pickup' }), /بروتين بلس ويا جوز/);
 });
 
 test('الإضافات تنحسب لكل كوب، مو مرة وحدة للطلب', () => {
-  const l = line({ id: 'yellow_peach_four_seasons', size: 'xl', extras: ['bubble', 'protein'], qty: 3 });
-  assert.equal(O.unitPrice(l), 9500); assert.equal(O.lineTotal(l), 28500);
+  const l = line({ id: 'mango_sago', size: 'xl', extras: ['bubble', 'protein'], qty: 3 });
+  assert.equal(O.unitPrice(l), 10500); assert.equal(O.lineTotal(l), 31500);
   assert.equal(O.unitPrice(line({ id: 'americano', size: 'xl' })), 4000);
 });
 
@@ -154,17 +168,18 @@ test('الحقول المطلوبة حسب نوع الطلب', () => {
   assert.deepEqual(O.checkForm({ type: 'delivery' }), ['name', 'phone', 'address']);
   assert.deepEqual(O.checkForm({ type: 'pickup', name: 'نور', phone: '07775997700' }), []);
   assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: '٥' }), []);
+  for (const n of ['1', '2', '3', '4', '5']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), []); for (const n of ['', '0', '6', '55', '-1', '1.5']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), ['table'], n); assert.equal(SHOP.tables, 5);
   assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: 'x' }), ['table']);
 });
 
 test('رسالة الواتساب كاملة وبالعربي', () => {
-  const c = [line({ id: 'yellow_peach_four_seasons', sugar: 'less', extras: ['bubble'] }), line({ id: 'hot_chocolate', sugar: 'none', qty: 2, note: 'بدون\nغطا' })];
+  const c = [line({ id: 'yellow_peach_four_seasons', sugar: 'less', extras: ['bobo', 'bubble'] }), line({ id: 'hot_chocolate', sugar: 'none', qty: 2, note: 'بدون\nغطا' })];
   const t = O.waText(c, { type: 'delivery', name: 'نور', phone: '٠٧٧٠١٢٣٤٥٦٧', address: 'حي\nالزهور' }, { lang: 'en', ref: 'A1230' });
   assert.equal(t, `طلب جديد من المنيو، رقم A1230
 توصيل
 
 1) 1 × ربيع الخوخ (كبير) = 6,500 د.ع
-    سكر قليل، + بوبل (لؤلؤ)
+    سكر قليل، + بوبو بوبس
 2) 2 × هوت شوكليت = 10,000 د.ع
     بدون سكر
     ملاحظة: بدون غطا
@@ -178,7 +193,7 @@ test('رسالة الواتساب كاملة وبالعربي', () => {
 الموبايل: 07701234567
 العنوان: حي الزهور
 لغة الزبون: English`);
-  assert.match(O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }), /داخل المحل، طاولة 5/);
+  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.match(tb, /داخل المحل، الطابق الثاني، طاولة 5\n/); assert.match(tb, /المجموع: 16,500 د\.ع\nالدفع: عند الكاشير قبل التحضير\n/); assert.ok(!t.includes('الكاشير'));
   assert.equal(new URL(O.waLink(t)).searchParams.get('text'), t);
   assert.match(O.orderRef(new Date(2026, 0, 1, 9, 5), 0), /^A0905$/);
 });
@@ -201,8 +216,8 @@ test('الخيارات: 3 مستويات سكر و6 إضافات بأسعار ش
 
 test('الإضافة الموجودة أصلاً بالمشروب تنكتب زيادة، والممنوعة تنشال', () => {
   const bubble = EXTRAS.find((e) => e.id === 'bubble');
-  assert.equal(extraName(bubble, byId.bubble_latte, 'ar'), 'زيادة بوبل (لؤلؤ)');
-  assert.equal(extraName(bubble, byId.americano, 'ar'), 'بوبل (لؤلؤ)');
+  assert.equal(extraName(bubble, byId.bubble_latte, 'ar'), 'زيادة بوبل كراميل');
+  assert.equal(extraName(bubble, byId.americano, 'ar'), 'بوبل كراميل');
   const d = byId.americano; d.no = ['sago'];
   try { assert.deepEqual(O.cleanLine({ id: 'americano', extras: ['sago', 'bubble'], qty: 1 }).extras, ['bubble']); assert.equal(extrasOf(d).length, 5); } finally { delete d.no; }
 });

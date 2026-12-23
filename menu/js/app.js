@@ -1,4 +1,4 @@
-import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, ING, byId, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extrasOf } from './data.js';
+import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, ING, byId, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -21,8 +21,8 @@ const asCart = (a) => (Array.isArray(a) ? a.map(O.cleanLine).filter(Boolean) : [
 let cart = asCart(db.get('cart', []));
 let form = { type: 'delivery', name: '', phone: '', address: '', table: '', note: '', ...db.get('form', {}) };
 let last = asCart(db.get('last', []));
-const tableHash = /^#table-(\d{1,3})$/.exec(location.hash); // QR الطاولة: menu/#table-5
-if (tableHash) { form.type = 'table'; form.table = tableHash[1]; }
+const tableHash = /^#table-(\d{1,2})$/.exec(location.hash); // QR الطاولة: الرابط وبآخره #table-5
+if (tableHash && O.tableNo(tableHash[1])) { form.type = 'table'; form.table = tableHash[1]; }
 let t = TXT[lang];
 const nm = (x) => x[lang] ?? x.ar;
 const slogan = (d) => SLOGAN[d.id][{ ar: 0, en: 1, ku: 2 }[lang]];
@@ -103,7 +103,7 @@ function openDrink(id, idx = -1) {
       ${d.xl ? `<fieldset><legend>${t.size}</legend><div class="opts">${SIZES.map((s) => opt('size', 'radio', s.id, nm(s), `${O.money(s.id === 'xl' ? d.xl : d.price)} ${t.cur}`, l.size === s.id)).join('')}</div></fieldset>` : ''}
       ${d.opts ? `<fieldset><legend>${nm(d.opts)}</legend><div class="opts">${d.opts.list.map((o) => opt('pick', 'radio', o.id, nm(o), o.price ? `${O.money(o.price)} ${t.cur}` : o.sub ? nm(o.sub) : '', l.pick === o.id)).join('')}</div></fieldset>` : ''}
       ${d.food ? '' : `<fieldset><legend>${t.sugar}</legend><div class="opts">${SUGARS.map((s) => opt('sugar', 'radio', s.id, nm(s), '', l.sugar === s.id)).join('')}</div></fieldset>
-      <fieldset><legend>${t.extras}</legend><div class="opts two">${extrasOf(d).map((e) => opt('extras', 'checkbox', e.id, extraName(e, d, lang), `+${O.money(e.price)} ${t.cur}`, l.extras.includes(e.id))).join('')}</div></fieldset>`}
+      <fieldset><legend>${t.extras}</legend><div class="opts two">${extrasOf(d).map((e) => opt('extras', 'checkbox', e.id, extraName(e, d, lang), extraPrice(e, d) ? `+${O.money(extraPrice(e, d))} ${t.cur}` : t.free0, l.extras.includes(e.id))).join('')}</div></fieldset>`}
       ${d.food ? `<div class="in">${inside}</div>` : ''}
       ${pr ? `<fieldset><legend>${t.pairAdd}</legend><label class="opt mate" style="${tone(pr)}"><input type="checkbox" name="also" value="${pr.id}"><span><img src="${cupImg(pr)}" alt=""><b>${nm(pr)}<small>${slogan(pr)}</small></b><em>+${O.money(pr.price)}</em></span></label></fieldset>` : ''}
       <div class="fld"><label for="dnote">${t.note}</label><input type="text" id="dnote" name="note" maxlength="120" value="${esc(l.note)}" placeholder="${esc(d.food ? t.notePhF : t.notePh)}"></div>
@@ -148,20 +148,27 @@ function lineView(l, i) {
 function fld(k, label, type = 'text', extra = '') {
   const bad = errs.includes(k); return `<div class="fld${bad ? ' bad' : ''}"><label for="f-${k}">${label}</label><input id="f-${k}" name="${k}" type="${type}" value="${esc(form[k])}" ${extra} ${bad ? `aria-invalid="true" aria-describedby="e-${k}"` : ''}>${bad ? `<p class="er" id="e-${k}">${t.err[k]}</p>` : ''}</div>`;
 }
+/** الطاولة: يختار رقمها، ويشوف بثلاث خطوات شلون يوصله طلبه والدفع وين */
+function tableView(sum) {
+  const bad = errs.includes('table');
+  return `<fieldset class="tb${bad ? ' bad' : ''}"><legend>${t.tableNo}</legend><div class="opts">${Array.from({ length: SHOP.tables }, (_, i) => `<label class="opt"><input type="radio" name="table" ${i ? '' : 'id="f-table"'} value="${i + 1}" ${O.tableNo(form.table) === i + 1 ? 'checked' : ''} ${bad ? 'aria-describedby="e-table"' : ''}><span>${i + 1}</span></label>`).join('')}</div>${bad ? `<p class="er" id="e-table">${t.err.table}</p>` : ''}</fieldset>
+    <div class="pay"><b>${t.payT}</b><ol>${t.pay(sum).map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
+}
 function renderCart() {
   const n = O.cartCount(cart); const head = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
   if (!n) { cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
-  const del = form.type === 'delivery';
-  cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2>${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}
+  const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`;
+  cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2>${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}
     ${cart.map(lineView).join('')}
     ${sent ? '' : `<section class="with"><h3>${t.withCart}</h3><ul>${forCart(cart).map((d) => `<li style="${tone(d)}"><button type="button" data-more="${d.id}" aria-label="${esc(t.quick(nm(d)))}"><img src="${cupImg(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button></li>`).join('')}</ul></section>`}
     <form id="cf" novalidate><fieldset><legend>${t.how}</legend><div class="opts">${['delivery', 'pickup', 'table'].map((k) => `<label class="opt"><input type="radio" name="type" value="${k}" ${form.type === k ? 'checked' : ''}><span>${t[k]}</span></label>`).join('')}</div></fieldset>
       ${del ? `<div class="ship">${O.freeDelivery(cart) ? t.free : `${t.toFree(O.toFree(cart))}<progress max="${SHOP.freeFrom}" value="${O.deptCount(cart, 'drinks')}" aria-hidden="true"></progress><p class="small">${t.byArea}</p>`}</div>` : ''}
-      ${fld('name', t.name, 'text', 'autocomplete="name" maxlength="60"')}${form.type === 'table' ? fld('table', t.tableNo, 'text', 'inputmode="numeric" maxlength="3"') : fld('phone', t.phone, 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr"')}${del ? fld('address', t.address, 'text', `autocomplete="street-address" maxlength="200" placeholder="${esc(t.addressPh)}"`) : ''}${fld('note', t.orderNote, 'text', 'maxlength="200"')}
+      ${fld('name', t.name, 'text', 'autocomplete="name" maxlength="60"')}${tab ? tableView(sum) : fld('phone', t.phone, 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr"')}${del ? fld('address', t.address, 'text', `autocomplete="street-address" maxlength="200" placeholder="${esc(t.addressPh)}"`) : ''}${fld('note', t.orderNote, 'text', 'maxlength="200"')}
     </form><p class="sum"><span>${t.total}</span><span>${O.money(O.cartTotal(cart))} ${t.cur}</span></p><p class="small">${del ? t.cash + ' ' : ''}${t.sendHint}</p></div>
     <div class="buy"><a class="btn" id="send" target="_blank" rel="noopener" href="#"><span>${t.send}</span><b>${O.money(O.cartTotal(cart))} ${t.cur}</b></a></div>`;
   const f = $('#cf'); f.onsubmit = (e) => { e.preventDefault(); $('#send').click(); };
-  f.oninput = (e) => { form[e.target.name] = e.target.value; db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type }); if (e.target.name === 'type') { errs = []; keep(() => renderCart(), `[name=type][value=${form.type}]`); } };
+  f.oninput = (e) => { form[e.target.name] = e.target.value; db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type }); if (e.target.name === 'table' && errs.includes('table')) { errs = errs.filter((x) => x !== 'table'); keep(renderCart, '[name=table]:checked'); }
+    if (e.target.name === 'type') { errs = []; keep(() => renderCart(), `[name=type][value=${form.type}]`); } };
   $('#send').onclick = (e) => {
     errs = O.checkForm(form); if (errs.length) { e.preventDefault(); renderCart(); $('#f-' + errs[0])?.focus(); return; }
     const ref = O.orderRef(); const href = O.waLink(O.waText(cart, form, { lang, ref })); e.currentTarget.href = href; last = cart; db.set('last', last); sent = { ref, href };

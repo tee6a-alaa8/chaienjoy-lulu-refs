@@ -3,6 +3,8 @@
 import { byId, DRINKS, FOOD } from './data.js';
 
 export const MOODS = [
+  // نفس الأصناف اللي عليها best بـ data.js، بترتيب يبيّن كل مرة ثلاث أصناف مختلفة
+  { id: 'best', c: '#e0a45c', d: ['caramel_bubble_coffee', 'mango_sago', 'mint_lemon_jasmine_tea', 'matcha_latte', 'strawberry_smoothie', 'caramel_bubble_milk', 'bubble_latte', 'strawberry_sago', 'lemon_jasmine_green_tea', 'chocolate_latte', 'mango_smoothie', 'oreo_protein', 'strawberry_protein'] },
   { id: 'fresh', c: '#c3d32f', d: ['mint_lemon_jasmine_tea', 'passion_fruit_jasmine_tea', 'lemon_mint_yogurt', 'pomegranate_lemon_tea', 'lemon_smoothie', 'lemon_jasmine_green_tea'] },
   { id: 'fruity', c: '#fbb829', d: ['mango_strawberry_milk', 'strawberry_sago', 'mango_smoothie', 'mango_sago', 'yellow_peach_four_seasons', 'strawberry_smoothie'] },
   { id: 'coffee', c: '#b8763f', d: ['caramel_bubble_coffee', 'spanish_latte', 'bubble_latte', 'chocolate_latte', 'americano', 'hot_spanish_latte'] },

@@ -7,6 +7,7 @@ export const SHOP = {
   instagram: 'chaienjoy_mosul',
   map: 'https://maps.app.goo.gl/XVxUKbdBfa3AGNrH6',
   freeFrom: 5, // من 5 أكواب التوصيل مجاني (الحلويات والدامبلنغ ما تنحسب أكواب)
+  tables: 5, // طاولات الطابق الثاني، من 1 إلى 5
 };
 
 export const DEPTS = [
@@ -41,15 +42,15 @@ export const HOT_GROUPS = [
 ];
 
 export const EXTRAS = [
-  { id: 'coconut', ar: 'جوز الهند', en: 'Coconut', ku: 'ناریل', price: 1000 },
+  { id: 'coconut', ar: 'كوكونات جلي', en: 'Coconut jelly', ku: 'جێلی ناریل', price: 1000 },
   { id: 'bobo', ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس', price: 1000 },
-  { id: 'bubble', ar: 'بوبل (لؤلؤ)', en: 'Bubble', ku: 'بەبڵ (مرواری)', price: 1000 },
+  { id: 'bubble', ar: 'بوبل كراميل', en: 'Caramel bubble', ku: 'بەبڵی کارامێل', price: 1000 },
   { id: 'sago', ar: 'ساغو', en: 'Sago', ku: 'ساگۆ', price: 1000 },
   { id: 'espresso', ar: 'إسبريسو', en: 'Espresso', ku: 'ئێسپرێسۆ', price: 1000 },
   { id: 'protein', ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', price: 2000 },
 ];
 
-// بقسم البروتين: «بروتين» الإضافي يصير «بروتين بلس»، وينضاف وياه الجوز
+// بقسم البروتين: «بروتين» الإضافي يصير «بروتين بلس»، وينضاف وياه الجوز، وبدون زيادة بالسعر
 export const PROTEIN_PLUS = { ar: 'بروتين بلس ويا جوز', en: 'Protein Plus with walnuts', ku: 'پڕۆتین پلەس لەگەڵ گوێز' };
 
 export const SUGARS = [
@@ -70,7 +71,7 @@ export const ING = {
   jasmine: { ar: 'شاي الياسمين', en: 'Jasmine tea', ku: 'چایی یاسەمین', c: '#dfe6a0' },
   tea: { ar: 'شاي', en: 'Tea', ku: 'چا', c: '#ab4f18' },
   blackTea: { ar: 'شاي أسود', en: 'Black tea', ku: 'چایی ڕەش', c: '#8c3a14' },
-  goldenFlower: { ar: 'الزهرة الذهبية', en: 'Golden flower', ku: 'گوڵی زێڕین', c: '#f2b705' },
+  goldenFlower: { ar: 'شاي صيني Golden Flower', en: 'Golden Flower Chinese tea', ku: 'چایی چینی Golden Flower', c: '#f2b705' },
   passion: { ar: 'باشن فروت', en: 'Passion fruit', ku: 'پاشن فروت', c: '#8d2f6b' },
   pomegranate: { ar: 'رمان', en: 'Pomegranate', ku: 'هەنار', c: '#b3122f' },
   lemon: { ar: 'ليمون', en: 'Lemon', ku: 'لیمۆ', c: '#f7d716' },
@@ -89,11 +90,12 @@ export const ING = {
   espresso: { ar: 'إسبريسو', en: 'Espresso', ku: 'ئێسپرێسۆ', c: '#4a2413' },
   coffee: { ar: 'قهوة', en: 'Coffee', ku: 'قاوە', c: '#6b3a1e' },
   caramel: { ar: 'كراميل', en: 'Caramel', ku: 'کارامیل', c: '#d98324' },
-  bubble: { ar: 'بوبل', en: 'Bubble', ku: 'بەبڵ', c: '#3b1d14' },
+  bubble: { ar: 'بوبل كراميل', en: 'Caramel bubble', ku: 'بەبڵی کارامێل', c: '#3b1d14' },
+  coconut: { ar: 'كوكونات جلي', en: 'Coconut jelly', ku: 'جێلی ناریل', c: '#e9e6dc' },
   bobo: { ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس', c: '#ff6f61' },
   sago: { ar: 'ساغو', en: 'Sago', ku: 'ساگۆ', c: '#efe3cf' },
   protein: { ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', c: '#e9c9a4', a: 'milk' },
-  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b', a: ['wheat', 'soy'] },
+  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b', a: 'soy' }, // المحل: مشروبا البروتين بدون گلوتين، فما ينكتب «بيه قمح»
   walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', c: '#94592c', a: 'nuts' },
   corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی', c: '#ffc72c' },
   ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },
@@ -132,7 +134,7 @@ export const ING = {
   // الدامبلنغ
   steamed: { ar: 'يستوي عالبخار', en: 'Steam cooked', ku: 'بە هەڵم دەکوڵێت', c: '#f3e6d2', how: true },
   dough: { ar: 'عجينة طرية', en: 'Soft dough', ku: 'هەویری نەرم', c: '#efd9b8', a: 'wheat' },
-  beefFill: { ar: 'حشوة لحم', en: 'Beef filling', ku: 'ناوپڕی گۆشت', c: '#a5532e' },
+  beefFill: { ar: 'حشوة لحم بقري', en: 'Beef filling', ku: 'ناوپڕی گۆشت', c: '#a5532e' },
   chickenFill: { ar: 'حشوة دجاج', en: 'Chicken filling', ku: 'ناوپڕی مریشک', c: '#e0a860' },
   soySauce: { ar: 'صويا صوص', en: 'Soy sauce', ku: 'سۆسی سۆیا', c: '#3a1c10', a: ['soy', 'wheat'] },
   spicyMayo: { ar: 'سبايسي مايونيز', en: 'Spicy mayo', ku: 'مایۆنێزی توون', c: '#ef8a3c', a: 'egg' },
@@ -140,13 +142,15 @@ export const ING = {
 
 // parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب.
 // إضافة ما تصير على مشروب معين؟ ضيف بآخر سطره مثلاً { no: ['coconut'] } وتختفي من خياراته
-const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, ...o });
+// الآيس تي كله: بوبو بوبس وكوكونات جلي بس
+const NO_BY_CAT = { fruit_tea: ['bubble', 'sago', 'espresso', 'protein'] };
+const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, ...(NO_BY_CAT[cat] && { no: NO_BY_CAT[cat] }), ...o });
 
 export const DRINKS = [
   p('passion_fruit_jasmine_tea', 'شاي الباشن فروت والياسمين', 'Passion Fruit Jasmine Tea', 'چایی پاشن فروت و یاسەمین', 6000, 'fruit_tea', '#f0a92e', ['ice', 'passion', 'lemon', 'jasmine']),
   p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate']),
-  p('mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 'Mint Lemon Jasmine Tea', 'چایی یاسەمین و لیمۆ و نەعنا', 5000, 'fruit_tea', '#c3d32f', ['ice', 'mint', 'lemon', 'jasmine'], { isNew: true }),
-  p('lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 'Lemon Jasmine Green Tea', 'چایی سەوزی یاسەمین و لیمۆ', 5000, 'fruit_tea', '#eac433', ['ice', 'lemon', 'jasmine']),
+  p('mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 'Mint Lemon Jasmine Tea', 'چایی یاسەمین و لیمۆ و نەعنا', 5000, 'fruit_tea', '#c3d32f', ['ice', 'mint', 'lemon', 'jasmine'], { best: true }),
+  p('lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 'Lemon Jasmine Green Tea', 'چایی سەوزی یاسەمین و لیمۆ', 5000, 'fruit_tea', '#eac433', ['ice', 'lemon', 'jasmine'], { best: true }),
   p('lemon_black_tea', 'شاي أسود بالليمون', 'Lemon Black Tea', 'چایی ڕەش بە لیمۆ', 5500, 'fruit_tea', '#c9713c', ['ice', 'lemon', 'blackTea']),
   p('yellow_peach_four_seasons', 'ربيع الخوخ', 'Yellow Peach Tea', 'چایی خۆخی زەرد', 5500, 'fruit_tea', '#f36a2c', ['ice', 'tea', 'peach'], { xl: 6500 }),
 
@@ -155,34 +159,34 @@ export const DRINKS = [
   p('mango_strawberry_milk', 'مانجو و فراولة بالحليب', 'Mango Strawberry Milk', 'مانگۆ و فراولە بە شیر', 6500, 'fresh_milk', '#f9b233', ['ice', 'milk', 'mango', 'strawberry']),
   p('lemon_mint_yogurt', 'ليمون و نعناع باللبن', 'Lemon Mint Yogurt', 'لیمۆ و نەعنا بە ماست', 5500, 'fresh_milk', '#cfdf8e', ['ice', 'mint', 'lemon', 'yogurt']),
 
-  p('mango_smoothie', 'سموذي المانجو', 'Mango Smoothie', 'سموزی مانگۆ', 5500, 'smoothie', '#fbb829', ['ice', 'mango', 'bobo']),
-  p('strawberry_smoothie', 'سموذي الفراولة', 'Strawberry Smoothie', 'سموزی فراولە', 5500, 'smoothie', '#f28a90', ['ice', 'strawberry']),
-  p('chocolate_smoothie', 'سموذي الشوكولاتة', 'Chocolate Smoothie', 'سموزی شۆکۆلاتە', 5500, 'smoothie', '#b98468', ['ice', 'chocolate']),
+  p('mango_smoothie', 'سموذي المانجو', 'Mango Smoothie', 'سموزی مانگۆ', 5500, 'smoothie', '#fbb829', ['ice', 'mango', 'bobo'], { best: true }),
+  p('strawberry_smoothie', 'سموذي الفراولة', 'Strawberry Smoothie', 'سموزی فراولە', 5500, 'smoothie', '#f28a90', ['ice', 'strawberry', 'coconut'], { best: true }),
+  p('chocolate_smoothie', 'سموذي الشوكولاتة', 'Chocolate Smoothie', 'سموزی شۆکۆلاتە', 5500, 'smoothie', '#b98468', ['ice', 'chocolate', 'milk']),
   p('yellow_peach_smoothie', 'سموذي الخوخ', 'Yellow Peach Smoothie', 'سموزی خۆخی زەرد', 5500, 'smoothie', '#fb9a62', ['ice', 'peach', 'bobo']),
   p('lemon_smoothie', 'سموذي الليمون', 'Lemon Smoothie', 'سموزی لیمۆ', 5500, 'smoothie', '#f0d94a', ['ice', 'lemon', 'bobo']),
-  p('apricot_smoothie', 'سموذي المشمش', 'Apricot Smoothie', 'سموزی ئاڵوچە', 5500, 'smoothie', '#f9bd4e', ['ice', 'apricot']),
+  p('apricot_smoothie', 'سموذي المشمش', 'Apricot Smoothie', 'سموزی ئاڵوچە', 5500, 'smoothie', '#f9bd4e', ['ice', 'apricot', 'coconut']),
 
   p('banana_dragonfruit_milkshake', 'ميلك شيك الموز', 'Banana Milkshake', 'میلک شەیکی مۆز', 5500, 'milkshake', '#f39bb4', ['banana', 'milk', 'dragon']),
   p('pistachio_milkshake', 'ميلك شيك الفستق', 'Pistachio Milkshake', 'میلک شەیکی فستق', 6500, 'milkshake', '#b9cc6d', ['milk', 'pistachio']),
 
-  p('strawberry_sago', 'ساغو الفراولة', 'Strawberry Sago', 'ساگۆی فراولە', 6500, 'sago', '#f58d8d', ['ice', 'strawberry', 'milk', 'sago']),
-  p('mango_sago', 'ساغو المانجو', 'Mango Sago', 'ساگۆی مانگۆ', 6500, 'sago', '#fbb545', ['ice', 'mango', 'milk', 'sago'], { xl: 7500 }),
+  p('strawberry_sago', 'ساغو الفراولة', 'Strawberry Sago', 'ساگۆی فراولە', 6500, 'sago', '#f58d8d', ['ice', 'strawberry', 'milk', 'sago'], { best: true }),
+  p('mango_sago', 'ساغو المانجو', 'Mango Sago', 'ساگۆی مانگۆ', 6500, 'sago', '#fbb545', ['ice', 'mango', 'milk', 'sago'], { xl: 7500, best: true }),
 
-  p('matcha_latte', 'لاتيه ماتشا', 'Matcha Latte', 'لاتێی ماچا', 5500, 'coffee', '#a3bd57', ['ice', 'matcha', 'milk']),
-  p('bubble_latte', 'لاتيه ببل', 'Bubble Latte', 'لاتێی بەبڵ', 5500, 'coffee', '#cf9c6c', ['ice', 'espresso', 'milk', 'bubble'], { isNew: true }),
+  p('matcha_latte', 'لاتيه ماتشا', 'Matcha Latte', 'لاتێی ماچا', 5500, 'coffee', '#a3bd57', ['ice', 'matcha', 'milk', 'coffee'], { best: true }),
+  p('bubble_latte', 'لاتيه ببل', 'Bubble Latte', 'لاتێی بەبڵ', 5500, 'coffee', '#cf9c6c', ['ice', 'espresso', 'milk', 'caramel', 'bubble'], { best: true }),
   p('spanish_latte', 'سبانيش لاتيه', 'Spanish Latte', 'سپانیش لاتێ', 5000, 'coffee', '#d2ab84', ['ice', 'espresso', 'milk']),
   p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso']),
-  p('chocolate_latte', 'لاتيه الشوكولاتة', 'Chocolate Latte', 'لاتێی شۆکۆلاتە', 5500, 'coffee', '#bd8a6a', ['ice', 'espresso', 'milk', 'chocolate']),
+  p('chocolate_latte', 'لاتيه الشوكولاتة', 'Chocolate Latte', 'لاتێی شۆکۆلاتە', 5500, 'coffee', '#bd8a6a', ['ice', 'espresso', 'milk', 'chocolate'], { best: true }),
 
-  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble']),
+  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true }),
   p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true }),
   p('bubble_milk_tea', 'شاي حليب بالبوبل', 'Bubble Milk Tea', 'چایی شیر بە بەبڵ', 5500, 'bubble_milk', '#f29bb0', ['blackTea', 'milk', 'bubble'], { xl: 6500, isNew: true }),
 
-  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry']),
-  p('oreo_protein', 'طاقة بروتين اوريو', 'Oreo Protein Energy', 'پڕۆتینی ئۆرێۆ', 6500, 'protein', '#dcb795', ['oreo', 'protein']),
+  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }),
+  p('oreo_protein', 'طاقة بروتين اوريو', 'Oreo Protein Energy', 'پڕۆتینی ئۆرێۆ', 6500, 'protein', '#dcb795', ['oreo', 'protein', 'bobo'], { best: true }),
 
   p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk'], { g: 'coffee', isNew: true }),
-  p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'bubble'], { g: 'coffee', isNew: true }),
+  p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'caramel', 'bubble'], { g: 'coffee', isNew: true }),
   p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { g: 'coffee', isNew: true }),
   p('hot_chocolate_latte', 'لاتيه الشوكولاتة ساخن', 'Hot Chocolate Latte', 'لاتێی شۆکۆلاتەی گەرم', 5500, 'hot', '#bd8a6a', ['espresso', 'milk', 'chocolate'], { g: 'coffee', isNew: true }),
   p('hot_spanish_latte', 'سبانيش لاتيه ساخن', 'Hot Spanish Latte', 'سپانیش لاتێی گەرم', 5000, 'hot', '#d2ab84', ['espresso', 'milk'], { g: 'coffee', isNew: true }),
@@ -237,8 +241,8 @@ export const FOOD = [
   f('pizza_cookie', 'بيتزا كوكيز', 'Pizza Cookie', 'پیتزا کوکی', 3500, 'cookies', '#dd9540', ['cookie', 'almond', 'nutella'], ['كوكيز بحجم البيتزا مع اللوز وحشوة النوتيلا، تُقدَّم شرائح.', 'A cookie the size of a pizza, with almonds and a Nutella filling, served by the slice.', 'کوکییەک بە قەبارەی پیتزا، لەگەڵ بادەم و ناوپڕی نوتێلا، بە پارچە پێشکەش دەکرێت.'], { unit: 'slice' }),
   f('butter_cookies', 'كوكيز بالزبدة', 'Butter Cookies', 'کوکیزی کەرە', 3500, 'cookies', '#cf8159', ['redVelvet', 'newYork', 'doubleChoc', 'belgian'], ['مخبوزة بالزبدة الحيوانية: ريد ڤيلڤت بحشوة چوكليت أبيض بلجيكي، نيويورك بحشوة دارك بلجيكي، ودبل چوكليت بلجيكي سويت.', 'Baked with real butter: red velvet with Belgian white chocolate, New York with Belgian dark chocolate, and sweet Belgian double chocolate.', 'بە کەرەی ئاژەڵی برژاوە: ڕێد ڤێڵڤێت بە چۆکلێتی سپی بەلجیکی، نیویۆرک بە دارکی بەلجیکی، و دەبڵ چۆکلێتی بەلجیکی.'], { unit: 'piece', opts: COOKIE }),
 
-  f('dumpling_beef', 'دامبلنغ لحم', 'Beef Dumplings', 'دەمپلینگی گۆشت', 6000, 'dumplings', '#df9152', ['steamed', 'dough', 'beefFill', 'soySauce', 'spicyMayo'], ['عجينة طرية محشوة لحم، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', 'Soft dough filled with beef, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', 'هەویری نەرم بە ناوپڕی گۆشت، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
-  f('dumpling_chicken', 'دامبلنغ دجاج', 'Chicken Dumplings', 'دەمپلینگی مریشک', 5000, 'dumplings', '#e9b870', ['steamed', 'dough', 'chickenFill', 'soySauce', 'spicyMayo'], ['عجينة طرية محشوة دجاج، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', 'Soft dough filled with chicken, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', 'هەویری نەرم بە ناوپڕی مریشک، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
+  f('dumpling_beef', 'دامبلنغ لحم', 'Beef Dumplings', 'دەمپلینگی گۆشت', 6000, 'dumplings', '#df9152', ['steamed', 'dough', 'beefFill', 'soySauce', 'spicyMayo'], ['8 قطع بعجينة طرية محشوة لحم بقري، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', '8 pieces of soft dough filled with beef, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', '8 پارچە لە هەویری نەرم بە ناوپڕی گۆشتی مانگا، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
+  f('dumpling_chicken', 'دامبلنغ دجاج', 'Chicken Dumplings', 'دەمپلینگی مریشک', 5000, 'dumplings', '#e9b870', ['steamed', 'dough', 'chickenFill', 'soySauce', 'spicyMayo'], ['8 قطع بعجينة طرية محشوة دجاج، تستوي عالبخار وتوصلك حارة ويا صوصين: صويا صوص وسبايسي مايونيز.', '8 pieces of soft dough filled with chicken, steam cooked and served hot with two sauces: soy sauce and spicy mayo.', '8 پارچە لە هەویری نەرم بە ناوپڕی مریشک، بە هەڵم دەکوڵێت و بە گەرمی لەگەڵ دوو سۆس دێت: سۆسی سۆیا و مایۆنێزی توون.'], { opts: SAUCE, hot: true }),
 ];
 export const ITEMS = [...DRINKS, ...FOOD];
 
@@ -262,5 +266,7 @@ export function allergensOf(d, extras = [], pick) {
 const MORE = { ar: 'زيادة ', en: 'More ', ku: 'زیادە ' };
 /** الإضافات المسموحة لهذا المشروب */
 export const extrasOf = (d) => (d.food ? [] : EXTRAS.filter((e) => !d.no?.includes(e.id)));
+/** سعر الإضافة لهذا المشروب: بروتين بلس بدون زيادة على مشروبات البروتين */
+export const extraPrice = (e, d) => (e.id === 'protein' && d.cat === 'protein' ? 0 : e.price);
 /** إذا الإضافة موجودة أصلاً بالمشروب تنكتب «زيادة بوبل» حتى ما يتخربط الزبون ولا الكادر */
 export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? PROTEIN_PLUS[lang] : d?.parts.includes(e.id) ? MORE[lang] + (lang === 'en' ? e.en.toLowerCase() : e[lang]) : e[lang]);
