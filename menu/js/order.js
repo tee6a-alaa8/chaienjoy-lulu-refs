@@ -1,0 +1,102 @@
+// منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
+import { byId, EXTRAS, SUGARS, SIZES, SHOP, extraName } from './data.js';
+
+export const money = (n) => new Intl.NumberFormat('en-US').format(n);
+export const MAX_QTY = 50;
+
+/** سطر سلة نظيف: يشيل أي خيار ما موجود بالمنيو (مثلاً سلة قديمة محفوظة بالموبايل) */
+export function cleanLine(l) {
+  const d = byId[l?.id];
+  if (!d || d.soldOut) return null;
+  const extras = EXTRAS.filter((e) => Array.isArray(l.extras) && l.extras.includes(e.id)).map((e) => e.id);
+  return {
+    id: d.id,
+    size: d.xl && l.size === 'xl' ? 'xl' : 'big',
+    sugar: SUGARS.some((s) => s.id === l.sugar) ? l.sugar : 'normal',
+    extras,
+    note: String(l.note ?? '').trim().slice(0, 120),
+    qty: Math.min(MAX_QTY, Math.max(1, Math.round(Number(l.qty)) || 1)),
+  };
+}
+export const lineKey = (l) => [l.id, l.size, l.sugar, l.extras.join('+'), l.note].join('|');
+
+export function unitPrice(l) {
+  const d = byId[l.id];
+  return (l.size === 'xl' && d.xl ? d.xl : d.price) + EXTRAS.filter((e) => l.extras.includes(e.id)).reduce((s, e) => s + e.price, 0);
+}
+export const lineTotal = (l) => unitPrice(l) * l.qty;
+export const cartCount = (c) => c.reduce((s, l) => s + l.qty, 0);
+export const cartTotal = (c) => c.reduce((s, l) => s + lineTotal(l), 0);
+
+/** يضيف للسلة، ونفس الكوب بنفس الخيارات يزيد عدده بدل ما يتكرر */
+export function addLine(cart, line) {
+  const l = cleanLine(line);
+  if (!l) return cart;
+  const i = cart.findIndex((x) => lineKey(x) === lineKey(l));
+  if (i < 0) return [...cart, l];
+  return cart.map((x, j) => (j === i ? { ...x, qty: Math.min(MAX_QTY, x.qty + l.qty) } : x));
+}
+export function replaceLine(cart, index, line) {
+  return addLine(cart.filter((_, j) => j !== index), line);
+}
+export function setQty(cart, index, qty) {
+  return qty < 1 ? cart.filter((_, j) => j !== index) : cart.map((x, j) => (j === index ? { ...x, qty: Math.min(MAX_QTY, qty) } : x));
+}
+
+export const freeDelivery = (cart) => cartCount(cart) >= SHOP.freeFrom;
+export const toFree = (cart) => Math.max(0, SHOP.freeFrom - cartCount(cart));
+
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+export const latinDigits = (s) => String(s ?? '').replace(/[٠-٩۰-۹]/g, (c) => { const i = AR_DIGITS.indexOf(c); return i < 0 ? FA_DIGITS.indexOf(c) : i; });
+
+/** رقم موبايل عراقي بأي شكل ينكتب: 077..، 77..، +964..، 00964.. وترجع 07XXXXXXXXX، أو '' إذا غلط */
+export function iraqPhone(s) {
+  let n = latinDigits(s).replace(/\D/g, '');
+  if (n.startsWith('00964')) n = n.slice(5); else if (n.startsWith('964')) n = n.slice(3);
+  n = n.replace(/^0/, '');
+  return /^7[3-9]\d{8}$/.test(n) ? '0' + n : '';
+}
+
+/** يرجع أسماء الحقول الناقصة أو الغلط */
+export function checkForm(f) {
+  const bad = [];
+  if (String(f.name ?? '').trim().length < 2) bad.push('name');
+  if (f.type !== 'table' && !iraqPhone(f.phone)) bad.push('phone');
+  if (f.type === 'delivery' && String(f.address ?? '').trim().length < 5) bad.push('address');
+  if (f.type === 'table' && !/^\d{1,3}$/.test(latinDigits(f.table).trim())) bad.push('table');
+  return bad;
+}
+
+const TYPE_AR = { delivery: 'توصيل', pickup: 'استلام من المحل', table: 'داخل المحل' };
+const LANG_AR = { en: 'English', ku: 'کوردی' };
+
+/** رقم مرجعي قصير حتى المحل والزبون يحچون عن نفس الطلب */
+export function orderRef(now = new Date(), rnd = Math.random()) {
+  const p = (n) => String(n).padStart(2, '0');
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return `${abc[Math.floor(rnd * abc.length) % abc.length]}${p(now.getHours())}${p(now.getMinutes())}`;
+}
+
+/** الرسالة دائماً بالعربي حتى الكادر يقراها، وإذا الزبون يستعمل لغة ثانية تنكتب بالآخر */
+export function waText(cart, form, { lang = 'ar', ref = orderRef() } = {}) {
+  const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const out = [`طلب جديد من المنيو، رقم ${ref}`, form.type === 'table' ? `داخل المحل، طاولة ${latinDigits(form.table).trim()}` : TYPE_AR[form.type], ''];
+  cart.forEach((l, i) => {
+    const d = byId[l.id];
+    const size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : '';
+    out.push(`${i + 1}) ${l.qty} × ${d.ar}${size} = ${money(lineTotal(l))} د.ع`);
+    const opt = [SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)];
+    out.push(`    ${opt.join('، ')}`);
+    if (l.note) out.push(`    ملاحظة: ${one(l.note)}`);
+  });
+  out.push('', `عدد الأكواب: ${cartCount(cart)}`, `المجموع: ${money(cartTotal(cart))} د.ع`);
+  if (form.type === 'delivery') out.push(freeDelivery(cart) ? 'التوصيل: مجاني' : 'التوصيل: حسب المنطقة', 'الدفع: كاش عند الاستلام');
+  out.push('', `الاسم: ${one(form.name)}`);
+  if (iraqPhone(form.phone)) out.push(`الموبايل: ${iraqPhone(form.phone)}`);
+  if (form.type === 'delivery') out.push(`العنوان: ${one(form.address)}`);
+  if (one(form.note)) out.push(`ملاحظات: ${one(form.note)}`);
+  if (LANG_AR[lang]) out.push(`لغة الزبون: ${LANG_AR[lang]}`);
+  return out.join('\n');
+}
+export const waLink = (text) => `https://wa.me/${SHOP.wa}?text=${encodeURIComponent(text)}`;
