@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, CATS, ING, EXTRAS, HOT_GROUPS, byId, inCat, allergensOf } from '../js/data.js';
+import { DRINKS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, allergensOf, extraName, extrasOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT } from '../js/i18n.js';
+import { MOODS, NEXT, nextOf, forMood, forCart } from '../js/taste.js';
 import * as O from '../js/order.js';
 
 // الأسعار مثل ما مكتوبة على شاشات المحل (IMG_0304 و IMG_0305)
@@ -44,14 +45,18 @@ test('كل مشروب إله ثلاث لغات وصورة ومكونات معر�
   }
 });
 
-test('لقطات التفكيك كاملة وأسماؤها من مكونات المشروب', async () => {
-  const src = readFileSync(new URL('../js/film.js', import.meta.url), 'utf8');
-  for (const f of readdirSync(new URL('../js/films/', import.meta.url))) {
-    const id = f.replace('.js', ''); const m = (await import(`../js/films/${f}`)).default;
-    assert.ok(byId[id]); assert.ok(src.includes(id + ':')); assert.ok(m.cup.every((v) => v >= 0 && v <= 1));
-    for (let k = 0; k < m.n; k++) assert.ok(existsSync(new URL(`../img/f/${id}/${String(k).padStart(3, '0')}.webp`, import.meta.url)), id + k);
-  }
-  assert.deepEqual([...src.matchAll(/\{ i: '(\w+)'/g)].map((x) => x[1]), byId.strawberry_matcha.parts);
+test('لقطات اللفّة كاملة، وكل صورة يطلبها المشهد موجودة', async () => {
+  const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)), two = (k) => String(k).padStart(2, '0');
+  const { FILMS } = await import('../js/film.js'); assert.deepEqual(readdirSync(new URL('../js/films/', import.meta.url)).map((f) => f.replace('.js', '')), FILMS);
+  for (const id of FILMS) { const m = (await import(`../js/films/${id}.js`)).default; assert.ok(byId[id]); assert.ok(m.cup.every((v) => v >= 0 && v <= 1)); for (let k = 0; k < m.n; k++) assert.ok(has(`f/${id}/${String(k).padStart(3, '0')}.webp`), id + k); assert.ok(!has(`f/${id}/${String(m.n).padStart(3, '0')}.webp`)); }
+  for (const n of ['milk', 'coffee', 'choco', 'caramel', 'tea', 'jasmine']) for (let k = 0; k < 24; k++) assert.ok(has(`l/${n}/f${two(k)}.webp`) && has(`l/${n}/b${two(k)}.webp`), n + k);
+  for (const n of ['cubes', 'berry', 'berry_half', 'grain', 'bubble', 'bobo', 'sago']) assert.ok(has(`i/${n}.webp`), n);
+});
+
+test('الاقتراحات أصناف موجودة، وما تقترح نفس الكوب', () => {
+  for (const m of MOODS) { assert.equal(new Set(m.d).size, m.d.length); m.d.forEach((id) => assert.ok(byId[id], id)); for (const l of ['ar', 'en', 'ku']) assert.ok(TXT[l].mood[m.id]); assert.equal(forMood(m.id, 1).length, 3); }
+  for (const d of DRINKS) { assert.ok(byId[NEXT[d.id]], d.id); assert.notEqual(nextOf(d).id, d.id); }
+  const cart = [line({ id: 'strawberry_matcha' }), line({ id: 'caramel_bubble_coffee' })], s = forCart(cart).map((d) => d.id); assert.equal(new Set(s).size, 3); cart.forEach((l) => assert.ok(!s.includes(l.id)));
 });
 
 test('صور المحل المرسلة للمرجع ما موجودة داخل المنيو', () => {
@@ -143,4 +148,18 @@ test('رسالة الواتساب كاملة وبالعربي', () => {
 test('كل مكوّن إله لون، والكلام فوقه واضح', () => {
   for (const [k, i] of Object.entries(ING)) { assert.match(i.c, /^#[0-9a-f]{6}$/, k); assert.ok(contrast(i.c, inkOn(i.c)) >= 4.5, k); }
   for (const d of DRINKS) { assert.ok(contrast(d.tint, inkOn(d.tint)) >= 4.5, d.id); assert.ok(contrast(dusk(d.tint), CREAM) >= 7, d.id); }
+});
+
+test('الخيارات: 3 مستويات سكر و6 إضافات بأسعار شاشة المحل، والاكسترا لأربع مشاريب بس', () => {
+  assert.deepEqual(SUGARS.map((s) => s.id), ['normal', 'less', 'none']);
+  assert.deepEqual(Object.fromEntries(EXTRAS.map((e) => [e.id, e.price])), { coconut: 1000, bobo: 1000, bubble: 1000, sago: 1000, espresso: 1000, protein: 2000 });
+  assert.deepEqual(Object.fromEntries(DRINKS.filter((d) => d.xl).map((d) => [d.id, d.xl])), { yellow_peach_four_seasons: 6500, mango_sago: 7500, bubble_milk_tea: 6500, hot_bubble_milk_tea: 6500 });
+});
+
+test('الإضافة الموجودة أصلاً بالمشروب تنكتب زيادة، والممنوعة تنشال', () => {
+  const bubble = EXTRAS.find((e) => e.id === 'bubble');
+  assert.equal(extraName(bubble, byId.bubble_latte, 'ar'), 'زيادة بوبل (لؤلؤ)');
+  assert.equal(extraName(bubble, byId.americano, 'ar'), 'بوبل (لؤلؤ)');
+  const d = byId.americano; d.no = ['sago'];
+  try { assert.deepEqual(O.cleanLine({ id: 'americano', extras: ['sago', 'bubble'], qty: 1 }).extras, ['bubble']); assert.equal(extrasOf(d).length, 5); } finally { delete d.no; }
 });

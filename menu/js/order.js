@@ -1,5 +1,5 @@
 // منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
-import { byId, EXTRAS, SUGARS, SIZES, SHOP, extraName } from './data.js';
+import { byId, EXTRAS, SUGARS, SIZES, SHOP, extraName, extrasOf } from './data.js';
 
 export const money = (n) => new Intl.NumberFormat('en-US').format(n);
 export const MAX_QTY = 50;
@@ -8,7 +8,7 @@ export const MAX_QTY = 50;
 export function cleanLine(l) {
   const d = byId[l?.id];
   if (!d || d.soldOut) return null;
-  const extras = EXTRAS.filter((e) => Array.isArray(l.extras) && l.extras.includes(e.id)).map((e) => e.id);
+  const extras = extrasOf(d).filter((e) => Array.isArray(l.extras) && l.extras.includes(e.id)).map((e) => e.id);
   return {
     id: d.id,
     size: d.xl && l.size === 'xl' ? 'xl' : 'big',

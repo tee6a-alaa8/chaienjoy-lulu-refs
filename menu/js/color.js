@@ -1,5 +1,5 @@
 // ألوان المسرح: لون الخلفية يجي من المشروب، ولون الكلام ينختار حتى يبقى واضح دائماً
-export const INK = '#14180c';
+export const INK = '#1a110a';
 export const CREAM = '#fff6e2';
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };

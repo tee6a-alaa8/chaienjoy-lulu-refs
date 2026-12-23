@@ -15,7 +15,8 @@ export const TXT = {
     cash: 'الدفع كاش عند الاستلام.', send: 'ارسل الطلب بالواتساب', sendHint: 'ينفتح الواتساب والطلب مكتوب جاهز، وانت تضغط إرسال.',
     sentT: 'باقي خطوة: اضغط إرسال بالواتساب', sentB: (r) => `رقم طلبك ${r}. الطلب يوصلنا بس من تضغط إرسال داخل الواتساب.`, again: 'افتح الواتساب مرة ثانية', done: 'أرسلته، فرّغ السلة', reorder: 'أعد آخر طلب',
     soonT: { sweets: 'الحلويات بالطريق للمنيو', dumplings: 'الدامبلنغ بالطريق للمنيو' }, soonB: 'نجهز الأصناف والصور. اسألنا بالواتساب عن الموجود اليوم.', ask: 'اسألنا بالواتساب', askMsg: { sweets: 'هلو، شنو الحلويات الموجودة اليوم؟', dumplings: 'هلو، شنو الدامبلنغ الموجود اليوم؟' },
-    addressText: 'الموصل، سايدين الصديق، مقابل باب طب الأسنان', open24: 'مفتوح 24 ساعة', map: 'الموقع على الخريطة', dept: 'الأقسام',
+    addressText: 'الموصل، سايدين الصديق، مقابل باب طب الأسنان', open24: 'مفتوح 24 ساعة', hook: 'أول رشفة تبدي هنا', unsure: 'محتار؟', moodT: 'شنو مزاجك هسه؟', moodB: 'اختار، ونطلعلك ثلاث أكواب.', other: 'غيرهم', back: 'مزاج ثاني', see: (n) => `شوف ${n}`, then: 'جرّب بعده', withCart: 'يطيب ويا طلبك',
+    mood: { fresh: 'شي ينعشني', fruity: 'فواكه وألوان', coffee: 'قهوة تصحّيني', sweet: 'حلو وكريمي', matcha: 'ماتشا', warm: 'شي يدفّيني' }, map: 'الموقع على الخريطة', dept: 'الأقسام',
   },
   en: {
     title: 'CHA i ENJOY menu', cur: 'IQD', cart: 'Cart', openCart: (n) => `Open cart, ${n} in it`, lang: 'Language', close: 'Close',
@@ -30,7 +31,8 @@ export const TXT = {
     cash: 'Pay cash when you get it.', send: 'Send order on WhatsApp', sendHint: 'WhatsApp opens with the order written. You press send.',
     sentT: 'One step left: press send in WhatsApp', sentB: (r) => `Your order number is ${r}. We only get it once you press send in WhatsApp.`, again: 'Open WhatsApp again', done: 'I sent it, clear the cart', reorder: 'Repeat last order',
     soonT: { sweets: 'Sweets are coming to this menu', dumplings: 'Dumplings are coming to this menu' }, soonB: 'We’re preparing the items and photos. Ask us on WhatsApp what’s available today.', ask: 'Ask on WhatsApp', askMsg: { sweets: 'Hi, which sweets do you have today?', dumplings: 'Hi, which dumplings do you have today?' },
-    addressText: 'Mosul, Saydin Al-Siddiq, opposite the Dentistry gate', open24: 'Open 24 hours', map: 'Open in Maps', dept: 'Departments',
+    addressText: 'Mosul, Saydin Al-Siddiq, opposite the Dentistry gate', open24: 'Open 24 hours', hook: 'It starts with a sip', unsure: 'Can’t decide?', moodT: 'What are you in the mood for?', moodB: 'Pick one and we’ll bring you three cups.', other: 'Show others', back: 'Another mood', see: (n) => `See ${n}`, then: 'Try next', withCart: 'Goes well with your order',
+    mood: { fresh: 'Something fresh', fruity: 'Fruit and colour', coffee: 'Coffee to wake me up', sweet: 'Sweet and creamy', matcha: 'Matcha', warm: 'Something warm' }, map: 'Open in Maps', dept: 'Departments',
   },
   ku: {
     title: 'مینیوی CHA i ENJOY', cur: 'د.ع', cart: 'سەبەتە', openCart: (n) => `سەبەتە بکەرەوە، ${n}ی تێدایە`, lang: 'زمان', close: 'داخستن',
@@ -45,6 +47,7 @@ export const TXT = {
     cash: 'پارەدان بە کاش لە کاتی وەرگرتن.', send: 'ناردنی داواکاری بە واتساپ', sendHint: 'واتساپ دەکرێتەوە و داواکارییەکە ئامادەیە، تەنها دوگمەی ناردن دابگرە.',
     sentT: 'یەک هەنگاو ماوە: لە واتساپ ناردن دابگرە', sentB: (r) => `ژمارەی داواکارییەکەت ${r}. تەنها کاتێک پێمان دەگات کە لە واتساپ ناردن دابگریت.`, again: 'دووبارە واتساپ بکەرەوە', done: 'ناردم، سەبەتە بەتاڵ بکە', reorder: 'دووبارەکردنەوەی دوایین داواکاری',
     soonT: { sweets: 'شیرینییەکان بەم زووانە', dumplings: 'دەمپلینگ بەم زووانە' }, soonB: 'جۆرەکان و وێنەکان ئامادە دەکەین. بە واتساپ بپرسە ئەمڕۆ چی هەیە.', ask: 'بە واتساپ بپرسە', askMsg: { sweets: 'سڵاو، ئەمڕۆ چ شیرینییەکتان هەیە؟', dumplings: 'سڵاو، ئەمڕۆ چ دەمپلینگێکتان هەیە؟' },
-    addressText: 'موسڵ، سایدین ئەلسدیق، بەرامبەر دەرگای پزیشکی ددان', open24: '٢٤ کاتژمێر کراوەیە', map: 'کردنەوە لە نەخشە', dept: 'بەشەکان',
+    addressText: 'موسڵ، سایدین ئەلسدیق، بەرامبەر دەرگای پزیشکی ددان', open24: '٢٤ کاتژمێر کراوەیە', hook: 'یەکەم قوم لێرەوە', unsure: 'دوودڵیت؟', moodT: 'ئێستا حەزت لە چییە؟', moodB: 'یەکێک هەڵبژێرە، سێ کوپت بۆ دەهێنین.', other: 'ئەوانی تر', back: 'حەزێکی تر', see: (n) => `${n} ببینە`, then: 'دوای ئەمە تاقی بکەرەوە', withCart: 'لەگەڵ داواکارییەکەت خۆشە',
+    mood: { fresh: 'شتێکی فێنک', fruity: 'میوە و ڕەنگ', coffee: 'قاوەیەک بەئاگام بهێنێتەوە', sweet: 'شیرین و کرێمی', matcha: 'ماچا', warm: 'شتێکی گەرم' }, map: 'کردنەوە لە نەخشە', dept: 'بەشەکان',
   },
 };

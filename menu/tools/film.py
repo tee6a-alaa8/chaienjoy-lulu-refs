@@ -1,7 +1,7 @@
 """يجهّز لقطات المشروب للمسرح: يحسّن القص، ينظف الحواف من لون الخلفية، ويطلع webp شفاف.
 
 الاستعمال:
-  python3 tools/film.py film <مجلد اللقطات الأصلية> <مجلد اللقطات المقصوصة> <id> <رقم أول لقطة تفكيك>
+  python3 tools/film.py film <مجلد اللقطات الأصلية> <مجلد اللقطات المقصوصة> <id>
   python3 tools/film.py cups <مجلد صور الأكواب بخلفية بيضاء> <مجلد المقصوصة>
 
 القص نفسه يصير قبلها بـ tools/cut.mjs على هذا الجهاز وبدون كلفة.
@@ -85,17 +85,17 @@ def one_frame(job):
     return k, (out / f'{k:03d}.webp').stat().st_size, box, (w, h)
 
 
-def film(raws, cuts, pid, cut):
+def film(raws, cuts, pid):
     out = ROOT / 'img/f' / pid
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     fs = sorted(Path(raws).glob('*.png'))
-    jobs = [(k, f, Path(cuts) / f.name, out, 840 if k < 20 else 700) for k, f in enumerate(fs)]
+    jobs = [(k, f, Path(cuts) / f.name, out, 840) for k, f in enumerate(fs)]
     with ProcessPoolExecutor(4) as ex:
         res = list(ex.map(one_frame, jobs))
     x0, y0, x1, y1 = res[0][2]
     w, h = res[0][3]
-    meta = dict(n=len(fs), cut=cut, ratio=round(w / h, 4), cup=[round(v, 4) for v in (x0 / w, y0 / h, x1 / w, y1 / h)])
+    meta = dict(n=len(fs), ratio=round(w / h, 4), cup=[round(v, 4) for v in (x0 / w, y0 / h, x1 / w, y1 / h)])
     (ROOT / 'js/films').mkdir(exist_ok=True)
     (ROOT / 'js/films' / f'{pid}.js').write_text('// مولّد بواسطة tools/film.py: cup = مكان الكوب داخل أول لقطة\nexport default ' + json.dumps(meta) + ';\n', encoding='utf8')
     first = Image.open(raws + '/' + fs[0].name)
@@ -130,6 +130,6 @@ def cups(raws, cuts):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'film':
-        film(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5]))
+        film(sys.argv[2], sys.argv[3], sys.argv[4])
     else:
         cups(sys.argv[2], sys.argv[3])

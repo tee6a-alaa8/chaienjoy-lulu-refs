@@ -93,7 +93,8 @@ export const ING = {
   ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },
 };
 
-// parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب
+// parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب.
+// إضافة ما تصير على مشروب معين؟ ضيف بآخر سطره مثلاً { no: ['coconut'] } وتختفي من خياراته
 const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, ...o });
 
 export const DRINKS = [
@@ -160,4 +161,8 @@ export function allergensOf(d, extras = []) {
   if (extras.includes('protein')) { s.add('milk'); if (d.cat === 'protein') s.add('nuts'); }
   return [...s];
 }
-export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? PROTEIN_PLUS[lang] : e[lang]);
+const MORE = { ar: 'زيادة ', en: 'More ', ku: 'زیادە ' };
+/** الإضافات المسموحة لهذا المشروب */
+export const extrasOf = (d) => EXTRAS.filter((e) => !d.no?.includes(e.id));
+/** إذا الإضافة موجودة أصلاً بالمشروب تنكتب «زيادة بوبل» حتى ما يتخربط الزبون ولا الكادر */
+export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? PROTEIN_PLUS[lang] : d?.parts.includes(e.id) ? MORE[lang] + (lang === 'en' ? e.en.toLowerCase() : e[lang]) : e[lang]);
