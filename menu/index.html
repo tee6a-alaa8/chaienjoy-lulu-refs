@@ -3,44 +3,56 @@
 <head>
 <meta charset="utf-8">
 <title>منيو CHA i ENJOY</title>
-<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. Customers browse 44 drinks in 9 categories, see a real-photo film of a drink turning and coming apart into its ingredients, choose size, sugar and extras per cup, and send the order to the shop on WhatsApp. Arabic, English and Kurdish.">
+<meta name="claude:search" content="Interactive ordering menu for the CHA i ENJOY tea shop in Mosul. One full-screen stage: swipe sideways between 44 drinks in 9 categories, the whole screen takes the drink's color, and scrolling brings the cup closer and reveals what is inside. Customers choose size, sugar and extras per cup and send the order to the shop on WhatsApp. Arabic, English and Kurdish.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="منيو CHA i ENJOY الموصل: اختار مشروبك، خصّصه، واطلبه بالواتساب.">
-<meta name="theme-color" content="#cde0d1">
+<meta name="theme-color" content="#14180c">
+<link rel="preload" href="fonts/alexandria-ar.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/menu.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
-<a class="skip" href="#menu" data-t="heroSkip">شوف المنيو</a>
+<a class="skip" href="#menu" data-t="all">كل المنيو</a>
 <header class="top">
-  <a class="brand" href="#top" aria-label="CHA i ENJOY"><span class="cjk" aria-hidden="true"></span><b>CHA i ENJOY</b></a>
   <div class="langs" role="group" id="langs"></div>
+  <a class="brand" href="#top" aria-label="CHA i ENJOY"><span class="cjk" aria-hidden="true"></span><b>CHA i ENJOY</b></a>
   <button class="cartbtn" id="cartbtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 8h11.6l-1 11.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6.2 8Z"/><path d="M9 8V6.6a3 3 0 0 1 6 0V8"/></svg><span id="cartn" hidden>0</span></button>
+  <i class="bar" id="bar" aria-hidden="true"></i>
 </header>
 <main id="top">
-  <section class="hero" id="hero">
-    <div class="pin">
-      <canvas id="heroc" role="img"></canvas>
-      <div class="mist" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="herotxt h1"><p class="kick" id="hslog"></p><h1 id="hname"></h1></div>
-      <p class="herotxt h2" data-t="heroCold"></p>
-      <ol class="tags" id="htags" aria-hidden="true"></ol>
-      <div class="herobar">
-        <p class="hint" data-t="heroHint"></p>
-        <div class="row"><button class="btn" id="hopen" type="button"><span data-t="heroOpen"></span><b id="hprice"></b></button><a class="btn ghost" href="#menu" data-t="heroSkip"></a></div>
+  <section class="stage" id="stage">
+    <div class="pin" id="pin">
+      <div class="light" aria-hidden="true"></div>
+      <div class="word" id="word" aria-hidden="true"></div>
+      <div class="floor" aria-hidden="true"></div>
+      <div class="cups" id="cups" aria-hidden="true"></div>
+      <canvas id="film" aria-hidden="true"></canvas>
+      <div class="air" id="air" aria-hidden="true"><i></i><i></i><i></i></div>
+      <ol class="tags" id="tags" aria-hidden="true"></ol>
+      <nav class="nav" id="nav"><div class="depts" id="depts"></div><div class="cats" id="cats"></div></nav>
+      <h1 class="sr" id="hname" aria-live="polite"></h1>
+      <ol class="steps" id="steps"></ol>
+      <button class="arr prev" id="prev" type="button"></button>
+      <button class="arr next" id="next" type="button"></button>
+      <div class="deck" id="deck">
+        <div class="soft" id="soft">
+          <p class="slog" id="slog"></p>
+          <input type="range" id="dial" min="0" step="1" value="0">
+        </div>
+        <div class="row" id="cta"></div>
+        <p class="hint" id="hint"><span data-t="hint"></span></p>
       </div>
     </div>
   </section>
   <section class="menu" id="menu">
-    <div class="depts" id="depts" role="tablist"></div>
-    <nav class="chips" id="chips"></nav>
+    <h2 class="huge" data-t="all"></h2>
     <div id="reorder"></div>
     <div id="list"></div>
   </section>
 </main>
 <footer class="foot" id="foot"></footer>
+<button class="cartbar" id="cartbar" type="button" hidden></button>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<a class="cartbar" id="cartbar" href="#cart" hidden></a>
 <dialog class="sheet drink" id="drink" aria-labelledby="dname"></dialog>
 <dialog class="sheet cart" id="cart-dlg" aria-labelledby="cname"></dialog>
 </body>

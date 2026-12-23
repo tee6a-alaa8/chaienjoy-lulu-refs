@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { DRINKS, CATS, ING, EXTRAS, HOT_GROUPS, byId, inCat, allergensOf, REAL } from '../js/data.js';
+import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
+import { DRINKS, CATS, ING, EXTRAS, HOT_GROUPS, byId, inCat, allergensOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT } from '../js/i18n.js';
 import * as O from '../js/order.js';
@@ -36,7 +37,7 @@ test('الأصناف والأسعار مطابقة لشاشات المحل', () 
 test('كل مشروب إله ثلاث لغات وصورة ومكونات معرّفة', () => {
   for (const d of DRINKS) {
     for (const k of ['ar', 'en', 'ku']) assert.ok(d[k], d.id + k);
-    assert.ok(existsSync(new URL(`../img/p/${d.id}.webp`, import.meta.url)), 'صورة ' + d.id);
+    assert.ok(existsSync(new URL(`../img/c/${d.id}.webp`, import.meta.url)), 'صورة ' + d.id);
     assert.match(d.tint, /^#[0-9a-f]{6}$/);
     if (d.cat === 'hot') assert.ok(HOT_GROUPS.some((g) => g.id === d.g), d.id);
     assert.ok(d.parts.length && new Set(d.parts).size === d.parts.length, d.id); d.parts.forEach((i) => assert.ok(ING[i], i));
@@ -47,14 +48,14 @@ test('لقطات التفكيك كاملة وأسماؤها من مكونات ا
   const src = readFileSync(new URL('../js/film.js', import.meta.url), 'utf8');
   for (const f of readdirSync(new URL('../js/films/', import.meta.url))) {
     const id = f.replace('.js', ''); const m = (await import(`../js/films/${f}`)).default;
-    assert.ok(byId[id]); assert.ok(src.includes(id + ':')); assert.equal(m.bg.length, m.n);
+    assert.ok(byId[id]); assert.ok(src.includes(id + ':')); assert.ok(m.cup.every((v) => v >= 0 && v <= 1));
     for (let k = 0; k < m.n; k++) assert.ok(existsSync(new URL(`../img/f/${id}/${String(k).padStart(3, '0')}.webp`, import.meta.url)), id + k);
   }
   assert.deepEqual([...src.matchAll(/\{ i: '(\w+)'/g)].map((x) => x[1]), byId.strawberry_matcha.parts);
 });
 
-test('الصور الحقيقية موجودة ومربوطة بمشاريب معرّفة', () => {
-  for (const [id, img] of Object.entries(REAL)) { assert.ok(byId[id], id); assert.ok(existsSync(new URL(`../img/r/${img}.webp`, import.meta.url)), img); }
+test('صور المحل المرسلة للمرجع ما موجودة داخل المنيو', () => {
+  assert.ok(!existsSync(new URL('../img/r', import.meta.url)));
 });
 
 test('جملة تسويقية مختلفة لكل مشروب بثلاث لغات', () => {
@@ -137,4 +138,9 @@ test('رسالة الواتساب كاملة وبالعربي', () => {
   assert.match(O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }), /داخل المحل، طاولة 5/);
   assert.equal(new URL(O.waLink(t)).searchParams.get('text'), t);
   assert.match(O.orderRef(new Date(2026, 0, 1, 9, 5), 0), /^A0905$/);
+});
+
+test('كل مكوّن إله لون، والكلام فوقه واضح', () => {
+  for (const [k, i] of Object.entries(ING)) { assert.match(i.c, /^#[0-9a-f]{6}$/, k); assert.ok(contrast(i.c, inkOn(i.c)) >= 4.5, k); }
+  for (const d of DRINKS) { assert.ok(contrast(d.tint, inkOn(d.tint)) >= 4.5, d.id); assert.ok(contrast(dusk(d.tint), CREAM) >= 7, d.id); }
 });

@@ -58,39 +58,39 @@ export const SIZES = [
   { id: 'xl', ar: 'اكسترا', en: 'Extra', ku: 'ئێکسترا' },
 ];
 
-// المكونات: a = تنبيه (milk حليب، nuts مكسرات)
+// المكونات: a = تنبيه (milk حليب، nuts مكسرات)، c = لون الخلفية من يطلع المكوّن
 export const ING = {
-  ice: { ar: 'ثلج', en: 'Ice', ku: 'سەهۆڵ' },
-  jasmine: { ar: 'شاي الياسمين', en: 'Jasmine tea', ku: 'چایی یاسەمین' },
-  tea: { ar: 'شاي', en: 'Tea', ku: 'چا' },
-  blackTea: { ar: 'شاي أسود', en: 'Black tea', ku: 'چایی ڕەش' },
-  goldenFlower: { ar: 'الزهرة الذهبية', en: 'Golden flower', ku: 'گوڵی زێڕین' },
-  passion: { ar: 'باشن فروت', en: 'Passion fruit', ku: 'پاشن فروت' },
-  pomegranate: { ar: 'رمان', en: 'Pomegranate', ku: 'هەنار' },
-  lemon: { ar: 'ليمون', en: 'Lemon', ku: 'لیمۆ' },
-  mint: { ar: 'نعناع', en: 'Mint', ku: 'نەعنا' },
-  peach: { ar: 'خوخ', en: 'Peach', ku: 'خۆخ' },
-  apricot: { ar: 'مشمش', en: 'Apricot', ku: 'ئاڵوچە' },
-  strawberry: { ar: 'فراولة', en: 'Strawberry', ku: 'فراولە' },
-  mango: { ar: 'مانجو', en: 'Mango', ku: 'مانگۆ' },
-  banana: { ar: 'موز', en: 'Banana', ku: 'مۆز' },
-  dragon: { ar: 'دراكون فروت', en: 'Dragon fruit', ku: 'دراگۆن فروت' },
-  pistachio: { ar: 'فستق', en: 'Pistachio', ku: 'فستق', a: 'nuts' },
-  matcha: { ar: 'ماتشا', en: 'Matcha', ku: 'ماچا' },
-  chocolate: { ar: 'شوكولاتة', en: 'Chocolate', ku: 'شۆکۆلاتە' },
-  milk: { ar: 'حليب', en: 'Milk', ku: 'شیر', a: 'milk' },
-  yogurt: { ar: 'لبن', en: 'Yogurt', ku: 'ماست', a: 'milk' },
-  espresso: { ar: 'إسبريسو', en: 'Espresso', ku: 'ئێسپرێسۆ' },
-  coffee: { ar: 'قهوة', en: 'Coffee', ku: 'قاوە' },
-  caramel: { ar: 'كراميل', en: 'Caramel', ku: 'کارامیل' },
-  bubble: { ar: 'بوبل', en: 'Bubble', ku: 'بەبڵ' },
-  bobo: { ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس' },
-  sago: { ar: 'ساغو', en: 'Sago', ku: 'ساگۆ' },
-  protein: { ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', a: 'milk' },
-  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ' },
-  walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', a: 'nuts' },
-  corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی' },
-  ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل' },
+  ice: { ar: 'ثلج', en: 'Ice', ku: 'سەهۆڵ', c: '#2f8fb8' },
+  jasmine: { ar: 'شاي الياسمين', en: 'Jasmine tea', ku: 'چایی یاسەمین', c: '#dfe6a0' },
+  tea: { ar: 'شاي', en: 'Tea', ku: 'چا', c: '#ab4f18' },
+  blackTea: { ar: 'شاي أسود', en: 'Black tea', ku: 'چایی ڕەش', c: '#8c3a14' },
+  goldenFlower: { ar: 'الزهرة الذهبية', en: 'Golden flower', ku: 'گوڵی زێڕین', c: '#f2b705' },
+  passion: { ar: 'باشن فروت', en: 'Passion fruit', ku: 'پاشن فروت', c: '#8d2f6b' },
+  pomegranate: { ar: 'رمان', en: 'Pomegranate', ku: 'هەنار', c: '#b3122f' },
+  lemon: { ar: 'ليمون', en: 'Lemon', ku: 'لیمۆ', c: '#f7d716' },
+  mint: { ar: 'نعناع', en: 'Mint', ku: 'نەعنا', c: '#23803f' },
+  peach: { ar: 'خوخ', en: 'Peach', ku: 'خۆخ', c: '#ff8a4c' },
+  apricot: { ar: 'مشمش', en: 'Apricot', ku: 'ئاڵوچە', c: '#ffab3d' },
+  strawberry: { ar: 'فراولة', en: 'Strawberry', ku: 'فراولە', c: '#d3182f' },
+  mango: { ar: 'مانجو', en: 'Mango', ku: 'مانگۆ', c: '#ffb01f' },
+  banana: { ar: 'موز', en: 'Banana', ku: 'مۆز', c: '#ffdc4a' },
+  dragon: { ar: 'دراكون فروت', en: 'Dragon fruit', ku: 'دراگۆن فروت', c: '#c71f6b' },
+  pistachio: { ar: 'فستق', en: 'Pistachio', ku: 'فستق', c: '#a9bf4f', a: 'nuts' },
+  matcha: { ar: 'ماتشا', en: 'Matcha', ku: 'ماچا', c: '#6f9a1f' },
+  chocolate: { ar: 'شوكولاتة', en: 'Chocolate', ku: 'شۆکۆلاتە', c: '#5a2c1a' },
+  milk: { ar: 'حليب', en: 'Milk', ku: 'شیر', c: '#f3e9d6', a: 'milk' },
+  yogurt: { ar: 'لبن', en: 'Yogurt', ku: 'ماست', c: '#f1f0e2', a: 'milk' },
+  espresso: { ar: 'إسبريسو', en: 'Espresso', ku: 'ئێسپرێسۆ', c: '#4a2413' },
+  coffee: { ar: 'قهوة', en: 'Coffee', ku: 'قاوە', c: '#6b3a1e' },
+  caramel: { ar: 'كراميل', en: 'Caramel', ku: 'کارامیل', c: '#d98324' },
+  bubble: { ar: 'بوبل', en: 'Bubble', ku: 'بەبڵ', c: '#3b1d14' },
+  bobo: { ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس', c: '#ff6f61' },
+  sago: { ar: 'ساغو', en: 'Sago', ku: 'ساگۆ', c: '#efe3cf' },
+  protein: { ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', c: '#e9c9a4', a: 'milk' },
+  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b' },
+  walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', c: '#94592c', a: 'nuts' },
+  corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی', c: '#ffc72c' },
+  ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },
 };
 
 // parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب
@@ -98,7 +98,7 @@ const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku
 
 export const DRINKS = [
   p('passion_fruit_jasmine_tea', 'شاي الباشن فروت والياسمين', 'Passion Fruit Jasmine Tea', 'چایی پاشن فروت و یاسەمین', 6000, 'fruit_tea', '#f0a92e', ['ice', 'passion', 'lemon', 'jasmine']),
-  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#e2464f', ['ice', 'lemon', 'tea', 'pomegranate']),
+  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate']),
   p('mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 'Mint Lemon Jasmine Tea', 'چایی یاسەمین و لیمۆ و نەعنا', 5000, 'fruit_tea', '#c3d32f', ['ice', 'mint', 'lemon', 'jasmine'], { isNew: true }),
   p('lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 'Lemon Jasmine Green Tea', 'چایی سەوزی یاسەمین و لیمۆ', 5000, 'fruit_tea', '#eac433', ['ice', 'lemon', 'jasmine']),
   p('lemon_black_tea', 'شاي أسود بالليمون', 'Lemon Black Tea', 'چایی ڕەش بە لیمۆ', 5500, 'fruit_tea', '#c9713c', ['ice', 'lemon', 'blackTea']),
@@ -150,10 +150,6 @@ export const DRINKS = [
   p('corn_milk', 'حليب الذرة', 'Corn Milk', 'شیری گەنمەشامی', 5000, 'hot', '#f7cf58', ['milk', 'corn'], { g: 'milk', isNew: true }),
   p('caramel_ginger_milk_tea', 'شاي الحليب بالكراميل والزنجبيل', 'Caramel Ginger Milk Tea', 'چایی شیر بە کاراملی و زەنجەفیل', 5000, 'hot', '#dca266', ['ginger', 'blackTea', 'milk', 'caramel'], { g: 'milk', isNew: true }),
 ];
-
-// صور حقيقية من المحل: id المشروب ← اسم الملف داخل img/r. الساخن اللي ما عنده صورة خاصة ياخذ صورة الكوب
-export const REAL = Object.fromEntries(['mango_sago', 'pomegranate_lemon_tea', 'caramel_bubble_coffee', 'mint_lemon_jasmine_tea', 'strawberry_sago', 'mango_smoothie', 'mango_strawberry_milk', 'pistachio_milkshake'].map((id) => [id, id]));
-for (const d of DRINKS) if (d.cat === 'hot' && !['hot_chocolate', 'corn_milk', 'caramel_ginger_milk_tea'].includes(d.id)) REAL[d.id] = 'hot_cup';
 
 export const byId = Object.fromEntries(DRINKS.map((d) => [d.id, d]));
 export const inCat = (c) => DRINKS.filter((d) => d.cat === c);
