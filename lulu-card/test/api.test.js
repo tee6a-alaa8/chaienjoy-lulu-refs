@@ -81,7 +81,7 @@ test('version: number and release time for the footer, never cached; code files 
 
 test('brand info lists the Lulu family characters', async () => {
   const b = await (await fetch(`${base}/api/brand`)).json();
-  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);
+  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'omar', 'teta', 'zain']);
   assert.ok(b.characters.some((c) => c.gender === 'm') && b.characters.some((c) => c.gender === 'f'));
   assert.equal(b.rewardName, 'كوب مجاني من اختيارك');
   assert.equal(b.stylize, false);

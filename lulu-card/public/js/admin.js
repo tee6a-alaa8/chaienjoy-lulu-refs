@@ -1,5 +1,6 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
+import { loadGame } from './admin-game.js';
 import { ensureRole, logout } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
@@ -38,6 +39,7 @@ function showTab(name) {
   if (name === 'contest') { loadBoard(); loadDraws(); }
   if (name === 'wallet') loadWallet();
   if (name === 'team') loadTeam();
+  if (name === 'game') loadGame();
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });

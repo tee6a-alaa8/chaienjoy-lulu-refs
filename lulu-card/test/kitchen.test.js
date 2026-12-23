@@ -188,7 +188,7 @@ test('the character talks about the most important thing first, in the right gen
   assert.equal(characterTalk({ ...base, left: 1 })[0].key, 'one');
   assert.equal(characterTalk({ ...base, daysAway: 12 })[0].key, 'away');
   assert.equal(characterTalk({ ...base, rewards: 1, left: 1 })[1].key, 'one');
-  for (const gender of ['m', 'f']) for (let day = 1; day < 28; day++) for (const char of ['lulu', 'noor', 'mom', 'teta', 'mimi', 'lin', 'dad', 'leo', 'zain', 'jiddo', 'bao']) {
+  for (const gender of ['m', 'f']) for (let day = 1; day < 28; day++) for (const char of ['lulu', 'noor', 'mom', 'teta', 'mimi', 'lin', 'omar', 'dad', 'leo', 'zain', 'jiddo', 'bao']) {
     const all = characterTalk({ ...base, char, gender, name: 'سما', rewards: 2, left: 1, birthday: true, daysAway: 12, hour: 2, student: true, exams: true, ymd: `2026-12-${String(day).padStart(2, '0')}`,
       kitchen: { enabled: true, tries: { left: 2 }, daily: 12, pending: { points: 8, lastDay: 5, until: '2026-12-29' }, week: { me: { position: 2, total: 40, gap: 9 } }, champion: { me: true }, mission: { text: '[العب|العبي] أربع أيام', have: 1, goal: 4 } } });
     const text = JSON.stringify(all);
@@ -205,6 +205,14 @@ test('the cat has moods and never punishes', () => {
   assert.equal(K.petState({ today: '2026-12-22', lastVisitDays: 0, visits: 1 }).mood, 'love');
   assert.equal(K.petState({ today: '2026-12-22', rounds: [r('2026-12-10')], lastVisitDays: 12, visits: 1 }).mood, 'wait');
   assert.equal(K.petState({ today: '2026-12-22', hour: 3 }).mood, 'sleep');
+  // الصداقة: مسحة وحدة باليوم، والزيارات تنحسب من أول مسحة، والمستوى يعلّم حركة
+  const c1 = K.careFor(null, '2026-12-22', 9); assert.deepEqual(c1, { d: '2026-12-22', n: 1, v: 9 }); assert.equal(K.careFor(c1, '2026-12-22', 10), c1);
+  assert.equal(K.petState({ today: '2026-12-22', visits: 30 }).love, 0);
+  const p = K.petState({ today: '2026-12-23', visits: 12, care: c1 }); assert.equal(p.love, 7); assert.equal(p.level, 1); assert.deepEqual(p.acts, ['wave', 'hop']); assert.equal(p.cared, false);
+  assert.equal(K.petState({ today: '2026-12-22', care: c1 }).cared, true);
+  // كل ملابس بندق الثلاثة تطلع، وكل وضعية إلها رسمة وجملة
+  const seen = new Set(); for (let i = 1; i < 8; i++) for (const x of K.petState({ today: `2026-12-0${i}` }).pets) { seen.add(`${x.key}-${x.stage}`); assert.ok(x.line); }
+  assert.deepEqual([...seen].sort(), ['bunduq-0', 'bunduq-1', 'bunduq-2', 'luna-0', 'luna-1']);
 });
 
 test('deleting a card removes its game data', () => {
@@ -224,4 +232,12 @@ test('the owner can switch the game off and change its limits', () => {
   setSetting('game_tries', 3);
   const s = G.kitchenStats();
   assert.ok(s.today.rounds >= 1 && s.compare.players >= 1);
+});
+
+test('عمر، صاحب المحل: أول طلب كل سبت، ويظهر بالدور ويا باقي العائلة', () => {
+  const sat = K.weekStart('2026-12-23'); assert.equal(new Date(`${sat}T12:00:00Z`).getUTCDay(), 6);
+  for (const card of ['A1', 'B2', 'C3']) { assert.equal(K.guestOfDay(sat, card, 0), 'omar'); assert.ok(K.OWNER_OPENING.includes(K.guestLine('omar', sat, 0))); }
+  // بعد أول محاولة، أو بغير يوم، يرجع الدور للكل، وكلامه ما يحچي عن بطولة جديدة
+  const seen = new Set(); for (let d = 0; d < 6; d++) for (const card of ['A1', 'B2', 'C3', 'D4', 'E5', 'F6', 'G7', 'H8']) for (let t = 0; t < 3; t++) seen.add(K.guestOfDay(`2026-12-${20 + d}`, card, t));
+  assert.equal(seen.size, K.GUESTS.length); assert.ok(!K.OWNER_OPENING.includes(K.guestLine('omar', '2026-12-22', 0)));
 });

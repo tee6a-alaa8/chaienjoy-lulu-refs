@@ -155,11 +155,15 @@ export function drinkOfDay(ymd, g) {
   if (g?.drink) return drinkByKey(g.drink);
   return DRINKS[(dayNo(ymd) * 7 + 3) % DRINKS.length];
 }
-// ضيف اليوم: واحد من العائلة يطلب، ويختلف من زبون لزبون ومن يوم ليوم
-const GUESTS = ['mom', 'dad', 'teta', 'leo', 'noor', 'bao', 'lin', 'zain', 'mimi', 'jiddo', 'lulu'];
-export const guestOfDay = (ymd, cardKey, turn = 0) => GUESTS[(dayNo(ymd) + hash(cardKey) + turn * 4) % GUESTS.length];
+// ضيف اليوم: واحد من العائلة يطلب، ويختلف من زبون لزبون ومن يوم ليوم.
+// السبت تبدي بطولة جديدة، وأول طلب بيها دائماً من عمر، صاحب المحل
+export const GUESTS = ['mom', 'omar', 'dad', 'teta', 'leo', 'noor', 'bao', 'lin', 'zain', 'mimi', 'jiddo', 'lulu'];
+const opening = (ymd, turn) => turn === 0 && ymd === weekStart(ymd);
+export const guestOfDay = (ymd, cardKey, turn = 0) => (opening(ymd, turn) ? 'omar' : GUESTS[(dayNo(ymd) + hash(cardKey) + turn * 5) % GUESTS.length]);
+export const OWNER_OPENING = ['بطولة جديدة بدت! وأول طلب إلي: {drink}.', 'أسبوع جديد، ونبديه سوية بـ {drink}!'];
 export const GUEST_LINES = {
   mom: ['[يمه|يمه] سوّيلي {drink}، وخليه مرتب.', 'اليوم مشتهية {drink}. [تكدر|تكدرين]؟'],
+  omar: ['أني أذوگ كل صنف بنفسي. دور {drink}!', '{drink} لضيف عزيز، و[تعرف|تعرفين] شلون أحبه: مضبوط.'],
   dad: ['واحد {drink} من [إيدك|إيدچ]، والحساب عليّ!', '{drink} لو سمحت، والضيوف ينتظرون.'],
   teta: ['حبيب تيتا، {drink} بس لا [تستعجل|تستعجلين].', 'تيتا تريد {drink}، وعلى [ذوقك|ذوقچ].'],
   leo: ['أتحداك: {drink} بأقل من 20 ثانية!', '{drink} بسرعة، عندي مباراة!'],
@@ -171,7 +175,7 @@ export const GUEST_LINES = {
   jiddo: ['على مهلك وسوّي {drink} لجدو.', '{drink}، وتذكر: الترتيب قبل السرعة.'],
   lulu: ['يلااا، {drink} إلي!', 'المطبخ زحمة! نبدي بـ {drink}.'],
 };
-export const guestLine = (guest, ymd, turn = 0) => { const l = GUEST_LINES[guest] || GUEST_LINES.lulu; return l[(dayNo(ymd) + turn) % l.length]; };
+export const guestLine = (guest, ymd, turn = 0) => { const l = guest === 'omar' && opening(ymd, turn) ? OWNER_OPENING : GUEST_LINES[guest] || GUEST_LINES.lulu; return l[(dayNo(ymd) + turn) % l.length]; };
 
 // ---------- فتح الأصناف ----------
 export const FREE_DRINKS = [8, 16, 1, 6, 12, 17]; // من البداية: واحد من كل نوع
@@ -313,30 +317,49 @@ export function missionState({ rounds, visits, today, week }) {
   return { key: m.key, text: m.text, goal: m.goal, have, done: have >= m.goal, week: from };
 }
 
-// ---------- لونا، بزونة العائلة ----------
-// مزاجها ينحسب من آخر لعب وآخر زيارة. ما تمرض ولا تزعل بقوة: بس تنام وتنتظر. وحبها للزبون يكبر ويا الأيام
-export const PET = { name: 'لونا' };
+// ---------- لونا البزونة وبندق القندس، حيوانات العائلة ----------
+// مزاجهم ينحسب من آخر لعب وآخر زيارة. ما يمرضون ولا يزعلون: بس ينامون وينتظرون.
+// الصداقة تكبر بالزيارة واللعب ومسحة وحدة كل يوم، وكل مستوى يتعلمون بيه حركة جديدة
+export const PETS = [{ key: 'luna', name: 'لونا' }, { key: 'bunduq', name: 'بندق' }];
 export const PET_LEVELS = [
-  { at: 0, name: 'تتعرف [عليك|عليچ]' },
-  { at: 5, name: 'صديقت[ك|چ]' },
-  { at: 15, name: 'ما تفارق[ك|چ]' },
-  { at: 35, name: 'أقرب بزونة لقلب[ك|چ]' },
+  { at: 0, name: 'تعارف', act: 'wave', trick: 'تحية' },
+  { at: 6, name: 'أصدقاء', act: 'hop', trick: 'نطة' },
+  { at: 20, name: 'ربع ما يفترقون', act: 'spin', trick: 'فرّة' },
+  { at: 50, name: 'عائلة وحدة', act: 'dance', trick: 'رگصة' },
 ];
-export function petState({ rounds = [], visits = 0, lastVisitDays = null, today, hour = 12 }) {
+const PET_STAGE = { love: [0, 0], play: [1, 1], sleep: [2, 3], wait: [0, 2] };
+export function petState({ rounds = [], visits = 0, lastVisitDays = null, today, hour = 12, care = null }) {
   const days = new Set(rounds.filter((r) => r.done_at).map((r) => r.ymd));
-  const played = days.has(today);
   const lastPlay = [...days].sort().pop() || null;
   const away = Math.min(lastPlay ? ymdDiff(today, lastPlay) : 99, lastVisitDays ?? 99);
-  const love = days.size + visits * 2;
+  const love = days.size + (care ? Math.max(0, visits - (care.v ?? visits)) * 2 + care.n : 0);
   let level = 0; PET_LEVELS.forEach((l, i) => { if (love >= l.at) level = i; });
   const next = PET_LEVELS[level + 1] || null;
-  const mood = lastVisitDays === 0 ? 'love' : played ? 'play' : hour < 6 ? 'sleep' : away >= 4 && away < 99 ? 'wait' : 'calm';
-  return { name: PET.name, mood, love, level, levelName: PET_LEVELS[level].name, next: next ? next.at - love : 0 };
+  const mood = hour < 6 ? 'sleep' : lastVisitDays === 0 ? 'love' : days.has(today) ? 'play' : away >= 4 && away < 99 ? 'wait' : 'calm';
+  const n = ymdDiff(today, '2026-01-01'); // كل يوم وضعية وملابس مختلفة
+  const [a, b] = PET_STAGE[mood] || [n % 2, n % 3];
+  return {
+    mood, love, level, levelName: PET_LEVELS[level].name, from: PET_LEVELS[level].at, to: next?.at ?? null, trick: PET_LEVELS[level].trick, nextTrick: next?.trick || null,
+    acts: PET_LEVELS.slice(0, level + 1).map((l) => l.act), cared: care?.d === today, lead: PETS[n % 2].key,
+    pets: [{ ...PETS[0], stage: a, line: pickLine('luna', mood, a, n) }, { ...PETS[1], stage: b, line: pickLine('bunduq', mood, b, n) }],
+  };
 }
-export const PET_LINES = {
-  love: ['لونا شمّت ريحة المحل علي[ك|چ] وتگرگر!', 'لونا فرحانة بزيارت[ك|چ] اليوم.'],
-  play: ['لونا شبعت لعب [وياك|وياچ].', 'لونا [تراقبك وإنت تحضّر|تراقبچ وإنتِ تحضّرين] وتهز ذيلها.'],
-  sleep: ['لونا نايمة، بهدوء.', 'ششش، لونا تحلم بالحليب.'],
-  wait: ['لونا گاعدة عالباب [تنتظرك|تنتظرچ].', 'لونا اشتاقتل[ك|چ].'],
-  calm: ['لونا تتمطّى وتطلب مسحة.', 'لونا تريد [تلعب وياك|تلعب وياچ].'],
+// مسحة اليوم: مرة وحدة باليوم تنحسب. الزيارات تنحسب من أول مسحة، حتى الكل يبدي التعارف من أوله
+export const careFor = (care, today, visits = 0) => (care?.d === today ? care : { d: today, n: (care?.n || 0) + 1, v: care?.v ?? visits });
+const PET_LINES = {
+  luna: {
+    love: ['لونا شمّت ريحة المحل علي[ك|چ] وتگرگر!', 'لونا فرحانة بزيارت[ك|چ] اليوم.'],
+    play: ['لونا لگت حبة بوبل چبيرة وما تريد ترجعها.', 'لونا [تراقبك وإنت تحضّر|تراقبچ وإنتِ تحضّرين] وتهز ذيلها.'],
+    sleep: ['ششش، لونا تحلم بالحليب.', 'لونا نايمة ومتلفلفة بذيلها.'],
+    wait: ['لونا گاعدة عالباب [تنتظرك|تنتظرچ].', 'لونا اشتاقتل[ك|چ].'],
+    calm: [['لونا رافعة إيدها، تريد مسحة.', 'لونا تسلّم علي[ك|چ].'], ['لونا تريد [تلعب وياك|تلعب وياچ].', 'لونا دا تدحرج حبة بوبل بالمطبخ.']],
+  },
+  bunduq: {
+    love: ['بندق دا يشرب فراولة بالحليب ويحتفل بزيارت[ك|چ].', 'بندق فرحان، اليوم [زرتنا|زرتينا]!'],
+    play: ['بندق لبس الصدرية ويريد [يساعدك|يساعدچ] بالمطبخ.', 'بندق يگول: [إنت|إنتِ] الشيف وأني المساعد.'],
+    sleep: ['بندق ما ينام إلا وكوبه بإيده.', 'بندق نايم على ظهره، ولا همّه.'],
+    wait: ['بندق يسأل عن[ك|چ] كل يوم.', 'بندق حاجزل[ك|چ] مكان يمه.'],
+    calm: [['بندق لگى مشروبه المفضل: فراولة وبوبل.', 'بندق لابس شاله ودفيان.'], ['بندق لابس الصدرية وجاهز للشغل.', 'بندق يسلّم من بعيد.'], ['بندق لابس پاپيونه الذهبي، اليوم عنده طلعة.', 'بندق مرتب نفسه [إلك|إلچ].']],
+  },
 };
+function pickLine(key, mood, stage, n) { let l = PET_LINES[key][mood]; if (mood === 'calm') l = l[stage]; return l[n % l.length]; }

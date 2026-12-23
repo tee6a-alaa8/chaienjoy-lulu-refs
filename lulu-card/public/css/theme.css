@@ -745,3 +745,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .fig3d.fbk img{height:auto;width:76px;border-radius:50%;animation:none}
 @keyframes figIdle{0%,100%{transform:rotateY(-8deg) translateY(0)}50%{transform:rotateY(8deg) translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.fig3d img{animation:none}}
+/* شخصية صاحب المحل بقائمة الشخصيات: إطار ذهبي وشارة */
+.chars label.own{border-color:#E2A13C;background:linear-gradient(180deg,color-mix(in srgb,#FFD67A 34%,var(--card)),var(--card) 70%);box-shadow:0 10px 22px -16px rgba(160,96,10,.9)}
+.chars label.own .pic{background:radial-gradient(circle at 50% 35%,#FFF1CC,#F2B348);box-shadow:0 0 0 3px #F2B348,0 0 0 5px color-mix(in srgb,#F2B348 32%,transparent)}
+.chars label.own em{font-style:normal;font-weight:800;font-size:12px;line-height:1.2;color:#4a1d08;background:linear-gradient(180deg,#FFE9B0,#F2B348);border-radius:999px;padding:4px 9px}

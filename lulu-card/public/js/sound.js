@@ -21,7 +21,8 @@ export async function play(n, { loop = false, vol = 1, rate = 1 } = {}) {
     level() { if (!on) return null; a.getByteTimeDomainData(d); let m = 0; for (const v of d) m += (v - 128) ** 2; return Math.min(.9, Math.sqrt(m / d.length) / 26); } };
 }
 // مقاطع العائلة: ترحيب، ضحكة، مدح، فوز
-const FAM = { noor: 13, lin: 17, mom: 21, mimi: 25, teta: 29, dad: 33, leo: 37, zain: 41, bao: 45, jiddo: 49 };
+// عمر: لحد ما ينسجل صوته الحقيقي، يستعمل نفس مقاطع أبو لولو (33 لـ 36)
+const FAM = { omar: 33, noor: 13, lin: 17, mom: 21, mimi: 25, teta: 29, dad: 33, leo: 37, zain: 41, bao: 45, jiddo: 49 };
 const LULU = { hello: 1, laugh: 2, start: 3, ok: 4, wrong: 5, hurry: 6, praise: 7, low: 8, stamp: 9, win: 10, free: 10, champ: 11, miss: 12 };
 const KIND = { hello: 0, laugh: 1, praise: 2, win: 3 };
 export function clipOf(char, kind) { const n = FAM[char] ? (kind in KIND ? FAM[char] + KIND[kind] : 0) : LULU[kind]; return n ? String(n).padStart(2, '0') : null; }

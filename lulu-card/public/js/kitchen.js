@@ -1,6 +1,6 @@
 // مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
-import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash } from '/shared/kitchen.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS } from '/shared/kitchen.js';
 import { createStage, stageArt } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup } from './cup.js';
 import { createPuppet } from './puppet.js';
@@ -64,7 +64,7 @@ function lobby(id = chosen || st.daily) {
       <div class="krow" style="margin-top:6px"><button class="klink" data-a="how">شلون ${g('ألعب', 'ألعب')}؟</button><button class="klink" data-a="album">الألبوم ${st.album.have}/${st.album.total}</button><button class="klink" data-a="week">بطل الأسبوع</button></div></section>`, { scene: true });
   lobby.guest = guest; person($('.who', ui), guest, 2).then((p) => { if (p) after(500, () => p.act('wave')); });
 }
-const guestFor = (d) => ['mom', 'dad', 'teta', 'leo', 'noor', 'bao', 'lin', 'zain', 'mimi', 'jiddo', 'lulu'][hash(`${st.today}${d.key}`) % 11];
+const guestFor = (d) => GUESTS[hash(`${st.today}${d.key}`) % GUESTS.length];
 // الاسم بأل التعريف: «صبّي الحليب»
 const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', icedtea: 'الآيس تي', dragonsyrup: 'شراب فاكهة التنين', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', strawmash: 'الفراولة المهروسة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'قطع جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', lemon: 'الليمون', mint: 'النعناع' };
 const the = (k) => THE[k] || ingName(k);
@@ -233,7 +233,7 @@ function album() {
 function week() {
   const w = st.week; const c = st.champion; const m = st.mission;
   show(`${head('بطل الأسبوع', w.on ? `ينتهي ${dayName(w.to)} الساعة 12 بالليل` : 'المسابقة واقفة هسه')}<div class="kbody2">
-    ${c ? `<div class="knote" style="margin:0">${I.gift}<div><b>${c.me ? g('إنت بطل الأسبوع الفات!', 'إنتِ بطلة الأسبوع الفات!') : `${c.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الفات: ${esc(c.name)}`}</b>${c.score} درجة وكوب مجاني.</div></div>` : ''}
+    ${c ? `<div class="knote" style="margin:0"><img class="own-av" src="${esc(charImg('omar', 0))}" alt="" width="52" height="52"><div><b>${c.me ? g('إنت بطل الأسبوع الفات!', 'إنتِ بطلة الأسبوع الفات!') : `${c.gender === 'f' ? 'بطلة' : 'بطل'} الأسبوع الفات: ${esc(c.name)}`}</b>${c.score} درجة وكوب مجاني. مبروك من عمر، صاحب المحل.</div></div>` : ''}
     <div class="kbox"><h2>الترتيب هسه</h2>${w.top.length ? `<ol class="klist">${w.top.map((x) => `<li class="${x.me ? 'me' : ''}"><span class="n">${x.position}</span>${x.char ? `<img src="${esc(charImg(x.char, 0))}" alt="">` : ''}<span>${esc(x.name)}${x.me ? ` (${g('إنت', 'إنتِ')})` : ''}</span><span class="g">${x.total}</span></li>`).join('')}</ol>` : `<p class="muted" style="margin:0">بعد ما لعب أحد هذا الأسبوع. ${g('كن', 'كوني')} الأول${g('', 'ى')}!</p>`}
       ${w.staff ? '<p class="muted" style="margin:10px 0 0">موظفين المحل يلعبون، بس ما يدخلون بالترتيب.</p>' : w.me && w.me.position > 1 ? `<p style="margin:10px 0 0">${g('إنت', 'إنتِ')} بالمركز ${w.me.position}، ${w.me.gap ? `باقيل${g('ك', 'چ')} ${deg(w.me.gap)} و${g('تصعد', 'تصعدين')} مركز` : `متعادل${g('', 'ة')} ويا اللي ${g('گدامك', 'گدامچ')}`}.</p>` : ''}</div>
     <div class="kbox"><h2>مهمة الأسبوع</h2><p style="margin:0 0 8px">${esc(m.text)}</p><div class="kprog" role="img" aria-label="${Math.min(m.have, m.goal)} من ${m.goal}"><i style="width:${Math.min(1, m.have / m.goal) * 100}%"></i></div><p class="muted" style="margin:6px 0 0">${m.done ? 'كملت، وانفتح لون ملابس جديد.' : `${Math.min(m.have, m.goal)} من ${m.goal}. الجائزة: لون ملابس جديد ${g('لشخصيتك', 'لشخصيتچ')}.`}</p></div>

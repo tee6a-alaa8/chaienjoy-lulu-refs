@@ -9,6 +9,7 @@ import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
 import { initSeason, playIntro } from './xmas.js';
 import { mountHome, updateHome, kitchenCard, closeWardrobe, ICON } from './home.js';
+import { petsCard, updatePets, petsClicks } from './pets.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -99,9 +100,9 @@ function avatarSection(card, brand, g) {
   return `<details class="more card" id="avatarBox">
     <summary>🎨 ${g('غيّر صورة كارتك', 'غيّري صورة كارتچ')}</summary>
     <div class="stack" style="margin-top:12px">
-      <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label>
+      <div class="chars" role="radiogroup" aria-label="شخصيات عائلة لولو">${chars.map((c) => `<label${c.owner ? ' class="own"' : ''}>
         <input type="radio" name="char" value="${esc(c.key)}" ${c.key === curKey ? 'checked' : ''}>
-        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b></label>`).join('')}</div>
+        <span class="pic"><img src="${charImg(c.key, card.character.stage)}" alt="" width="74" height="74" loading="lazy"></span><b>${esc(c.name)}</b>${c.owner ? '<em>صاحب المحل</em>' : ''}</label>`).join('')}</div>
       <div class="row">
         ${cameraSupported() ? `<button class="btn small" type="button" id="camShot">📷 ${g('صوّر', 'صوّري')}</button>` : ''}
         <label class="btn ghost small" for="photoFile">🖼️ ${card.hasPhoto ? g('بدّل صورتك من المعرض', 'بدّلي صورتچ من المعرض') : g('حط صورة من المعرض', 'حطي صورة من المعرض')}</label>
@@ -629,6 +630,7 @@ function render({ pop = -1 } = {}) {
     ${codeGate(card, g)}
     ${unlockedNote(g)}
     ${kitchenCard(card, g)}
+    ${petsCard(card, g)}
 
     ${card.offer ? `<section class="note rust"><div class="row between"><b>🏮 عرض عائلة لولو</b><span class="muted" style="font-size:13px">${esc(fmtDate(card.offer.at))}</span></div>
       <p style="margin:6px 0 0">${esc(card.offer.text)}</p></section>` : ''}
@@ -698,7 +700,7 @@ function render({ pop = -1 } = {}) {
     </div>`;
   // المسودة ترجع كقيمة (مو كنص أصلي)، حتى فحص الإصدار يعرف إن الزبون كاتب شي وما يعيد تحميل الصفحة عليه
   const fbBody = $('#fbBody'); if (fbBody && fb.body) fbBody.value = fb.body;
-  updateHome(lastCard); lastCard = card;
+  updateHome(lastCard); updatePets(card); lastCard = card;
 }
 let lastCard = null; // آخر حالة شافتها الشخصية، حتى تعرف شنو الجديد
 
@@ -742,6 +744,8 @@ mountHome($('#hs'), {
   setCard(card) { state.card = card; lastCard = card; },
   async setCharacter(key) { try { const r = await api(`/card/${encodeURIComponent(token)}`, { method: 'PATCH', body: { avatar: `char:${key}` } }); state.card = r.card; render(); } catch (err) { toast(err.message, 'err'); } },
 });
+
+petsClicks(document, { token, refresh(card) { state.card = card; render(); } });
 
 async function load({ quiet = false } = {}) {
   try {

@@ -48,6 +48,7 @@ export const kitchenState = kitchen.state;
 export const startRound = kitchen.start;
 export const finishRound = kitchen.finish;
 export const setLook = kitchen.setLook;
+export const carePets = kitchen.carePets;
 export const kitchenStats = kitchen.stats;
 export const weekRows = kitchen.weekRows;
 

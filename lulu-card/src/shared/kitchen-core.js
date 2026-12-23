@@ -20,9 +20,8 @@ export function createKitchen(store) {
 
   function petOf(card, rounds, day) {
     const last = card.last_visit_at ? ymdDiff(day, store.lp(new Date(card.last_visit_at)).ymd) : null;
-    const pet = K.petState({ rounds, visits: card.visits, lastVisitDays: last, today: day, hour: store.lp().hour });
-    const lines = K.PET_LINES[pet.mood];
-    return { ...pet, line: genderize(lines[Math.floor(Date.now() / 86400000) % lines.length], card.gender), levelName: genderize(pet.levelName, card.gender) };
+    const pet = K.petState({ rounds, visits: card.visits, lastVisitDays: last, today: day, hour: store.lp().hour, care: readLook(card)?.care });
+    return { ...pet, pets: pet.pets.map((x) => ({ ...x, line: genderize(x.line, card.gender) })) };
   }
 
   function lookOf(card, settings = store.settings()) {
@@ -152,7 +151,14 @@ export function createKitchen(store) {
     if (st) Object.assign(next, { style: st.key, color: st.color, prop: st.prop });
     store.setLook(card.id, JSON.stringify(next));
     const { outfit, color, prop, style } = lookOf(store.card(card.id));
-    store.setLook(card.id, JSON.stringify({ outfit, color, prop, style }));
+    store.setLook(card.id, JSON.stringify({ outfit, color, prop, style, care: old.care }));
+    return store.card(card.id);
+  }
+
+  // مسحة اليوم للونا وبندق: تكبر الصداقة نقطة وحدة باليوم
+  function carePets(card) {
+    const old = readLook(card) || {}; const care = K.careFor(old.care, today(), card.visits);
+    if (care !== old.care) store.setLook(card.id, JSON.stringify({ ...old, care }));
     return store.card(card.id);
   }
 
@@ -200,5 +206,5 @@ export function createKitchen(store) {
       champions: store.champions().slice(0, 6).map((x) => { const c = store.card(x.card_id); return { week: x.week, score: x.score, name: c?.name, code: c?.code }; }),
     };
   }
-  return { state, brief, start, finish, takePending, giveSticker, setLook, lookOf, talk, pickChampion, stats, weekRows };
+  return { state, brief, start, finish, takePending, giveSticker, setLook, carePets, lookOf, talk, pickChampion, stats, weekRows };
 }

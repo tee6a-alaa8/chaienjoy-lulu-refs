@@ -23,6 +23,20 @@
   .chart svg{width:100%;height:auto;overflow:visible}
   .chart .tip{position:absolute;pointer-events:none;background:var(--brown);color:var(--cream);font-size:13px;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(50%,-110%);opacity:0;transition:opacity .1s}
   .grid2{display:grid;gap:14px}
+  .vs{display:grid;gap:12px}
+  .vs .r{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}
+  .vs .bar{grid-column:1/-1;height:14px;border-radius:7px;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
+  .vs .bar i{display:block;height:100%;border-radius:7px;background:var(--soft)}
+  .vs .me .bar i{background:var(--rust)}
+  .vs b{font-size:20px}
+  .gdrinks{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+  .gdrinks li{display:flex;align-items:center;gap:12px}
+  .gdrinks img{width:30px;height:46px;object-fit:contain}
+  .daynow{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+  .daynow img{width:44px;height:67px;object-fit:contain}
+  .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #gameForm .two{align-items:start}
+  #gameForm .input{width:100%;min-width:0}
   @media (min-width:900px){.grid2{grid-template-columns:1.4fr 1fr}}
   .templates{display:flex;flex-wrap:wrap;gap:8px}
   .templates button{border:1px dashed var(--soft);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px}
@@ -110,6 +124,7 @@
     <button role="tab" aria-selected="false" data-tab="send">💌 الرسائل</button>
     <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
     <button role="tab" aria-selected="false" data-tab="contest">🏆 الأوفياء والسحوبات</button>
+    <button role="tab" aria-selected="false" data-tab="game">🧋 مطبخ لولو</button>
     <button role="tab" aria-selected="false" data-tab="team">👥 الفريق والمراجعة</button>
     <button role="tab" aria-selected="false" data-tab="wallet">📲 المحافظ</button>
     <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
@@ -118,6 +133,7 @@
 
   <section class="tab" id="tab-home"></section>
 
+  <section class="tab" id="tab-game" hidden></section>
   <section class="tab" id="tab-team" hidden></section>
 
   <section class="tab" id="tab-send" hidden>

@@ -42,10 +42,10 @@ function renderChars() {
   // الاختيار الأول: زين للولد ولولو للبنت
   const first = list.find((c) => c.key === defaultChar(gender || 'f')) || list.find((c) => c.gender === (gender || 'f')) || list[0];
   if (!avatarKey || !list.some((c) => c.key === avatarKey)) avatarKey = first?.key;
-  const item = (c) => `<label>
+  const item = (c) => `<label${c.owner ? ' class="own"' : ''}>
       <input type="radio" name="char" value="${esc(c.key)}" ${c.key === avatarKey ? 'checked' : ''}>
       <span class="pic"><img src="${charImg(c.key)}" alt="" width="74" height="74" loading="lazy"></span>
-      <b>${esc(c.name)}</b><small>${esc(c.line)}</small></label>`;
+      <b>${esc(c.name)}</b>${c.owner ? '<em>صاحب المحل</em>' : `<small>${esc(c.line)}</small>`}</label>`;
   // مجموعتين: شخصيات البنات وشخصيات الولد (جنس الزبون أول)
   const groups = (gender === 'm' ? ['m', 'f'] : ['f', 'm']).map((k) => {
     const cs = list.filter((c) => c.gender === k); if (!cs.length) return '';

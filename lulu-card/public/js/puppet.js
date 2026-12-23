@@ -5,13 +5,14 @@ let rigs;
 export const loadRigs = () => (rigs ||= fetch(`${DIR}rig.json`).then((r) => { if (!r.ok) throw new Error('rig'); return r.json(); }).catch((e) => { rigs = null; throw e; }));
 
 const VS = `
-attribute vec2 p; attribute vec3 d; varying vec2 uv;
-uniform vec2 S, sq, fit; uniform vec3 neck, head, body; uniform vec2 elbow; uniform float armA, breath, hop, mid;
+attribute vec2 p; attribute vec4 d; varying vec2 uv;
+uniform vec2 S, sq, fit; uniform vec3 neck, head, body; uniform vec2 elbow, tailP; uniform float armA, tailA, breath, hop, mid;
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
 void main(){
   uv = p / S;
   vec3 q = vec3(p.x - S.x*.5, S.y - p.y, d.x);
   q.xy = elbow + rot(armA*d.z) * (q.xy - elbow);
+  q.xy = tailP + rot(tailA*d.w) * (q.xy - tailP);
   float c = neck.y - S.y*.15, g = exp(-pow((q.y-c)/(S.y*.15), 2.)) * (1.-d.y);
   q.z += breath*.016*S.y*g; q.x += (q.x-neck.x)*breath*.014*g;
   q.y += breath*.0045*S.y*smoothstep(S.y*.15, neck.y, q.y);
@@ -29,14 +30,17 @@ void main(){
 
 const FS = `
 precision highp float; varying vec2 uv; uniform sampler2D img, map, dmap; uniform vec2 S, gaze;
-uniform vec4 eA[2], eB[2]; uniform vec3 lidT[2], lidB[2]; uniform vec4 mouth; uniform float mAng, talk, blink, happy, dyeOn, turn, gray;
+uniform vec4 eA[2], eB[2]; uniform vec3 lidT[2], lidB[2]; uniform vec4 mouth; uniform float mAng, talk, blink, happy, dyeOn, turn, gray, jaw, fur;
 uniform vec3 dye, base;
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
 vec4 mp(vec2 u){ return texture2D(map, vec2(clamp(u.x,.004,.992)*.5, u.y)); }
 void main(){
   vec2 px = uv*S, s = px; vec3 inC = vec3(0.); float inA = 0.;
   vec2 r = rot(-mAng)*(px-mouth.xy); float u = r.x/mouth.z;
-  if (talk > .01 && abs(u) < 1.) {
+  if (jaw > .5 && talk > .01) {
+    float t = r.y/jaw, k = mix(-.62,.34,talk)*smoothstep(0.,.12,talk)*(1.-smoothstep(.75,1.5,abs(u)));
+    r.y -= k*jaw*(t < 0. ? 0. : t < 1. ? t : max(0.,(2.6-t)/1.6)); s = mouth.xy + rot(mAng)*r;
+  } else if (talk > .01 && abs(u) < 1.) {
     float w = 1.-u*u, v0 = mouth.w*w, k = talk*mouth.z*.62*w, L = mouth.z*1.45;
     if (r.y > v0 && r.y < v0+L) {
       float t = (r.y-v0)/max(k,.001);
@@ -55,6 +59,7 @@ void main(){
     if (rr < 1.) s -= gaze*eA[i].z*.30*(1.-rr)*(1.-rr*.5);
     float m = (1.-smoothstep(1.02,1.30,sqrt(rr)))*smoothstep(0.,.08,blink);
     if (m > 0.) { vec3 lid = mix(lidT[i], lidB[i], smoothstep(-1.1,1.1,y));
+      if (fur > .5) { vec3 fa = texture2D(img, (eA[i].xy + rot(eA[i].w)*vec2(e.x, -eB[i].x*(1.60+(y+1.)*.40)))/S).rgb, fb = texture2D(img, (eA[i].xy + rot(eA[i].w)*vec2(e.x, eB[i].y*(1.34+(1.-y)*.40)))/S).rgb; lid = mix(fa, fb, smoothstep(-.55,.85,y)); }
       float w = max(0.,1.-x*x), top = -sqrt(w)*1.12, cl = mix(.52*w-.02, .30-.62*w, happy);
       float a = mix(top, cl, blink), b = mix(-top, cl, blink), ln = abs(y-a)*hv/eA[i].z;
       float cov = max(1.-smoothstep(-.05,.05,y-a), smoothstep(-.05,.05,y-b));
@@ -71,7 +76,7 @@ void main(){
   }
   c = mix(c, lc, la); c = mix(c, inC, inA);
   vec2 st = vec2(3.)/S; vec3 n = normalize(vec3((mp(uv-vec2(st.x,0.)).r-mp(uv+vec2(st.x,0.)).r)*7., (mp(uv+vec2(0.,st.y)).r-mp(uv-vec2(0.,st.y)).r)*7., 1.));
-  c *= 1. + .55*(dot(n,normalize(vec3(-.45+turn*1.6,.5,.8))) - dot(n,normalize(vec3(-.45,.5,.8))));
+  c *= 1. + (.55-.27*fur)*(dot(n,normalize(vec3(-.45+turn*1.6,.5,.8))) - dot(n,normalize(vec3(-.45,.5,.8))));
   c += vec3(1.,.80,.55)*pow(1.-n.z,2.5)*.16;
   c = mix(c, vec3(dot(c,vec3(.3,.59,.11)))*.9, gray);
   gl_FragColor = vec4(clamp(c,0.,1.)*t.a, t.a);
@@ -119,30 +124,31 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     }
     const D = cx.getImageData(0, 0, b.width, b.height).data; const hw = b.width / 2;
     const at = (x, y, right) => { const i = ((clamp(Math.round(y / H * (b.height - 1)), 0, b.height - 1) * b.width) + clamp(Math.round(x / W * (hw - 1)), 0, hw - 1) + (right ? hw : 0)) * 4; return D.subarray(i, i + 3); };
-    const nx = 60, ny = Math.round(nx * H / W), v = new Float32Array((nx + 1) * (ny + 1) * 5), ix = new Uint16Array(nx * ny * 6); let j = 0;
-    for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const X = x / nx * W, Y = y / ny * H, l = at(X, Y), h = at(X, Y, true); v.set([X, Y, l[0] / 255 * rig.z, h[0] / 255, l[2] / 255], j); j += 5; }
+    const nx = 60, ny = Math.round(nx * H / W), v = new Float32Array((nx + 1) * (ny + 1) * 6), ix = new Uint16Array(nx * ny * 6); let j = 0;
+    for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const X = x / nx * W, Y = y / ny * H, l = at(X, Y), h = at(X, Y, true); v.set([X, Y, l[0] / 255 * rig.z, h[0] / 255, l[2] / 255, l[1] / 255], j); j += 6; }
     j = 0; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * (nx + 1) + x; ix.set([i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1], j); j += 6; }
     count = ix.length; gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
-    for (const [n, c, o] of [['p', 2, 0], ['d', 3, 8]]) { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 20, o); }
+    for (const [n, c, o] of [['p', 2, 0], ['d', 4, 8]]) { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, o); }
     up(0, skin); up(1, cv); if (dc) up(2, dc);
     gl.uniform1i(U.img, 0); gl.uniform1i(U.map, 1); gl.uniform1i(U.dmap, 2); gl.uniform2f(U.S, W, H); gl.uniform3f(U.neck, rig.neck[0] - W / 2, H - rig.neck[1], rig.z * .32);
     const e = rig.arm ? rig.arm[0] : [0, 0]; gl.uniform2f(U.elbow, e[0] - W / 2, H - e[1]);
+    const tl = rig.tail || [0, 0]; gl.uniform2f(U.tailP, tl[0] - W / 2, H - tl[1]); gl.uniform1f(U.jaw, rig.jaw || 0); gl.uniform1f(U.fur, rig.pet ? 1 : 0);
     gl.uniform4fv(U['eA[0]'], rig.eyes.flatMap((q) => [q[0], q[1], q[2], q[5]])); gl.uniform4fv(U['eB[0]'], rig.eyes.flatMap((q) => [q[3], q[4], 0, 0])); gl.uniform3fv(U['lidT[0]'], rig.eyes.flatMap((q) => q.slice(6, 9).map((c) => c / 255))); gl.uniform3fv(U['lidB[0]'], rig.eyes.flatMap((q) => q.slice(9, 12).map((c) => c / 255)));
     gl.uniform4f(U.mouth, ...rig.mouth.slice(0, 4)); gl.uniform1f(U.mAng, rig.mouth[4]); gl.uniform3fv(U.base, rig.cm); ready = true;
   }
   // الوضعية الحالية
-  const P = { yaw: 0, pitch: 0, roll: 0, turn: 0, sway: 0, lean: 0, arm: 0, breath: 0, hop: 0, sx: 1, sy: 1, talk: 0, blink: 0, happy: 0, gx: 0, gy: 0, gray: 0 };
+  const P = { yaw: 0, pitch: 0, roll: 0, turn: 0, sway: 0, lean: 0, arm: 0, breath: 0, hop: 0, sx: 1, sy: 1, talk: 0, blink: 0, happy: 0, gx: 0, gy: 0, gray: 0, tail: 0 };
   function draw(o = P) {
     if (!ready || dead) return; const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     const [W, H] = rig.s; const k = Math.min(w / (W * 1.16), h / (H * 1.17)); const side = rig.arm && rig.arm[0][0] > W / 2 ? 1 : -1;
-    gl.uniform2f(U.fit, 2 * k / w, 2 * k / h); gl.uniform1f(U.mid, -(h / k / H - 1) / 2 + .035); gl.uniform3f(U.head, o.yaw, o.pitch, o.roll); gl.uniform3f(U.body, o.turn, o.sway, o.lean); gl.uniform1f(U.armA, o.arm * side); gl.uniform1f(U.breath, o.breath); gl.uniform1f(U.hop, o.hop); gl.uniform2f(U.sq, o.sx, o.sy);
+    gl.uniform2f(U.fit, 2 * k / w, 2 * k / h); gl.uniform1f(U.mid, -(h / k / H - 1) / 2 + .035); gl.uniform3f(U.head, o.yaw, o.pitch, o.roll); gl.uniform3f(U.body, o.turn, o.sway, o.lean); gl.uniform1f(U.armA, o.arm * side); gl.uniform1f(U.tailA, o.tail * (rig.tail && rig.tail[0] > W / 2 ? 1 : -1)); gl.uniform1f(U.breath, o.breath); gl.uniform1f(U.hop, o.hop); gl.uniform2f(U.sq, o.sx, o.sy);
     gl.uniform1f(U.talk, o.talk); gl.uniform1f(U.blink, shades ? 0 : o.blink); gl.uniform1f(U.happy, o.happy); gl.uniform2f(U.gaze, shades ? 0 : o.gx, shades ? 0 : o.gy); gl.uniform1f(U.turn, o.yaw + o.turn); gl.uniform1f(U.gray, o.gray); gl.uniform1f(U.dyeOn, color ? 1 : 0); if (color) gl.uniform3fv(U.dye, color);
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
   // الحركة
-  const T = { x: 0, y: 0, until: 0 }; const V = { yaw: 0, pitch: 0, roll: 0, turn: 0 }; let act = null, talkEnd = 0, meter = null, nextBlink = 1.4, blinkAt = -9, wander = 0, wx = 0, wy = 0, mood = 'calm';
+  const T = { x: 0, y: 0, until: 0 }; const V = { yaw: 0, pitch: 0, roll: 0, turn: 0 }; let act = null, talkEnd = 0, meter = null, nextBlink = 1.4, blinkAt = -9, wander = 0, wx = 0, wy = 0, mood = 'calm', wag = 0;
   const ACTS = {
     wave: [1.9, (t, o) => { const e = Math.sin(Math.min(1, t * 5) * Math.PI / 2) * (1 - ease(clamp((t - .8) / .2, 0, 1))); o.arm += Math.sin(t * Math.PI * 7) * .30 * e; o.roll += .10 * e; o.happy = 1; o.blink = Math.max(o.blink, t > .3 && t < .62 ? 1 : 0); }],
     hop: [.85, (t, o) => { const a = clamp((t - .18) / .5, 0, 1), j = Math.sin(a * Math.PI); o.hop += j * .075; const q = t < .18 ? Math.sin(t / .18 * Math.PI) : t > .68 ? Math.sin((t - .68) / .32 * Math.PI) : 0; o.sy *= 1 - q * .055 + j * .025; o.sx *= 1 + q * .04 - j * .015; o.arm += j * .35; o.happy = 1; o.blink = Math.max(o.blink, j > .35 ? 1 : 0); }],
@@ -162,6 +168,11 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     const goal = { yaw: lx * .30, pitch: ly * .19, roll: Math.sin(t * .55) * .025 - lx * .05, turn: lx * .09 };
     for (const k in goal) { V[k] += ((goal[k] - P0[k]) * 46 - V[k] * 11) * dt; P0[k] += V[k] * dt; }
     const o = { ...P, ...P0, sway: Math.sin(t * .8) * .008, lean: 0, breath: Math.sin(t * 1.9) * .5 + .5, arm: Math.sin(t * 1.1) * .03, hop: 0, sx: 1, sy: 1, gx: clamp(lx * 1.1 - P0.yaw * 1.4, -1, 1), gy: clamp(ly - P0.pitch * 1.6, -1, 1), talk: 0, blink: 0, happy: 0 };
+    if (rig.pet) {
+      for (const k of ['yaw', 'pitch', 'turn']) o[k] *= .72;
+      o.gx *= .7; o.tail = Math.sin(t * (wag > t ? 7.5 : 1.7)) * (wag > t ? .2 : .11) + Math.sin(t * .63) * .06;
+      if (rig.asleep) { const b = Math.sin(t * 1.35); Object.assign(o, { yaw: 0, turn: 0, roll: b * .006, pitch: 0, sway: 0, arm: 0, breath: b * .5 + .5, sy: 1 + b * .014, sx: 1 - b * .004, tail: Math.max(0, Math.sin(t * .8) - .55) * .22 }); }
+    }
     if (t > nextBlink) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 3.4; if (Math.random() < .18) nextBlink = t + .28; }
     const b = (t - blinkAt) / .19; if (b < 1) o.blink = Math.sin(b * Math.PI);
     if (mood === 'sleepy') { o.blink = Math.max(o.blink, .55); o.pitch += .05; }
@@ -178,7 +189,7 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
   return {
     acts: Object.keys(ACTS), draw: (o) => draw({ ...P, ...o }), get rig() { return rig; },
     async set(n) { await set(n); if (!raf) draw(); },
-    act(n) { const a = ACTS[n]; if (!a || calm()) return; act = { at: performance.now() / 1000, len: a[0], fn: a[1] }; go(); },
+    act(n) { const a = ACTS[n]; if (!a || calm() || rig?.asleep) return; wag = performance.now() / 1000 + a[0] + 1.2; act = { at: performance.now() / 1000, len: a[0], fn: a[1] }; go(); },
     talk(ms) { if (!calm()) talkEnd = performance.now() / 1000 + ms / 1000; go(); },
     voice(fn) { meter = fn; go(); }, mood(m) { mood = m; },
     look(x, y, ms = 1600) { T.x = clamp(x, -1, 1); T.y = clamp(y, -1, 1); T.until = performance.now() / 1000 + ms / 1000; },

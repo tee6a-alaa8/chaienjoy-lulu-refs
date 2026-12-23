@@ -166,3 +166,5 @@ div.kd{cursor:default}
 .kpause h2{font-size:26px;margin:0}.kpause .kbtn{min-width:260px}
 @media (max-height:700px){.kduo.res{min-height:112px}.kres .sub{margin-bottom:7px}.knote{padding:7px 10px;margin-bottom:7px;font-size:14px}.ktwo{margin-top:9px}.kbars{margin-bottom:8px}.kbars li{padding:5px 9px}.ksteps{padding:6px 10px;margin-top:6px}.kban{min-height:54px;padding:6px 12px;margin-top:6px}.kban b{font-size:18px}.kopt{min-height:90px}.kopt img{height:50px}.kopts.n4 .kopt{min-height:64px}.kopts.n4 .kopt img{height:48px}.khud{padding-top:6px}.ksheet{padding-top:10px}.khold{min-height:60px}.kgo{width:76px;height:76px}.kbub{font-size:17px;padding:9px 14px}.krec li{min-height:31px}}
 @media (prefers-reduced-motion:reduce){.k *,.k *::before{animation-duration:.01ms!important;transition:none!important}}
+/* عمر، صاحب المحل، يبارك للبطل */
+.own-av{width:52px;height:52px;border-radius:50%;flex:none;object-fit:cover;background:radial-gradient(circle at 50% 35%,#FFE9C2,#F2B348);box-shadow:0 0 0 2px #E9A53A}

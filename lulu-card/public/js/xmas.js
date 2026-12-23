@@ -48,7 +48,7 @@ export const giftSvg = (c1 = '#c1272d', c2 = '#f2b33d', cls = '') => `<svg class
 // ---------- شخصيات الكريسمس ----------
 // كل شخصية إلها صورة كاملة ثلاثية الأبعاد بقبعة بابا نويل بدل قبعتها الأصلية (img/chars/xmas/<key>.webp).
 // بموسم الكريسمس نبدّل صورة أي عنصر بيه data-hat="key" أو "key-stage" بالصورة الكاملة. آمن يتكرر
-const XMAS_KEYS = new Set(['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);
+const XMAS_KEYS = new Set(['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'omar', 'teta', 'zain']);
 export const xmasCharSrc = (key) => charImgPath(key, 0).replace(/[^/]+$/, `xmas/${key}.webp`);
 // الشخصية كاملة (ثلاثية الأبعاد) بكل طور: img/chars/full/<key>[-stage].webp
 export const fullCharSrc = (key, stage = 0) => charImgPath(key, stage).replace(/\/([^/]+)$/, '/full/$1');
@@ -96,6 +96,13 @@ export function startSnow(host = document.body, { density = 1 } = {}) {
 // ---------- الدخولية: عائلة لولو ترحّب بالزبون، وكل مرة سيناريو ----------
 // cast: x من اليسار (%)، s الحجم، enter طريقة الدخول. lines: من يحچي ومتى (ms)
 const SCENES = [
+  // صاحب المحل يستقبل الضيوف بنفسه: أول دخولية بالكريسمس وبعده
+  { id: 'hostx', xmas: true, sky: 'night', props: ['tree'], cast: [
+    { k: 'omar', x: 50, s: 1.16, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'bao', x: 82, s: .86, enter: 'right', d: 750 }],
+    lines: [
+      { w: 0, at: 800, m: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل', f: '🎄 ميري كريسمس {name}! أني عمر، صاحب المحل' },
+      { w: 1, at: 2700, m: 'حتى عمر لبس قبعة بابا نويل! 😄', f: 'حتى عمر لبس قبعة بابا نويل! 😄' },
+      { w: 0, at: 4300, m: 'المحل محلك، وننتظرك اليوم ☕', f: 'المحل محلچ، وننتظرچ اليوم ☕' }] },
   { id: 'tree', xmas: true, sky: 'night', props: ['tree'], cast: [
     { k: 'dad', x: 14, s: 1.0, enter: 'right', d: 200 }, { k: 'leo', x: 28, s: .82, enter: 'drop', d: 500 }, { k: 'lulu', x: 74, s: .86, enter: 'rise', d: 650 }, { k: 'mom', x: 87, s: 1.0, enter: 'left', d: 350 }],
     lines: [
@@ -114,12 +121,18 @@ const SCENES = [
       { w: 0, at: 800, m: '🎁 {name}! فتحنا الهدايا وخلّينا إلك وحدة!', f: '🎁 {name}! فتحنا الهدايا وخلّينا إلچ وحدة!' },
       { w: 1, at: 2600, m: 'كل 10 أختام = كوب مجاني ☕', f: 'كل 10 أختام = كوب مجاني ☕' },
       { w: 2, at: 4300, m: 'وبالكريسمس أحلى بعد! 🎄', f: 'وبالكريسمس أحلى بعد! 🎄' }] },
+  { id: 'host', sky: 'warm', props: ['lanterns'], cast: [
+    { k: 'omar', x: 50, s: 1.16, enter: 'rise', d: 250 }, { k: 'lulu', x: 20, s: .84, enter: 'left', d: 600 }, { k: 'zain', x: 82, s: .98, enter: 'right', d: 750 }],
+    lines: [
+      { w: 0, at: 800, m: 'هلا {name}! أني عمر، صاحب المحل 🤝', f: 'هلا {name}! أني عمر، صاحب المحل 🤝' },
+      { w: 1, at: 2700, m: 'وأني لولو! نلعب سوية؟ 🐸', f: 'وأني لولو! نلعب سوية؟ 🐸' },
+      { w: 0, at: 4300, m: 'المحل محلك، وننتظرك اليوم ☕', f: 'المحل محلچ، وننتظرچ اليوم ☕' }] },
   { id: 'welcome', sky: 'warm', props: ['lanterns'], cast: [
     { k: 'mom', x: 22, s: 1.0, enter: 'left', d: 250 }, { k: 'dad', x: 78, s: 1.0, enter: 'right', d: 250 }, { k: 'lulu', x: 50, s: .85, enter: 'rise', d: 600 }],
     lines: [
       { w: 2, at: 800, m: 'أهلاً {name}! 🏮 نورت CHA i ENJOY', f: 'أهلاً {name}! 🏮 نورتي CHA i ENJOY' },
       { w: 0, at: 2700, m: 'عائلتك الثانية بالموصل 💛', f: 'عائلتچ الثانية بالموصل 💛' },
-      { w: 1, at: 4300, m: 'تعال، شاي ولا قهوة؟ ☕', f: 'تعالي، شاي ولا قهوة؟ ☕' }] },
+      { w: 1, at: 4300, m: 'تعال، شي حار لو بارد؟ ☕', f: 'تعالي، شي حار لو بارد؟ ☕' }] },
   // ما بعد راس السنة: العائلة ويا المشروبات والحلويات والدامبلنغ، وكل شخصية تسوي شي مختلف (img = صورتها بالمشهد)
   { id: 'tea', sky: 'warm', props: ['steam'], cast: [
     { k: 'jiddo', img: 'tea-jiddo', x: 18, s: 1.0, enter: 'right', d: 250 }, { k: 'lulu', img: 'tea-lulu', x: 41, s: .82, enter: 'rise', d: 650 },
@@ -149,7 +162,7 @@ const SCENES = [
     { k: 'leo', x: 28, s: .95, enter: 'right', d: 250 }, { k: 'zain', x: 72, s: .95, enter: 'left', d: 400 }, { k: 'bao', x: 50, s: .8, enter: 'rise', d: 650 }],
     lines: [
       { w: 0, at: 800, m: 'سباق الأختام بدا! 🏁', f: 'سباق الأختام بدا! 🏁' },
-      { w: 1, at: 2500, m: 'منو يوصل للإمبراطور أول؟ 👑', f: 'منو توصلين للإمبراطورة أول؟ 👑' },
+      { w: 1, at: 2500, m: 'منو يوصل للإمبراطور أول؟ 👑', f: 'منو توصل للإمبراطورة أول؟ 👑' },
       { w: 2, at: 4200, m: '{name}، يلا نبدي ☕', f: '{name}، يلا نبدي ☕' }] },
 ];
 

@@ -124,6 +124,10 @@ api.put('/card/:token/look', rateLimit({ windowMs: 600000, max: 120 }), small, w
   const card = cardOr404(req, res); if (!card) return;
   res.json({ card: L.publicCard(G.setLook(card, req.body)) });
 }));
+api.post('/card/:token/pets', rateLimit({ windowMs: 600000, max: 60 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ card: L.publicCard(G.carePets(card)) });
+}));
 
 api.post('/card/:token/feedback', rateLimit({ windowMs: 3600000, max: 20 }), small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
