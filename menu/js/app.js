@@ -5,6 +5,7 @@ import { SLOGAN } from './slogans.js';
 import { Stage, cupImg } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart } from './taste.js';
+import { Account } from './account.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -139,7 +140,9 @@ function show(id) { $$('dialog[open]').forEach((d) => d.close()); scrollTo({ top
 function seen() { try { const s = sessionStorage.getItem('chai.seen'); sessionStorage.setItem('chai.seen', '1'); return s; } catch { return false; } }
 
 /* ───── السلة والطلب ───── */
-const cd = $('#cart-dlg'); let sent = null; let errs = [];
+const cd = $('#cart-dlg'); let sent = null; let errs = []; let busy = false;
+const saveForm = () => db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type });
+const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); } });
 function openCart() { errs = []; sent = null; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
 function lineView(l, i) {
   const d = byId[l.id], k = pickOf(d, l.pick); const opts = [d.xl ? nm(SIZES.find((s) => s.id === l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean).join(sep());
@@ -158,21 +161,28 @@ function renderCart() {
   const n = O.cartCount(cart); const head = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
   if (!n) { cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
   const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`;
-  cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2>${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}
+  cd.innerHTML = `${head}<div class="body"><h2 id="cname">${t.cart}</h2>${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${sent.fail ? acc.t.fail : tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}
     ${cart.map(lineView).join('')}
     ${sent ? '' : `<section class="with"><h3>${t.withCart}</h3><ul>${forCart(cart).map((d) => `<li style="${tone(d)}"><button type="button" data-more="${d.id}" aria-label="${esc(t.quick(nm(d)))}"><img src="${cupImg(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button></li>`).join('')}</ul></section>`}
     <form id="cf" novalidate><fieldset><legend>${t.how}</legend><div class="opts">${['delivery', 'pickup', 'table'].map((k) => `<label class="opt"><input type="radio" name="type" value="${k}" ${form.type === k ? 'checked' : ''}><span>${t[k]}</span></label>`).join('')}</div></fieldset>
       ${del ? `<div class="ship">${O.freeDelivery(cart) ? t.free : `${t.toFree(O.toFree(cart))}<progress max="${SHOP.freeFrom}" value="${O.deptCount(cart, 'drinks')}" aria-hidden="true"></progress><p class="small">${t.byArea}</p>`}</div>` : ''}
       ${fld('name', t.name, 'text', 'autocomplete="name" maxlength="60"')}${tab ? tableView(sum) : fld('phone', t.phone, 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr"')}${del ? fld('address', t.address, 'text', `autocomplete="street-address" maxlength="200" placeholder="${esc(t.addressPh)}"`) : ''}${fld('note', t.orderNote, 'text', 'maxlength="200"')}
-    </form><p class="sum"><span>${t.total}</span><span>${O.money(O.cartTotal(cart))} ${t.cur}</span></p><p class="small">${del ? t.cash + ' ' : ''}${t.sendHint}</p></div>
-    <div class="buy"><a class="btn" id="send" target="_blank" rel="noopener" href="#"><span>${t.send}</span><b>${O.money(O.cartTotal(cart))} ${t.cur}</b></a></div>`;
+    </form><p class="sum"><span>${t.total}</span><span>${O.money(O.cartTotal(cart))} ${t.cur}</span></p><p class="small">${del ? t.cash + ' ' : ''}${!acc.shop ? t.sendHint : acc.demo ? acc.t.hintDemo : tab ? acc.t.hintIn : acc.t.hintWa}</p></div>
+    <div class="buy"><a class="btn" id="send" target="_blank" rel="noopener" href="#" ${busy ? 'aria-busy="true"' : ''}><span>${busy ? acc.t.sending : acc.shop ? acc.t.send : t.send}</span><b>${O.money(O.cartTotal(cart))} ${t.cur}</b></a></div>`;
   const f = $('#cf'); f.onsubmit = (e) => { e.preventDefault(); $('#send').click(); };
-  f.oninput = (e) => { form[e.target.name] = e.target.value; db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type }); if (e.target.name === 'table' && errs.includes('table')) { errs = errs.filter((x) => x !== 'table'); keep(renderCart, '[name=table]:checked'); }
+  f.oninput = (e) => { form[e.target.name] = e.target.value; saveForm(); if (e.target.name === 'table' && errs.includes('table')) { errs = errs.filter((x) => x !== 'table'); keep(renderCart, '[name=table]:checked'); }
     if (e.target.name === 'type') { errs = []; keep(() => renderCart(), `[name=type][value=${form.type}]`); } };
-  $('#send').onclick = (e) => {
+  $('#send').onclick = async (e) => {
+    if (busy) { e.preventDefault(); return; }
     errs = O.checkForm(form); if (errs.length) { e.preventDefault(); renderCart(); $('#f-' + errs[0])?.focus(); return; }
-    const ref = O.orderRef(); const href = O.waLink(O.waText(cart, form, { lang, ref })); e.currentTarget.href = href; last = cart; db.set('last', last); sent = { ref, href };
-    setTimeout(() => { renderCart(); cd.scrollTop = 0; renderBar(); }, 400);
+    const ref = O.orderRef(), text = O.waText(cart, form, { lang, ref }), href = O.waLink(text), a = e.currentTarget; last = cart; db.set('last', last); a.href = href;
+    if (!acc.shop) { sent = { ref, href }; setTimeout(() => { renderCart(); cd.scrollTop = 0; renderBar(); }, 400); return; }
+    if (tab || acc.demo) e.preventDefault(); // جوّه المحل يكفي الكاشير. بالتوصيل والاستلام ينفتح الواتساب بنسخة وياه
+    busy = true; $('span', a).textContent = acc.t.sending; a.setAttribute('aria-busy', 'true');
+    try { await acc.place({ cart, form, ref, text }); cart = []; sent = null; saveCart(); } catch (er) {
+      if (er.body?.fields?.length) errs = er.body.fields; else sent = { ref, href, fail: true };
+      if (er.body?.error === 'closed') { acc.shop = null; sent.fail = false; }
+    } finally { busy = false; if (cd.open) { renderCart(); cd.scrollTop = 0; } }
   };
   $('#cdone')?.addEventListener('click', () => { cart = []; sent = null; saveCart(); cd.close(); });
 }
@@ -193,7 +203,7 @@ function render() {
   $$('[data-t]').forEach((e) => { e.textContent = t[e.dataset.t]; });
   $('#langs').setAttribute('aria-label', t.lang); $('#langs').innerHTML = LANGS.map(([k, s, n]) => `<button type="button" data-lang="${k}" aria-pressed="${k === lang}" aria-label="${n}" lang="${k === 'ku' ? 'ckb' : k}">${s}</button>`).join('');
   $('#foot').innerHTML = `<b dir="ltr">CHA i ENJOY</b><p>${t.addressText}</p><p>${t.open24}</p><p><a href="tel:+${SHOP.wa}" dir="ltr">${SHOP.phone}</a> <a href="${SHOP.map}" target="_blank" rel="noopener">${t.map}</a> <a href="https://www.instagram.com/${SHOP.instagram}" target="_blank" rel="noopener" dir="ltr">@${SHOP.instagram}</a></p>`;
-  renderNav(); renderList(); renderBar();
+  renderNav(); renderList(); renderBar(); acc.label();
 }
 document.addEventListener('click', (e) => {
   const x = (s) => e.target.closest(s); let b;

@@ -8,3 +8,6 @@ lulu-card/.env
 **/*.pkpass
 lulu-card/pass-assets/src-*.webp
 videos
+menu/test
+menu/tools
+menu/print

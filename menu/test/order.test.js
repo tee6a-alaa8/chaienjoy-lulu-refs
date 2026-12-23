@@ -7,6 +7,8 @@ import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
 import * as O from '../js/order.js';
+import * as V from '../js/voice.js';
+import * as F from '../js/flow.js';
 
 // الأسعار مثل ما مكتوبة على شاشات المحل (IMG_0304 و IMG_0305)
 const BOARD = {
@@ -113,6 +115,7 @@ test('النصوص كاملة باللغات الثلاث', () => {
 });
 
 test('أجوبة المحل: مكونات وإضافات وأكثر طلباً', () => {
+  for (const id of ['matcha_latte', 'hot_matcha_latte']) assert.ok(partsOf(byId[id]).includes('coffee'), id); for (const l of ['ar', 'en', 'ku']) assert.doesNotMatch(TXT[l].allergyFood, /بيض|egg|هێلکە/);
   for (const d of inCat('fruit_tea')) assert.deepEqual(extrasOf(d).map((e) => e.id), ['coconut', 'bobo'], d.id); // الآيس تي: كوكونات جلي وبوبو بوبس بس
   for (const d of DRINKS) if (d.cat !== 'fruit_tea') assert.equal(extrasOf(d).length, 6, d.id);
   const has = (id, ...x) => x.forEach((i) => assert.ok(byId[id].parts.includes(i), id + ' ' + i));
@@ -172,35 +175,65 @@ test('الحقول المطلوبة حسب نوع الطلب', () => {
   assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: 'x' }), ['table']);
 });
 
-test('رسالة الواتساب كاملة وبالعربي', () => {
+test('رسالة الواتساب كاملة وبالعربي: كل صنف بعدده وسعره، وبعدين المجموع', () => {
   const c = [line({ id: 'yellow_peach_four_seasons', sugar: 'less', extras: ['bobo', 'bubble'] }), line({ id: 'hot_chocolate', sugar: 'none', qty: 2, note: 'بدون\nغطا' })];
-  const t = O.waText(c, { type: 'delivery', name: 'نور', phone: '٠٧٧٠١٢٣٤٥٦٧', address: 'حي\nالزهور' }, { lang: 'en', ref: 'A1230' });
-  assert.equal(t, `طلب جديد من المنيو، رقم A1230
+  const now = new Date('2026-12-23T17:19:00Z'), t = O.waText(c, { type: 'delivery', name: 'نور', phone: '٠٧٧٠١٢٣٤٥٦٧', address: 'حي\nالزهور' }, { lang: 'en', ref: 'A1230', now });
+  const [title, say] = V.hello('A1230', now); assert.ok(V.HELLO.evening.some((h) => h[0] === title));
+  assert.equal(t, `*CHA i ENJOY 茶乙己*
+*${title}*
+${say}
+
+*طلب رقم A1230*
 توصيل
-
-1) 1 × ربيع الخوخ (كبير) = 6,500 د.ع
-    سكر قليل، + بوبو بوبس
-2) 2 × هوت شوكليت = 10,000 د.ع
-    بدون سكر
-    ملاحظة: بدون غطا
-
-عدد الأكواب: 3
-المجموع: 16,500 د.ع
-التوصيل: حسب المنطقة
-الدفع: كاش عند الاستلام
-
 الاسم: نور
 الموبايل: 07701234567
 العنوان: حي الزهور
-لغة الزبون: English`);
-  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.match(tb, /داخل المحل، الطابق الثاني، طاولة 5\n/); assert.match(tb, /المجموع: 16,500 د\.ع\nالدفع: عند الكاشير قبل التحضير\n/); assert.ok(!t.includes('الكاشير'));
+
+*الاختيارات*
+🧋 *1 × ربيع الخوخ* (كبير)
+سكر قليل، + بوبو بوبس
+*6,500 د.ع*
+
+🧋 *2 × هوت شوكليت*
+بدون سكر
+ملاحظة: بدون غطا
+2 × 5,000 = *10,000 د.ع*
+
+*الحساب*
+3 أكواب
+مجموع الطلب: *16,500 د.ع*
+التوصيل: نحدده بعد ما نتأكد من العنوان الكامل، ونبلغك بيه قبل ما يطلع الطلب
+الدفع: كاش عند الاستلام
+لغة الزبون: English
+
+${V.bye('A1230', now)}`);
+  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.match(tb, /داخل المحل، الطابق الثاني، \*طاولة 5\*\n/); assert.match(tb, /مجموع الطلب: \*16,500 د\.ع\*\nالدفع: عند الكاشير قبل التحضير\n/); assert.ok(!t.includes('الكاشير'));
+  assert.match(O.waText([line({ id: 'americano', qty: 5 })], { type: 'delivery' }, { ref: 'A' }), /التوصيل: \*مجاني\*/);
   assert.equal(new URL(O.waLink(t)).searchParams.get('text'), t);
   assert.match(O.orderRef(new Date(2026, 0, 1, 9, 5), 0), /^A0905$/);
 });
 
 test('رسالة الواتساب للأكل: النكهة والحجم والصوص والعدد لكل قسم', () => {
   const t = O.waText([line({ id: 'dumpling_chicken', qty: 2 }), line({ id: 'dumpling_beef', pick: 'soy' }), line({ id: 'butter_cookies', pick: 'double' }), line({ id: 'chinese_cake', pick: 'family' }), line({ id: 'pizza_cookie' }), line({ id: 'americano' })], { type: 'pickup', name: 'نور', phone: '07701234567' }, { ref: 'B1' });
-  for (const x of ['1) 2 × دامبلنغ دجاج = 10,000 د.ع\n    صويا صوص وسبايسي مايونيز', '2) 1 × دامبلنغ لحم = 6,000 د.ع\n    صويا صوص بس', '3) 1 × كوكيز بالزبدة (قطعة) = 3,500 د.ع\n    دبل چوكليت', '4) 1 × كيك صيني (حجم عائلي) = 20,000 د.ع', '5) 1 × بيتزا كوكيز (شريحة) = 3,500 د.ع\n6) 1 × أمريكانو = 4,000 د.ع\n    سكر اعتيادي', 'عدد الأكواب: 1\nالحلويات: 3\nالدامبلنغ: 3\nالمجموع: 47,000 د.ع']) assert.ok(t.includes(x), x + '\n' + t);
+  for (const x of ['🥟 *2 × دامبلنغ دجاج*\nصويا صوص وسبايسي مايونيز\n2 × 5,000 = *10,000 د.ع*', '🥟 *1 × دامبلنغ لحم*\nصويا صوص بس\n*6,000 د.ع*', '🍰 *1 × كوكيز بالزبدة* (قطعة)\nدبل چوكليت\n*3,500 د.ع*', '🍰 *1 × كيك صيني* (حجم عائلي)\n*20,000 د.ع*', '🍰 *1 × بيتزا كوكيز* (شريحة)\n*3,500 د.ع*\n\n🧋 *1 × أمريكانو*\nسكر اعتيادي\n*4,000 د.ع*', 'كوب واحد + 3 حلويات + 3 علب دامبلنغ\nمجموع الطلب: *47,000 د.ع*']) assert.ok(t.includes(x), x + '\n' + t);
+});
+
+test('الكلام يتبدل حسب الوقت والطلب، وما ينعاد نفس الشي كل مرة', () => {
+  const day = (h) => new Date(Date.UTC(2026, 11, 23, h - 3, 30)); // بغداد = UTC+3
+  for (const [h, k] of [[2, 'night'], [8, 'morning'], [14, 'noon'], [20, 'evening']]) { assert.equal(V.shopHour(day(h)), h); const seen = new Set(Array.from({ length: 40 }, (_, i) => V.hello(`A${1000 + i * 37}`, day(h))[0])); assert.deepEqual([...seen].sort(), V.HELLO[k].map((x) => x[0]).sort()); }
+  const weeks = new Set(Array.from({ length: 12 }, (_, i) => V.bye('A1000', new Date(+day(20) + i * 6048e5)))); assert.ok(weeks.size >= 4);
+  assert.deepEqual(V.hello('A1', day(20)), V.hello('A1', day(20)));
+  for (const l of ['ar', 'en']) for (const [status, how] of [['new'], ['pay'], ['making'], ['ready', 'call'], ['ready', 'bring'], ['ready', 'road'], ['done'], ['rejected'], ['cancelled']]) assert.equal(V.say({ ref: 'A1', status, how, at: { new: 1 } }, l).length, 2);
+});
+
+test('رحلة الطلب: الطاولة تدفع أول، والتوصيل ما يطلع قبل ما تتحدد أجرته', () => {
+  const form = { type: 'table', table: 3, name: 'نور' }, items = [{ id: 'hot_matcha_latte', qty: 1 }], mk = (o = {}) => F.create({ items, form: { ...form, ...o }, ref: 'T1003' }, { token: 't' });
+  let o = mk(); for (const [a, s] of [['accept', 'pay'], ['paid', 'making'], ['ready', 'ready'], ['done', 'done']]) { o = F.act(o, a); assert.equal(o.status, s); } assert.equal(o.how, 'call');
+  o = F.act(mk({ type: 'delivery', phone: '07701234567', address: 'الزهور' }), 'accept', {}, { who: 'علاء' }); assert.throws(() => F.act(o, 'ready'), /أجرة التوصيل/); assert.match(F.reply(o), /ارسلّنا موقعك/);
+  const g = F.act(o, 'fee', { gift: true }, { who: 'علاء' }); assert.match(F.reply(g), /هدية منا إلك\*\n\*الكلي: 5,500/); assert.equal(F.forCustomer(g).fee.by, undefined); assert.equal(F.forCustomer(g).by, undefined);
+  const p = F.act(o, 'fee', { amount: 3000 }); assert.equal(F.total(p), 8500); assert.equal(F.act(p, 'ready').how, 'road'); assert.match(F.replyLink(p), /^https:\/\/wa\.me\/9647701234567\?text=/);
+  assert.throws(() => F.act(o, 'cancel'), F.FlowError); assert.throws(() => F.create({ items: [...items, { id: 'gone' }], form }), /المنيو تحدّث/); assert.throws(() => F.act(mk(), 'fee', { gift: true }), F.FlowError);
+  assert.equal(mk({ type: 'delivery', phone: '07701234567', address: 'الزهور' }).fee.mode, 'ask'); assert.equal(F.create({ items: [{ id: 'americano', qty: 5 }], form: { type: 'delivery', name: 'نور', phone: '07701234567', address: 'الزهور' } }).fee.mode, 'free');
 });
 
 test('كل مكوّن إله لون، والكلام فوقه واضح', () => {

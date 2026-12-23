@@ -1,5 +1,6 @@
 // منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
 import { byId, DEPTS, EXTRAS, SUGARS, SIZES, SHOP, extraName, extraPrice, extrasOf, pickOf } from './data.js';
+import { hello, bye } from './voice.js';
 
 export const money = (n) => new Intl.NumberFormat('en-US').format(n);
 export const MAX_QTY = 50;
@@ -75,8 +76,9 @@ export function checkForm(f) {
   return bad;
 }
 
-const TYPE_AR = { delivery: 'توصيل', pickup: 'استلام من المحل', table: 'داخل المحل' };
+const TYPE_AR = { delivery: 'توصيل', pickup: 'استلام من المحل' };
 const UNIT_AR = { slice: 'شريحة', piece: 'قطعة' };
+const ICON = { drinks: '🧋', sweets: '🍰', dumplings: '🥟' };
 const LANG_AR = { en: 'English', ku: 'کوردی' };
 
 /** رقم مرجعي قصير حتى المحل والزبون يحچون عن نفس الطلب */
@@ -86,26 +88,31 @@ export function orderRef(now = new Date(), rnd = Math.random()) {
   return `${abc[Math.floor(rnd * abc.length) % abc.length]}${p(now.getHours())}${p(now.getMinutes())}`;
 }
 
-/** الرسالة دائماً بالعربي حتى الكادر يقراها، وإذا الزبون يستعمل لغة ثانية تنكتب بالآخر */
-export function waText(cart, form, { lang = 'ar', ref = orderRef() } = {}) {
-  const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-  const out = [`طلب جديد من المنيو، رقم ${ref}`, form.type === 'table' ? `داخل المحل، الطابق الثاني، طاولة ${tableNo(form.table)}` : TYPE_AR[form.type], ''];
-  cart.forEach((l, i) => {
-    const d = byId[l.id];
-    const pick = pickOf(d, l.pick), size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : d.unit ? ` (${UNIT_AR[d.unit]})` : pick?.price ? ` (${pick.ar})` : '';
-    out.push(`${i + 1}) ${l.qty} × ${d.ar}${size} = ${money(lineTotal(l))} د.ع`);
-    if (pick && !pick.price) out.push(`    ${(pick.full ?? pick).ar}`);
-    if (!d.food) out.push(`    ${[SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)].join('، ')}`);
-    if (l.note) out.push(`    ملاحظة: ${one(l.note)}`);
-  });
-  out.push('', ...DEPTS.map((d) => [d.id === 'drinks' ? 'عدد الأكواب' : d.ar, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => `${k}: ${n}`), `المجموع: ${money(cartTotal(cart))} د.ع`);
-  if (form.type === 'delivery') out.push(freeDelivery(cart) ? 'التوصيل: مجاني' : 'التوصيل: حسب المنطقة', 'الدفع: كاش عند الاستلام');
-  if (form.type === 'table') out.push('الدفع: عند الكاشير قبل التحضير');
-  out.push('', `الاسم: ${one(form.name)}`);
+const cups = (n) => (n === 1 ? 'كوب واحد' : n === 2 ? 'كوبين' : n < 11 ? `${n} أكواب` : `${n} كوب`);
+const COUNT = { drinks: cups, sweets: (n) => (n === 1 ? 'حلى واحد' : `${n} حلويات`), dumplings: (n) => (n === 1 ? 'علبة دامبلنغ' : n === 2 ? 'علبتين دامبلنغ' : `${n} علب دامبلنغ`) };
+
+/** بطاقة الطلب اللي توصل للواتساب. دائماً بالعربي حتى الكادر يقراها، والعنوان والخاتمة يتبدلون (voice.js) */
+export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Date() } = {}) {
+  const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim(), iqd = (n) => `${money(n)} د.ع`;
+  const [title, line] = hello(ref, now), del = form.type === 'delivery', tab = form.type === 'table';
+  const out = ['*CHA i ENJOY 茶乙己*', `*${title}*`, line, '', `*طلب رقم ${ref}*`, tab ? `داخل المحل، الطابق الثاني، *طاولة ${tableNo(form.table)}*` : TYPE_AR[form.type], `الاسم: ${one(form.name)}`];
   if (iraqPhone(form.phone)) out.push(`الموبايل: ${iraqPhone(form.phone)}`);
-  if (form.type === 'delivery') out.push(`العنوان: ${one(form.address)}`);
+  if (del) out.push(`العنوان: ${one(form.address)}`);
+  out.push('', '*الاختيارات*');
+  cart.forEach((l) => {
+    const d = byId[l.id], pick = pickOf(d, l.pick), size = d.xl ? ` (${SIZES.find((s) => s.id === l.size).ar})` : d.unit ? ` (${UNIT_AR[d.unit]})` : pick?.price ? ` (${pick.ar})` : '';
+    out.push(`${ICON[d.food ?? 'drinks']} *${l.qty} × ${d.ar}*${size}`);
+    if (pick && !pick.price) out.push((pick.full ?? pick).ar);
+    if (!d.food) out.push([SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)].join('، '));
+    if (l.note) out.push(`ملاحظة: ${one(l.note)}`);
+    out.push(l.qty > 1 ? `${l.qty} × ${money(unitPrice(l))} = *${iqd(lineTotal(l))}*` : `*${iqd(lineTotal(l))}*`, '');
+  });
+  out.push('*الحساب*', DEPTS.map((d) => [d.id, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => COUNT[k](n)).join(' + '), `مجموع الطلب: *${iqd(cartTotal(cart))}*`);
+  if (del) out.push(freeDelivery(cart) ? 'التوصيل: *مجاني*، هدية طلبك' : 'التوصيل: نحدده بعد ما نتأكد من العنوان الكامل، ونبلغك بيه قبل ما يطلع الطلب');
+  out.push(`الدفع: ${tab ? 'عند الكاشير قبل التحضير' : 'كاش عند الاستلام'}`);
   if (one(form.note)) out.push(`ملاحظات: ${one(form.note)}`);
   if (LANG_AR[lang]) out.push(`لغة الزبون: ${LANG_AR[lang]}`);
+  out.push('', bye(ref, now));
   return out.join('\n');
 }
 export const waLink = (text) => `https://wa.me/${SHOP.wa}?text=${encodeURIComponent(text)}`;

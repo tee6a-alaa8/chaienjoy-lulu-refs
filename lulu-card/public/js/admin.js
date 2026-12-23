@@ -1117,6 +1117,7 @@ mountMaker('#main');
 await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
+api('/staff/orders/count').then((r) => { $('#ordersLink').hidden = !r.ready; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
 if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team'].includes(start)) showTab(start);

@@ -393,4 +393,30 @@ $('#main').hidden = false;
 await refreshMe();
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});
 loadFeedback(); loadReview(); setupPush();
+
+// ---------- الطلبات بصفحة وحدها. إذا وصل طلب وهذي الصفحة مفتوحة، يرن هنا هم لحد ما أحد يوافق عليه ----------
+let bell = null;
+async function watchOrders() {
+  const r = await api('/staff/orders/count').catch(() => null);
+  if (!r) return Boolean(bell);
+  if (!r.ready) return false;
+  if (!bell) {
+    const { Bell } = await import('/menu/js/bell.js'); bell = new Bell();
+    document.addEventListener('pointerdown', () => { if (!bell.ok) bell.unlock(); }, { once: true });
+  }
+  $('#pages').hidden = false;
+  $('#ordersN').hidden = !r.count; $('#ordersN').textContent = r.count;
+  $('#ordersBar').hidden = !r.count; $('#ordersBar span').textContent = r.count > 1 ? `${r.count} طلبات جديدة تنتظر الموافقة` : 'طلب جديد ينتظر الموافقة';
+  if (r.count) bell.start(); else bell.stop();
+  return true;
+}
+watchOrders().then((on) => { if (on) setInterval(watchOrders, 5000); });
+// من صفحة الطلبات: يفتح كارت الزبون ورقم طلبه وعدد أكوابه مكتوبين
+async function fromOrder() {
+  const h = new URLSearchParams(location.hash.slice(1)); if (!h.get('card')) return;
+  history.replaceState(null, '', location.pathname);
+  await lookup(h.get('card')); if (!current) return;
+  orderNo = h.get('order') || ''; qty = Math.min(10, Math.max(1, Number(h.get('cups')) || 1)); renderPanel();
+}
+window.addEventListener('hashchange', fromOrder); fromOrder();
 setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 25000);

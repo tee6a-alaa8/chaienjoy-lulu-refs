@@ -185,7 +185,7 @@ export const DRINKS = [
   p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }),
   p('oreo_protein', 'طاقة بروتين اوريو', 'Oreo Protein Energy', 'پڕۆتینی ئۆرێۆ', 6500, 'protein', '#dcb795', ['oreo', 'protein', 'bobo'], { best: true }),
 
-  p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk'], { g: 'coffee', isNew: true }),
+  p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk', 'coffee'], { g: 'coffee', isNew: true }),
   p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'caramel', 'bubble'], { g: 'coffee', isNew: true }),
   p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { g: 'coffee', isNew: true }),
   p('hot_chocolate_latte', 'لاتيه الشوكولاتة ساخن', 'Hot Chocolate Latte', 'لاتێی شۆکۆلاتەی گەرم', 5500, 'hot', '#bd8a6a', ['espresso', 'milk', 'chocolate'], { g: 'coffee', isNew: true }),

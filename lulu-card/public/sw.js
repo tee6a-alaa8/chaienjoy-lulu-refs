@@ -12,7 +12,7 @@ self.addEventListener('push', (event) => {
     badge: '/icons/badge-96.png',
     lang: 'ar',
     dir: 'rtl',
-    data: { url: data.url || '/' },
+    data: { url: data.url || '/', kind: data.kind || '' },
   };
   // إشعارات الأختام تحل محل بعض (حتى ما تتكدس)
   if (data.kind === 'stamp' || data.kind === 'reward') { options.tag = 'stamp'; options.renotify = true; }
@@ -26,6 +26,8 @@ self.addEventListener('push', (event) => {
   } else {
     options.vibrate = [120, 60, 120];
   }
+  // حالة طلب الزبون من المنيو: آخر حالة تحل محل اللي قبلها
+  if (data.kind === 'order') { options.tag = data.tag || 'order'; options.renotify = true; options.silent = false; options.vibrate = [160, 80, 160, 80, 300]; }
   // تحديث جديد للتطبيق: الإشعار يفتح الكارت ويطلع بانر «شنو الجديد»
   if (data.kind === 'update') { options.tag = 'app-update'; options.renotify = true; }
   event.waitUntil(self.registration.showNotification(title, options));
@@ -36,6 +38,11 @@ self.addEventListener('notificationclick', (event) => {
   const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // الصفحة نفسها مفتوحة: نرجعلها مثل ما هي بدون ما نعيد تحميلها
+    const same = all.find((c) => new URL(c.url).pathname === new URL(url).pathname);
+    if (same && !new URL(url).search) return same.focus();
+    // طلب جديد وصفحة الطلبات مو مفتوحة: نفتحها بصفحة وحدها، وما نلمس صفحة الأختام
+    if (event.notification.data?.kind === 'staff-order') return self.clients.openWindow(url);
     for (const c of all) {
       if (c.url.startsWith(self.location.origin)) { await c.navigate(url).catch(() => {}); return c.focus(); }
     }

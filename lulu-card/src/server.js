@@ -1,13 +1,15 @@
 // كارت الوفاء – سيرفر CHA i ENJOY
 import path from 'node:path';
 import express from 'express';
-import { config, ROOT, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
+import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
+import { orders } from './routes/orders.js';
+import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
 import { vapidKeys } from './push.js';
@@ -48,6 +50,7 @@ export function createApp() {
     handleWebhook(payload).then(() => res.sendStatus(200)).catch(next);
   });
 
+  app.use('/api', orders); // طلبات المنيو
   app.use('/api', api);
   app.use('/wallet', walletRouter);
   app.use('/w', welcomeRouter); // بطاقة الترحيب اللي ينحط رابطها برسالة الواتساب
@@ -61,6 +64,12 @@ export function createApp() {
     res.redirect(302, `/card.html?${q}`);
   });
   app.get('/staff', (req, res) => res.redirect(302, '/staff.html'));
+  // المنيو والطلبات: نفس السيرفر، حتى حساب الزبون والكاشير واحد
+  if (MENU_DIR) {
+    app.get('/orders', (req, res) => res.redirect(302, '/menu/cashier.html'));
+    app.get(/^\/menu\/(test|tools|package\.json|README\.md)/, (req, res) => res.sendStatus(404));
+    app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(html|js|css)$/.test(file) ? 'no-cache' : 'public, max-age=604800') }));
+  }
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
   // منطق البرنامج المشترك (الرتب والنصوص) للمتصفح
@@ -87,6 +96,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   openDb();
   seedStaff();
   vapidKeys();
+  startOrderBell();
   const p = pins();
   createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
