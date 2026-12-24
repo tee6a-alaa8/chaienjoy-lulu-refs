@@ -207,7 +207,7 @@ $('#join').addEventListener('submit', async (e) => {
 });
 
 api('/brand').then((b) => {
-  brand = b;
+  brand = b; if (b.menuUrl) $('#menuLink').href = b.menuUrl;
   $('#title').textContent = b.programName;
   document.title = `${b.programName} – CHA i ENJOY`;
   $('#stylizeRow').hidden = !b.stylize;

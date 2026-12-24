@@ -36,7 +36,7 @@ async function ready() {
   return false;
 }
 
-const go = async (hash = '') => { location.replace(M.to + location.pathname + location.search + hash); await new Promise(() => {}); }; // الصفحة رايحة، فما نكمل تشغيلها
+const go = async (hash = '') => { location.replace(M.to + location.pathname.replace(/^\/card\.html$/, '/card') + location.search + hash); await new Promise(() => {}); }; // الصفحة رايحة، فما نكمل تشغيلها
 
 unpack();
 if (M) {

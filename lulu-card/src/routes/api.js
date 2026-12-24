@@ -1,5 +1,5 @@
 // واجهة البرمجة (API): الزبون، الكاشير، وصاحب المحل.
-import { siteOf, homeOf, oldHomeFor, siteId } from '../home.js';
+import { siteOf, homeOf, oldHomeFor, siteId, cardPath, menuFor } from '../home.js';
 import { newBackupLink, useBackupLink, sendBackup, backupName } from '../backup.js';
 import express from 'express';
 import QRCode from 'qrcode';
@@ -69,7 +69,8 @@ function cardOr404(req, res) {
 const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(buf) : res.sendStatus(404));
 
 // ================= الزبون =================
-api.get('/brand', (req, res) => res.json({ ...brandInfo(), oldHome: oldHomeFor(req) }));
+const brandFor = (req, settings) => { const b = brandInfo(settings); return { ...b, menuUrl: menuFor(req, b.menuUrl) }; };
+api.get('/brand', (req, res) => res.json({ ...brandFor(req), oldHome: oldHomeFor(req) }));
 // الرابط القديم يسأل الدومين الجديد: إنت نفس السيرفر؟ (public/js/move.js)
 api.get('/site', (req, res) => res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).json({ id: siteId() }));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
@@ -96,7 +97,7 @@ api.get('/card/:token', (req, res) => {
   const settings = getSettings();
   res.json({
     card: L.publicCard(card, settings),
-    brand: brandInfo(settings),
+    brand: brandFor(req, settings),
     channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), googleView: googleSaved(card.id) ? viewUrl(card) : null, appleSaved: appleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
     nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
     joinUrl: `${homeOf(card)}/`,
@@ -276,7 +277,7 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').json({
     name: `${s.program_name} – CHA i ENJOY`,
     short_name: s.program_name,
-    start_url: `/card.html?t=${encodeURIComponent(card.token)}`,
+    start_url: `${cardPath(req)}?t=${encodeURIComponent(card.token)}`,
     scope: '/',
     display: 'standalone',
     background_color: '#6E1710',

@@ -853,7 +853,7 @@ function walletOnOpen() {
   countVisit(token);
   if (state.channels.googleSaved && !isIOS()) googleSync();
   if (params.get('wallet') !== '1') { askWallet(state.card.rewards > 0 ? 'ready' : 'open'); return; }
-  history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`); params.delete('wallet');
+  history.replaceState(null, '', `${location.pathname}?t=${encodeURIComponent(token)}`); params.delete('wallet');
   const ch = state.channels; const kind = walletKind(ch) || (globalThis.LULU_API_IMG ? 'google' : null);
   if (isIOS() ? ch.appleSaved : ch.googleSaved) toast(gx(state.card.gender)('كارتك موجود بمحفظتك ✓', 'كارتچ موجود بمحفظتچ ✓'), 'ok');
   else if (kind) openWallet(state.card, token, { kind });
@@ -1110,7 +1110,7 @@ else {
   if (isNewCard) localStorage.setItem(`lulu_stage_${token}`, '0');
   await load(); await opening;
   const wantStylize = params.get('stylize') === '1';
-  if (params.get('new') || wantStylize) history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`);
+  if (params.get('new') || wantStylize) history.replaceState(null, '', `${location.pathname}?t=${encodeURIComponent(token)}`);
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
   else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); if (params.get('shilla') && state.card.shilla?.joined) $('dialog.welcome')?.addEventListener('close', () => { toast(`${gx(state.card.gender)('دخلت', 'دخلتي')} شلّة «${state.card.shilla.name}» 🎉`, 'ok'); $('.shc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, { once: true }); }
   if (!document.querySelector('dialog.welcome')) arrived?.();

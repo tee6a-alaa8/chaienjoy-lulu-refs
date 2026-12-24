@@ -9,7 +9,7 @@ import { snapshotBefore } from './snapshot.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
-import { newHomeFor, siteId } from './home.js';
+import { newHomeFor, siteId, cardPath, shortcutFor } from './home.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
 import { alarmHttp, alarmUpgrade } from './alarm.js';
@@ -43,6 +43,9 @@ export function createApp() {
     try { getDb().prepare('SELECT 1').get(); res.json({ ok: true, version: VERSION.version, builtAt: VERSION.builtAt, commit: VERSION.commit }); } catch { res.status(503).json({ ok: false }); }
   });
 
+  // card. و menu. و www. اختصارات للدومين الرسمي (تحويل مؤقت 302، حتى نكدر نغيّره بأي وقت)
+  app.use((req, res, next) => { const to = shortcutFor(req); return to ? res.redirect(302, to) : next(); });
+
   // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
   app.get('/wa/webhook', (req, res) => {
     const challenge = verifyWebhook(req.query);
@@ -68,7 +71,7 @@ export function createApp() {
     const q = new URLSearchParams();
     q.set('t', req.params.token);
     for (const [k, v] of Object.entries(req.query)) if (k !== 't' && typeof v === 'string' && /^[a-z]{1,12}$/.test(k)) q.set(k, v.slice(0, 40));
-    res.redirect(302, `/card.html?${q}`);
+    res.redirect(302, `${cardPath(req)}?${q}`);
   });
   app.get(['/staff', '/cashier'], (req, res) => res.redirect(302, '/staff.html')); // حساب الكاشير: الطلبات والأختام
   // المنيو والطلبات: نفس السيرفر، حتى حساب الزبون والكاشير واحد
@@ -96,9 +99,13 @@ export function createApp() {
 
   // الرابط القديم: صفحة الكارت والتسجيل تعرف وين الدومين الرسمي، وتنقل الزبون بهدوء إذا ينفع (public/js/move.js)
   app.get(['/', '/index.html', '/card.html', '/card'], (req, res, next) => {
-    const to = newHomeFor(req); if (!to) return next();
-    const html = fs.readFileSync(path.join(ROOT, 'public', req.path.startsWith('/card') ? 'card.html' : 'index.html'), 'utf8');
-    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('<head>', `<head>\n<script>window.LULU_MOVE=${JSON.stringify({ to, id: siteId() })}</script>`));
+    const to = newHomeFor(req); const has = typeof req.query.t === 'string' && req.query.t; const search = req.originalUrl.slice(req.path.length);
+    // /card بدون رقم كارت: التسجيل، وإذا الكارت محفوظ بالموبايل ينفتح وحده. وويا الرقم: الكارت نفسه
+    if (req.path === '/card/' || (!to && req.path === '/card.html')) return res.redirect(302, `/card${search}`);
+    if (!to && req.path !== '/card') return next();
+    const file = path.join(ROOT, 'public', req.path === '/card.html' || (req.path === '/card' && has) ? 'card.html' : 'index.html');
+    res.set('Cache-Control', 'no-cache'); if (!to) return res.sendFile(file);
+    res.type('html').send(fs.readFileSync(file, 'utf8').replace('<head>', `<head>\n<script>window.LULU_MOVE=${JSON.stringify({ to, id: siteId() })}</script>`));
   });
 
   app.use(express.static(path.join(ROOT, 'public'), {

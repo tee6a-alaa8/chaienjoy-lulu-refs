@@ -90,7 +90,7 @@ test('brand info lists the Lulu family characters', async () => {
 test('short link redirects to the card page', async () => {
   const r = await fetch(`${base}/c/${card.token}`, { redirect: 'manual' });
   assert.equal(r.status, 302);
-  assert.equal(r.headers.get('location'), `/card.html?t=${card.token}`);
+  assert.equal(r.headers.get('location'), `/card?t=${card.token}`);
 });
 
 test('photo: upload, served privately, choose character again, delete', async () => {

@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+  // عنده كارت محفوظ بهذا الموبايل: ينفتح كارته مباشرة، بدون ما تطلع صفحة التسجيل. الدعوات و«كارت ثاني» تبقى هنا
+  try { var t = localStorage.getItem('lulu_card'); if (t && /^\/(card)?$/.test(location.pathname) && !/[?&](ref|shilla|another)\b/.test(location.search)) location.replace((window.LULU_MOVE ? '/card.html' : '/card') + '?t=' + encodeURIComponent(t)); } catch (e) { /* تصفح خاص */ }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>كارت الوفاء – CHA i ENJOY</title>
 <meta name="description" content="كارت الوفاء من CHA i ENJOY 茶乙己: كل مشروب ختم، وبعد 10 أختام الكوب المجاني علينا. رتب ومميزات وهدايا من عائلة لولو.">
@@ -20,6 +24,11 @@
   .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   .perks .pill{font-size:14px}
   .note{margin-top:12px}
+  .menurow{display:flex;align-items:center;gap:12px;min-height:74px;margin-top:14px;padding:8px 14px;border-radius:20px;color:#FFF8EE;text-decoration:none;background:radial-gradient(60% 130% at 88% 50%,rgba(255,196,107,.34),transparent 70%),linear-gradient(135deg,#5a3318,#33190b);border:1px solid rgba(255,217,138,.45);box-shadow:inset 0 1px 0 rgba(255,240,214,.28),0 10px 20px -12px rgba(51,25,11,.8)}
+  .menurow img{height:59px;width:auto;flex:none;filter:drop-shadow(0 6px 5px rgba(20,8,2,.5))}
+  .menurow span{flex:1;min-width:0}.menurow b{display:block;font-size:17px;line-height:1.35}.menurow small{display:block;font-size:14px;color:#FFE3BC}
+  .menurow i{font-style:normal;font-size:20px;color:var(--gold-light)}
+  .menurow:focus-visible{outline:3px solid #FFC46B;outline-offset:2px}.menurow:active{transform:translateY(1px)}
   .bday{display:grid;grid-template-columns:.9fr 1.35fr 1.05fr;gap:8px}
   .promise{color:var(--soft);font-size:13px;text-align:center;margin:0}
   .err{color:var(--err);font-size:14px;font-weight:700}
@@ -53,6 +62,8 @@
     <span class="pill">⭐ <span data-m="نقاط تعبّي كوبك الجاي" data-f="نقاط تعبّي كوبچ الجاي">نقاط تعبّي كوبك الجاي</span></span>
     <span class="pill">🐸 <span>عروض وسحوبات من عائلة لولو</span></span>
   </div>
+
+  <a class="menurow" id="menuLink" href="/menu/"><img src="img/kitchen/d-10.webp" alt="" width="42" height="59"><span><b>المنيو والطلب أونلاين</b><small>شوف كل الأصناف، بدون تسجيل</small></span><i aria-hidden="true">←</i></a>
 
   <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
   <section id="shInvite" class="shin" hidden aria-live="polite"></section>

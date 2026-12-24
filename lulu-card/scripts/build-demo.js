@@ -138,6 +138,7 @@ for (const [src, dest] of Object.entries(pages)) {
   }
   html = html
     .replace(/href="\/"/g, 'href="join.html"')
+    .replace(/href="\/\?another=1"/g, 'href="join.html?another=1"')
     .replace(/"\/menu\/cashier\.html"/g, '"orders.html"')
     .replace(/(href|src)="\/([^"/][^"]*)"/g, '$1="$2"')
     .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n${MOCK}`);

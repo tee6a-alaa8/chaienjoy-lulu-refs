@@ -86,6 +86,38 @@ test('the old address tells its pages where the new domain is, the new domain do
   }
 });
 
+test('clean addresses: the domain itself opens the loyalty card, /card opens it too, and a card has no .html', async () => {
+  const c = L.createCard(person({ name: 'هبة', gender: 'f' })); const page = async (url, host) => { const r = await call('GET', url, host && { host }); return [r.status, r.headers.location || (r.buf.toString().includes('id="join"') ? 'sign-up' : r.buf.toString().includes('/js/card.js') ? 'card' : '?')]; };
+  assert.deepEqual(await page('/'), [200, 'sign-up']); assert.deepEqual(await page('/card'), [200, 'sign-up']);
+  assert.deepEqual(await page(`/card?t=${c.token}`), [200, 'card']);
+  assert.deepEqual(await page(`/card.html?t=${c.token}&new=1`), [302, `/card?t=${c.token}&new=1`]);
+  assert.deepEqual(await page('/card/?ref=AB'), [302, '/card?ref=AB']);
+  assert.deepEqual(await page(`/c/${c.token}`), [302, `/card?t=${c.token}`]);
+  // الرابط القديم يبقى مثل ما هو: الأيقونات والإشعارات المحفوظة عند الزبائن تفتح نفس الصفحة
+  assert.deepEqual(await page(`/card.html?t=${c.token}`, 'old.test'), [200, 'card']);
+  assert.deepEqual(await page(`/c/${c.token}`, 'old.test'), [302, `/card.html?t=${c.token}`]);
+  assert.deepEqual(await page('/', 'old.test'), [200, 'sign-up']);
+  const start = async (host) => (await call('GET', `/api/card/${c.token}/manifest.webmanifest`, host && { host })).json.start_url;
+  assert.deepEqual([await start(), await start('old.test')], [`/card?t=${c.token}`, `/card.html?t=${c.token}`]);
+});
+
+test('card. and menu. are shortcuts to the main domain, and nothing outside it is ever followed', async () => {
+  const to = async (host, url = '/', method = 'GET') => (await call(method, url, { host: host.replace('*', NEW) })).headers.location || null; const B = config.baseUrl;
+  assert.equal(await to('card.*'), `${B}/card`); assert.equal(await to('menu.*'), `${B}/menu`); assert.equal(await to('www.*'), `${B}/`);
+  assert.equal(await to('MENU.*', '/?utm=story'), `${B}/menu?utm=story`); assert.equal(await to('card.*', '/c/abc?n=1'), `${B}/c/abc?n=1`);
+  assert.equal(await to('card.*', '//evil.example/x'), `${B}//evil.example/x`); // يبقى جوّه الدومين
+  assert.equal(await to('card.*', '/api/brand'), null); assert.equal(await to('card.*', '/healthz'), null);
+  assert.equal(await to('a.b.*'), null); assert.equal(await to('card.evil.example'), null); assert.equal(await to('*'), null); assert.equal(await to('old.test'), null);
+});
+
+test('the menu opens on the address the customer is using, so the order stays linked to the card', async () => {
+  const c = L.createCard(person({ name: 'ياسر', gender: 'm' })); const { BRAND } = await import('../src/config.js'); const own = BRAND.menuUrl.startsWith(config.baseUrl);
+  const url = async (path, host) => (await call('GET', path, host && { host })).json; const want = (base) => (own ? `${base}/menu/` : BRAND.menuUrl);
+  assert.equal((await url('/api/brand')).menuUrl, want(config.baseUrl)); assert.equal((await url('/api/brand', 'old.test')).menuUrl, want('https://old.test'));
+  assert.equal((await url(`/api/card/${c.token}`)).brand.menuUrl, want(config.baseUrl)); assert.equal((await url(`/api/card/${c.token}`, 'old.test')).brand.menuUrl, want('https://old.test'));
+  assert.equal((await url('/api/brand', 'evil.example')).menuUrl, want(config.baseUrl));
+});
+
 test('a customer who moves gets messages on the new domain, unless notifications still run on the old one', async () => {
   const c = L.createCard(person({ name: 'رنا', gender: 'f' })); const home = () => L.getCardById(c.id).home;
   assert.equal((await call('POST', `/api/card/${c.token}/home`)).status, 204); assert.equal(home(), config.baseUrl);
