@@ -82,6 +82,8 @@ fs.cpSync(path.join(menuDir, 'img'), path.join(out, 'menu/img'), { recursive: tr
 const has = (f) => fs.existsSync(path.join(out, f));
 for (let i = 0; i < ITEMS.length; i += 2) pack(`menu/img/cups-${i / 2}.webp`, ITEMS.slice(i, i + 2).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
 pack('menu/img/thumbs.webp', inDir('menu/img/t', /\.webp$/)); pack('menu/img/fruit.webp', inDir('menu/img/i/f', /\.webp$/)); pack('menu/img/liquid.webp', inDir('menu/img/l', /\.webp$/));
+pack('menu/img/flavours.webp', inDir('menu/img/c', /\.webp$/)); // نكهات الحلويات اللي مو أصناف وحدها
+const cakes = inDir('menu/img/m', /\.bin$/); for (let i = 0; i < cakes.length; i += 2) pack(`menu/img/cakes-${i / 2}.bin`, cakes.slice(i, i + 2).flatMap((f) => [f, f.replace('.bin', '.webp')]).filter(has)); // المجسّم وصورته سوة
 pack('menu/img/bits.webp', inDir('menu/img/i', /^(?!th\.).*\.webp$/)); // th تستعملها الألوان (CSS)
 
 // 2) المحرك + البديل عن fetch
@@ -150,8 +152,11 @@ const menuPlugin = {
     build.onLoad({ filter: /menu\/js\/gl\.js$/ }, ({ path: p }) => {
       let c = read(p);
       c = swap(c, 'new URL(`../img/${n}.webp`, import.meta.url).href', '`menu/img/${n}.webp`'); c = swap(c, 'im.src = url(x.n);', ''); c = swap(c, 'try { await im.decode();', 'try { await window.LULU_SRC(im, url(x.n)); await im.decode();');
+      c = swap(c, 'new URL(`../img/m/${id}.bin`, import.meta.url).href', '`menu/img/m/${id}.bin`');
       return { contents: c, loader: 'js' };
     });
+    // رقم نسخة الصور للموقع الحقيقي بس. بالتجربة الاسم لازم يبقى مثل ما هو حتى نلگاه بالملفات الملزوقة
+    build.onLoad({ filter: /menu\/js\/rev\.js$/ }, () => ({ contents: 'export const v = (u) => u; export const fresh = () => {};', loader: 'js' }));
   },
 };
 const menuImg = (code) => code.replace(/(["'`])img\/([ct])\/\$\{/g, `$1${BLANK}menu/img/$2/\${`).replace(/(["'`(])(?:\.\.\/)?img\//g, '$1menu/img/');

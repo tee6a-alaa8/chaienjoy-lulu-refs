@@ -18,7 +18,8 @@ function engineFor(opts, notes = []) {
   return createEngine(stateFromSeed({ brand: BRAND, settings: { ...db.DEFAULT_SETTINGS }, cards: [row], events: [], messages: [], waMessages: [] }), { onNotify: (n) => notes.push(n), ...opts });
 }
 // الأوقات والأرقام السرية تختلف طبيعي: نقارن الباقي كله
-const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['token', 'id', 'now'].includes(k) ? undefined : k === 'at' ? Object.keys(v) : k === 'by' && v && typeof v === 'object' ? Object.keys(v) : k === 'by' ? 'x' : v)));
+// منبّه الموبايل الصامت (alarm) يحتاج سيرفر حقيقي، فالتجربة ما بيها والشاشة تخفي زره
+const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['token', 'id', 'now', 'alarm'].includes(k) ? undefined : k === 'at' ? Object.keys(v) : k === 'by' && v && typeof v === 'object' ? Object.keys(v) : k === 'by' ? 'x' : v)));
 const items = [{ id: 'matcha_latte', qty: 2, extras: ['bobo'] }, { id: 'london_cake', qty: 1 }];
 const order = (form, ref) => ({ key: `key-000000-${ref}`, ref, items, card: card.token, form: { name: 'نور', phone: '0770 123 4567', ...form } });
 
