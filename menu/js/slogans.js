@@ -8,13 +8,13 @@ export const SLOGAN = {
   yellow_peach_four_seasons: ['ربيع بكل فصول السنة', 'Spring in every season', 'بەهار لە هەموو وەرزێکدا'],
 
   strawberry_matcha: ['ثلاث طبقات، وحب من أول رشفة', 'Three layers, love at first sip', 'سێ چین، خۆشەویستی لە یەکەم قومەوە'],
-  matcha_chocolate: ['ماتشا لو شوكولاتة؟ الاثنين', 'Matcha or chocolate? Have both', 'ماچا یان چۆکلێت؟ هەردووکیان'],
+  matcha_chocolate: ['ماتشا لو شوكولاتة؟ ثنينهم', 'Matcha or chocolate? Have both', 'ماچا یان چۆکلێت؟ هەردووکیان'],
   mango_strawberry_milk: ['الصيف كله بكوب واحد', 'All of summer in one cup', 'هەموو هاوین لە یەک کوپدا'],
   lemon_mint_yogurt: ['برودة اللبن ولسعة الليمون', 'Cool yogurt, bright lemon', 'فێنکی ماست و ترشی لیمۆ'],
 
   mango_smoothie: ['مانجو وحبات تفرقع بكل رشفة', 'Mango with pearls that pop', 'مانگۆ و دەنکی بۆبۆ کە دەتەقێت'],
   strawberry_smoothie: ['فراولة مثلجة لآخر رشفة', 'Iced strawberry to the last sip', 'فراولەی سارد تا دوا قوم'],
-  chocolate_smoothie: ['شوكولاتة تبرّد الگلب', 'Chocolate that cools you down', 'چۆکلێتێک فێنکت دەکاتەوە'],
+  chocolate_smoothie: ['شوكولاتة تبرّد القلب', 'Chocolate that cools you down', 'چۆکلێتێک فێنکت دەکاتەوە'],
   yellow_peach_smoothie: ['خوخ ناعم وبرودة تنعش', 'Smooth peach, refreshing chill', 'خۆخی نەرم و فێنکی خۆش'],
   lemon_smoothie: ['حموضة تفتح النفس', 'A tangy lemon wake-up', 'ترشییەک بەئاگات دێنێتەوە'],
   apricot_smoothie: ['طعم المشمش بعزّه', 'Apricot at its best', 'قەیسی لە خۆشترین تامیدا'],
@@ -23,17 +23,17 @@ export const SLOGAN = {
   pistachio_milkshake: ['فستق لآخر قطرة', 'Pistachio to the last drop', 'فستق تا دوا دڵۆپ'],
 
   strawberry_sago: ['فراولة وحبات ساغو تنحب', 'Strawberry with soft sago pearls', 'فراولە و دەنکی ساگۆی نەرم'],
-  mango_sago: ['مانجو من فوك لجوّه', 'Mango from top to bottom', 'مانگۆ لە سەرەوە تا خوارەوە'],
+  mango_sago: ['مانجو من فوق لجوّه', 'Mango from top to bottom', 'مانگۆ لە سەرەوە تا خوارەوە'],
 
   matcha_latte: ['هدوء أخضر بكوب', 'Green calm in a cup', 'ئارامی سەوز لە کوپێکدا'],
-  bubble_latte: ['قهوتك صار بيها لعب', 'Coffee with a playful side', 'قاوەکەت ئێستا یاری تێدایە'],
+  bubble_latte: ['قهوتك صارت أمتع ويا البوبل', 'Coffee with a playful side', 'قاوەکەت ئێستا یاری تێدایە'],
   spanish_latte: ['حلاوة تعدّل المزاج', 'Sweet enough to lift your mood', 'شیرینییەک میزاجت خۆش دەکات'],
-  americano: ['قهوة صافية وبدون لف', 'Pure coffee, no detours', 'قاوەی سادە و ڕاستەوخۆ'],
+  americano: ['قهوة صافية، بدون لف ودوران', 'Pure coffee, no detours', 'قاوەی سادە و ڕاستەوخۆ'],
   chocolate_latte: ['قهوة ويا دلع الشوكولاتة', 'Coffee, spoiled with chocolate', 'قاوە و چۆکلێت پێکەوە'],
 
   caramel_bubble_milk: ['كراميل يسيل وبوبل ينمضغ', 'Dripping caramel, chewy bubble', 'کارامێلی ڕژاو و بەبڵی نەرم'],
   caramel_bubble_coffee: ['قهوة تنشرب وتنمضغ', 'Coffee you sip and chew', 'قاوەیەک دەیخۆیتەوە و دەیجویت'],
-  bubble_milk_tea: ['الكلاسيك اللي بدا كلشي', 'The classic that started it all', 'کلاسیکەکە کە هەموو شتێکی دەستپێکرد'],
+  bubble_milk_tea: ['الكلاسيك اللي بدا منه كل شي', 'The classic that started it all', 'کلاسیکەکە کە هەموو شتێکی دەستپێکرد'],
 
   strawberry_protein: ['طاقة بطعم الفراولة', 'Energy that tastes like strawberry', 'وزە بە تامی فراولە'],
   oreo_protein: ['بعد التمرين يجي الأوريو', 'After training comes Oreo', 'دوای ڕاهێنان، ئۆریۆ'],
@@ -44,7 +44,7 @@ export const SLOGAN = {
   hot_chocolate_latte: ['حضن شوكولاتة بكوب', 'A chocolate hug in a cup', 'باوەشێکی چۆکلێتی لە کوپێکدا'],
   hot_spanish_latte: ['حلو ودافي مثل جمعتكم', 'Sweet and warm, like good company', 'شیرین و گەرم، وەک کۆبوونەوەتان'],
   hot_americano: ['صباحك يبدي من هنا', 'Your morning starts here', 'بەیانیت لێرەوە دەست پێدەکات'],
-  hot_caramel_bubble_milk: ['كراميل يدفّي إيدك وگلبك', 'Caramel to warm hands and heart', 'کارامێلێک دەست و دڵت گەرم دەکاتەوە'],
+  hot_caramel_bubble_milk: ['كراميل يدفّي إيدك وقلبك', 'Caramel to warm hands and heart', 'کارامێلێک دەست و دڵت گەرم دەکاتەوە'],
   hot_caramel_bubble_coffee: ['برد الموصل؟ هذا جوابه', 'Cold in Mosul? Here’s the answer', 'سەرمای موسڵ؟ ئەمە وەڵامەکەیە'],
   hot_bubble_milk_tea: ['شاي حليب يطوّل السالفة', 'Milk tea for long conversations', 'چایی شیر بۆ گفتوگۆی درێژ'],
   black_tea: ['شاي على أصوله', 'Tea, done right', 'چای بە شێوەی ڕەسەن'],
@@ -61,10 +61,10 @@ export const SLOGAN = {
   chinese_cake: ['خفيفة مثل القطن، وتذوب بالفم', 'Light as cotton, melts in your mouth', 'سووک وەک لۆکە، لە دەم دەتوێتەوە'],
 
   cheesecake_pistachio: ['فستق ينساب على كل لقمة', 'Pistachio running over every bite', 'فستق بەسەر هەر لقمەیەکدا'],
-  cheesecake_chocolate: ['كريمي من جوّه، وچوكليت غامق فوگه', 'Creamy inside, dark chocolate on top', 'ناوی کرێمی، سەری چۆکلێتی تۆخ'],
-  cheesecake_lotus: ['لوتس يگرمش فوگ جبن كريمي', 'Lotus crunch on creamy cheese', 'کرچەی لۆتس لەسەر پەنیری کرێمی'],
+  cheesecake_chocolate: ['كريمي من جوّه، وچوكليت غامق فوقه', 'Creamy inside, dark chocolate on top', 'ناوی کرێمی، سەری چۆکلێتی تۆخ'],
+  cheesecake_lotus: ['لوتس يقرمش فوق جبن كريمي', 'Lotus crunch on creamy cheese', 'کرچەی لۆتس لەسەر پەنیری کرێمی'],
 
-  layer_chocolate: ['چوكليت، طبقة فوگ طبقة', 'Chocolate, layer on layer', 'چۆکلێت، چین لەسەر چین'],
+  layer_chocolate: ['چوكليت، طبقة فوق طبقة', 'Chocolate, layer on layer', 'چۆکلێت، چین لەسەر چین'],
   layer_cloud: ['غيمة كريمة بعلبة ذهبية', 'A cloud of cream in a golden box', 'هەورێکی کرێم لە قوتووی زێڕیندا'],
   layer_lotus: ['لوتس لحد آخر ملعقة', 'Lotus to the last spoon', 'لۆتس هەتا دوا کەوچک'],
   layer_pistachio: ['الفستق الأخضر بكل ملعقة', 'Green pistachio in every spoon', 'فستقی سەوز لە هەر کەوچکێکدا'],

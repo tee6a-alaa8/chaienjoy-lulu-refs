@@ -234,7 +234,7 @@ test('الكلام يتبدل حسب الوقت والطلب، وما ينعاد
 test('رحلة الطلب: الطاولة تدفع أول، والتوصيل ما يطلع قبل ما تتحدد أجرته', () => {
   const form = { type: 'table', table: 3, name: 'نور' }, items = [{ id: 'hot_matcha_latte', qty: 1 }], mk = (o = {}) => F.create({ items, form: { ...form, ...o }, ref: 'T1003' }, { token: 't' });
   let o = mk(); for (const [a, s] of [['accept', 'pay'], ['paid', 'making'], ['ready', 'ready'], ['done', 'done']]) { o = F.act(o, a); assert.equal(o.status, s); } assert.equal(o.how, 'call');
-  o = F.act(mk({ type: 'delivery', phone: '07701234567', address: 'الزهور' }), 'accept', {}, { who: 'علاء' }); assert.throws(() => F.act(o, 'ready'), /أجرة التوصيل/); assert.match(F.reply(o), /ارسلّنا موقعك/);
+  o = F.act(mk({ type: 'delivery', phone: '07701234567', address: 'الزهور' }), 'accept', {}, { who: 'علاء' }); assert.throws(() => F.act(o, 'ready'), /أجرة التوصيل/); assert.match(F.reply(o), /دزلنا موقعك/);
   const g = F.act(o, 'fee', { gift: true }, { who: 'علاء' }); assert.match(F.reply(g), /هدية منا إلك\*\n\*الكلي: 5,500/); assert.equal(F.forCustomer(g).fee.by, undefined); assert.equal(F.forCustomer(g).by, undefined);
   const p = F.act(o, 'fee', { amount: 3000 }); assert.equal(F.total(p), 8500); assert.equal(F.act(p, 'ready').how, 'road'); assert.match(F.replyLink(p), /^https:\/\/wa\.me\/9647701234567\?text=/);
   assert.throws(() => F.act(o, 'cancel'), F.FlowError); assert.throws(() => F.create({ items: [...items, { id: 'gone' }], form }), /المنيو تحدّث/); assert.throws(() => F.act(mk(), 'fee', { gift: true }), F.FlowError);

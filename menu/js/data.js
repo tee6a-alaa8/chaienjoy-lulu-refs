@@ -114,7 +114,7 @@ export const ING = {
   rose: { ar: 'ورد مجفف', en: 'Dried rose', ku: 'گوڵی وشککراوە', c: '#a32743' },
   chocolateBits: { ar: 'چوكليت', en: 'Chocolate', ku: 'چۆکلێت', c: '#5a2c1a', a: 'milk' },
   biscuit: { ar: 'قطع بسكت', en: 'Biscuit pieces', ku: 'پارچە بسکیت', c: '#d9a55a', a: 'wheat' },
-  cotton: { ar: 'خفيفة كالقطن', en: 'Light as cotton', ku: 'سووک وەک لۆکە', c: '#f6dd9a', a: ['wheat', 'egg', 'milk'], how: true },
+  cotton: { ar: 'خفيفة مثل القطن', en: 'Light as cotton', ku: 'سووک وەک لۆکە', c: '#f6dd9a', a: ['wheat', 'egg', 'milk'], how: true },
   goldenTop: { ar: 'وجه ذهبي مخبوز', en: 'Golden baked top', ku: 'ڕووی زێڕینی برژاو', c: '#e09a2c', how: true },
   dutchCheese: { ar: 'جبن هولندي', en: 'Dutch cheese', ku: 'پەنیری هۆڵەندی', c: '#f6ebcf', a: 'milk' },
   biscuitBase: { ar: 'قاعدة بسكت', en: 'Biscuit base', ku: 'بنکەی بسکیت', c: '#c98d45', a: 'wheat' },

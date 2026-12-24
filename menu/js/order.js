@@ -90,7 +90,7 @@ export function orderRef(now = new Date(), rnd = Math.random()) {
 }
 
 const cups = (n) => (n === 1 ? 'كوب واحد' : n === 2 ? 'كوبين' : n < 11 ? `${n} أكواب` : `${n} كوب`);
-const COUNT = { drinks: cups, sweets: (n) => (n === 1 ? 'حلى واحد' : `${n} حلويات`), dumplings: (n) => (n === 1 ? 'علبة دامبلنغ' : n === 2 ? 'علبتين دامبلنغ' : `${n} علب دامبلنغ`) };
+const COUNT = { drinks: cups, sweets: (n) => (n === 1 ? 'صنف حلويات واحد' : `${n} حلويات`), dumplings: (n) => (n === 1 ? 'علبة دامبلنغ' : n === 2 ? 'علبتين دامبلنغ' : `${n} علب دامبلنغ`) };
 
 /** بطاقة الطلب اللي توصل للواتساب. دائماً بالعربي حتى الكادر يقراها، والعنوان والخاتمة يتبدلون (voice.js) */
 export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Date() } = {}) {
