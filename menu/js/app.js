@@ -1,4 +1,4 @@
-import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, lead, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, lead, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -27,6 +27,8 @@ const tableHash = /^#table-(\d{1,2})$/.exec(location.hash); // QR الطاولة
 if (tableHash && O.tableNo(tableHash[1])) { form.type = 'table'; form.table = tableHash[1]; }
 let t = TXT[lang];
 const nm = (x) => x[lang] ?? x.ar;
+/** السعة: «350 مل»، والمشروب بحجمين «520 / 650 مل» بالقائمة */
+const vol = (d, size) => (d.food ? '' : `${mlOf(d, size)}${d.xl && !size ? ` / ${mlOf(d, 'xl')}` : ''} ${t.ml}`);
 const slogan = (d) => SLOGAN[pic(d)][{ ar: 0, en: 1, ku: 2 }[lang]];
 const price = (d) => `${fromPrice(d) ? `<small>${t.from}</small> ` : ''}${O.money(d.price)} <small>${t.cur}${d.unit ? ' ' + t.per[d.unit] : ''}</small>`;
 const sep = () => (lang === 'en' ? ', ' : '، ');
@@ -74,6 +76,7 @@ function shelf(l, i) {
 }
 /** «ضيف للسلة» بضغطة وحدة، و«خصّصه» للسكر والإضافات. الصنف اللي لازم تنختار نكهته ينفتح مباشرة */
 function cta(d) {
+  $('#ml').textContent = vol(d, xl ? 'xl' : 'big');
   const must = d.opts?.must && !d.key, pr = `<b>${xl ? `${O.money(d.xl)} <small>${t.cur}</small>` : must ? price(d) : `${O.money(d.price)} <small>${t.cur}</small>`}</b>`;
   $('#cta').innerHTML = d.soldOut ? `<button class="btn" type="button" disabled>${t.soldOut}</button>` : `<button class="btn add" type="button" ${must ? `data-open="${d.id}"` : `data-quick="${keyOf(d)}"`}><span>${(!must && t.addOne[d.unit]) || t.add}</span>${pr}</button>${must ? '' : `<button class="btn tune" type="button" data-open="${keyOf(d)}" aria-label="${esc(t.open(full(d)))}">${d.food ? '' : ICO.tune}<span>${d.food && (!d.opts || d.key) ? t.view : t.tune}</span></button>`}`;
 }
@@ -95,7 +98,7 @@ function renderCats() {
 const badge = (d) => (d.best || byId[d.twin]?.lead ? t.best : d.trend ? t.trend : d.isNew ? t.new : '');
 /** بارد لو ساخن على الكرت نفسه: الصورة والسعر وزر الإضافة يتبدلون ويا الاختيار */
 const swt = (d) => (d.twin ? `<div class="swt" role="group" aria-label="${esc(`${base(d)}: ${t.temp}`)}">${temps(d).map((x) => `<button type="button" class="${tempOf(x)}" data-temp="${x.id}" aria-pressed="${x === d}" ${x.soldOut ? 'disabled' : ''}>${ICO[tempOf(x)]}${nm(TEMPS[tempOf(x)])}</button>`).join('')}</div>` : '');
-const card = (d) => `<li class="card${d.food ? ' fd' : ''}${d.twin ? ' tw' : ''}${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="shot"><img src="${thumb(d)}" alt="" loading="lazy" decoding="async">${badge(d) ? `<em>${badge(d)}</em>` : ''}${both(d)}${swt(d)}</div><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${base(d)}</button><p>${slogan(d)}</p><div class="cf"><span class="rp">${d.soldOut ? t.soldOut : price(d)}</span>${d.soldOut ? '' : plus(d)}</div></li>`;
+const card = (d) => `<li class="card${d.food ? ' fd' : ''}${d.twin ? ' tw' : ''}${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="shot"><img src="${thumb(d)}" alt="" loading="lazy" decoding="async">${badge(d) ? `<em>${badge(d)}</em>` : ''}${both(d)}${swt(d)}</div><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${base(d)}</button><p>${slogan(d)}</p><div class="cf"><span class="rp">${d.soldOut ? t.soldOut : price(d)}${d.soldOut || d.food ? '' : `<small class="mls">${vol(d)}</small>`}</span>${d.soldOut ? '' : plus(d)}</div></li>`;
 /** الصنف اللي إله نكهات: كرت عريض، وكل نكهة بيه وحدها بصورتها وزر إضافتها */
 const group = (d) => `<li class="card fd grp${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="gh"><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${nm(d)}</button><span class="rp">${d.soldOut ? t.soldOut : price(d)}</span><p>${slogan(d)}</p></div><ul class="fl n${d.opts.list.length}">${facesOf(d).map((x) => `<li style="${tone(x)}"><button type="button" class="fs" data-open="${x.key}" aria-label="${esc(t.see(full(x)))}"><img src="${thumb(x)}" alt="" loading="lazy" decoding="async"></button><b>${nm(pickOf(d, x.pick))}</b>${d.soldOut ? '' : plus(x)}</li>`).join('')}</ul></li>`;
 const cell = (d, i, l) => (d.opts?.faces ? group(d) : l[i + 1]?.opts?.faces && !(i % 2) ? card(d).replace('class="card', 'class="card row') : card(d)); // صنف وحيد قبل كرت النكهات ياخذ السطر كله
@@ -144,11 +147,11 @@ function openDrink(k, idx = -1) {
   const inside = `<p class="lab">${t.inside}</p><ul class="ing" id="ding"></ul><p class="small">${d.food ? t.allergyFood : t.allergyNote}${WALNUT_PHOTO.includes(id) ? ' ' + t.walnutPhoto : ''}</p>`;
   const exs = () => extrasOf(d).map((e) => opt('extras', 'checkbox', e.id, extraName(e, d, lang), extraPrice(e, d) ? `+${O.money(extraPrice(e, d))} ${t.cur}` : t.free0, l.extras.includes(e.id))).join('');
   dd.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button>
-    <div class="hd"><div><h2 id="dname" tabindex="-1">${base(d)}</h2><p class="hslog">${slogan(F())}</p>${lang === 'en' ? '' : `<p class="en">${d.en}</p>`}</div><img src="${cupImg(sized(F(), l.size))}" alt=""></div>
+    <div class="hd"><div><h2 id="dname" tabindex="-1">${base(d)}</h2><p class="hslog">${slogan(F())}</p>${lang === 'en' ? '' : `<p class="en">${d.en}</p>`}${d.food ? '' : `<p class="cap">${vol(d, l.size)}</p>`}</div><img src="${cupImg(sized(F(), l.size))}" alt=""></div>
     <form class="body" id="df" novalidate>
       ${d.twin && !byId[d.twin].soldOut ? `<fieldset class="szs tmp"><legend>${t.temp}</legend><div class="opts">${temps(d).map((x) => opt('temp', 'radio', x.id, `<img src="${thumb(x)}" alt="">${nm(TEMPS[tempOf(x)])}`, '', x === d)).join('')}</div></fieldset>` : ''}
       ${d.food ? `<p class="desc">${nm(F().desc)}</p>` : inside}
-      ${d.xl ? `<fieldset class="szs"><legend>${t.size}</legend><div class="opts">${SIZES.map((s) => opt('size', 'radio', s.id, `<img src="${thumb(sized(d, s.id))}" alt="" class="${s.id}">${nm(s)}`, `${O.money(s.id === 'xl' ? d.xl : d.price)} ${t.cur}`, l.size === s.id)).join('')}</div></fieldset>` : ''}
+      ${d.xl ? `<fieldset class="szs"><legend>${t.size}</legend><div class="opts">${SIZES.map((s) => opt('size', 'radio', s.id, `<img src="${thumb(sized(d, s.id))}" alt="" class="${s.id}">${nm(s)} <small>${vol(d, s.id)}</small>`, `${O.money(s.id === 'xl' ? d.xl : d.price)} ${t.cur}`, l.size === s.id)).join('')}</div></fieldset>` : ''}
       ${d.opts ? `<fieldset${d.opts.faces ? ` class="flvs n${d.opts.list.length}"` : ''}><legend>${nm(d.opts)}</legend><div class="opts">${d.opts.list.map((o) => opt('pick', 'radio', o.id, (o.img ? `<img src="${thumb(o)}" alt="">` : '') + nm(o), o.price ? `${O.money(o.price)} ${t.cur}` : o.sub ? nm(o.sub) : '', l.pick === o.id)).join('')}</div></fieldset>` : ''}
       ${d.food ? '' : `<fieldset><legend>${t.sugar}</legend><div class="opts">${SUGARS.map((s) => opt('sugar', 'radio', s.id, nm(s), '', l.sugar === s.id)).join('')}</div></fieldset>
       ${extrasOf(d).length ? `<fieldset><legend>${t.extras}</legend><div class="opts two" id="dex">${exs()}</div></fieldset>` : ''}`}
@@ -162,7 +165,7 @@ function openDrink(k, idx = -1) {
   const upd = () => {
     const fd = new FormData(f), tw = fd.get('temp'), moved = !!tw && tw !== d.id; if (moved) { d = byId[tw]; l.id = tw; $('.en', dd)?.replaceChildren(d.en); $('.hslog', dd).textContent = slogan(d); for (const s of SIZES) { const im = $(`.szs .${s.id}`, dd); if (im) im.src = thumb(sized(d, s.id)); } }
     l.size = fd.get('size') ?? 'big'; l.sugar = fd.get('sugar'); l.pick = fd.get('pick') ?? undefined; also = fd.get('also') ?? ''; l.extras = fd.getAll('extras').filter((x) => extrasOf(d).some((e) => e.id === x)); l.note = fd.get('note'); if (moved) $('#dex').innerHTML = exs(); // إضافات الساخن غير البارد
-    dd.classList.toggle('mini', !!d.mini);
+    dd.classList.toggle('mini', !!d.mini); $('.cap', dd)?.replaceChildren(vol(d, l.size));
     $('#dpr').textContent = `${O.money(O.lineTotal(l) + (also ? byKey[also].price : 0))} ${t.cur}`; $('#dq').textContent = l.qty; dd.classList.toggle('xl', l.size === 'xl' || l.pick === 'family');
     if (d.opts?.faces || d.xl || d.twin) { const im = $('.hd img', dd), src = cupImg(sized(F(), l.size)); if (!im.src.endsWith(src)) { im.src = src; im.animate?.([{ transform: 'scale(.82) rotate(-10deg)', opacity: 0.25 }, { opacity: 1 }], { duration: reduced ? 0 : 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' }); } }
     if (d.opts?.faces) { const x = F(); $('.hslog', dd).textContent = slogan(x); $('.desc', dd).textContent = nm(x.desc); dd.style.cssText = tone(x); }

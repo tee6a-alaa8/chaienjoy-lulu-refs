@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, lead, tempOf } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, lead, tempOf, ML, mlOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -20,7 +20,7 @@ const BOARD = {
   coffee: { matcha_latte: 5500, bubble_latte: 5500, spanish_latte: 5000, americano: 4000, chocolate_latte: 5500 },
   bubble_milk: { caramel_bubble_milk: 5500, caramel_bubble_coffee: 6500, bubble_milk_tea: [5500, 6500] },
   protein: { strawberry_protein: 6500, oreo_protein: 6500 },
-  hot: { hot_matcha_latte: 5500, hot_bubble_latte: 5500, hot_espresso: 2500, hot_chocolate_latte: 5500, hot_spanish_latte: 5000, hot_americano: 4000, hot_caramel_bubble_milk: 5500, hot_caramel_bubble_coffee: 6500, hot_bubble_milk_tea: [5500, 6500], black_tea: 2000, golden_flower_tea: 2000, hot_chocolate: 5000, corn_milk: 5000, caramel_ginger_milk_tea: 5000 },
+  hot: { caramel_ginger_milk_tea: 5000, corn_milk: 5000, hot_chocolate: 5000, hot_matcha_latte: 5500, hot_bubble_latte: 5500, hot_espresso: 2500, hot_chocolate_latte: 5500, hot_spanish_latte: 5000, hot_americano: 4000, hot_caramel_bubble_milk: 5500, hot_caramel_bubble_coffee: 6500, hot_bubble_milk_tea: [5500, 6500], black_tea: 2000, golden_flower_tea: 2000 },
 };
 // الحلويات وأسعارها مثل منيو الحلويات الرسمي، والدامبلنغ مثل ما وصلنا من المحل
 const SWEETS = {
@@ -147,6 +147,15 @@ test('إضافات كل مشروب مثل قائمة المحل', () => {
   assert.deepEqual(O.cleanLine({ id: 'hot_americano', extras: ['protein', 'bubble', 'coconut'] }).extras, ['bubble']); // سلة محفوظة من قبل: الإضافة الممنوعة تنشال
 });
 
+test('المشروبات الساخنة تبدي بالثلاثة الجديدة، والسعات مثل ما گالها المحل', () => {
+  assert.deepEqual(inCat('hot').slice(0, 3).map((d) => d.id), ['caramel_ginger_milk_tea', 'corn_milk', 'hot_chocolate']); assert.equal(HOT_GROUPS[0].id, byId.corn_milk.g); assert.deepEqual(inCat('hot').filter((d) => d.g === HOT_GROUPS[0].id).length, 3);
+  assert.deepEqual(ML, { espresso: 100, coffee: 350, big: 520, xl: 650 });
+  const at = (ml, size) => DRINKS.filter((d) => mlOf(d, size) === ml).map((d) => d.id).sort();
+  assert.deepEqual(at(100), ['hot_espresso']); assert.deepEqual(at(650, 'xl'), DRINKS.filter((d) => d.xl).map((d) => d.id).sort()); assert.equal(at(650, 'xl').length, 4);
+  for (const d of inCat('coffee')) assert.equal(mlOf(d), 350, d.id); for (const d of inCat('hot')) if (d.id !== 'hot_espresso') assert.equal(mlOf(d), /^hot_(caramel_)?bubble_(milk|coffee)/.test(d.id) ? 520 : 350, d.id);
+  for (const d of DRINKS) { if (!['coffee', 'hot'].includes(d.cat)) assert.equal(mlOf(d, 'big'), 520, d.id); if (d.twin) assert.equal(mlOf(d), mlOf(byId[d.twin]), d.id); } for (const d of FOOD) assert.equal(mlOf(d), 0);
+});
+
 test('بارد وساخن بنفس المشروب', () => {
   const cold = DRINKS.filter((d) => d.twin && tempOf(d) === 'cold'); assert.equal(cold.length, 8);
   for (const c of cold) { const h = byId[c.twin]; assert.equal(h.cat, 'hot', c.id); assert.equal(h.twin, c.id); assert.equal(tempOf(h), 'hot'); assert.equal(h.ar, c.ar + ' ساخن'); assert.equal(h.price, c.price, c.id); assert.equal(!!h.xl, !!c.xl, c.id); assert.ok(!h.parts.includes('ice'), c.id); for (const l of ['ar', 'en', 'ku']) { assert.equal(c.word[l], c[l]); assert.equal(h.word[l], c[l]); } }
@@ -220,7 +229,7 @@ ${rule}
 ▫️ إضافة بوبو بوبس
 السعر: *6,500 د.ع*
 
-🧋 *2 × هوت شوكليت*
+🧋 *2 × هوت چوكليت*
 ▫️ بدون سكر
 ▫️ ملاحظة: بدون غطا
 السعر: 2 × 5,000 = *10,000 د.ع*

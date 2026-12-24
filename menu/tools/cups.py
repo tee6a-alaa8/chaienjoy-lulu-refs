@@ -12,7 +12,7 @@ FLAT=[.4932,.1541,.4417,.1179] # سطح الشراب بصورة الكوب ال�
 STAND={'hot_bubble_latte','corn_milk','hot_chocolate','caramel_ginger_milk_tea','hot_bubble_milk_tea','hot_caramel_bubble_milk','hot_caramel_bubble_coffee'}
 RIM={'hot_bubble_milk_tea':.282,'hot_caramel_bubble_milk':.282,'hot_caramel_bubble_coffee':.282,'hot_bubble_milk_tea_xl':.238,'hot_chocolate':.335,'caramel_ginger_milk_tea':.349,'corn_milk':.362,'hot_espresso':.3654} # أسفل حافة الورق من گدام
 KK={'hot_bubble_milk_tea_xl':.24,'hot_bubble_milk_tea':.42,'hot_caramel_bubble_milk':.42,'hot_caramel_bubble_coffee':.42} # انحناء الحلقات مقاس من الصورة
-MINI={'hot_espresso':.66} # كوب أصغر من البقية (mini بـ js/data.js): صورته الصغيرة تنرسم بحجمها الحقيقي جنب غيرها
+MINI={'hot_espresso':.614} # كوب أصغر من البقية (mini بـ js/data.js): صورته الصغيرة تنرسم بحجمها الحقيقي جنب غيرها
 FOOD=set(json.load(open(M+'tools/food.json')))
 os.makedirs(M+'img/t',exist_ok=True);out={}
 new={os.path.basename(f)[:-4]:f for d in SRC.split(',') for f in glob.glob(d+'/*.png')};ids=[os.path.basename(f)[:-5] for f in sorted(glob.glob(OLD+'/*.webp'))]
