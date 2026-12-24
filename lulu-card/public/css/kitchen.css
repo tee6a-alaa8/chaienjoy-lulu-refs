@@ -231,3 +231,8 @@ div.kd{cursor:default}
 .kpill{white-space:nowrap}
 @media (max-width:379px){.klink{font-size:13.5px!important;padding-inline:2px!important;gap:3px}.klink svg{width:16px;height:16px}.kpill{font-size:13.5px;gap:7px}}
 @media (max-height:700px){.kres .kstreak,.kres .klv{display:none}}
+/* لولو ورا الميزان: مرسومة على لوحة المشهد، وهاي اللوحة مصدرها بس */
+.kcoach{position:absolute;left:0;top:0;width:220px;height:400px;opacity:0;pointer-events:none;z-index:-1}
+.ksayb{position:absolute;z-index:4;margin:0;max-width:min(56vw,230px);background:#FFFAF1;color:#42210f;font-weight:800;font-size:16px;line-height:1.35;padding:8px 13px;border-radius:18px 18px 18px 5px;box-shadow:0 1px 0 #fff inset,0 10px 20px -8px rgba(30,6,2,.75);pointer-events:none;animation:kSay .28s cubic-bezier(.2,1.5,.4,1)}
+@keyframes kSay{from{opacity:0;transform:scale(.7) translateY(10px)}}
+.kv:not(.page){touch-action:none}.kres,.ksheet{touch-action:pan-y}

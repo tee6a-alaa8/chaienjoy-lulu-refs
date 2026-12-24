@@ -1,13 +1,13 @@
 // مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
-import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder } from '/shared/kitchen.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
 import { genderize } from '/shared/program.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup, HEARTS } from './cup.js';
 import { pointsMoment } from './points-moment.js';
 import { petInKitchen } from './pets.js';
 import { createPuppet } from './puppet.js';
-import { unlock, play as snd, say, blip, preload, soundOn, setSound } from './sound.js';
+import { unlock, play as snd, say, blip, preload, warm, soundOn, setSound } from './sound.js';
 
 const params = new URLSearchParams(location.search); const token = params.get('t') || '';
 const ui = $('#ui'); const root = $('#k'); const stage = createStage($('#stage'));
@@ -37,7 +37,7 @@ const head = (title, sub = '', act = 'lobby') => `<header class="khead"><button 
 
 // ---------- التنقل ----------
 function show(html, { scene = false, page = !scene } = {}) {
-  visit++; loop?.stop(); loop = null; puppet?.destroy(); puppet = null; ui.innerHTML = `<div class="kv${page ? ' page' : ''}">${html}</div>`;
+  visit++; loop?.stop(); loop = null; coachOut(); puppet?.destroy(); puppet = null; ui.innerHTML = `<div class="kv${page ? ' page' : ''}">${html}</div>`;
   if (scene) stage.start(); else stage.stop(); fit(true);
 }
 // حدود المشهد: بين التعليمات والشريط السفلي
@@ -46,6 +46,20 @@ function fit(now) {
   stage.frame(a ? a.getBoundingClientRect().bottom - y0 + 8 : 70, b.hidden ? root.clientHeight : b.getBoundingClientRect().top - y0 + 6, now === true); if (b.hidden) placePicks();
 }
 new ResizeObserver(fit).observe(root);
+// لولو واگفة ورا الميزان: تباوع عالكوب، تفرح ويا المضبوط، وتحچي بصوتها، وكلامها ينكتب بفقاعة
+let coach = null, coachCv = null;
+let coachWait = null;
+function makeCoach() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null; if (coachWait) return coachWait;
+  const cv = coachCv = Object.assign(document.createElement('canvas'), { className: 'kcoach' }); cv.setAttribute('aria-hidden', 'true'); root.append(cv);
+  const lost = () => { coach = null; coachWait = null; stage.s.coach = null; cv.remove(); coachCv = null; }; cv.addEventListener('puppetlost', lost, { once: true });
+  return (coachWait = createPuppet(cv, { key: 'lulu', stage: 0, keep: true }).then((p) => { coach = p; if (stage.s.coach === undefined || run) stage.s.coach = run ? cv : null; return p; }).catch(() => { lost(); return null; }));
+}
+function coachIn() { makeCoach(); if (coachCv) { coachCv.hidden = false; if (coach) stage.s.coach = coachCv; } }
+function coachOut() { stage.s.coach = null; if (coachCv) coachCv.hidden = true; $('.ksayb', root)?.remove(); }
+const talk = (kind, act) => say('lulu', kind, coach, { act, line(t, ms) {
+  if (!coach || !run || !stage.s.coach) return; $('.ksayb', root)?.remove(); const b = document.createElement('p'); b.className = 'ksayb'; b.textContent = t; const [x, y, W, q] = stage.s.coachAt || [70, root.clientHeight - 170, 90, 0]; root.append(b); const far = q < .5; b.style.left = `${Math.max(8, far ? x + W * .22 : x - b.offsetWidth / 2)}px`; b.style.top = `${Math.max($('[data-top]', ui)?.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4 || 0, far ? y - 6 : y - b.offsetHeight + 8)}px`; setTimeout(() => b.remove(), Math.max(1300, ms + 350));
+} });
 async function person(el, key, stg = 2, look = null) {
   const cv = document.createElement('canvas'); el.append(cv); const v = visit;
   try { const p = await createPuppet(cv, { key, stage: look?.outfit ?? stg, dye: look?.dye || null }); if (v !== visit) { p.destroy(); return null; } puppet = p; cv.addEventListener('puppetlost', () => flat(el, key, stg)); return p; } catch { if (v === visit) flat(el, key, stg); return null; }
@@ -85,18 +99,18 @@ const stepName = (s) => (s.pick ? ingName(s.pick) : CLOSE[s.tool]);
 // ---------- الجولة ----------
 async function begin() {
   unlock(); const d = drinkById(chosen); const btn = $('[data-a=start]', ui); btn.disabled = true; btn.textContent = 'نجهّز المكونات…';
-  const steps = stepsOf(d); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal', '03', '04', '05', '06', '07', '08']);
+  const steps = stepsOf(d); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal']); warm('lulu'); makeCoach();
   try {
     await Promise.all([stage.load(stageArt(d, steps)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
     const practice = !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id } }); if (v !== visit) return;
-    run = { d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
+    run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
     const at = steps.map((x, i) => (x.pick && i ? i : -1)).filter((i) => i > 0); run.petAt = st.stars && at.length ? at[Math.floor(Math.random() * at.length)] : -1; // مفاجأة لونا أو بندق: مرة بالجولة
   } catch (e) { return e.status === 0 ? offline(() => { lobby(); }) : e.body?.error === 'no_tries' ? refresh().then(done) : fail(e); }
   Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', jar: [], opts: [], from: null, heart: null, closed: false, close: 0, v: 0, active: false, cx: .5, rays: false, win: run.rules.win });
   show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">${SEC} ثانية</span></div>${soundBtn()}</div>
     <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(d.name)}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
     <div class="kban" data-top role="status"><b></b><span></span></div><div class="kgap"></div><section class="ksheet"></section><div class="kpicks"></div><div class="kcombo" hidden></div>`, { scene: true });
-  say('lulu', 'start'); next();
+  stage.fresh(); coachIn(); talk('start', 'wave'); next();
 }
 const banner = (a, b, kind = '', at = banner.at) => { const el = $('.kban', ui); if (!el) return; banner.at = at; el.className = `kban ${kind}`; el.dataset.at = at || ''; el.children[0].textContent = a; el.children[1].textContent = b; if (kind === 'bad') { void el.offsetWidth; el.classList.add('shake'); } fit(); };
 function chips() {
@@ -143,8 +157,8 @@ function bonus(ms, why) {
 }
 function pick(k, el) {
   const s = cur(); if (!run || run.over || run.lock || run.paused || !s?.pick) return;
-  if (k !== s.pick) { run.wrong++; run.bad.add(run.i); streak(false); const o = stage.s.opts.find((x) => x.k === k); if (o) o.out = true; el.classList.add('no'); el.disabled = true; stage.shake(); blip('bad'); buzz([30, 40, 30]); if (run.wrong === 1) say('lulu', 'wrong'); banner(`مو ${ingName(k)}!`, `${run.rules.recipe === 'peek' ? `${g('جرّب', 'جرّبي')} غيره` : `نريد ${ingName(s.pick)}`} · ناقص 5 درجات`, 'bad'); tell(`غلط، مو ${ingName(k)}`); return; }
-  run.lock = true; run.picks++; el.classList.add('yes'); if (!run.bad.has(run.i)) streak(true); blip('ok', Math.min(8, run.combo)); buzz(12); stage.s.hint = null;
+  if (k !== s.pick) { run.wrong++; run.bad.add(run.i); streak(false); const o = stage.s.opts.find((x) => x.k === k); if (o) o.out = true; el.classList.add('no'); el.disabled = true; stage.shake(); blip('bad'); buzz([30, 40, 30]); if (run.wrong === 1) talk('wrong', 'sad'); else coach?.act('sad'); banner(`مو ${ingName(k)}!`, `${run.rules.recipe === 'peek' ? `${g('جرّب', 'جرّبي')} غيره` : `نريد ${ingName(s.pick)}`} · ناقص 5 درجات`, 'bad'); tell(`غلط، مو ${ingName(k)}`); return; }
+  run.lock = true; run.picks++; el.classList.add('yes'); if (!run.bad.has(run.i)) streak(true); blip('ok', Math.min(8, run.combo)); buzz(12); stage.s.hint = null; stage.kick.pick(); coach?.act('nod');
   const r = el.getBoundingClientRect(), q = root.getBoundingClientRect(); const at = { x: r.left - q.left + r.width / 2, y: r.top - q.top + r.height / 2 };
   if (s.tool === 'jar') { clearPicksOnly(); stage.toss(k, at); after(330, () => { stage.s.jar = [...stage.s.jar, k]; }); after(560, () => { run.lock = false; next(); }); } else after(150, () => { run.lock = false; stage.s.from = at; clearPicks(); toolView(s); });
 }
@@ -180,8 +194,9 @@ async function hold(on) {
 function commit(s, v) {
   run.lock = true; stage.s.active = false; hold.tag = null; loop?.stop(); loop = null; run.amounts.push(Math.round(v * 1000) / 1000); const acc = accuracy(v, run.rules.win); const good = acc === 1; const near = acc >= .6;
   const word = good ? ['مضبوط!', 'بالضبط!', g('عاشت إيدك!', 'عاشت إيدچ!')][run.amounts.length % 3] : WHAT[s.tool][v < 1 ? 0 : 1]; pop(word, good ? 'good' : near ? 'mid' : ''); tell(word); if (good || !near) streak(good); blip(good ? 'star' : near ? 'ok' : 'bad', good ? Math.min(9, run.combo) : 0); buzz(good ? [14, 30, 14] : 20);
-  if (good && run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length === 2) say('lulu', 'ok');
-  if (s.tool === 'blend') { after(260, () => { const l = { ing: s.ing, h: 0 }; Object.assign(stage.s, { mode: 'idle', v: 0 }); stage.s.layers = [...stage.s.layers, l]; run.grow = { l, to: s.h }; after(480, go); }); } else { if (s.h) stage.s.layers = [...stage.s.layers, { ing: s.ing, h: s.h * Math.min(1.3, v) }]; if (s.tool !== 'steam') stage.s.shown = Math.round(stage.s.grams * v); stage.s.v = 0; stage.s.from = null; after(300, go); }
+  const hits = run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length; if (good) stage.kick.good(run.combo >= 3); else stage.kick.miss(v > 1);
+  if (good && hits === 2) { talk('ok', 'hop'); run.chat = performance.now() + 900; } else coach?.act(good ? ['hop', 'laugh', 'spin'][hits % 3] : near ? 'nod' : v > 1 ? 'wow' : 'sad');
+  if (s.tool === 'blend') { after(260, () => { const l = { ing: s.ing, h: 0 }; Object.assign(stage.s, { mode: 'idle', v: 0 }); stage.s.layers = [...stage.s.layers, l]; run.grow = { l, to: s.h }; after(480, go); }); } else { if (s.h) stage.s.layers = [...stage.s.layers, { ing: s.ing, h: s.h * Math.min(1.3, v) }]; if (s.tool !== 'steam') stage.s.shown = Math.round(stage.s.grams * v); stage.s.v = 0; stage.s.from = null; after(run.chat > performance.now() ? 900 : 380, go); }
   function go() { run.lock = false; next(); }
 }
 function pop(t, kind) { const el = document.createElement('div'); el.className = `kpop ${kind}`; el.textContent = t; $('.kgap', ui)?.append(el); setTimeout(() => el.remove(), 850); }
@@ -190,7 +205,7 @@ function closeView(s) {
   Object.assign(stage.s, { mode: s.tool, close: 0, ing: null }); $('.ksheet', ui).hidden = false; const seal = s.tool === 'seal'; banner.at = seal ? 'التغليف' : 'الغطا'; banner(seal ? `آخر خطوة، ${g('غلّف', 'غلّفي')} الكوب` : `آخر خطوة، ${g('حط', 'حطي')} الغطا`, seal ? g('اضغط الزر الأخضر مرة وحدة', 'اضغطي الزر الأخضر مرة وحدة') : g('اضغط مرة وحدة', 'اضغطي مرة وحدة')); tell('آخر خطوة، التغليف');
   $('.ksheet', ui).innerHTML = `<button class="kgo" data-a="close" aria-label="${seal ? `${g('غلّف', 'غلّفي')} الكوب` : `${g('حط', 'حطي')} الغطا`}">${I.check}</button><p>${g('سلّم', 'سلّمي')} الطلب</p>`; fit(); if (document.documentElement.dataset.kb) $('[data-a=close]', ui).focus();
 }
-function closeCup() { const s = run && cur(); if (!s || run.over || run.lock || stage.moving() || !['seal', 'lid'].includes(s.tool)) return; run.lock = true; run.over = true; blip('ok'); buzz(25); snd(s.tool === 'seal' ? 'k-seal' : 'k-ice', { vol: s.tool === 'seal' ? 1 : 0 }); run.closing = s.tool === 'seal' ? 1.15 : .55; $('.kgo', ui).disabled = true; }
+function closeCup() { const s = run && cur(); if (!s || run.over || run.lock || stage.moving() || !['seal', 'lid'].includes(s.tool)) return; run.lock = true; run.over = true; coach?.act('wow'); after(run.d.cup === 'cold' ? 820 : 420, () => stage.kick.close()); blip('ok'); buzz(25); snd(s.tool === 'seal' ? 'k-seal' : 'k-ice', { vol: s.tool === 'seal' ? 1 : 0 }); run.closing = s.tool === 'seal' ? 1.15 : .55; $('.kgo', ui).disabled = true; }
 
 // 4) اللمسة الأخيرة: قلب الكوب على ذوق الزبون، بدون وقت ولا درجات
 const HEART = { red: ['أحمر', '#D92B2B'], pink: ['وردي', '#F487A8'], yellow: ['أصفر', '#F7C43B'], green: ['أخضر', '#3FA96B'] };
@@ -205,10 +220,10 @@ stage.tick = (dt) => {
   if (!run || run.paused) return; const S = stage.s;
   if (run.closing) { S.close = Math.min(1, S.close + dt / run.closing); if (S.close >= 1) { run.closing = 0; S.closed = true; run.i++; chips(); after(260, () => (run.d.cup === 'cold' ? heartView() : finish(true))); } }
   if (run.grow) { const q = run.grow; q.l.h = Math.min(q.to, q.l.h + dt * q.to / .42); if (q.l.h >= q.to) run.grow = null; }
-  if (run.over || stage.moving()) return; if (run.press) hold(true); run.ms += dt * 1000; // التنقل بين المحطات ما ينحسب من الوقت
+  if (run.over || stage.moving() || run.chat > performance.now()) return; if (run.press) hold(true); run.ms += dt * 1000; // التنقل بين المحطات ما ينحسب من الوقت
   if (S.active) { S.v += dt / TOOL[S.mode].t * run.rules.speed; $('.kbar', ui)?.style.setProperty('--v', Math.min(1, S.v / TOP)); if (S.v >= TOP) { $('[data-hold]', ui)?.classList.remove('on'); commit(cur(), TOP); } }
   const left = Math.max(0, ROUND_MS - run.ms); const bar = $('.ktime i', ui); if (bar) bar.style.transform = `scaleX(${left / ROUND_MS})`; const sec = Math.ceil(left / 1000);
-  if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) say('lulu', 'hurry'); else blip('tick'); } }
+  if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) talk('hurry', 'wow'); else blip('tick'); } }
   if (left <= 0) { run.over = true; run.ms = ROUND_MS; S.active = false; hold.tag = null; loop?.stop(); loop = null; finish(false); }
 };
 function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button><button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button><button class="kbtn line" data-a="card">${I.exit} ${g('اطلع', 'اطلعي')} للكارت</button><small>${run.practice ? 'هذا تدريب، ما يروح عليك شي.'.replace('عليك', g('عليك', 'عليچ')) : 'إذا طلعت، تنحسب محاولة من محاولات اليوم.'.replace('طلعت', g('طلعت', 'طلعتي'))}</small>`; ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
@@ -216,7 +231,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 // ---------- النتيجة ----------
 async function finish(full) {
-  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const ms = Math.round(Math.min(r.ms, ROUND_MS)); const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
+  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const slow = performance.now() - r.t0 > minMs(r.d) ? minMs(r.d) : 0; const ms = Math.round(Math.min(Math.max(r.ms, slow), ROUND_MS)); // الجهاز البطيء عدّاده يتأخر، فما نظلم اللي لعب صدگ const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
   if (r.practice) return result({ ...local, practice: true }); tell('نحسب النتيجة');
   const v = visit; let res; try { res = await api(`/card/${token}/kitchen/finish`, { method: 'POST', body: { round: r.round, log, ms } }); } catch (e) { if (v !== visit) return; r.over = true; return result({ ...local, unsaved: true, msg: e.message, retry: e.status === 0 || e.status >= 500 }); }
   st = res.state; if (v === visit) result(res);
@@ -245,7 +260,7 @@ function result(R) {
   after(900, () => { const i = $('.klv i', ui); if (i) i.style.width = `${i.dataset.w}%`; }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
   $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
   if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
-  person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { x?.act(three ? 'dance' : R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x); else if (!R.stars) say('lulu', 'low'); }));
+  person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { if (!three) x?.act(R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x, { act: 'dance' }); else if (!R.stars) say('lulu', 'low'); }));
 }
 // صورة ستوري جاهزة للمشاركة: الكوب والنجوم واسم المحل
 async function share() {
@@ -306,7 +321,7 @@ const refresh = async () => { st = await api(`/card/${token}/kitchen`); };
 const ACT = {
   card() { location.href = cardUrl(); }, lobby() { lobby(); }, start: begin, how: howto, rules, album: () => album(), week, drinks: () => drinks(), done, close: closeCup, pause: () => pause(true), resume: () => pause(false), quit() { run.paused = false; $('.kpause', ui)?.remove(); run.over = true; finish(false); }, share: () => share().catch(() => { }),
   howok() { seen.set('lulu_kitchen_how', '1'); lobby(); }, again() { lobby(run?.d.id); }, practice() { lobby.practice = true; lobby(); }, retry() { boot(); }, resend() { const r = run; r.over = false; finish(result.last.complete); },
-  sound(el) { setSound(!soundOn()); unlock(); el.innerHTML = soundOn() ? I.on : I.off; el.setAttribute('aria-pressed', soundOn()); }, tap() { unlock(); const w = lobby.guest || 'lulu'; puppet?.act(['laugh', 'spin', 'hop'][Math.floor(Math.random() * 3)]); say(w, 'laugh', puppet); },
+  sound(el) { setSound(!soundOn()); unlock(); el.innerHTML = soundOn() ? I.on : I.off; el.setAttribute('aria-pressed', soundOn()); }, tap() { unlock(); const w = lobby.guest || 'lulu'; say(w, 'laugh', puppet, { act: ['laugh', 'tickle', 'hop'][Math.floor(Math.random() * 3)] }); },
 };
 ui.addEventListener('click', (e) => {
   const t = e.target.closest('[data-a],[data-pick],[data-drink],[data-cat],[data-lock],[data-heart]'); if (!t) return; unlock();
@@ -320,6 +335,12 @@ ui.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]'))
 // الكيبورد: المسافة ضغطة مطوّلة، وEnter يشغّل ويوقّف
 addEventListener('keydown', (e) => { document.documentElement.dataset.kb = '1'; if (e.key === 'Escape' && run && !run.over) return pause(!run.paused); if (!e.target.closest?.('[data-hold]') || e.repeat) { if (e.repeat && e.target.closest?.('[data-hold]')) e.preventDefault(); return; } if (e.key === ' ') { e.preventDefault(); unlock(); holdKey = true; hold(true); } else if (e.key === 'Enter') { e.preventDefault(); unlock(); hold(!stage.s.active); } });
 addEventListener('keyup', (e) => { if (e.key === ' ' && holdKey) { holdKey = false; hold(false); } });
+// يضغط عالمشهد نفسه حتى يصب، ويدوّر الكوب بإصبعه بشاشة النتيجة. وميلان الموبايل يحرك الكاميرا
+let grip = null; const onUi = (t) => t.closest?.('button,a,.ksheet,.kres,.kbody2,.khud,.kpause,.kpicks,.who');
+root.addEventListener('pointerdown', (e) => { if (e.button || onUi(e.target)) return; unlock(); if (stage.s.mode === 'done') { grip = { x: e.clientX, id: e.pointerId, turn: true }; return; } if (run && !run.over && $('[data-hold]', ui)) { e.preventDefault(); grip = { id: e.pointerId }; hold(true); } });
+addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || grip) { const r = root.getBoundingClientRect(); stage.aim((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } if (grip?.turn && e.pointerId === grip.id) { stage.turn((e.clientX - grip.x) * .012); grip.x = e.clientX; } });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (!grip || e.pointerId !== grip.id) return; if (grip.turn) stage.drop(); else hold(false); grip = null; });
+let lean = null; addEventListener('deviceorientation', (e) => { if (e.gamma == null || grip) return; lean ||= { g: e.gamma, b: e.beta }; lean.g += (e.gamma - lean.g) * .01; lean.b += (e.beta - lean.b) * .01; stage.aim((e.gamma - lean.g) / 18, (e.beta - lean.b) / 22); });
 root.addEventListener('pointerup', (e) => { if (stage.s.mode !== 'seal' || !run || run.over) return; const r = root.getBoundingClientRect(); if (stage.hit(e.clientX - r.left, e.clientY - r.top)) { unlock(); closeCup(); } });
 
 async function boot() {

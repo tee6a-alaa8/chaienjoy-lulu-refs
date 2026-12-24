@@ -284,7 +284,7 @@ test('points from the shop always reach the customer as a notification, with the
   sent.length = 0;
   await L.giftPoints(L.getCardById(c.id), { points: 5, staff: 'cashier' });
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /انضافتلك \+5 نقطة ⭐ هدية من CHA i ENJOY 🎁/);
+  assert.match(sent[0].body, /انضافتلك \+5 نقاط ⭐ هدية من CHA i ENJOY 🎁/);
   // نقاط تفعيل الموقع (الزبون فاتح الكارت ويشوفها) تبقى بدون إشعار
   sent.length = 0;
   await L.grantPermission(L.getCardById(c.id), 'location');

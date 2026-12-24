@@ -1,5 +1,6 @@
 // كوب المشروب: يتركّب من صور المكونات طبقة فوق طبقة، بنفس منظور الكوب المرسوم.
 // تستخدمه اللعبة، وصور المنيو، والألبوم، حتى الشكل يطلع نفسه بكل مكان.
+import { label, labelArt } from './cup-label.js';
 export const CUP_W = 560, CUP_H = 860;
 const DIR = 'img/kitchen/';
 // مركز ونصف قطر باطن الكوب من القاع للحافة (21 مستوى): [x, y, rx, ry]
@@ -20,44 +21,49 @@ export function ring(cup, f) {
 export const layerArt = (drink, ing) => (ing === 'mix' ? `mix${drink.id}` : ing);
 // كل صور هذا المشروب، حتى تنحمل قبل ما يبدي الوقت
 export function cupArt(drink) {
-  const p = PRE[drink.cup]; const out = drink.cup === 'cold' ? ['cup-cold', 'cup-film'] : drink.cup === 'coffee' ? ['cup-coffee', 'cup-coffeefront', 'cup-coffeelid'] : ['cup-hot', 'cup-hotlid'];
+  const p = PRE[drink.cup]; const out = [`cup-${drink.cup}0`, labelArt(drink.cup), { cold: 'cup-film', coffee: 'cup-coffeelid', hot: 'cup-hotlid' }[drink.cup]];
   for (const [ing] of drink.lay) { const k = layerArt(drink, ing); out.push(`${p}col-${k}`, `${p}top-${k}`); }
   return out;
 }
 export const loadCup = (drink) => Promise.all(cupArt(drink).map(art));
 let tmp;
-function body(c, cup, a, b) {
+function body(c, cup, a, b, wob = 0) {
   c.beginPath(); const n = 10; const A = ring(cup, a);
   c.ellipse(A[0], A[1], A[2], A[3], 0, 0, Math.PI);
   for (let i = 1; i <= n; i++) { const r = ring(cup, a + (b - a) * i / n); c.lineTo(r[0] - r[2], r[1]); }
-  const B = ring(cup, b); c.ellipse(B[0], B[1], B[2], B[3], 0, Math.PI, Math.PI * 2);
+  const B = ring(cup, b); c.ellipse(B[0], B[1], B[2], B[3], wob, Math.PI, Math.PI * 2);
   for (let i = n; i >= 0; i--) { const r = ring(cup, a + (b - a) * i / n); c.lineTo(r[0] + r[2], r[1]); }
   c.closePath();
 }
-// st: { drink, layers: [{ ing, h }] (h ارتفاع فعلي من 0 لـ 1), closed, xray, empty }
+// st: { drink, layers: [{ ing, h }] (h ارتفاع فعلي من 0 لـ 1), closed, spin: لفة الكوب، wob: ميلان وجه السائل، rip: حلقات على الوجه }
 export function drawCup(ctx, st, x = 0, y = 0, scale = 1) {
   const { drink } = st; const cup = drink.cup; const p = PRE[cup]; const put = (n, al = 1) => { const i = got(n); if (i && al > 0) { ctx.globalAlpha = al; ctx.drawImage(i, 0, 0, CUP_W, CUP_H); ctx.globalAlpha = 1; } };
+  const print = (back, al = 1) => { const im = got(labelArt(cup)); if (!im) return; ctx.globalAlpha = al; ctx.drawImage(label(cup, im, st.spin || 0, back), 0, 0, CUP_W, CUP_H); ctx.globalAlpha = 1; };
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   const hide = cup === 'hot' && st.closed;
-  if (cup === 'coffee') put('cup-coffee', .9);
-  if (cup === 'hot' && !hide) put('cup-hot', .30);
+  if (cup === 'coffee') { put('cup-coffee0', .55); print(true, .8); }
+  if (cup === 'cold') print(true, .35);
+  if (cup === 'hot' && !hide) put('cup-hot0', .30);
   if (!hide) {
-    let f = 0; let prev = null;
+    let f = 0; let prev = null; const lastL = st.layers.filter((l) => l.h > .002).at(-1);
     for (const l of st.layers) {
       if (!(l.h > .002)) { prev = prev || null; continue; }
-      const k = layerArt(drink, l.ing); const im = got(`${p}col-${k}`), top = got(`${p}top-${k}`); const a = f, b = Math.min(.985, f + l.h); f = b; if (!im) continue;
+      const w = l === lastL && !isSolid(l.ing) ? st.wob || 0 : 0; const k = layerArt(drink, l.ing); const im = got(`${p}col-${k}`), top = got(`${p}top-${k}`); const a = f, b = Math.min(.985, f + l.h); f = b; if (!im) continue;
       const solid = isSolid(k); const soft = prev && !solid && !prev.solid ? Math.min(.05, l.h * .5) : prev && !solid ? .012 : 0;
       if (soft) { // حد ناعم بين سائلين
-        tmp ||= document.createElement('canvas'); tmp.width = CUP_W; tmp.height = CUP_H; const t = tmp.getContext('2d'); t.save(); body(t, cup, Math.max(0, a - soft), b); t.clip(); t.drawImage(im, 0, 0, CUP_W, CUP_H); t.restore();
+        tmp ||= document.createElement('canvas'); tmp.width = CUP_W; tmp.height = CUP_H; const t = tmp.getContext('2d'); t.save(); body(t, cup, Math.max(0, a - soft), b, w); t.clip(); t.drawImage(im, 0, 0, CUP_W, CUP_H); t.restore();
         const lo = ring(cup, Math.max(0, a - soft)), hi = ring(cup, Math.min(1, a + soft)); const g = t.createLinearGradient(0, lo[1] + lo[3], 0, hi[1] + hi[3] * .4); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); t.globalCompositeOperation = 'destination-in'; t.fillStyle = g; t.fillRect(0, 0, CUP_W, CUP_H); t.globalCompositeOperation = 'source-over'; ctx.drawImage(tmp, 0, 0);
-      } else { ctx.save(); body(ctx, cup, a, b); ctx.clip(); ctx.drawImage(im, 0, 0, CUP_W, CUP_H); ctx.restore(); }
-      if (top) { const r = ring(cup, b); if (solid) { const w = r[2] * 2.02, h = w * top.height / top.width; ctx.drawImage(top, r[0] - w / 2, r[1] + r[3] * 1.02 - h, w, h); } else ctx.drawImage(top, r[0] - r[2], r[1] - r[3], r[2] * 2, r[3] * 2); }
+      } else { ctx.save(); body(ctx, cup, a, b, w); ctx.clip(); ctx.drawImage(im, 0, 0, CUP_W, CUP_H); ctx.restore(); }
+      if (top) { const r = ring(cup, b); if (solid) { const w = r[2] * 2.02, h = w * top.height / top.width; ctx.drawImage(top, r[0] - w / 2, r[1] + r[3] * 1.02 - h, w, h); } else {
+        ctx.save(); ctx.translate(r[0], r[1]); ctx.rotate(w); ctx.drawImage(top, -r[2], -r[3], r[2] * 2, r[3] * 2);
+        if (l === lastL && st.rip?.length) { ctx.beginPath(); ctx.ellipse(0, 0, r[2], r[3], 0, 0, 7); ctx.clip(); for (const q of st.rip) { const R = r[2] * (.12 + q.t * 1.05); ctx.lineWidth = 7 * (1 - q.t) + 1; ctx.strokeStyle = `rgba(255,255,255,${.5 * (1 - q.t) * q.p})`; ctx.beginPath(); ctx.ellipse(q.x * r[2], 0, R, R * r[3] / r[2], 0, 0, 7); ctx.stroke(); ctx.strokeStyle = `rgba(40,16,6,${.22 * (1 - q.t) * q.p})`; ctx.beginPath(); ctx.ellipse(q.x * r[2], 2, R * .84, R * .84 * r[3] / r[2], 0, 0, 7); ctx.stroke(); } }
+        ctx.restore(); } }
       prev = { solid };
     }
   }
-  if (cup === 'cold') { put('cup-cold'); if (st.closed) put('cup-film'); if (st.heart) heartOn(ctx, st.heart, st.heartY || 0); }
-  if (cup === 'coffee') { put('cup-coffeefront'); if (st.closed) put('cup-coffeelid'); }
-  if (cup === 'hot') { if (hide) { put('cup-hot'); put('cup-hotlid'); } else put('cup-hot', .34); }
+  if (cup === 'cold') { put('cup-cold0'); print(false); if (st.closed) put('cup-film'); if (st.heart) heartOn(ctx, st.heart, st.heartY || 0); }
+  if (cup === 'coffee') { put('cup-coffee0'); print(false); if (st.closed) put('cup-coffeelid'); }
+  if (cup === 'hot') { if (hide) { put('cup-hot0'); print(false); put('cup-hotlid'); } else { put('cup-hot0', .34); print(false, .8); } }
   ctx.restore();
 }
 // سدادة القلب مال المحل: تنزل بنص غطا الكوب. dy: بعدها فوگ

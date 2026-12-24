@@ -17,8 +17,11 @@ function box() {
 // g: { amount, why, note, from, to, per, stamp }   from/to: شريط الكوب قبل وبعد
 export function pointsMoment(g) { if (!(g?.amount > 0)) return; queue.push(g); if (!busy) run(); }
 
+let gate = null; // شاشة الترحيب مفتوحة: النجمة تنتظر لحد ما تنسد، حتى ما تطلع وراها
+export const holdPoints = (p) => { gate = p; };
+export const pointsBusy = () => busy;
 async function run() {
-  busy = true;
+  busy = true; await gate;
   while (queue.length) {
     // أكثر من 3 أسباب سوية: الباقي يتجمع بلحظة وحدة حتى ما نطوّل عليه
     if (queue.length > 3) { const rest = queue.splice(2); queue.push({ ...rest.at(-1), amount: rest.reduce((a, x) => a + x.amount, 0), why: [...new Set(rest.map((x) => x.why))].join(' · '), from: rest[0].from, stamp: rest.some((x) => x.stamp) }); }

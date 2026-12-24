@@ -97,8 +97,8 @@ const WORN = {
 };
 export const WEARABLE = Object.keys(WORN);
 
-export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = null, still = false } = {}) {
-  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: still });
+export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = null, still = false, keep = false } = {}) {
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: still || keep });
   if (!gl) throw new Error('no webgl');
   const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
@@ -148,18 +148,18 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
   // الحركة
-  const T = { x: 0, y: 0, until: 0 }; const V = { yaw: 0, pitch: 0, roll: 0, turn: 0 }; let act = null, talkEnd = 0, meter = null, nextBlink = 1.4, blinkAt = -9, wander = 0, wx = 0, wy = 0, mood = 'calm', wag = 0;
+  const T = { x: 0, y: 0, until: 0 }; const V = { yaw: 0, pitch: 0, roll: 0, turn: 0 }; let act = null, talkEnd = 0, meter = null, nextBlink = 1.4, blinkAt = -9, wander = 0, wx = 0, wy = 0, mood = 'calm', wag = 0, beat = 0;
   const ACTS = {
     wave: [1.9, (t, o) => { const e = Math.sin(Math.min(1, t * 5) * Math.PI / 2) * (1 - ease(clamp((t - .8) / .2, 0, 1))); o.arm += Math.sin(t * Math.PI * 7) * .30 * e; o.roll += .10 * e; o.happy = 1; o.blink = Math.max(o.blink, t > .3 && t < .62 ? 1 : 0); }],
     hop: [.85, (t, o) => { const a = clamp((t - .18) / .5, 0, 1), j = Math.sin(a * Math.PI); o.hop += j * .075; const q = t < .18 ? Math.sin(t / .18 * Math.PI) : t > .68 ? Math.sin((t - .68) / .32 * Math.PI) : 0; o.sy *= 1 - q * .055 + j * .025; o.sx *= 1 + q * .04 - j * .015; o.arm += j * .35; o.happy = 1; o.blink = Math.max(o.blink, j > .35 ? 1 : 0); }],
-    laugh: [1.7, (t, o) => { const e = Math.sin(t * Math.PI); o.blink = Math.max(o.blink, e > .25 ? 1 : 0); o.happy = 1; o.pitch -= .13 * e; o.hop += Math.abs(Math.sin(t * Math.PI * 7)) * .010 * e; o.talk = Math.max(o.talk, (.45 + .4 * Math.abs(Math.sin(t * Math.PI * 7))) * e); }],
+    laugh: [1.7, (t, o) => { const e = Math.sin(t * Math.PI); o.blink = Math.max(o.blink, e > .25 ? 1 : 0); o.happy = 1; o.pitch -= .13 * e; o.hop += Math.abs(Math.sin(t * Math.PI * 7)) * .010 * e; o.talk = Math.max(o.talk, .34 * e); }],
     nod: [1.1, (t, o) => { o.pitch += Math.sin(t * Math.PI * 4) * .13 * (1 - t); }],
     no: [1.1, (t, o) => { o.yaw += Math.sin(t * Math.PI * 5) * .24 * (1 - t); o.roll -= .05 * Math.sin(t * Math.PI); }],
     dance: [3.2, (t, o) => { const e = Math.min(1, t * 6, (1 - t) * 6), b = t * Math.PI * 12; o.sway += Math.sin(b / 2) * .05 * e; o.roll -= Math.sin(b / 2) * .11 * e; o.turn += Math.sin(b / 2) * .16 * e; o.hop += Math.abs(Math.sin(b / 2)) * .018 * e; o.arm += Math.sin(b) * .22 * e; o.happy = 1; o.blink = Math.max(o.blink, t > .4 && t < .6 ? 1 : 0); }],
     spin: [1.1, (t, o) => { const c = Math.cos(ease(t) * Math.PI * 2); o.sx *= Math.max(.06, Math.abs(c)) * (c < 0 ? -1 : 1); o.hop += Math.sin(t * Math.PI) * .04; }],
     sad: [2.4, (t, o) => { const e = Math.sin(t * Math.PI); o.pitch += .17 * e; o.roll += .06 * e; o.lean += .03 * e; o.gy += .5 * e; o.sy *= 1 - .012 * e; o.blink = Math.max(o.blink, .35 * e); }],
     wow: [1.3, (t, o) => { const e = Math.sin(Math.min(1, t * 2.4) * Math.PI / 2) * (1 - ease(clamp((t - .7) / .3, 0, 1))); o.pitch -= .09 * e; o.talk = Math.max(o.talk, .8 * e); o.hop += .012 * Math.sin(Math.min(1, t * 4) * Math.PI); }],
-    tickle: [1.7, (t, o) => { const e = Math.sin(t * Math.PI), w = Math.sin(t * Math.PI * 15); o.roll += w * .085 * e; o.sway += w * .022 * e; o.hop += Math.abs(Math.sin(t * Math.PI * 9)) * .02 * e; o.arm += Math.sin(t * Math.PI * 11) * .26 * e; o.happy = 1; o.blink = Math.max(o.blink, e > .3 ? 1 : 0); o.talk = Math.max(o.talk, .6 * Math.abs(Math.sin(t * Math.PI * 8)) * e); }],
+    tickle: [1.7, (t, o) => { const e = Math.sin(t * Math.PI), w = Math.sin(t * Math.PI * 15); o.roll += w * .085 * e; o.sway += w * .022 * e; o.hop += Math.abs(Math.sin(t * Math.PI * 9)) * .02 * e; o.arm += Math.sin(t * Math.PI * 11) * .26 * e; o.happy = 1; o.blink = Math.max(o.blink, e > .3 ? 1 : 0); o.talk = Math.max(o.talk, .36 * e); }],
     munch: [2.1, (t, o) => { const e = Math.min(1, t * 6, (1 - t) * 6); o.talk = Math.max(o.talk, .5 * Math.abs(Math.sin(t * Math.PI * 9)) * e); o.pitch += Math.sin(t * Math.PI * 9) * .03 * e; o.roll += Math.sin(t * Math.PI * 3) * .06 * e; o.happy = 1; o.blink = Math.max(o.blink, t > .25 && t < .8 ? 1 : 0); }],
     pounce: [.72, (t, o) => { const j = Math.sin(clamp((t - .12) / .6, 0, 1) * Math.PI), q = t < .12 ? Math.sin(t / .12 * Math.PI) : t > .72 ? Math.sin((t - .72) / .28 * Math.PI) : 0; o.hop += j * .13; o.sy *= 1 - q * .09 + j * .045; o.sx *= 1 + q * .07 - j * .03; o.arm += j * .6; o.roll += j * .07; o.talk = Math.max(o.talk, j * .55); }],
     sleepy: [3, (t, o) => { const e = Math.sin(t * Math.PI); o.pitch += .15 * e; o.blink = Math.max(o.blink, e); o.breath += e * .6; }],
@@ -179,8 +179,10 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     if (t > nextBlink) { blinkAt = t; nextBlink = t + 2.2 + Math.random() * 3.4; if (Math.random() < .18) nextBlink = t + .28; }
     const b = (t - blinkAt) / .19; if (b < 1) o.blink = Math.sin(b * Math.PI);
     if (mood === 'sleepy') { o.blink = Math.max(o.blink, .55); o.pitch += .05; }
-    if (meter) { const a = meter(); if (a == null) meter = null; else o.talk = a; } else if (t < talkEnd) { const e = Math.min(1, (talkEnd - t) * 5); o.talk = clamp((.38 + .34 * Math.sin(t * 17.3) + .24 * Math.sin(t * 11.1 + 1)) * e, 0, .85); o.pitch += Math.sin(t * 6.1) * .022 * e; o.roll += Math.sin(t * 3.3) * .02 * e; }
-    if (act) { const q = (t - act.at) / act.len; if (q >= 1) act = null; else act.fn(q, o); }
+    let said = null; if (meter) { said = meter(); if (said == null) meter = null; } if (said == null && t < talkEnd) { const e = Math.min(1, (talkEnd - t) * 5); o.talk = clamp((.38 + .34 * Math.sin(t * 17.3) + .24 * Math.sin(t * 11.1 + 1)) * e, 0, .85); o.pitch += Math.sin(t * 6.1) * .022 * e; o.roll += Math.sin(t * 3.3) * .02 * e; }
+    if (act) { const q = (t - act.at) / act.len; if (q >= 1) act = null; else act.fn(q, o, said != null); }
+    // وهي تحچي: الفم من الصوت، والراس والايد يأكدون ويا نبرتها
+    if (said != null) { beat += (said - beat) * Math.min(1, dt * 9); o.talk = said; o.pitch += .02 - beat * .075; o.roll += Math.sin(t * 2.7) * .03; o.arm += beat * .16; o.hop += beat * .006; } else beat *= .9;
     draw(o); if (seen && !document.hidden) raf = requestAnimationFrame(step);
   }
   const P0 = { yaw: 0, pitch: 0, roll: 0, turn: 0 };

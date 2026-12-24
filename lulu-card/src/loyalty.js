@@ -10,6 +10,7 @@ import {
   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
   birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
+  pointsN,
 } from './shared/program.js';
 import { seasonFor } from './shared/occasions.js';
 import { kitchen as Kit } from './kitchen.js';
@@ -562,7 +563,7 @@ function pointsSuffix(card, visitPoints, settings) {
   const f = card.gender === 'f';
   const sum = visitPoints.reduce((a, v) => a + v.points, 0);
   const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : VISIT_WHY[v.reason] || '🔥 الحماس')).join(' و');
-  return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
+  return ` · ${why}: +${pointsN(sum)} ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
 }
 
 const POINT_REASON = { play: '🧋 مطبخ لولو', shilla_meet: '👯 تلاقيتوا بالمحل', shilla_cup: '🧋 امتلى كوب الشلّة', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
@@ -582,7 +583,7 @@ export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift 
   const label = POINT_REASON[reason] || reason;
   const name = firstName(card.name);
   // سطر الهدية: «زينب، انضافتلچ +50 نقطة ⭐ · السبب: …»
-  const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${points} نقطة ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
+  const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${pointsN(points)} ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
   if (rankUp) {
     const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(settings, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
     return gift ? `${giftHead}. ${msg}` : msg;
@@ -593,10 +594,10 @@ export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift 
   }
   if (stamps) {
     const msg = `انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(settings) - card.stamps)} على الكوب المجاني`;
-    return gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${points} نقطة، وتعبى الكوب! ${msg}`;
+    return gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${pointsN(points)}، وتعبى الكوب! ${msg}`;
   }
   if (gift) return `${giftHead}. ${f ? 'صار عندچ' : 'صار عندك'} ${card.points} من ${per}، ولما ${f ? 'تكملين' : 'تكمل'} ${per} ينضاف ختم هدية ☕`;
-  return `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
+  return `⭐ ${label}: +${pointsN(points)}. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
 }
 
 // رسالة الترحيب بعد التسجيل: شكر، تأكيد إن التسجيل نجح، وإنه صار من عائلة CHA i ENJOY (واتساب المحل ويا صورة بطاقته)
@@ -604,8 +605,8 @@ export function welcomeText(card, settings = getSettings()) {
   const f = card.gender === 'f';
   const welcomePts = Number(settings.points_values?.welcome) || 0;
   const gift = !settings.points_enabled || welcomePts <= 0 ? ''
-    : hasPoints(card.id, 'welcome') ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
-      : ` وهدية الانضمام ${welcomePts} نقطة ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
+    : hasPoints(card.id, 'welcome') ? ` وهدية الانضمام ${pointsN(welcomePts)} ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
+      : ` وهدية الانضمام ${pointsN(welcomePts)} ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
   return renderText(String(settings.welcome_text || DEFAULT_WELCOME).replace(/\{gift\}/g, gift), textContext(card, settings));
 }
 const DEFAULT_WELCOME = 'تم تسجيل[ك|چ] بنجاح 🎉 و[صرت|صرتي] من عائلة CHA i ENJOY 🏮{gift}';
@@ -696,7 +697,7 @@ export async function decideReviewClaim(id, found, by = 'cashier') {
     logEvent(r.card_id, 'points', -n, 'review_void');
   }
   const card = getCardById(r.card_id); const f = card.gender === 'f';
-  await sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${n} نقطة. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
+  await sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${pointsN(n)}. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
   return { card: getCardById(r.card_id), removed: n };
 }
 

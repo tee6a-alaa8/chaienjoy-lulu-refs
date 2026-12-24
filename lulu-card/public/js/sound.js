@@ -1,35 +1,55 @@
-// أصوات العائلة والمطبخ. ما يطلع أي صوت قبل ما يلمس الزبون الشاشة، والكتم ينحفظ
+// أصوات العائلة والمطبخ. ما يطلع أي صوت قبل ما يلمس الزبون الشاشة، والكتم ينحفظ.
+// التزامن: المقطع ينفتح ويجهز قبل اللمسة، الحركة تبدي ويا أول الصوت، والفم يتحرك من موجة المقطع نفسها بتوقيت السماعة.
+import { lineOf, clipsOf } from './voices.js';
 const KEY = 'lulu_sound';
-let ctx = null; let out = null; const buf = new Map(); let speaking = null;
+let ctx = null; let out = null; const buf = new Map(); let speaking = null; let turn = 0;
 export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-export function setSound(on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* تصفح خاص */ } if (out) out.gain.value = on ? 1 : 0; if (!on) speaking?.stop(); }
+export function setSound(on) { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* تصفح خاص */ } if (out) out.gain.value = on ? 1 : 0; if (!on) hush(); }
+export const hush = () => { turn++; speaking?.stop(); speaking = null; };
 export function unlock() {
   try {
-    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = new C(); out = ctx.createGain(); out.gain.value = soundOn() ? 1 : 0; out.connect(ctx.destination); }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; ctx = new C({ latencyHint: 'interactive' }); out = ctx.createGain(); out.gain.value = soundOn() ? 1 : 0; out.connect(ctx.destination); }
+    if (ctx.state !== 'running') ctx.resume();
   } catch { ctx = null; }
 }
-const load = (n) => { if (!buf.has(n)) buf.set(n, fetch(`snd/${n}.mp3`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch(() => { buf.delete(n); return null; })); return buf.get(n); };
-export const preload = (list) => { if (ctx) list.forEach(load); };
-export async function play(n, { loop = false, vol = 1, rate = 1 } = {}) {
-  if (!ctx || !soundOn()) return null;
-  const b = await load(n); if (!b || !soundOn()) return null;
-  const s = ctx.createBufferSource(), g = ctx.createGain(), a = ctx.createAnalyser(); s.buffer = b; s.loop = loop; s.playbackRate.value = rate; g.gain.value = vol; a.fftSize = 512; s.connect(g).connect(a).connect(out); s.start();
-  const d = new Uint8Array(a.fftSize); let on = true; s.onended = () => { on = false; };
-  return { ms: b.duration * 1000, stop() { if (!on) return; on = false; try { g.gain.setTargetAtTime(0, ctx.currentTime, .05); s.stop(ctx.currentTime + .2); } catch { /* خلص */ } },
-    // علو الصوت هسه، حتى فم الشخصية يتحرك وياه. null = خلص
-    level() { if (!on) return null; a.getByteTimeDomainData(d); let m = 0; for (const v of d) m += (v - 128) ** 2; return Math.min(.9, Math.sqrt(m / d.length) / 26); } };
+// فك المقطع ما يحتاج لمسة: يصير بالخلفية قبل ما نحتاجه
+const decode = (b) => { if (ctx) return ctx.decodeAudioData(b); const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; return new O(1, 1, 44100).decodeAudioData(b); };
+const STEP = .02; // كل 20 جزء بالألف من الثانية: شگد الفم مفتوح
+function shape(b) {
+  const d = b.getChannelData(0), n = Math.max(1, Math.round(b.sampleRate * STEP)), k = Math.ceil(d.length / n), e = new Float32Array(k); let top = 0;
+  for (let i = 0; i < k; i++) { let s = 0; const z = Math.min(d.length, (i + 1) * n); for (let j = i * n; j < z; j++) s += d[j] * d[j]; e[i] = Math.sqrt(s / n); }
+  const sorted = Float32Array.from(e).sort(); top = sorted[Math.floor(k * .94)] || 1e-4;
+  let v = 0; for (let i = 0; i < k; i++) { const x = e[i] < top * .10 ? 0 : Math.min(1, (e[i] / top) ** .8); v += (x - v) * (x > v ? .75 : .42); e[i] = v * .86; }
+  return e;
 }
-// مقاطع العائلة: ترحيب، ضحكة، مدح، فوز
-// عمر: لحد ما ينسجل صوته الحقيقي، يستعمل نفس مقاطع يونس (33 لـ 36)
-const FAM = { omar: 33, noor: 13, lin: 17, mom: 21, mimi: 25, teta: 29, dad: 33, leo: 37, zain: 41, bao: 45, jiddo: 49 };
-const LULU = { hello: 1, laugh: 2, start: 3, ok: 4, wrong: 5, hurry: 6, praise: 7, low: 8, stamp: 9, win: 10, free: 10, champ: 11, miss: 12 };
-const KIND = { hello: 0, laugh: 1, praise: 2, win: 3 };
-export function clipOf(char, kind) { const n = FAM[char] ? (kind in KIND ? FAM[char] + KIND[kind] : 0) : LULU[kind]; return n ? String(n).padStart(2, '0') : null; }
-// يحچي بصوت الشخصية ويحرّك فمها. يرجع مدة المقطع
-export async function say(char, kind, puppet) {
-  const id = clipOf(char, kind); if (!id) return 0; speaking?.stop(); const h = await play(id); speaking = h; if (!h) return 0;
-  puppet?.voice(() => h.level()); return h.ms;
+const load = (n) => {
+  if (!buf.has(n)) buf.set(n, fetch(`snd/${n}.mp3`).then((r) => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).then(decode).then((b) => ({ b, env: shape(b) })).catch(() => { buf.delete(n); return null; }));
+  return buf.get(n);
+};
+export const preload = (list) => list.forEach(load);
+// نجهز جمل الشخصية وهو يباوع عليها، حتى أول لمسة تحچي فوراً
+export const warm = (char, kinds) => { if (soundOn()) (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(() => preload(clipsOf(char, kinds)), { timeout: 1500 }); };
+const late = (p, ms) => Promise.race([p, new Promise((ok) => setTimeout(ok, ms, null))]);
+const lag = () => Math.min(.35, ctx.outputLatency || ctx.baseLatency || .02); // تأخير السماعة (البلوتوث أطول)
+
+export async function play(n, { loop = false, vol = 1, rate = 1, wait = 1200 } = {}) {
+  if (!ctx || !soundOn()) return null;
+  const x = await late(load(n), wait); if (!x || !soundOn() || !ctx) return null;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = x.b; s.loop = loop; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(out);
+  const at = ctx.currentTime + .01; s.start(at); let on = true; s.onended = () => { on = false; };
+  return { ms: x.b.duration * 1000 / rate, stop() { if (!on) return; on = false; try { g.gain.setTargetAtTime(0, ctx.currentTime, .05); s.stop(ctx.currentTime + .2); } catch { /* خلص */ } },
+    // شگد الفم مفتوح بهاي اللحظة، حسب اللي يطلع من السماعة هسه. null = خلص
+    level() { if (!on) return null; const t = (ctx.currentTime - lag() - at) * rate; if (t < 0) return 0; const i = t / STEP, a = Math.floor(i); if (a >= x.env.length) return loop ? 0 : null; const p = x.env[a], q = x.env[a + 1] ?? 0; return p + (q - p) * (i - a); } };
+}
+// تحچي: الصوت والفم والحركة والجملة المكتوبة كلها تبدي سوية.
+// act: حركة الجسم، line(نص، مدة): تكتب الجملة بالفقاعة. إذا الصوت مكتوم، تصير الحركة والكتابة بدون تحريك الفم
+export async function say(char, kind, puppet, { act = null, line = null } = {}) {
+  const v = lineOf(char, kind); const mine = ++turn; speaking?.stop(); speaking = null;
+  if (!v) { if (act) puppet?.act(act); return 0; }
+  const h = await play(v.id, { wait: 700 }); // إذا تأخر المقطع، الحركة ما تنتظره
+  if (mine !== turn) { h?.stop(); return 0; }
+  speaking = h; if (act) puppet?.act(act); if (h) puppet?.voice(() => h.level()); line?.(v.text, h ? h.ms : 1500);
+  return h ? h.ms : 0;
 }
 // نغمات قصيرة: صح، غلط، نجمة
 export function blip(kind, up = 0) { // up: كم نغمة يصعد (الضربات المتتالية)

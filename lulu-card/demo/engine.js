@@ -8,6 +8,7 @@ import {
   nearbyPhrase, nearRadius, tierView, defaultChar, pointsInfo, POINT_RULES, hoursLabel, characterLines, stampsWord, MAKER, charImgPath, birthYearOf, ageOf,
   birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus, birthdayGiftOf, winbackPhrase, nudgePhrase,
   BIRTHDAY_TEXTS_M, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, giftCupLabel, dayLabel,
+  pointsN,
 } from '../src/shared/program.js';
 import * as O from '../src/shared/occasions.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
@@ -754,7 +755,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const f = card.gender === 'f';
     const sum = visitPoints.reduce((a, v) => a + v.points, 0);
     const why = visitPoints.map((v) => (v.reason === 'quiet' ? '🌙 زيارة الهدوء' : VISIT_WHY[v.reason] || '🔥 الحماس')).join(' و');
-    return ` · ${why}: +${sum} نقطة ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(s.points_per_stamp) || 100})`;
+    return ` · ${why}: +${pointsN(sum)} ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(s.points_per_stamp) || 100})`;
   }
   // نفس src/loyalty.js: نقاط الهدية توصل إشعار دائماً ويا السبب
   function announcePoints(card, { points, reason, stamps, earned, rankUp, gift = false, why = '' }, s = settings()) {
@@ -762,7 +763,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const per = Number(s.points_per_stamp) || 100;
     const label = POINT_REASON[reason] || reason;
     const name = firstName(card.name);
-    const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${points} نقطة ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
+    const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${pointsN(points)} ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
     let body;
     if (rankUp) {
       const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(s, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
@@ -772,9 +773,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       body = gift ? `${giftHead}. ${msg}` : `⭐ ${msg}`;
     } else if (stamps) {
       const msg = `انضاف ${f ? 'إلچ' : 'إلك'} ختم هدية ✨ باقي ${stampsWord(perOf(s) - card.stamps)} على الكوب المجاني`;
-      body = gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${points} نقطة، وتعبى الكوب! ${msg}`;
+      body = gift ? `${giftHead}، وتعبى الكوب! ${msg}` : `⭐ ${label}: +${pointsN(points)}، وتعبى الكوب! ${msg}`;
     } else if (gift) body = `${giftHead}. ${f ? 'صار عندچ' : 'صار عندك'} ${card.points} من ${per}، ولما ${f ? 'تكملين' : 'تكمل'} ${per} ينضاف ختم هدية ☕`;
-    else body = `⭐ ${label}: +${points} نقطة. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
+    else body = `⭐ ${label}: +${pointsN(points)}. ${f ? 'عندچ' : 'عندك'} ${card.points} من ${per}، ولما يتعبى الكوب ينضاف ختم هدية`;
     sendToCard(card, earned || rankUp ? (rankUp ? 'rankup' : 'reward') : 'points', body, { setOffer: false, notify: Boolean(gift || stamps || earned || rankUp) });
     return body;
   }
@@ -782,8 +783,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const f = card.gender === 'f';
     const welcomePts = Number(s.points_values?.welcome) || 0;
     const gift = !s.points_enabled || welcomePts <= 0 ? ''
-      : pointsDone(card.id).has('welcome') ? ` وهدية الانضمام ${welcomePts} نقطة ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
-        : ` وهدية الانضمام ${welcomePts} نقطة ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
+      : pointsDone(card.id).has('welcome') ? ` وهدية الانضمام ${pointsN(welcomePts)} ⭐ صارت ${f ? 'بكارتچ' : 'بكارتك'}.`
+        : ` وهدية الانضمام ${pointsN(welcomePts)} ⭐ تنضاف أول ما ${f ? 'تفعّلين' : 'تفعّل'} الإشعارات والموقع.`;
     return renderText(String(s.welcome_text || DEFAULT_WELCOME).replace(/\{gift\}/g, gift), textContext(card, s));
   }
   const sendWelcome = (card) => sendToCard(card, 'welcome', welcomeText(card), { setOffer: false, notify: false });
@@ -823,7 +824,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const ev = S.events.find((e) => e.card_id === card.id && e.type === 'points' && e.staff === 'review'); const n = ev?.amount || 0;
     if (ev) { ev.staff = 'review_old'; card.points = Math.max(0, card.points - n); card.total_points = Math.max(0, card.total_points - n); logEvent(card.id, 'points', -n, 'review_void'); }
     const f = card.gender === 'f';
-    sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${n} نقطة. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
+    sendToCard(card, 'points', `ما لگينا ${f ? 'تقييمچ' : 'تقييمك'} على Google، فانسحبت ${pointsN(n)}. إذا منشور، ${f ? 'ورّيه للكاشير وترجع إلچ' : 'ورّيه للكاشير وترجع إلك'} 💛`, { setOffer: false });
     return n;
   }
   function reviewPoints(card) {

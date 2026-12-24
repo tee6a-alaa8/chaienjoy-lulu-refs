@@ -162,6 +162,8 @@ export function renderText(text, ctx = {}) {
 
 const cupsWord = (n) => (n === 1 ? 'كوب واحد' : n === 2 ? 'كوبين' : n <= 10 ? `${n} أكواب` : `${n} كوب`);
 export { cupsWord };
+// 8 نقاط، 20 نقطة، 104 نقاط
+export const pointsN = (n) => { const q = Math.abs(Number(n) || 0) % 100; return `${n} ${q >= 3 && q <= 10 ? 'نقاط' : 'نقطة'}`; };
 export const stampsWord = (n) => (n === 1 ? 'ختم واحد' : n === 2 ? 'ختمين' : n <= 10 ? `${n} أختام` : `${n} ختم`);
 
 // سطر التقدم التسويقي: كم ختم باقي، وبعد آخر ختم الكوب المجاني
@@ -235,7 +237,7 @@ export function textContext(card, settings) {
   return {
     name: card.name, gender: card.gender, reward: rewardName(settings, card.gender),
     left: stampsWord(left), tier: `${info.emoji} ${info.name}`, next: info.next ? `${info.next.emoji} ${info.next.name}` : `${info.emoji} ${info.name}`,
-    points: `${card.points || 0} نقطة`,
+    points: pointsN(card.points || 0),
   };
 }
 
@@ -624,7 +626,7 @@ export function pointsInfo({ points = 0, gender, settings }) {
   const line = p === 0
     ? `كل ${per} نقطة ${f ? 'تعبّيلچ' : 'تعبّيلك'} كوب وينضاف ختم هدية ⭐`
     : left <= per * 0.25
-      ? `باقي ${left} نقطة بس ويتعبى الكوب ⭐ وينضاف ختم هدية!`
+      ? `باقي ${pointsN(left)} بس ويتعبى الكوب ⭐ وينضاف ختم هدية!`
       : `${f ? 'جمعتي' : 'جمعت'} ${p} من ${per} نقطة ⭐ باقي ${left} وينضاف ختم هدية`;
   return { points: p, per, left, fill: p / per, line, values: vals };
 }
@@ -648,7 +650,7 @@ export function characterLines({ info, gender, left, rewards = 0, charName = 'ل
     lines.push(`صرنا ${info.emoji} ${info.name} سوا! 👑 ${g('انت', 'انتِ')} من أوفى زبائن CHA i ENJOY`);
     lines.push(`كوب ${info.name} الشهري ${g('ينتظرك', 'ينتظرچ')} كل أول شهر 👑`);
   }
-  if (points && points.points > 0) lines.push(`${g('عندك', 'عندچ')} ${points.points} نقطة ⭐ باقي ${points.left} ويتعبى كوب الهدية`);
+  if (points && points.points > 0) lines.push(`${g('عندك', 'عندچ')} ${pointsN(points.points)} ⭐ باقي ${points.left} ويتعبى كوب الهدية`);
   lines.push(`أنا ${charName}، و${me('مبسوط', 'مبسوطة')} ${g('لأنك', 'لأنچ')} ويانا بعائلة لولو 🐸`);
   return lines;
 }

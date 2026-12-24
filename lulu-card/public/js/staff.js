@@ -3,7 +3,7 @@
 import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout } from './login.js';
-import { stampsWord } from '/shared/program.js';
+import { stampsWord, pointsN } from '/shared/program.js';
 import { DRINKS, CATEGORIES, drinkByKey } from '/shared/kitchen.js';
 
 let current = null;
@@ -221,13 +221,13 @@ async function useBirthdayGift() {
 async function giftPreset(p) {
   if (!p) return;
   const h = gx(current.gender);
-  const ok = await confirmDialog(`${p.label}`, `${h('نهديه', 'نهديها')} ${p.points} نقطة ⭐ وتوصل${h('ه', 'ها')} رسالة بالهدية.`, { ok: 'إي، اهدي', cancel: 'لا' });
+  const ok = await confirmDialog(`${p.label}`, `${h('نهديه', 'نهديها')} ${pointsN(p.points)} ⭐ وتوصل${h('ه', 'ها')} رسالة بالهدية.`, { ok: 'إي، اهدي', cancel: 'لا' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/points`, { method: 'POST', body: { points: p.points, reason: p.label } });
     current = r.card; lastKind = 'gift';
     renderPanel({ celebrate: r.earned > 0 });
-    toast(r.stamps ? `⭐ انضافت ${p.points} نقطة، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${p.points} نقطة`, 'ok');
+    toast(r.stamps ? `⭐ انضافت ${pointsN(p.points)}، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${pointsN(p.points)}`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -237,13 +237,13 @@ async function reviewPts() {
   const h = gx(current.gender);
   const ok = await confirmDialog(`✍️ نقاط تقييم Google`,
     `قبل الإضافة: لازم يكون التقييم منشور على حساب ${h('الزبون', 'الزبونة')} بخرائط Google. النقاط على التقييم نفسه، شنو ما كان رأي${h('ه', 'ها')}.`,
-    { ok: `إي، ضيف ${current.review.points} نقطة`, cancel: 'لا' });
+    { ok: `إي، ضيف ${pointsN(current.review.points)}`, cancel: 'لا' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/review`, { method: 'POST' });
     current = r.card; lastKind = 'gift';
     renderPanel({ celebrate: r.earned > 0 });
-    toast(r.stamps ? `⭐ انضافت ${r.points} نقطة، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${r.points} نقطة على التقييم`, 'ok');
+    toast(r.stamps ? `⭐ انضافت ${pointsN(r.points)}، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${pointsN(r.points)} على التقييم`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 

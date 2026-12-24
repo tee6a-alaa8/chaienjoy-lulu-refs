@@ -31,7 +31,7 @@ function flat(slot, p) { live[slot]?.puppet?.destroy(); live[slot] = {}; const b
 
 // صوت خفيف: لونا تموّي أو تگرگر، وبندق يصفّر
 async function voice(key, puppet, soft) {
-  if (!soundOn()) return puppet?.talk(700); const h = await play(soft && key === 'luna' ? 'p-purr' : rnd(key === 'bunduq' ? ['p-otter', 'p-chirp', 'p-squeaks'] : ['p-meow', 'p-mews', 'p-meow']), { vol: .7, rate: .94 + Math.random() * .14 }); if (h && !soft) puppet?.voice(() => h.level()); else if (!h) puppet?.talk(700);
+  if (!soundOn()) return; const h = await play(soft && key === 'luna' ? 'p-purr' : rnd(key === 'bunduq' ? ['p-otter', 'p-chirp', 'p-squeaks'] : ['p-meow', 'p-mews', 'p-meow']), { vol: .7, rate: .94 + Math.random() * .14 }); if (h && !soft) puppet?.voice(() => h.level());
 }
 
 let last = null, who = 'm';

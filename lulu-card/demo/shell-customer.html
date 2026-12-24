@@ -105,6 +105,7 @@ body{min-height:100vh}
       <ul class="acts">
         <li id="rowRedeem" hidden><button type="button" data-do="redeem"><img src="img/season/gift.webp" alt=""><span><b>استلمت كوبي المجاني</b><small>الكوب جاهز بكارتكم، استلموه</small></span></button></li>
         <li><button type="button" data-do="visit"><img src="img/kitchen/d-10.webp" alt=""><span><b>اشتريت مشروب</b><small>ينضاف ختم، مثل ما يسوي الكاشير بالمحل</small></span></button></li>
+        <li><button type="button" data-do="icon"><img src="icons/icon-192.png" alt=""><span><b>افتحوا التطبيق من الأيقونة</b><small>تشوفون الدخولية، مثل ما يفتحه الزبون من موبايله</small></span></button></li>
         <li><button type="button" data-do="game"><img src="img/kitchen/m-blender.webp" alt=""><span><b>مطبخ لولو</b><small>حضّروا مشروب واربحوا نقاط</small></span></button></li>
         <li><button type="button" data-do="shilla"><img src="img/stickers/bunduq-hello.webp" alt=""><span><b>سوّوا شلّة</b><small>أصدقاء تجريبيين يدخلون ويردون عليكم</small></span></button></li>
         <li><a class="say" id="say" target="_blank" rel="noopener"><img src="img/stickers/lulu-love.webp" alt=""><span><b>شنو رأيكم؟</b><small>دزوه بالواتساب، كلش يهمنا</small></span></a></li>
@@ -195,6 +196,7 @@ body{min-height:100vh}
     if (what === 'join') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } setCard(null, null); go('join.html'); }
     if (what === 'm' || what === 'f') go(D.openReady(what));
     if (what === 'shilla') go(token ? `shilla.html?t=${encodeURIComponent(token)}` : D.openReady('shilla')); // نفس الزبون إذا عنده كارت
+    if (what === 'icon') { const t = readyToken(); try { sessionStorage.removeItem('lulu_open'); } catch { /* ignore */ } frame.contentWindow.name = 'lulu-customer'; go(`card.html?t=${encodeURIComponent(t)}&o=${Date.now() % 1e6}`); }
     if (what === 'game') go(`kitchen.html?t=${encodeURIComponent(readyToken())}`);
     if (what === 'visit' || what === 'redeem') {
       busy = true;

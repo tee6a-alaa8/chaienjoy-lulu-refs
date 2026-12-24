@@ -21,6 +21,18 @@
     document.head.appendChild(l);
   })();
 </script>
+<script>
+  // الدخولية مرة وحدة: لما ينفتح التطبيق من أيقونته (أو أول فتحة للرابط)، مو كل ما نرجع من اللعبة أو نبدل صفحة
+  (function () {
+    var q = new URLSearchParams(location.search), seen = null, H = document.documentElement;
+    try { seen = sessionStorage.getItem('lulu_open'); sessionStorage.setItem('lulu_open', '1'); } catch (e) { seen = window.name ? '1' : null; window.name = window.name || 'lulu_open'; }
+    if (q.get('scene')) seen = null;
+    if (seen || !q.get('t') || q.get('nointro') || q.get('new') || q.get('n') || (q.get('tab') || 'home') !== 'home' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    H.classList.add('lx');
+    var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = 'img/room/front.webp'; document.head.appendChild(l);
+    setTimeout(function () { if (!window.__lx) { H.classList.remove('lx'); var e = document.getElementById('lx'); if (e) e.remove(); } }, 12000);
+  })();
+</script>
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/home.css">
@@ -46,6 +58,7 @@
 </style>
 </head>
 <body class="hp" data-tab="home">
+<div class="lx" id="lx" aria-hidden="true"><div class="fc"><div class="fz"><img src="img/room/front.webp" alt="" width="810" height="1428"><i class="dk"></i></div><i class="lt"></i><div class="fx"></div><p class="ld">دا نفتح الباب…</p></div><div class="lb"></div><span class="sk">تخطي ‹</span></div>
 <section class="hs" id="hs" aria-label="شخصيتك"></section>
 <header class="band">
   <div class="wrap in">

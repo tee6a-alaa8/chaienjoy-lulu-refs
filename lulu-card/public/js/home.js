@@ -4,8 +4,9 @@ import { logoLockup } from './art.js';
 import { createPuppet } from './puppet.js';
 import { lookOpts } from './look.js';
 import { isXmas, xmasCharSrc } from './xmas.js';
-import { unlock, say, blip, soundOn, setSound } from './sound.js';
+import { unlock, say, blip, soundOn, setSound, warm } from './sound.js';
 import { hearts } from './pets.js';
+import { roomHtml, fitRoom, launching } from './launch.js';
 import { drinkById, STYLES } from '/shared/kitchen.js';
 import { dropsN } from '/shared/shilla.js';
 import { characterByKey, MAKER } from '/shared/program.js';
@@ -19,6 +20,8 @@ export const ICON = {
   chat: svg('<path d="M4 5h16v11H11l-4.500 4v-4H4zM8 9h8M8 12h5"/>'), lock: svg('<path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/>'), close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   gift: svg('<path d="M4 11h16v9H4zM3 7.500h18V11H3zM12 7.500V20M12 7.500S7 7.500 7 5.200C7 2.800 11 3 12 7.500zM12 7.500s5 0 5-2.300C17 2.800 13 3 12 7.500z"/>'), next: svg('<path d="M15 5l-7 7 7 7"/>'), check: svg('<path d="M5 12.500l4.500 4.500L19 7.500"/>'),
   book: svg('<path d="M12 6.500C9.500 4.700 6.500 4.500 4 5v13.500c2.500-.5 5.500-.3 8 1.500 2.500-1.800 5.500-2 8-1.500V5c-2.500-.5-5.500-.3-8 1.500zM12 6.500V20"/>'), cupwin: svg('<path d="M7.500 4h9v5.500a4.500 4.500 0 0 1-9 0zM7.500 5.500H4.500c0 3 1 4.700 3.300 5M16.500 5.500h3c0 3-1 4.700-3.300 5M12 14v3.500M8.500 20h7M9.500 17.500h5"/>'), flag: svg('<path d="M6 21V4M6 5h11l-2.500 3.500L17 12H6"/>'),
+  menu: svg('<path d="M6 3.500h12v17H6zM9 8h6M9 11.500h6M9 15h3.500"/>'), pin: svg('<path d="M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0C5.500 14.800 12 21 12 21z"/><circle cx="12" cy="10" r="2.300"/>'), call: svg('<path d="M5 4h4l1.700 4.300-2.200 1.600a11.500 11.500 0 0 0 5.600 5.600l1.600-2.200L20 15v4c0 .8-.7 1.300-1.400 1.200C10.700 19.400 4.600 13.300 3.800 5.400 3.700 4.700 4.200 4 5 4z"/>'),
+  card: svg('<path d="M3.500 5.500h17v13h-17z"/><circle cx="9" cy="10.700" r="2"/><path d="M5.800 16c.5-1.700 1.700-2.500 3.200-2.500s2.700.8 3.200 2.500M14.500 10h3.500M14.500 13.500h3.500"/>'), cam: svg('<path d="M7.500 3.500h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z"/><circle cx="12" cy="12" r="3.800"/><path d="M17 7h.01"/>'), crew: svg('<circle cx="9" cy="8.500" r="3.200"/><path d="M3 19c.5-3.400 2.800-5.200 6-5.200s5.500 1.800 6 5.200M15.500 5.800a3 3 0 0 1 0 5.600M17.500 14.300c2 .6 3.200 2.200 3.500 4.700"/>'),
 };
 const few = (n, one, two, f, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${f}` : `${n} ${many}`);
 const ptsN = (n) => few(n, 'نقطة وحدة', 'نقطتين', 'نقاط', 'نقطة');
@@ -39,18 +42,18 @@ const timeOf = (h = new Date().getHours()) => (h >= 5 && h < 11 ? 'morning' : h 
 
 export function mountHome(root, c) {
   el = root; ctx = c;
-  el.innerHTML = `<div class="hs-bg" aria-hidden="true"><i class="floor"></i><i class="gold"></i></div>
+  el.innerHTML = `<div class="hs-bg" aria-hidden="true">${roomHtml()}</div>
     <header class="hs-top"><div class="hs-logo">${logoLockup({ size: 0.86 })}</div><div class="hs-tools"><button class="hs-ic tx" type="button" data-h="wardrobe">${ICON.hanger}<span></span></button><button class="hs-ic" type="button" data-h="sound"></button></div></header>
     <div class="hs-hello"><div><h1 id="hsHello"></h1><p id="hsTier"></p></div><button type="button" class="hs-real" id="hsReal" data-h="sign" hidden></button></div>
     <button class="hs-char" id="hsChar" type="button"></button>
     <img class="hs-cup" id="hsCup" alt="" hidden>
     <button class="hs-pet" type="button" data-pet="home" hidden></button>
     <div class="hs-in"><div class="hs-say" id="hsSay"><div class="hs-bub"><p id="hsText" aria-live="polite"></p></div><div class="hs-re" id="hsRe"></div></div></div>`;
-  el.addEventListener('click', onClick);
+  el.addEventListener('click', onClick); fitRoom(); new ResizeObserver(() => { if (!launching()) fitRoom(); }).observe(el);
   el.addEventListener('pointermove', (e) => { const r = $('#hsChar').getBoundingClientRect(); puppet?.look((e.clientX - r.left - r.width / 2) / 150, (e.clientY - r.top - r.height * .28) / 190, 1500); });
   document.addEventListener('pointerdown', unlock, { passive: true });
   // حركة صغيرة لوحدها كل كم ثانية، حتى تبقى حيّة
-  setInterval(() => { if (!puppet || document.hidden || calm() || sheet || Date.now() - idle < 11000 || el.offsetParent === null) return; idle = Date.now(); puppet.act(rnd(['nod', 'hop', 'wave', 'laugh', 'wow'])); }, 4000);
+  setInterval(() => { if (!puppet || document.hidden || calm() || sheet || Date.now() - idle < 11000 || el.offsetParent === null) return; idle = Date.now(); puppet.act(rnd(['nod', 'hop', 'wave', 'laugh', 'nod'])); }, 4000);
 }
 
 // توقيع عمر: شخصية حقيقية، صاحب المحل ومصمّم التطبيق
@@ -73,13 +76,23 @@ export async function updateHome(prev) {
   const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
   const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
   if (!answer) speak();
-  await dress();
+  await dress(); warm(c.character.key);
   if (prev) react(prev, c);
+}
+// شخصيتك تدخل المشهد ورا الدخولية وتسلّم
+export const enter = () => { idle = Date.now(); setTimeout(() => puppet?.act('wave'), 520); };
+// تحچي بصوتها: الجملة اللي تنسمع هي اللي تنكتب بالفقاعة، وبعدها ترجع السالفة
+let airT = 0;
+function voice(kind, act) {
+  return say(card().character.key, kind, puppet, { act, line(text, ms) {
+    if (kind === 'laugh' || sheet) return; const p = $('#hsText'); if (!p) return; const b = p.closest('.hs-bub'); p.textContent = text; b.classList.add('air'); clearTimeout(airT);
+    airT = setTimeout(() => { b.classList.remove('air'); if (answer) p.textContent = answer.answer; else speak(); }, ms + 1100);
+  } });
 }
 // اللي صار هسه (ختم، كوب، رتبة) ترد عليه الشخصية فوراً
 function react(a, c) {
   const k = c.character.key;
-  if (c.rewards > a.rewards) { puppet?.act('dance'); say(k, 'win', puppet); } else if (c.totalStamps > a.totalStamps) { puppet?.act('hop'); say(k, k === 'lulu' ? 'stamp' : 'praise', puppet); } else if (c.points && a.points && c.points.total > a.points.total) puppet?.act('wow');
+  if (c.rewards > a.rewards) voice('win', 'dance'); else if (c.totalStamps > a.totalStamps) voice(k === 'lulu' ? 'stamp' : 'praise', 'hop'); else if (c.points && a.points && c.points.total > a.points.total) puppet?.act('wow');
 }
 
 async function dress(over = trying || {}) {
@@ -90,7 +103,7 @@ async function dress(over = trying || {}) {
     if (puppet) await puppet.set(o); else {
       const cv = document.createElement('canvas'); box.replaceChildren(cv); puppet = await createPuppet(cv, o);
       cv.addEventListener('puppetlost', () => { puppet = null; shown = ''; flat(o); });
-      idle = Date.now(); setTimeout(() => puppet?.act('wave'), 700);
+      idle = Date.now(); if (!launching()) setTimeout(() => puppet?.act('wave'), 700);
     }
   } catch { puppet?.destroy(); puppet = null; flat(o); }
   building = false; if (JSON.stringify(lookOpts(card(), trying || {})) !== shown) dress();
@@ -109,7 +122,7 @@ function reply(i) {
   const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), duel: g('العب التحدي', 'العبي التحدي'), shilla: g('افتح الشلّة', 'افتحي الشلّة'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
   $('#hsText').textContent = r.answer;
   $('#hsRe').innerHTML = `${r.drink ? drinkCard(r.drink) : ''}${go ? `<button type="button" class="on" data-go="${r.go}">${go}</button>` : ''}<button type="button" class="q" data-h="topic">${g('سولفلي بعد', 'سولفيلي بعد')}</button>`;
-  puppet?.talk(1300 + r.answer.length * 26); puppet?.act(rnd(['nod', 'hop', 'laugh'])); idle = Date.now();
+  clearTimeout(airT); $('#hsText').closest('.hs-bub').classList.remove('air'); puppet?.act(rnd(['nod', 'hop', 'nod'])); idle = Date.now();
 }
 export function goTo(k) {
   if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = `${kitchenUrl()}&drink=${card().shilla?.turn?.drink || ''}`; else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
@@ -120,12 +133,13 @@ function onClick(e) {
   if (b.dataset.re) return reply(+b.dataset.re);
   if (b.dataset.go) return goTo(b.dataset.go);
   const h = b.dataset.h; if (h === 'sign') return openSign();
-  if (h === 'sound') { setSound(!soundOn()); b.innerHTML = soundOn() ? ICON.on : ICON.off; b.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت'); if (soundOn()) say(card().character.key, 'hello', puppet); return; }
+  if (h === 'sound') { setSound(!soundOn()); b.innerHTML = soundOn() ? ICON.on : ICON.off; b.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت'); if (soundOn()) voice('hello', 'wave'); return; }
   if (h === 'wardrobe') return openWardrobe();
-  if (h === 'topic') { topic++; speak(); puppet?.talk(1500); return; }
+  if (h === 'topic') { topic++; speak(); puppet?.act('nod'); return; }
   if (b.id === 'hsChar') {
-    taps++; idle = Date.now(); puppet?.act(taps % 5 === 0 ? 'dance' : taps % 4 === 0 ? 'spin' : rnd(['laugh', 'hop', 'wow', 'wave'])); say(card().character.key, taps % 3 === 1 ? 'hello' : 'laugh', puppet); hearts(b);
-    if (!sheet && taps % 2 === 0) { topic++; speak(); }
+    // كل لمسة إلها حركة وصوت يناسبها: ترحيب، ضحكة، سؤال، دعوة للعب، ورقصة
+    const T = [['hello', 'wave'], ['laugh', 'laugh'], ['chat', 'nod'], ['laugh', 'spin'], ['play', 'hop'], ['laugh', 'dance']]; const [kind, act] = T[taps++ % T.length]; idle = Date.now(); hearts(b);
+    voice(kind, act).then((ms) => { if (!ms && !sheet && (kind === 'chat' || kind === 'play')) { topic++; speak(); } });
   }
 }
 // ---------- الخزانة ----------
@@ -177,11 +191,11 @@ async function onSheet(e) {
   if (b.dataset.go) return goTo(b.dataset.go);
   if (b.dataset.q) {
     if (b.dataset.q === 'go') quiz = { n: 0, got: [] }; else { quiz.got.push(b.dataset.q); quiz.n++; blip('tap'); }
-    if (quiz.n >= Q.length) { const n = {}; quiz.got.forEach((k) => { n[k] = (n[k] || 0) + 1; }); const best = [...quiz.got].sort((x, y) => n[y] - n[x])[0]; quiz = null; await save({ style: best }); say(card().character.key, 'praise', puppet); puppet?.act('dance'); toast(`${G()('ستايلك', 'ستايلچ')} ${STYLES.find((x) => x.key === best).name}، وانفتح لون هدية`, 'ok'); sheet && (sheet.dataset.cur = 'color'); }
+    if (quiz.n >= Q.length) { const n = {}; quiz.got.forEach((k) => { n[k] = (n[k] || 0) + 1; }); const best = [...quiz.got].sort((x, y) => n[y] - n[x])[0]; quiz = null; await save({ style: best }); voice('praise', 'dance'); toast(`${G()('ستايلك', 'ستايلچ')} ${STYLES.find((x) => x.key === best).name}، وانفتح لون هدية`, 'ok'); sheet && (sheet.dataset.cur = 'color'); }
     if (sheet) { paintSheet(); $('.wd-q h3', sheet)?.setAttribute('tabindex', '-1'); $('.wd-q h3', sheet)?.focus({ preventScroll: true }); } return;
   }
   const t = b.dataset.w; if (!t) return; if (t === 'close') return closeWardrobe();
-  if (t === 'char') { if (b.dataset.v === card().character.key) return; b.disabled = true; await ctx.setCharacter(b.dataset.v); say(card().character.key, 'hello', puppet); puppet?.act('wave'); if (sheet) paintSheet(); return; }
+  if (t === 'char') { if (b.dataset.v === card().character.key) return; b.disabled = true; await ctx.setCharacter(b.dataset.v); warm(card().character.key); voice('hello', 'wave'); if (sheet) paintSheet(); return; }
   const v = t === 'outfit' ? (b.dataset.v === 'x' ? null : +b.dataset.v) : b.dataset.v; const o = { [t]: t === 'outfit' && !isXmas() && v === card().character.stage ? null : v }; blip('tap');
   if (locked({ [t]: v })) { trying = { [t]: v }; await dress(trying); puppet?.act('wow'); paintSheet(); return; }
   trying = null; await save(o); puppet?.act(rnd(['hop', 'spin', 'nod'])); if (sheet) paintSheet();
