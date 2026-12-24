@@ -124,7 +124,7 @@ function renderPerms() {
     const ok = st === 'granted';
     const label = ok ? '✓ مفعّل' : st === 'unsupported' && kind === 'notify' && iosWeb ? 'بعد التسجيل' : st === 'pending' ? '…' : '✗ مو مفعّل';
     const help = ok || st === 'pending' ? '' : kind === 'notify' && iosWeb
-      ? `<small class="muted" style="grid-column:1/-1">بالآيفون الإشعارات توصل من Apple Wallet أو من الكارت على الشاشة الرئيسية، ${g('ونعلّمك', 'ونعلّمچ')} الطريقة بعد التسجيل.</small>`
+      ? `<small class="muted" style="grid-column:1/-1">بالآيفون الإشعارات توصل من الكارت على الشاشة الرئيسية، ${g('ونعلّمك', 'ونعلّمچ')} الطريقة بعد التسجيل.</small>`
       : howToHtml(kind, gender);
     return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
   };

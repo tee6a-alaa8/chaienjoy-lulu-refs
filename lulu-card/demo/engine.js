@@ -1263,12 +1263,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   // صورة بطاقة الزبون (SVG). الشخصية رابط نسبي، والصفحة تحولها لصورة
-  function cardImageSvg(card, { kind = 'broadcast', variant = 0, headline } = {}) {
+  function cardImageSvg(card, { kind = 'broadcast', variant = 0, headline, layout } = {}) {
     const s = settings();
     const av = avatarOf(card);
     const photo = av.kind === 'styled' ? card.styled_data : av.kind === 'photo' ? card.photo_data : null;
     const avatarHref = photo || charImgPath(av.kind === 'char' ? av.key : defaultChar(card.gender), stageOf(card)).replace(/^\//, '');
-    return buildCardSvg(card, { kind, variant, settings: s, headline, avatarHref, brand: S.brand });
+    return buildCardSvg(card, { kind, variant, settings: s, headline, layout, avatarHref, brand: S.brand });
   }
 
   const listMessages = (limit = 40) => S.messages
@@ -1375,11 +1375,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg.length === 2 && M === 'GET') {
         const s = settings();
         return [200, {
-          card: publicCard(card), brand: brandInfo(), channels: { apple: true, google: true, googleSaved: Boolean(card.google_saved), vapidPublicKey: 'demo', whatsapp: true },
+          card: publicCard(card), brand: brandInfo(), channels: { apple: false, google: true, googleSaved: Boolean(card.google_saved), googleView: card.google_saved ? 'https://pay.google.com/gp/v/object/demo' : null, appleSaved: false, vapidPublicKey: 'demo', whatsapp: true },
           nearby: s.nearby_enabled ? renderText(nearbyPhrase(s, Date.now(), card.gender), textContext(card, s)) : '', joinUrl: 'join.html',
         }];
       }
-      if (seg[2] === 'google-check' && M === 'POST') { card.google_saved = 1; return [200, { saved: true }]; }
+      if (seg[2] === 'google-check' && M === 'POST') { if (q('demo')) card.google_saved = q('demo') === 'save' ? 1 : 0; return [200, { saved: Boolean(card.google_saved) }]; }
       if (seg.length === 2 && M === 'PATCH') {
         const { name, occupation, instagram, ...rest } = body || {};
         if (name !== undefined) requestNameChange(card, name); // الاسم يحتاج موافقة صاحب المحل
@@ -1437,6 +1437,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       }
       if (seg[2] === 'review' && seg[3] === 'done' && M === 'POST') { const r = claimReview(card, body?.name); return [201, { card: publicCard(card), points: r.points, stamps: r.stamps }]; }
       if (seg[2] === 'review' && M === 'POST') { markReviewClick(card); return [200, { ok: true, url: settings().review_url || null }]; }
+      if (seg[2] === 'wallet.svg') return [200, { svg: cardImageSvg(card, { kind: 'wallet', layout: 'wallet' }) }];
       if (seg[2] === 'share.svg') return [200, { svg: cardImageSvg(card, { kind: 'broadcast', variant: Math.abs(Number(q('v')) || 0) % VARIANTS.length, headline: 'كارت الوفاء مالتي' }) }];
     }
     if (seg[0] === 'orders' || (seg[0] === 'staff' && seg[1] === 'orders')) return orders.route(M, seg, body, role, need, role === 'owner' ? 'صاحب المحل' : 'الكاشير');

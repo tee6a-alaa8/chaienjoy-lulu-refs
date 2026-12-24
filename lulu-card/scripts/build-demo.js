@@ -94,7 +94,7 @@ await buildMock(out, false);
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
 fs.mkdirSync(path.join(out, 'css'));
-for (const f of ['kitchen.css', 'home.css', 'shilla.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
+for (const f of ['kitchen.css', 'home.css', 'shilla.css', 'wallet.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 

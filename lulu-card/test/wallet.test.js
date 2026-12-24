@@ -197,6 +197,7 @@ test('Google Wallet: the card is created at Google first, and the save link stay
   assert.equal(obj.loyaltyPoints.balance.string, '0 من 10');
   assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌸 زهرة الشاي');
   assert.equal(obj.linksModuleData.uris[0].description, 'افتحي كارتچ');
+  assert.ok(obj.textModulesData.length <= 2 && obj.linksModuleData.uris.length <= 4, 'حدود Google: فقرتين و4 روابط');
   assert.equal(obj.merchantLocations[0].latitude, 36.385262);
   assert.equal(obj.merchantLocations[0].longitude, 43.152672);
   assert.equal(obj.locations, undefined);

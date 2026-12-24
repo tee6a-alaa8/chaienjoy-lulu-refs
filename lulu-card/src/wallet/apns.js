@@ -64,3 +64,6 @@ export async function pushPassUpdate(cardId) {
   }
   return ok;
 }
+
+// الكارت بمحفظة آيفون واحد على الأقل (Apple تسجل الجهاز عدنا أول ما ينضاف)
+export const appleSaved = (cardId) => Boolean(getDb().prepare('SELECT 1 FROM apple_regs WHERE card_id = ?').get(cardId));

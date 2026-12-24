@@ -393,6 +393,8 @@ async function qrFor(src) {
   if (/api\/qr\/join\.svg/.test(src)) return QRCode.toDataURL(new URL('index.html', location.href).href, QR_OPTS);
   m = src.match(/api\/card\/([^/?#]+)\/share\.jpg(?:\?v=(\d+))?/);
   if (m) { const [, data] = await ask(`/api/card/${m[1]}/share.svg?v=${m[2] || 0}`); return svgImage(data?.svg); }
+  m = src.match(/api\/card\/([^/?#]+)\/wallet\.png/);
+  if (m) { const [, data] = await ask(`/api/card/${m[1]}/wallet.svg`); return svgImage(data?.svg); }
   m = src.match(/api\/staff\/card\/([^/?#]+)\/wa-image\.jpg(\?[^#]*)?/);
   if (m) { const [, data] = await ask(`/api/staff/card/${m[1]}/wa-image.svg${m[2] || ''}`, roleForPage(window.name, page)); return svgImage(data?.svg); }
   return null;
@@ -429,13 +431,20 @@ if (page === 'menu.html' || page === 'orders.html') document.addEventListener('c
   else say('بالموقع الحقيقي ينفتح الواتساب، والرسالة مكتوبة جاهزة');
 }, true);
 
+// «شوف تذكير المحفظة»: نرجّع الكارت كأنه بعده ما انضاف
+{ const q = new URLSearchParams(location.search); if (q.get('wallet') && q.get('t')) fetch(`/api/card/${encodeURIComponent(q.get('t'))}/google-check?demo=reset`, { method: 'POST' }).catch(() => {}); }
+
 // روابط ما تشتغل بالتجربة
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]'); if (!a) return;
   const href = a.getAttribute('href');
   if (/api\/admin\/export\.csv/.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية ينزل ملف Excel (CSV) بكل الزبائن 📄'); }
   if (/wallet\/pass\//.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية الكارت ينضاف لـ Apple Wallet، وتوصل عليه الإشعارات وتذكير القرب من المحل'); }
-  if (/wallet\/google\//.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية الكارت ينضاف لـ Google Wallet بالأندرويد'); }
+  if (/gp\/v\/object\//.test(href)) { e.preventDefault(); note('بالنسخة الحقيقية يفتح كارتك داخل Google Wallet'); }
+  if (/wallet\/google\//.test(href)) { // بالحقيقي تفتح شاشة Google ويوافق الزبون، وبعدها يرجع للتطبيق
+    e.preventDefault(); note('هنا تفتح شاشة Google والزبون يوافق. اعتبرناه وافق 👌');
+    fetch(`/api/card/${href.match(/wallet\/google\/([^/?#]+)/)[1]}/google-check?demo=save`, { method: 'POST' }).then(() => setTimeout(() => document.dispatchEvent(new Event('visibilitychange')), 1500)).catch(() => {});
+  }
   if (href === 'join.html' && isFrame && window.name !== 'lulu-customer') { e.preventDefault(); }
   if (/share\.jpg|wa-image\.jpg/.test(href)) {
     e.preventDefault(); e.stopPropagation();

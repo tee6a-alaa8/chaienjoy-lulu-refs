@@ -14,6 +14,7 @@ import { mountHome, updateHome, enter, kitchenCard, shillaCard, closeWardrobe, I
 import { petsCard, updatePets, petsClicks } from './pets.js';
 import { showGains, holdPoints, pointsBusy } from './points-moment.js';
 import { doorsCard, todayCard, cheerDay, openPicker, openTour, tourSeen } from './explore.js';
+import { walletKind, googleBadge, googleView, appleBadge, APPLE_ICON, walletStrip, openWallet, countVisit, due as walletDue } from './wallet-nudge.js';
 
 const years = () => { const r = birthYearRange(); return Array.from({ length: r.max - r.min + 1 }, (_, i) => r.max - i); };
 
@@ -36,7 +37,6 @@ $('#logo').innerHTML = logoLockup({ size: 0.9 });
 mountMaker();
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; softRender(); });
 
-const APPLE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3-1.5z"/></svg>';
 const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
 
 function histText(h, g, tiers) {
@@ -543,7 +543,7 @@ async function googleBack() {
   const g = gx(state.card.gender);
   try {
     const r = await api(`/card/${encodeURIComponent(token)}/google-check`, { method: 'POST' });
-    if (r.saved) { sessionStorage.removeItem(G_KEY); state.channels.googleSaved = true; toast(g('كارتك صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرك يم المحل', 'كارتچ صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرچ يم المحل'), 'ok'); render(); }
+    if (r.saved) { sessionStorage.removeItem(G_KEY); await load({ quiet: true }); state.channels.googleSaved = true; confetti(); toast(g('كارتك صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرك يم المحل', 'كارتچ صار بـ Google Wallet ✓ باقي إذن الموقع حتى يذكرچ يم المحل'), 'ok'); render(); }
   } catch { /* نحاول بالمرة الجاية */ }
 }
 
@@ -640,9 +640,9 @@ function draw({ pop = -1 } = {}) {
   document.title = `${card.programName} – CHA i ENJOY`;
   const isNew = params.get('new') === '1' && card.visits === 0;
   // أزرار المحفظة: الآيفون يشوف Apple Wallet، الأندرويد يشوف Google Wallet، والكمبيوتر يشوف الثنين.
-  // إذا المحفظة بعدها مو مفعّلة بالسيرفر، الزر يشرح إنها قريباً (walletSoon)
+  // Apple Wallet مخفي لحد ما ينضاف حساب المطورين بلوحة المالك، وبعدها يطلع وحده. Google إذا مو مفعّل: الزر يشرح إنه قريباً (walletSoon)
   const android = /Android/i.test(navigator.userAgent);
-  const showApple = !android;
+  const showApple = !android && channels.apple;
   const showGoogle = !isIOS();
   const tok = encodeURIComponent(token);
 
@@ -680,6 +680,7 @@ function draw({ pop = -1 } = {}) {
 
     ${codeGate(card, g)}
     ${unlockedNote(g)}
+    ${gateState(card).locked ? '' : walletStrip(card, channels)}
     ${doorsCard(card, brand, g)}
     ${todayCard(card, token, g)}
     ${kitchenCard(card, g)}
@@ -722,9 +723,10 @@ function draw({ pop = -1 } = {}) {
     <button class="card morelink" type="button" data-x="tour"><span>${g('شلون أستعمل التطبيق؟', 'شلون أستعمل التطبيق؟')}<small>جولة من خمس خطوات: الكارت والكود واللعبة والشلّة</small></span>${ICON.next}</button>
     ${avatarSection(card, brand, g)}
     <section class="stack">
-      ${showApple ? `<a class="btn apple block wbtn" ${channels.apple ? `href="/wallet/pass/${tok}"` : 'href="#" role="button" data-wallet="apple"'}>${APPLE_ICON} إضافة إلى Apple Wallet</a>` : ''}
-      ${showGoogle ? `<a class="btn google block wbtn" ${channels.google ? `href="/wallet/google/${tok}" data-gsave` : 'href="#" role="button" data-wallet="google"'}>${GOOGLE_ICON} ${channels.googleSaved ? `${g('كارتك', 'كارتچ')} بـ Google Wallet ✓` : 'إضافة إلى Google Wallet'}</a>` : ''}
-      <p class="muted" style="font-size:13px;margin:0;text-align:center">${g('بالمحفظة يتحدث الكارت وحده، ويذكّرك لما تكون قريب من <bdi class="nw">CHA i ENJOY</bdi> 🏮', 'بالمحفظة يتحدث الكارت وحده، ويذكّرچ لما تكونين قريبة من <bdi class="nw">CHA i ENJOY</bdi> 🏮')}</p>
+      ${showApple ? appleBadge(token) : ''}
+      ${!showGoogle ? '' : !channels.google ? `<a class="btn google block wbtn" href="#" role="button" data-wallet="google">${GOOGLE_ICON} Google Wallet</a>` : channels.googleSaved && channels.googleView ? googleView(channels.googleView) : googleBadge(token)}
+      ${(showGoogle && channels.googleSaved) || (showApple && channels.appleSaved) ? `<p class="wsaved" role="status">✓ ${g('كارتك محفوظ بـ', 'كارتچ محفوظ بـ')} ${channels.googleSaved && showGoogle ? 'Google' : 'Apple'} Wallet</p>` : ''}
+      ${showApple || (showGoogle && channels.google) ? `<p class="muted" style="font-size:14px;margin:0;text-align:center">${g('كارت بشخصيتك ورتبتك، يتحدث وحده ويذكّرك لما تكون قريب من <bdi class="nw">CHA i ENJOY</bdi>', 'كارت بشخصيتچ ورتبتچ، يتحدث وحده ويذكّرچ لما تكونين قريبة من <bdi class="nw">CHA i ENJOY</bdi>')}</p>` : ''}
       ${walletNearHelp(channels, showApple, showGoogle, g)}
       ${showGoogle && channels.google ? googleHelp(g) : ''}
       ${notifBlock(channels, g)}
@@ -797,6 +799,30 @@ async function shareInvite() {
 // جولة التعريف: مرة وحدة، وما تطلع فوك شاشة ثانية
 // زبون جديد: الترحيب أول، بعده نجمة النقاط، وبعدها الجولة. كل وحدة وحدها
 let arrived = null; let arriving = params.get('new') === '1' ? new Promise((ok) => { arrived = () => { arriving = null; ok(); }; }) : null; holdPoints(arriving);
+// تذكير Google Wallet: ينتظر لحد ما تخلص باقي الشاشات (الترحيب، النقاط، الجولة)، ويسأل Google أول إذا الكارت محفوظ من قبل
+let wnMoment = null; let wnTries = 0;
+function askWallet(moment) {
+  if (!state || !walletKind(state.channels) || !walletDue(token, moment)) return;
+  const waiting = wnMoment; if (!waiting || moment !== 'open') wnMoment = moment;
+  wnTries = 0; if (!waiting) setTimeout(tryWallet, 2600);
+}
+// نسأل Google: الكارت بمحفظته لو لا؟ إذا الزبون شاله من المحفظة، زر الإضافة يرجع يطلع
+async function googleSync() {
+  try {
+    const { saved } = await api(`/card/${encodeURIComponent(token)}/google-check`, { method: 'POST' });
+    if (Boolean(saved) !== Boolean(state.channels.googleSaved)) { state.channels.googleSaved = Boolean(saved); await load({ quiet: true }); softRender(); }
+    return Boolean(saved);
+  } catch { return true; } // بدون نت: نخليها لمرة ثانية
+}
+const wnBusy = () => Boolean(arriving || tab !== 'home' || document.hidden || !tourSeen() || pointsBusy() || gateState(state.card).locked || document.querySelector('dialog[open]') || document.querySelector('.wd') || typingIn(app));
+async function tryWallet() {
+  if (!wnMoment) return;
+  if (!walletKind(state.channels) || ++wnTries > 60) { wnMoment = null; return; }
+  if (wnBusy()) { setTimeout(tryWallet, 1500); return; }
+  if (walletKind(state.channels) === 'google' && await googleSync()) { wnMoment = null; return; }
+  if (wnBusy()) { setTimeout(tryWallet, 1500); return; }
+  const moment = wnMoment; wnMoment = null; openWallet(state.card, token, { moment, auto: true, kind: walletKind(state.channels) || 'google' });
+}
 const maybeTour = () => { if (arriving || tourSeen() || tab !== 'home' || params.has('n')) return; setTimeout(() => { if (pointsBusy()) return maybeTour(); if (!document.querySelector('dialog[open]') && tab === 'home' && !typingIn(app)) tour(); }, 700); };
 const tour = () => openTour(state.card, { img: charImg(state.card.character.key, state.card.character.stage) });
 // كود الكارت للكاشير: شاشة بيضة وكبيرة حتى ينقري بسرعة
@@ -808,8 +834,19 @@ function openCode() {
     <div class="code num">${esc(card.code)}</div><p>كل مشروب = ختم واحد</p><button class="btn block" value="ok">${g('تمام', 'تمام')}</button>`;
   document.body.append(d); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('button')) d.close(); }); d.addEventListener('close', () => d.remove()); d.showModal();
 }
+// wallet=1 بالرابط: يفتح الشاشة مباشرة (ينفع برسالة أو ستوري)
+function walletOnOpen() {
+  countVisit(token);
+  if (state.channels.googleSaved && !isIOS()) googleSync();
+  if (params.get('wallet') !== '1') { askWallet(state.card.rewards > 0 ? 'ready' : 'open'); return; }
+  history.replaceState(null, '', `/card.html?t=${encodeURIComponent(token)}`); params.delete('wallet');
+  const ch = state.channels; const kind = walletKind(ch) || (globalThis.LULU_API_IMG ? 'google' : null);
+  if (isIOS() ? ch.appleSaved : ch.googleSaved) toast(gx(state.card.gender)('كارتك موجود بمحفظتك ✓', 'كارتچ موجود بمحفظتچ ✓'), 'ok');
+  else if (kind) openWallet(state.card, token, { kind });
+}
 document.addEventListener('click', (e) => {
-  if (!state) return; const t = e.target.closest('[data-tab]:not(main):not(body)'); if (t) { setTab(t.dataset.tab, { focus: t.closest('#tabs') !== null }); return; }
+  if (!state) return; if (e.target.closest('[data-wn]')) { openWallet(state.card, token, { kind: walletKind(state.channels) || 'google' }); return; }
+  const t = e.target.closest('[data-tab]:not(main):not(body)'); if (t) { setTab(t.dataset.tab, { focus: t.closest('#tabs') !== null }); return; }
   if (e.target.closest('[data-code]')) openCode();
   const x = e.target.closest('[data-x]'); if (x) act(x.dataset.x);
   const sw = e.target.closest('#greetSw');
@@ -841,6 +878,7 @@ async function load({ quiet = false } = {}) {
     const c = state.card;
     const g = gx(c.gender);
     let pop = -1;
+    if (prev && c.rewards > prev.rewards) askWallet('ready'); else if (prev && c.stamps > prev.stamps) askWallet('stamp');
     if (prev) {
       if (c.tier.index > prev.tier.index) { /* التطور يطلع بأنيميشن (checkEvolution) */ }
       else if (c.rewards > prev.rewards) { confetti(); toast(`مبروك 🎉 ${c.rewardName} جاهز!`, 'ok'); }
@@ -857,7 +895,7 @@ async function load({ quiet = false } = {}) {
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet) render({ pop }); else if (changed) softRender({ pop });
     // النقاط الجديدة والرتبة تطلع ورا الدخولية مو فوكها
-    const news = () => { gains(); if (!document.querySelector('dialog.welcome')) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); };
+    const news = () => { gains(); if (!document.querySelector('dialog.welcome')) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); if (!prev) walletOnOpen(); };
     if (!prev && launching()) opening = runLaunch({ name: c.name, gender: c.gender, force: params.get('scene'), onReveal: enter }).then(news); else if (!launching()) news();
   } catch (err) {
     cancelLaunch();

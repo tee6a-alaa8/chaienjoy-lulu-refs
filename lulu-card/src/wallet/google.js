@@ -49,10 +49,10 @@ export function loyaltyClass(settings = getSettings()) {
 }
 
 // أكواب الهدية ويا آخر يوم إلها
-function giftCupsModule(card, f) {
+function giftCupsLine(card, f) {
   const today = localParts().ymd;
   const cups = activeGiftCupRows(card.id, today).map((r) => giftCupView(r, today, card.gender)).filter(Boolean);
-  return cups.length ? [{ id: 'giftcups', header: `🎁 ${f ? 'أكواب هديتچ' : 'أكواب هديتك'}`, body: cups.map((c) => `${c.label}: صالح لحد ${c.untilLabel} · ${c.left}`).join(' • ') }] : [];
+  return cups.length ? `🎁 ${f ? 'أكواب هديتچ' : 'أكواب هديتك'}: ${cups.map((c) => `${c.label} صالح لحد ${c.untilLabel}، ${c.left}`).join('، ')}` : '';
 }
 
 export function loyaltyObject(card, settings = getSettings()) {
@@ -69,23 +69,18 @@ export function loyaltyObject(card, settings = getSettings()) {
     secondaryLoyaltyPoints: { label: 'أكواب مجانية', balance: { int: card.rewards } },
     barcode: { type: 'QR_CODE', value: card.code, alternateText: card.code },
     heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `كارت الوفاء: ${t.name}، ${card.stamps} من ${per} أختام، وأكواب مجانية: ${card.rewards}` } } },
+    // قواعد Google: فقرتين نص و4 روابط بالكثير، حتى البطاقة تبقى مرتبة. آخر خبر يوصل كرسالة (addMessage)، والمنيو بـ homepageUri
     textModulesData: [
-      { id: 'progress', header: 'الكوب المجاني', body: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
-      { id: 'tier', header: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name}`, body: tierLine(t, card.gender) },
-      { id: 'perks', header: f ? 'مميزات رتبتچ' : 'مميزات رتبتك', body: t.perks.join(' • ') },
-      ...(settings.points_enabled ? [{ id: 'points', header: `⭐ ${f ? 'نقاطچ' : 'نقاطك'}`, body: pointsInfo({ points: card.points, gender: card.gender, settings }).line }] : []),
-      ...(card.notice_text ? [{ id: 'notice', header: 'آخر خبر', body: card.notice_text }] : []),
-      ...giftCupsModule(card, f),
-      { id: 'maker', header: 'تصميم وتطوير', body: `${MAKER.name} · @${MAKER.handle}` },
+      { id: 'progress', header: 'الكوب المجاني', body: [
+        progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }),
+        settings.points_enabled ? `⭐ ${pointsInfo({ points: card.points, gender: card.gender, settings }).line}` : '', giftCupsLine(card, f)].filter(Boolean).join('\n') },
+      { id: 'tier', header: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name}`, body: [tierLine(t, card.gender), t.perks.join(' • ')].filter(Boolean).join('\n') },
     ],
     linksModuleData: {
       uris: [
         { id: 'card', uri: cardUrl(card), description: f ? 'افتحي كارتچ' : 'افتح كارتك' },
-        { id: 'menu', uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
-        { id: 'ig', uri: BRAND.instagramUrl, description: `@${BRAND.instagram}` },
         { id: 'wa', uri: `https://wa.me/${BRAND.whatsapp.replace(/\D/g, '')}`, description: `واتساب CHA i ENJOY · ${BRAND.phone}` },
-        ...(settings.review_url ? [{ id: 'review', uri: settings.review_url, description: f ? 'قيّمينا على Google ⭐' : 'قيّمنا على Google ⭐' }] : []),
-        { id: 'tel', uri: `tel:${BRAND.phoneIntl}`, description: BRAND.phone },
+        settings.review_url ? { id: 'review', uri: settings.review_url, description: f ? 'قيّمينا على Google ⭐' : 'قيّمنا على Google ⭐' } : { id: 'tel', uri: `tel:${BRAND.phoneIntl}`, description: BRAND.phone },
         { id: 'maker', uri: MAKER.url, description: `تصميم وتطوير: ${MAKER.name}` },
       ],
     },
@@ -128,6 +123,9 @@ export function googleSaves() {
   return { tried: one('SELECT COUNT(*) n FROM google_objects'), saved: one('SELECT COUNT(*) n FROM google_objects WHERE saved_at IS NOT NULL'), last };
 }
 export const googleSaved = (cardId) => Boolean(getDb().prepare('SELECT 1 FROM google_objects WHERE card_id = ? AND saved_at IS NOT NULL').get(cardId));
+
+// رابط «عرض في Google Wallet» للي كارته محفوظ: https://developers.google.com/wallet/retail/loyalty-cards/use-cases/link-to-loyalty-card
+export const viewUrl = (card) => `https://pay.google.com/gp/v/object/${objectId(card)}`;
 
 // Google تگول hasUsers = الكارت موجود بمحفظة واحد على الأقل. هذا الدليل الوحيد إنه انحفظ صدگ
 function noteUsers(cardId, json) {

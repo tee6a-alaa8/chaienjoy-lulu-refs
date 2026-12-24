@@ -12,7 +12,9 @@ import * as G from '../kitchen.js';
 import { shilla } from '../shilla.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
-import { googleSaved, checkSaved } from '../wallet/google.js';
+import { googleSaved, checkSaved, viewUrl } from '../wallet/google.js';
+import { appleSaved } from '../wallet/apns.js';
+import { heroPng } from '../wallet/face.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
 import { drinkByKey } from '../shared/kitchen.js';
@@ -92,7 +94,7 @@ api.get('/card/:token', (req, res) => {
   res.json({
     card: L.publicCard(card, settings),
     brand: brandInfo(settings),
-    channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
+    channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), googleView: googleSaved(card.id) ? viewUrl(card) : null, appleSaved: appleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
     nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
     joinUrl: `${homeOf(card)}/`,
   });
@@ -223,6 +225,12 @@ api.get('/card/:token/share.jpg', rateLimit({ windowMs: 600000, max: 30 }), (req
   const card = cardOr404(req, res); if (!card) return;
   const v = Math.abs(Math.trunc(Number(req.query.v) || 0)) % VARIANTS.length;
   res.type('image/jpeg').set('Cache-Control', 'private, no-store').send(renderCardImage(card, { kind: 'broadcast', variant: v, headline: 'كارت الوفاء مالتي' }));
+});
+
+// وجه بطاقة المحفظة (نفس اللي ينضاف لـ Google Wallet)، لشاشة «ضيف كارتك للمحفظة»
+api.get('/card/:token/wallet.png', rateLimit({ windowMs: 600000, max: 60 }), (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.type('image/png').set('Cache-Control', 'private, max-age=600').send(heroPng(card, getSettings(), Number(req.query.w) === 640 ? 640 : undefined));
 });
 
 // الصورة الشخصية: رفع، حذف، تحويل للطابع الصيني، وعرض
