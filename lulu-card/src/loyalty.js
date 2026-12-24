@@ -385,6 +385,7 @@ export function deleteCard(card) {
   const db = getDb();
   Sh.forget(card.id); // يطلع من شلته أول
   for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions', 'shilla_points', 'shilla_reports']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  db.prepare('UPDATE orders SET card_id = NULL WHERE card_id = ?').run(card.id); // الطلب يبقى للحسابات، بدون ربطه بالكارت
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
 

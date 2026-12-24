@@ -15,6 +15,10 @@ function readMaybe(p, b64) {
 
 export const ROOT = root;
 
+// المنيو الإلكتروني (مجلد menu): بالسيرفر ينسخ جوّه مجلد الكارت، وبالمشروع يكون جنبه
+export const MENU_DIR = [env.MENU_DIR, path.join(root, 'menu'), path.join(root, '..', 'menu')]
+  .find((d) => d && fs.existsSync(path.join(d, 'js/flow.js'))) || null;
+
 const port = Number(env.PORT || 3000);
 
 export const config = {
@@ -89,6 +93,6 @@ export const BRAND = {
   mapsUrl: 'https://maps.app.goo.gl/xkquB5N1zC4NjrH79',
   address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان',
   hours: 'مفتحين 24 ساعة',
-  menuUrl: 'https://chaienjoymosul.specter-iq.com',
+  menuUrl: MENU_DIR ? `${config.baseUrl}/menu/` : 'https://chaienjoymosul.specter-iq.com',
   colors: { rust: '#A4471B', cream: '#FFF8EE', brown: '#4A2A17', gold: '#FFC46B' },
 };

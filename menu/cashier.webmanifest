@@ -1,0 +1,5 @@
+{
+  "name": "طلبات CHA i ENJOY", "short_name": "طلبات CHA", "id": "./cashier.html", "start_url": "./cashier.html", "scope": "./",
+  "display": "standalone", "lang": "ar", "dir": "rtl", "background_color": "#17100a", "theme_color": "#17100a",
+  "icons": [{ "src": "img/b/orders-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "img/b/orders-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }]
+}

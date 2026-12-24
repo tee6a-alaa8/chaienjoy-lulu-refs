@@ -1,0 +1,162 @@
+// شاشة الطلبات للكاشير وصاحب المحل. صفحة وحدها، منفصلة عن صفحة الأختام، بنفس رمز الدخول.
+import { staffShop as shop } from './shop.js';
+import { Bell } from './bell.js';
+import * as F from './flow.js';
+import { money } from './order.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), iqd = (n) => `${money(n)} د.ع`;
+const demo = shop.mode === 'demo';
+const LANES = [['new', 'جديد', 'ماكو طلب جديد', 'أول ما يوصل طلب، يرن الجرس وتطلع بطاقته هنا.'], ['pay', 'ننتظر الدفع', 'محد مطلوب منه دفع', 'الطاولات والتوصيل اللي يدفع تحويل ينتظرون هنا لحد ما يوصل المبلغ.'], ['making', 'يتحضّر', 'ماكو شي بالتحضير', 'الطلب يوصل هنا بعد الموافقة.'], ['ready', 'جاهز', 'ماكو طلب جاهز', 'الطلبات الجاهزة تبقى هنا لحد ما يستلمها الزبون.']];
+const LATE = { new: 2, pay: 10, making: 15, ready: 10 };
+let me = null, B = null, tab = 'new', shape = '', skew = 0, small = false, seen = null, lost = 0; const draft = {};
+const bell = new Bell();
+
+const TYPE = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام');
+const mins = (o) => Math.max(0, Math.floor((Date.now() + skew - (o.at[o.status] ?? o.at.new)) / 60000));
+const ago = (m) => (m < 1 ? 'هسه' : m === 1 ? 'قبل دقيقة' : m === 2 ? 'قبل دقيقتين' : m < 11 ? `قبل ${m} دقايق` : m < 60 ? `قبل ${m} دقيقة` : `قبل ${Math.floor(m / 60)} س و${m % 60} د`);
+const clock = (o) => { const m = mins(o); return `<time data-id="${o.id}" class="${m >= LATE[o.status] ? 'late' : ''}">${ago(m)}</time>`; };
+const items = (o) => `<ul class="it">${o.lines.map((l) => `<li><b>${l.qty}</b><div><h4>${esc(l.ar)}</h4>${l.opts.length ? `<p>${l.opts.map(esc).join('، ')}</p>` : ''}${l.note ? `<p class="hot">${esc(l.note)}</p>` : ''}</div></li>`).join('')}</ul>${o.note ? `<p class="hot">ملاحظة الطلب: ${esc(o.note)}</p>` : ''}`;
+const place = (o) => (o.address ? `<p class="adr"><small>العنوان</small>${esc(o.address)}</p>` : '');
+const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'pay' ? 'يدفع عند الكاشير' : 'المجموع') : F.byTransfer(o) ? (o.at.paid ? 'واصل تحويل، لا تستلمون كاش' : 'تحويل على حساب المحل') : 'كاش عند الاستلام'}${o.fee?.amount ? `<br><small>وياه توصيل ${money(o.fee.amount)}</small>` : ''}</span><b>${iqd(F.total(o))}</b></p>`;
+
+function ship(o) {
+  if (!o.fee || o.status === 'new') return '';
+  if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' || o.at.paid ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
+  return `<div class="box"><h4>أجرة التوصيل بعد ما تتأكدون من العنوان</h4><div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
+    <form class="fee" data-fee-form="${o.id}"><input inputmode="numeric" id="fee-${o.id}" aria-label="أجرة ثانية بالدينار" placeholder="مبلغ ثاني" value="${esc(draft[o.id] ?? '')}"><button class="btn">ثبّت</button></form>
+    ${B.mayGift ? `<button type="button" class="btn gift" data-gift="${o.id}">هدية: توصيل مجاني</button>` : '<p>هدية التوصيل يحددها صاحب المحل.</p>'}</div>`;
+}
+const eta = (o) => `<div class="box"><h4>يجهز خلال كم دقيقة؟</h4><div class="chips">${[5, 10, 15, 20].map((n) => `<button type="button" data-eta="${n}" data-id="${o.id}" aria-pressed="${o.eta === n}">${n}</button>`).join('')}</div></div>`;
+const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(F.replyLink(o, B.settings.transfer))}" data-wa="${o.id}">${label}</a>` : '');
+const go = (o, a, label, how = '', cls = '') => `<button type="button" class="btn ${cls}" data-act="${a}" data-how="${how}" data-id="${o.id}">${label}</button>`;
+function acts(o) {
+  if (o.status === 'new') return go(o, 'accept', 'أوافق على الطلب');
+  if (o.status === 'pay' && F.byTransfer(o)) return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : `${B.settings.transfer?.number ? '' : '<p class="hot">رقم حساب المحل مو مضاف. صاحب المحل يضيفه من زر اسمه فوق.</p>'}${wa(o, 'ارسل المبلغ ورقم الحساب بالواتساب')}${go(o, 'paid', `وصل التحويل ${iqd(F.total(o))}، ابدوا التحضير`)}`) + `<button type="button" class="lk" data-act="cash" data-how="" data-id="${o.id}">الزبون يدفع كاش بدل التحويل</button>`;
+  if (o.status === 'pay') return go(o, 'paid', `استلمت ${iqd(F.total(o))}، ابدوا التحضير`);
+  if (o.status === 'making') {
+    if (o.type === 'delivery') return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : wa(o, 'أكد الحساب والعنوان بالواتساب') + go(o, 'ready', 'طلع للتوصيل'));
+    return o.type === 'table' ? `<div class="two">${go(o, 'ready', 'جاهز، يستلمه', 'call')}${go(o, 'ready', 'نوصّله للطاولة', 'bring', 'line')}</div>` : go(o, 'ready', 'جاهز للاستلام') + wa(o, 'أكد الطلب بالواتساب');
+  }
+  return go(o, 'done', o.type === 'delivery' ? 'وصل للزبون' : 'استلمه الزبون') + wa(o, 'خبّر الزبون بالواتساب');
+}
+const loyal = (o) => (o.card ? `<p class="loy"><span>كارت وفاء: ${o.card.stamps} من ${o.card.per}${o.card.rewards ? `، ومجاني ${o.card.rewards}` : ''}</span>${o.type === 'delivery' ? '<span>التوصيل بدون ختم</span>' : `<a class="lk" href="/staff.html#card=${encodeURIComponent(o.card.code)}&order=${encodeURIComponent(o.ref)}&cups=${o.cups}">ضيف أختام الكارت</a>`}</p>` : ''); // الختم للمقهى والاستلام بس
+const ticket = (o, isNew) => `<article class="tk${isNew ? ' in' : ''}" id="tk-${o.id}" aria-label="${esc(TYPE(o))} ${esc(o.ref)}"><div><header><h3>${TYPE(o)}</h3><span class="ref">${esc(o.ref)}</span><p class="nm">${esc(o.name)}${o.phone ? ` <a class="num" href="tel:${o.phone}">${o.phone}</a>` : ''}</p>${clock(o)}</header>
+  <div class="in2">${place(o)}${items(o)}${sum(o)}${ship(o)}${['pay', 'making'].includes(o.status) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
+
+function draw() {
+  const by = Object.fromEntries(LANES.map(([k]) => [k, B.open.filter((o) => o.status === k)])), n = by.new.length, focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
+  $('#n-new').hidden = !n; $('#n-new').textContent = n; $('#n-new').setAttribute('aria-label', `${n} جديد`); document.title = `${n ? `(${n}) طلب جديد` : 'الطلبات'}، CHA i ENJOY`; navigator[n ? 'setAppBadge' : 'clearAppBadge']?.(n || undefined)?.catch?.(() => {});
+  $('#tabs').innerHTML = LANES.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="--k:var(--${k})"><b>${by[k].length}</b>${t}</button>`).join('');
+  const was = $('#past')?.open;
+  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
+    + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}</span></li>`).join('')}</ul></details>` : '');
+  seen = Object.fromEntries(B.open.map((o) => [o.id, o.status]));
+  if (focus) { const f = document.getElementById(focus); f?.focus({ preventScroll: true }); if (pos != null) try { f?.setSelectionRange(pos, pos); } catch { /* مو حقل كتابة */ } }
+}
+
+/* ───── الجرس ───── */
+const ring = $('#ring');
+function drawRing() {
+  const L = B.open.filter((o) => o.status === 'new'), o = L[0];
+  if (toastEl.parentNode === ring) document.body.append(toastEl);
+  if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
+  bell.start(); if (small) { if (ring.open) ring.close(); return; }
+  const pics = [...new Set(o.lines.map((l) => l.id))].slice(0, 3), more = L.length - 1;
+  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="img/c/${id}.webp" alt="">`).join('')}</div></div>
+    <div class="mid">${place(o)}${items(o)}${sum(o)}</div>
+    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div></footer></div>`;
+  if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }
+}
+ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
+bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; drawRing(); } }));
+function warn(msg, label, fn) { const w = $('#warn'); w.hidden = !msg; w.innerHTML = msg ? `<span>${msg}</span>${label ? `<button type="button">${label}</button>` : ''}` : ''; if (label) $('button', w).onclick = fn; }
+
+/* ───── تحديث كل 4 ثواني ───── */
+async function pull(force) {
+  try {
+    const b = await shop.board(); skew = b.now - Date.now(); if (lost) { lost = 0; warn(''); if (!bell.ok) bell.blocked(); }
+    const { now, ...rest } = b, s = JSON.stringify(rest); const fresh = B && b.open.some((o) => o.status === 'new' && !B.open.some((x) => x.id === o.id)); B = b; if (fresh) small = false;
+    if (force || s !== shape) { shape = s; draw(); drawRing(); } else $$('time[data-id]').forEach((e) => { const o = B.open.find((x) => x.id === +e.dataset.id); if (o) { e.textContent = ago(mins(o)); e.classList.toggle('late', mins(o) >= LATE[o.status]); } });
+  } catch (e) {
+    if (e.status === 401) { location.reload(); return; }
+    if (++lost === 2) warn('انقطع الاتصال. الطلبات الجديدة ما توصل لحد ما يرجع، ونحاول كل 4 ثواني.');
+  }
+}
+async function act(id, action, data, b) {
+  if (b) b.disabled = true;
+  try {
+    const o = await shop.act(id, action, data); delete draft[id]; if (F.isOpen(o) && action !== 'fee' && action !== 'eta') tab = o.status; await pull(true);
+    const L = LANES.find((l) => l[0] === o.status); toast(action === 'fee' ? (o.fee.mode === 'gift' ? `انسجلت هدية التوصيل على ${o.ref}` : `انسجلت أجرة التوصيل على ${o.ref}`) : action === 'eta' ? `بلّغنا الزبون: ${o.eta} دقيقة` : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
+  } catch (e) { toast(e.message, true); if (b) b.disabled = false; if (e.status === 409) pull(true); }
+}
+let toastT; const toastEl = $('#toast'); function toast(m, bad) { const t = toastEl, host = $('dialog[open]') ?? document.body; if (t.parentNode !== host) host.append(t); clearTimeout(toastT); t.textContent = m; t.className = `toast on${bad ? ' bad' : ''}`; clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ───── النوافذ الصغيرة ───── */
+const sheet = $('#sheet');
+function openSheet(html) { sheet.innerHTML = `<div>${html}<button type="button" class="btn line" data-close>سد</button></div>`; if (!sheet.open) sheet.showModal(); $('h2', sheet).focus({ preventScroll: true }); }
+sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+const refuse = (id) => openSheet(`<h2 id="sheet-t" tabindex="-1">شنو السبب؟</h2><p>الزبون يشوفه بشاشته بكلام محترم.</p>${F.REASONS.map((r) => `<button type="button" class="btn line" data-why="${esc(r)}" data-id="${id}">${r}</button>`).join('')}`);
+/** حساب المحل للتحويل: صاحب المحل بس يكتبه، والزبون يشوفه بعد ما تتحدد الأجرة */
+const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل</h3><p>يطلع للزبون اللي يختار تحويل، بعد ما تتحدد أجرة التوصيل.</p>${[['label', 'نوع الحساب', 'مثلاً: زين كاش', ''], ['number', 'الرقم', 'رقم المحفظة أو الكارت', 'inputmode="numeric" dir="ltr"'], ['name', 'الاسم على الحساب', '', '']].map(([k, l, p, x]) => `<label for="bk-${k}">${l}</label><input id="bk-${k}" name="${k}" value="${esc(a?.[k])}" placeholder="${p}" maxlength="60" autocomplete="off" ${x}>`).join('')}<button class="btn">احفظ الحساب</button></form>`;
+async function openMe() {
+  const boss = me.role !== 'cashier', S = B.settings, s = boss ? await shop.summary().catch(() => null) : null;
+  openSheet(`<h2 id="sheet-t" tabindex="-1">${esc(me.name)}</h2>
+    ${s ? `<div class="stat"><div><b>${s.orders}</b>طلب بآخر 24 ساعة</div><div><b>${money(s.sum)}</b>دينار</div><div><b>${s.gifts.length}</b>توصيل هدية</div></div>${s.gifts.length ? `<p>${s.gifts.map((g) => `${esc(g.ref)} إلى ${esc(g.name)}، من ${esc(g.by)}`).join('<br>')}</p>` : ''}` : ''}
+    ${boss ? `<label class="set"><span>استقبال الطلبات من المنيو<small>إذا طفيته، المنيو يرسل بالواتساب بس.</small></span><input type="checkbox" id="s-open" ${S.open ? 'checked' : ''}></label>` : ''}
+    ${me.role === 'owner' ? `<div><p class="set"><span>منو يكدر يهدي توصيل مجاني؟</span></p><div class="chips">${[['cashier', 'كل الكادر'], ['manager', 'المسؤول وفوق'], ['owner', 'بس أنا']].map(([k, t]) => `<button type="button" data-giftby="${k}" aria-pressed="${S.giftBy === k}">${t}</button>`).join('')}</div></div>${bank(S.transfer)}${demo ? '' : '<a class="btn line" href="tables.html" target="_blank">كروت QR للطاولات</a>'}` : ''}
+    <button type="button" class="btn line" id="try">اسمع نغمة الطلب الجديد</button>${demo ? '' : '<button type="button" class="btn line" id="out">تبديل الموظف</button>'}`);
+}
+
+/* ───── الأزرار ───── */
+document.addEventListener('click', (e) => {
+  const x = (s) => e.target.closest(s); let b;
+  if ((b = x('[data-act]'))) act(+b.dataset.id, b.dataset.act, { how: b.dataset.how }, b);
+  else if ((b = x('[data-fee]'))) act(+b.dataset.id, 'fee', { amount: +b.dataset.fee }, b);
+  else if ((b = x('[data-gift]'))) act(+b.dataset.gift, 'fee', { gift: true }, b);
+  else if ((b = x('[data-refee]'))) { draft[b.dataset.refee] = ''; draw(); }
+  else if ((b = x('[data-eta]'))) act(+b.dataset.id, 'eta', { minutes: +b.dataset.eta }, b);
+  else if ((b = x('[data-no]'))) refuse(b.dataset.no);
+  else if ((b = x('[data-why]'))) { sheet.close(); act(+b.dataset.id, 'reject', { reason: b.dataset.why }); }
+  else if ((b = x('[data-tab]'))) { tab = b.dataset.tab; draw(); scrollTo(0, 0); }
+  else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(F.reply(B.open.find((o) => o.id === +b.dataset.wa), B.settings.transfer))}</pre>`); }
+  else if ((b = x('[data-giftby]'))) shop.settings({ giftBy: b.dataset.giftby }).then(() => pull(true)).then(openMe, (er) => toast(er.message, true));
+  else if (x('#stamps') && demo) { e.preventDefault(); toast('صفحة الأختام هي صفحة كارت الوفاء الموجودة، وما تنفتح بنسخة التجربة.'); }
+  else if (x('#mini')) { small = true; ring.close(); }
+  else if (x('#me')) openMe();
+  else if (x('#try')) bell.unlock(2600);
+  else if (x('#out')) shop.logout().finally(() => location.reload());
+  else if (x('[data-close]')) sheet.close();
+});
+document.addEventListener('change', (e) => { if (e.target.id === 's-open') shop.settings({ open: e.target.checked }).then(() => { toast(e.target.checked ? 'المنيو يستقبل طلبات' : 'استقبال الطلبات متوقف'); pull(true).then(badge); }, (er) => { e.target.checked = !e.target.checked; toast(er.message, true); }); });
+document.addEventListener('input', (e) => { const m = /^fee-(\d+)$/.exec(e.target.id); if (m) draft[m[1]] = e.target.value; });
+document.addEventListener('submit', (e) => { if (e.target.id !== 'bank') return; e.preventDefault(); shop.settings({ transfer: Object.fromEntries(new FormData(e.target)) }).then((S) => { toast(S.transfer?.number ? 'انحفظ حساب التحويل' : 'انشال حساب التحويل'); pull(true); }, (er) => toast(er.message, true)); });
+document.addEventListener('submit', (e) => { const f = e.target.closest('[data-fee-form]'); if (!f) return; e.preventDefault(); act(+f.dataset.feeForm, 'fee', { amount: $('input', f).value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '') }); });
+
+/* ───── الدخول، وتشغيل الصوت (المتصفح يحتاج ضغطة) ───── */
+const gate = $('#gate');
+function login() {
+  return new Promise((done) => {
+    gate.hidden = false; gate.innerHTML = `<div><span class="cjk"></span><h1>شاشة الطلبات</h1><p>نفس رمز الدخول مال كارت الوفاء</p><form id="pf"><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="رمز الدخول" autofocus></form><p class="er" id="per" role="alert"></p><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'OK'].map((k) => `<button type="button" data-k="${k}" ${k === 'OK' ? 'class="go" aria-label="دخول"' : k === 'C' ? 'aria-label="مسح"' : ''}>${k === 'OK' ? 'دخول' : k === 'C' ? 'مسح' : k}</button>`).join('')}</div></div>`;
+    const p = $('#pin'); const send = async () => { if (!p.value) return; try { await shop.login(p.value); done(); } catch (e) { $('#per').textContent = e.message; p.value = ''; p.focus(); } };
+    $('.pad', gate).onclick = (e) => { const k = e.target.dataset.k; if (k === 'OK') send(); else if (k === 'C') p.value = ''; else if (k) p.value += k; }; $('#pf').onsubmit = (e) => { e.preventDefault(); send(); };
+  });
+}
+function begin() {
+  return new Promise((done) => {
+    gate.hidden = false; gate.innerHTML = `<div><span class="cjk"></span><h1>جاهزين نستقبل؟</h1><p>خلّوا هذي الشاشة مفتوحة. كل طلب جديد يرن لحد ما أحد يوافق عليه.</p><button type="button" class="btn" id="go">شغّل الجرس وابدأ</button><p>تسمعون النغمة ثانيتين، حتى تتأكدون الصوت عالي.</p></div>`;
+    $('#go').onclick = async (e) => { e.currentTarget.disabled = true; awake(); const ok = bell.unlock(1900), push = shop.notifyStaff(me.vapidPublicKey).catch(() => ({ ok: false })); await ok; done(); push.then((r) => { if (r.reason === 'ios') toast('حتى يرن الآيفون وهو مقفول: مشاركة، ثم إضافة إلى الشاشة الرئيسية، وافتحوها من هناك.'); }); };
+  });
+}
+let lock; async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* البطارية ضعيفة */ } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) { if (!lock || lock.released) awake(); pull(); tidy(); } });
+/** الإشعارات القديمة تنشال لأن الشاشة مفتوحة */
+const tidy = () => navigator.serviceWorker?.getRegistration('/').then((r) => r?.getNotifications()).then((l) => l?.filter((n) => n.data?.kind === 'staff-order').forEach((n) => n.close())).catch(() => {});
+function badge() { const b = $('#me'); b.innerHTML = `<i></i><span>${esc(me.name)}</span>`; b.classList.toggle('off', !B?.settings.open); b.setAttribute('aria-label', `${me.name}، ${B?.settings.open ? 'الاستقبال شغّال' : 'الاستقبال متوقف'}. افتح الإعدادات`); }
+
+me = await shop.me().catch(() => null);
+if (!me?.role) { await login(); me = await shop.me(); }
+await begin(); gate.hidden = true; gate.innerHTML = '';
+for (const s of ['#hd', '#tabs', '#board']) $(s).hidden = false; $('#demo').hidden = !demo;
+await pull(true); if (B) badge(); if (!bell.ok) bell.blocked(); if (B && !B.open.some((o) => o.status === 'new')) { const f = LANES.find(([k]) => B.open.some((o) => o.status === k)); if (f) { tab = f[0]; draw(); } }
+tidy(); setInterval(pull, 4000);

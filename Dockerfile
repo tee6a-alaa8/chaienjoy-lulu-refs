@@ -6,6 +6,8 @@ WORKDIR /app
 COPY lulu-card/package.json lulu-card/package-lock.json ./
 RUN npm ci --omit=dev
 COPY lulu-card/ ./
+# المنيو الإلكتروني: يشتغل على نفس الرابط بـ /menu/ وطلباته توصل للكاشير
+COPY menu/ ./menu/
 # وقت البناء ورمز الـ commit: يطلعون بأسفل كل صفحة ويا رقم الإصدار (Railway يعطي RAILWAY_GIT_COMMIT_SHA)
 ARG RAILWAY_GIT_COMMIT_SHA=""
 RUN node -e "require('fs').writeFileSync('build-info.json', JSON.stringify({ builtAt: new Date().toISOString(), commit: process.env.RAILWAY_GIT_COMMIT_SHA || '' }))"

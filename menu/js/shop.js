@@ -1,0 +1,52 @@
+// المنيو والكاشير يحچون ويا السيرفر من هنا. إذا ماكو سيرفر، المنيو يشتغل بالواتساب بس. وبنسخة التجربة كلشي ينحفظ بنفس المتصفح.
+import * as F from './flow.js';
+import { DEMO } from './site.js';
+
+const API = new URL('../../api', import.meta.url).href;
+export class ShopError extends Error { constructor(status, body) { super(body?.message || 'صار خطأ، جرّبوا مرة ثانية'); this.status = status; this.body = body ?? {}; } }
+async function call(path, method = 'GET', body) {
+  let r; try { r = await fetch(API + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', keepalive: method === 'POST' }); } catch { throw new ShopError(0, { error: 'offline', message: 'انقطع الاتصال' }); }
+  if (!r.headers.get('content-type')?.includes('json')) throw new ShopError(r.status || 404, { error: 'no_server' });
+  const d = await r.json(); if (!r.ok) throw new ShopError(r.status, d); return d;
+}
+export const random = (n = 18) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+/** إذن الإشعارات (لازم من ضغطة)، ويرجع الاشتراك. reason: ios = لازم تنضاف الصفحة للشاشة الرئيسية أول */
+async function subscribe(vapid) {
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent), app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!('Notification' in window) || !('PushManager' in window) || !navigator.serviceWorker) return { ok: false, reason: ios && !app ? 'ios' : 'unsupported' };
+  if (await Notification.requestPermission() !== 'granted') return { ok: false, reason: 'denied' };
+  await navigator.serviceWorker.register('/sw.js'); const reg = await navigator.serviceWorker.ready;
+  return { ok: true, sub: ((await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(vapid) })).toJSON() };
+}
+
+const server = {
+  mode: 'server', vapid: null, open: true,
+  async config() { const c = await call('/orders/config'); this.vapid = c.vapid; this.open = c.open; return c; },
+  send: (b) => call('/orders', 'POST', b).then((r) => r.order), get: (tk) => call(`/orders/${tk}`).then((r) => r.order), cancel: (tk) => call(`/orders/${tk}/cancel`, 'POST', {}).then((r) => r.order),
+  async notifyMe(tk) { const r = await subscribe(this.vapid); if (r.ok) await call(`/orders/${tk}/push`, 'POST', { subscription: r.sub }); return r; },
+  card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
+  me: () => call('/staff/me'), login: (pin) => call('/staff/login', 'POST', { pin }), logout: () => call('/staff/logout', 'POST', {}),
+  async notifyStaff(vapid) { const r = await subscribe(vapid); if (r.ok) await call('/staff/push', 'POST', { subscription: r.sub }); return r; },
+  board: () => call('/staff/orders'), act: (id, action, data) => call(`/staff/orders/${id}`, 'POST', { action, data }).then((r) => r.order), settings: (b) => call('/staff/orders/settings', 'PUT', b).then((r) => r.settings), summary: () => call('/staff/orders/summary'),
+};
+
+const KEY = 'chai.demo';
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? { orders: [], open: true, giftBy: 'cashier' }; } catch { return demo.mem ??= { orders: [], open: true, giftBy: 'cashier' }; } };
+const write = (d) => { demo.mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* بدون تخزين: تبقى بهذي الصفحة */ } return d; };
+const change = (find, fn) => { const d = read(), i = d.orders.findIndex(find); if (i < 0) throw new ShopError(404, { message: 'الطلب مو موجود' }); try { d.orders[i] = { ...fn(d.orders[i]), id: d.orders[i].id }; } catch (e) { throw new ShopError(e.status ?? 400, { error: e.code, message: e.message }); } write(d); return d.orders[i]; };
+const demo = {
+  mode: 'demo', open: true, config: async () => ({ open: true }),
+  async send(b) { const d = read(); let o; try { o = F.create(b, { token: random() }); } catch (e) { throw new ShopError(400, { error: e.code, message: e.message, fields: e.fields }); } o.id = Date.now(); d.orders = [...d.orders, o].slice(-20); write(d); return F.forCustomer(o); },
+  get: async (tk) => { const o = read().orders.find((x) => x.token === tk); if (!o) throw new ShopError(404, {}); return F.forCustomer(o, read().transfer); },
+  cancel: async (tk) => F.forCustomer(change((o) => o.token === tk, (o) => F.act(o, 'cancel'))),
+  notifyMe: async () => ({ ok: false, reason: 'demo' }), card: async () => null, me: async () => ({ role: 'owner', name: 'تجربة' }), login: async () => ({ role: 'owner' }), logout: async () => {}, notifyStaff: async () => ({ ok: false, reason: 'demo' }),
+  async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy, transfer: d.transfer }, mayGift: true }; },
+  act: async (id, action, data) => change((o) => o.id === id, (o) => F.act(o, action, data, { who: 'تجربة' })),
+  async settings(b) { const d = write({ ...read(), ...b }); return { open: d.open, giftBy: d.giftBy, transfer: d.transfer }; },
+  async summary() { const L = read().orders, ok = L.filter((o) => !['rejected', 'cancelled'].includes(o.status)); return { orders: ok.length, sum: ok.reduce((s, o) => s + o.sum, 0), refused: L.length - ok.length, gifts: ok.filter((o) => o.fee?.mode === 'gift').map((o) => ({ ref: o.ref, name: o.name, by: o.fee.by })) }; },
+};
+/** null = ماكو سيرفر أو الاستقبال متوقف: الواتساب بس */
+export async function connect() { if (DEMO) return demo; try { await server.config(); return server; } catch { return null; } }
+export const staffShop = DEMO ? demo : server;

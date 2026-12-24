@@ -89,3 +89,25 @@ export async function notifyStaff(roles, payload) {
   }
   return ok;
 }
+
+// ---------- زبون المنيو (حتى بدون كارت وفاء): إشعار لطلب واحد بس ----------
+export function saveOrderSubscription(orderId, sub) {
+  if (!sub || typeof sub.endpoint !== 'string' || !/^https:\/\//.test(sub.endpoint) || !sub.keys?.p256dh || !sub.keys?.auth) return false;
+  const clean = { endpoint: sub.endpoint, expirationTime: sub.expirationTime ?? null, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } };
+  getDb().prepare('INSERT OR REPLACE INTO order_subs (endpoint, order_id, sub_json) VALUES (?, ?, ?)').run(clean.endpoint, orderId, JSON.stringify(clean));
+  return true;
+}
+export async function pushOrder(orderId, payload) {
+  const subs = getDb().prepare('SELECT endpoint, sub_json FROM order_subs WHERE order_id = ?').all(orderId);
+  if (!subs.length) return 0;
+  vapidKeys();
+  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 3600, urgency: 'high' }));
+  let ok = 0;
+  for (const s of subs) {
+    try { await send(JSON.parse(s.sub_json), JSON.stringify(payload)); ok++; } catch (err) {
+      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM order_subs WHERE endpoint = ?').run(s.endpoint);
+      else console.warn('[push] order failed', err?.statusCode || err?.message);
+    }
+  }
+  return ok;
+}

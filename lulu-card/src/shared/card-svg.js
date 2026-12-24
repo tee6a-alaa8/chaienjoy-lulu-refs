@@ -10,7 +10,7 @@ export const VARIANTS = [
   { key: 'lacquer', bg: ['#9A2A1C', '#4E0F0A'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#FFE3B0', glyph: '茶', seal: '#C8961E' },
   { key: 'jade', bg: ['#1C7563', '#0A3029'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#CFEBDD', glyph: '玉', seal: '#B3261E' },
   { key: 'night', bg: ['#33244A', '#120D1C'], ink: '#FFF8EE', accent: '#FFC46B', soft: '#F5C2CF', glyph: '乙', seal: '#B3261E' },
-  { key: 'rust', bg: ['#B04E1F', '#5A2410'], ink: '#FFF8EE', accent: '#FFD27F', soft: '#FFE3B0', glyph: '已', seal: '#7A1B12' },
+  { key: 'rust', bg: ['#B04E1F', '#5A2410'], ink: '#FFF8EE', accent: '#FFD27F', soft: '#FFE3B0', glyph: '己', seal: '#7A1B12' },
   { key: 'tea', bg: ['#FFF8EE', '#F1DABB'], ink: '#4A2A17', accent: '#A4471B', soft: '#8A5A3A', glyph: '茶', seal: '#B3261E' },
 ];
 export const variantFor = (n) => VARIANTS[((Number(n) || 0) % VARIANTS.length + VARIANTS.length) % VARIANTS.length];

@@ -1135,13 +1135,14 @@ mountMaker('#main');
 await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
+api('/staff/orders/count').then((r) => { $('#ordersLink').hidden = !r.ready; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
 if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team', 'game', 'seasons'].includes(start)) showTab(start);
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
-const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة' };
+const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل' };
 let teamBusy = false;
 async function loadTeam() {
   const el = $('#tab-team');

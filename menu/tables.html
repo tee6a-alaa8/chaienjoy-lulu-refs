@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>كروت الطاولات، CHA i ENJOY</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+@font-face{font-family:A;src:url(fonts/alexandria-ar.woff2);font-weight:100 900;unicode-range:U+0600-06FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC}@font-face{font-family:A;src:url(fonts/alexandria-latin.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-200B,U+2010-206F}
+@page{size:105mm 148mm;margin:0}*{box-sizing:border-box;margin:0}body{font-family:A,Tahoma,sans-serif;background:#17100a;color:#fff6e3}
+nav{padding:26px 20px;text-align:center;display:grid;gap:12px;justify-items:center}nav h2{font-size:26px}nav p{max-width:34em;line-height:1.7;color:#d2c3ab}nav button{min-height:56px;padding:0 34px;border:0;border-radius:18px;background:#ffc857;color:#24150b;font:800 18px A;cursor:pointer}nav b{direction:ltr;unicode-bidi:isolate}
+main{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:0 0 40px}
+section{position:relative;width:105mm;height:148mm;overflow:hidden;background:#1b100a;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bg{position:absolute;width:132mm;left:-14mm;top:-237mm}.sh{position:absolute;inset:0;background:linear-gradient(#150c06d0,#150c0690 24%,#150c0630 46%,#150c06b0 74%,#150c06f2)}
+header{position:absolute;top:7mm;inset-inline:0;text-align:center}header img{height:5mm;display:block;margin:0 auto 1mm}header b{font-weight:800;font-size:4.4mm;letter-spacing:.2mm}
+h1{position:absolute;top:20mm;inset-inline:7mm;text-align:center;font-weight:900;font-size:8.3mm;line-height:1.35}
+.cup{position:absolute;bottom:45mm;left:6mm;height:56mm;max-width:41mm;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 3mm 4mm #0008)}
+.qr{position:absolute;bottom:46mm;right:8mm;width:43mm;padding:4.5mm 4.5mm 2.4mm;border-radius:6mm;background:#fff6e3;color:#1b100a;text-align:center}.qr img{display:block;width:34mm;height:34mm}.qr b{display:block;font-weight:900;font-size:6mm;line-height:1.6;margin-top:1mm}
+ol{position:absolute;bottom:15mm;inset-inline:8mm;list-style:none;padding:0;counter-reset:s;display:grid;gap:2.1mm}li{counter-increment:s;display:flex;align-items:center;gap:3mm;font-weight:600;font-size:4.1mm;line-height:1.4}li::before{content:counter(s);flex:none;width:6.4mm;height:6.4mm;border-radius:50%;background:#fff6e3;color:#1b100a;display:grid;place-items:center;font-weight:800;font-size:3.7mm;line-height:1}
+section p{position:absolute;bottom:4.5mm;inset-inline:6mm;text-align:center;font-size:2.55mm;font-weight:500;opacity:.92;text-wrap:balance;line-height:1.5}
+@media print{nav{display:none}main{display:block;padding:0}section{break-after:page}}
+</style>
+</head>
+<body>
+<nav><h2>كروت الطاولات</h2><p>كل صفحة كارت لطاولة، بقياس A6. الرمز يفتح المنيو على هذا العنوان: <b id="at"></b>. إذا تغيّر عنوان الموقع، اطبعوها من جديد.</p><button type="button" onclick="print()">اطبع الكروت</button></nav>
+<main id="cards"></main>
+<script type="module">
+import { SHOP } from './js/data.js';
+const cups = ['mint_lemon_jasmine_tea', 'mango_sago', 'matcha_latte', 'strawberry_smoothie', 'caramel_bubble_coffee'];
+document.getElementById('at').textContent = new URL('.', location.href).href;
+document.getElementById('cards').innerHTML = Array.from({ length: SHOP.tables }, (_, i) => `<section><img class="bg" src="img/b/corner_p.webp" alt=""><i class="sh"></i>
+  <header dir="ltr"><img src="img/b/cjk.webp" alt=""><b>CHA i ENJOY</b></header><h1>ارتاح بمكانك<br>واطلب من موبايلك</h1><img class="cup" src="img/c/${cups[i % cups.length]}.webp" alt="">
+  <div class="qr"><img src="../api/qr/table/${i + 1}.svg" alt="رمز الطاولة ${i + 1}"><b>طاولة ${i + 1}</b></div>
+  <ol><li>وجّه كاميرا موبايلك على الرمز</li><li>اختار اللي تشتهيه وارسل طلبك</li><li>ادفع عند الكاشير، ونخبرك من يجهز</li></ol>
+  <p lang="en" dir="ltr">Scan, choose and send. Pay at the cashier, and we tell you when it’s ready.</p></section>`).join('');
+</script>
+</body>
+</html>

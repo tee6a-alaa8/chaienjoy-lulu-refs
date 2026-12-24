@@ -61,15 +61,26 @@
   .rvtable td:first-child,.rvtable th:first-child{text-align:start}
   .rvlist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
   .rvlist li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;font-size:14px;padding:6px 8px;border-radius:10px;background:var(--field)}
+  /* صفحتين منفصلتين: هذي للأختام، والطلبات بصفحة غامقة وحدها */
+  @media(max-width:460px){.topbar .sub{display:none}}
+  .topbar .t{white-space:nowrap}
+  .topbar .pages{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-top:10px;width:calc(100% - 32px);max-width:420px;border-radius:16px;background:rgba(0,0,0,.24)}
+  .pages a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;font-weight:800;font-size:17px;text-decoration:none}
+  .pages a[aria-current]{background:var(--cream);color:var(--brown)}
+  .pages b{min-width:24px;height:24px;border-radius:12px;padding:0 6px;background:var(--gold);color:var(--brown);font-size:14px;line-height:24px;text-align:center}
+  .ordersbar{position:sticky;top:0;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#17100a;color:#fff6e2;font-weight:700;text-decoration:none}
+  .ordersbar b{background:#ffc857;color:#24150b;border-radius:12px;padding:10px 16px;white-space:nowrap}
   #main > .maker-row{grid-column:1/-1;text-align:center;border-top:0}
   @media (min-width:900px){ main.wrap{grid-template-columns:1fr 1fr;align-items:start} }
 </style>
 </head>
 <body>
 <div class="topbar"><div class="wrap">
-  <div class="t"><img src="/img/chars/lulu.webp" alt="">الكاشير · <span id="prog">كارت الوفاء</span></div>
+  <div class="t"><img src="/img/chars/lulu.webp" alt="">الأختام<span class="sub"> · <span id="prog">كارت الوفاء</span></span></div>
   <div class="row"><span class="whochip" id="whoami" hidden></span><button class="linkbtn" id="switchBtn" hidden style="color:var(--cream)">تبديل</button><button class="linkbtn" id="pushBtn" hidden style="color:var(--cream)" title="إشعارات الرسائل">🔔</button><a id="adminLink" href="/admin.html" hidden>لوحة التحكم</a><button class="linkbtn" id="logout" style="color:var(--cream)">خروج</button></div>
-</div></div>
+</div>
+<nav class="wrap pages" id="pages" aria-label="صفحات الكاشير" hidden><a href="/menu/cashier.html" id="toOrders">الطلبات<b class="tnum" id="ordersN" hidden></b></a><a aria-current="page" href="#main">الأختام</a></nav></div>
+<a class="ordersbar" id="ordersBar" href="/menu/cashier.html" role="alert" hidden><span></span><b>افتح الطلبات</b></a>
 
 <main class="wrap" id="main" hidden>
   <section class="card stack" id="scanBox">

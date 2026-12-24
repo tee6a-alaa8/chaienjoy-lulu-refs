@@ -306,6 +306,22 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 CREATE INDEX IF NOT EXISTS feedback_card ON feedback(card_id, at);
 CREATE INDEX IF NOT EXISTS feedback_status ON feedback(status, audience);
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- طلبات المنيو. التفاصيل كاملة بـ json (نفس شكل menu/js/flow.js)
+  token TEXT NOT NULL UNIQUE,  -- سر رابط المتابعة عند الزبون
+  key TEXT UNIQUE,             -- مفتاح من موبايل الزبون: نفس الضغطة ما تسجل طلبين
+  status TEXT NOT NULL,
+  card_id TEXT,                -- كارت الوفاء إذا الزبون عنده
+  json TEXT NOT NULL,
+  at_ms INTEGER NOT NULL,
+  updated_ms INTEGER NOT NULL,
+  rings INTEGER NOT NULL DEFAULT 0,
+  rung_ms INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS orders_status ON orders(status, at_ms);
+CREATE TABLE IF NOT EXISTS order_subs (
+  endpoint TEXT NOT NULL, order_id INTEGER NOT NULL, sub_json TEXT NOT NULL, PRIMARY KEY (endpoint, order_id)
+);
 CREATE TABLE IF NOT EXISTS staff (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- حسابات الكاشير: كل موظف إله رمز سري خاص بيه
   name TEXT NOT NULL,
@@ -346,6 +362,9 @@ CREATE TABLE IF NOT EXISTS wallet_secrets (
 
 // الإعدادات الافتراضية (صاحب المحل يغيرها من لوحة التحكم)
 export const DEFAULT_SETTINGS = {
+  orders_open: true, // استقبال الطلبات من المنيو (إذا طفى، المنيو يرجع للواتساب بس)
+  orders_gift_by: 'cashier', // منو يكدر يهدي توصيل مجاني: cashier (الكل) | manager | owner
+  orders_transfer: null, // حساب المحل للتحويل { label, number, name }، يكتبه صاحب المحل من شاشة الطلبات
   program_name: 'كارت الوفاء',
   require_order_no: true, // رقم الطلب إجباري على الكاشير لفتح الختم والصرف
   require_perms: true, // الحساب يشتغل (أختام) بس بعد ما الزبون يفعّل الإشعارات والموقع
