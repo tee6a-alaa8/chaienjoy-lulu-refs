@@ -1,6 +1,6 @@
 // الاقتراحات: شنو يناسب المزاج، وشنو يجرّب الزبون بعد هذا الكوب، وشنو إضافة تطيب وياه.
 // كلها ذوق ومكونات حقيقية من data.js. ماكو أرقام مبيعات ولا «باقي قليل».
-import { byId, byKey, keyOf, facesOf, DRINKS, FOOD } from './data.js';
+import { byId, byKey, keyOf, facesOf, lead, DRINKS, FOOD } from './data.js';
 
 export const MOODS = [
   // نفس الأصناف اللي عليها best بـ data.js، بترتيب يبيّن كل مرة ثلاث أصناف مختلفة
@@ -23,7 +23,7 @@ export const NEXT = {
   banana_dragonfruit_milkshake: 'strawberry_sago', pistachio_milkshake: 'spanish_latte', strawberry_sago: 'strawberry_matcha', mango_sago: 'mango_strawberry_milk',
   matcha_latte: 'strawberry_matcha', bubble_latte: 'caramel_bubble_coffee', spanish_latte: 'caramel_bubble_milk', americano: 'bubble_latte', chocolate_latte: 'matcha_chocolate',
   caramel_bubble_milk: 'bubble_latte', caramel_bubble_coffee: 'strawberry_matcha', bubble_milk_tea: 'caramel_ginger_milk_tea', strawberry_protein: 'strawberry_smoothie', oreo_protein: 'chocolate_smoothie',
-  hot_matcha_latte: 'strawberry_matcha', hot_bubble_latte: 'hot_caramel_bubble_coffee', hot_espresso: 'spanish_latte', hot_chocolate_latte: 'chocolate_smoothie', hot_spanish_latte: 'caramel_bubble_coffee', hot_americano: 'hot_spanish_latte', hot_caramel_bubble_milk: 'corn_milk', hot_caramel_bubble_coffee: 'bubble_latte', hot_bubble_milk_tea: 'bubble_milk_tea',
+  hot_matcha_latte: 'strawberry_matcha', hot_bubble_latte: 'hot_caramel_bubble_coffee', hot_espresso: 'spanish_latte', hot_chocolate_latte: 'chocolate_smoothie', hot_spanish_latte: 'caramel_bubble_coffee', hot_americano: 'hot_spanish_latte', hot_caramel_bubble_milk: 'corn_milk', hot_caramel_bubble_coffee: 'bubble_latte', hot_bubble_milk_tea: 'hot_caramel_bubble_milk',
   black_tea: 'caramel_ginger_milk_tea', golden_flower_tea: 'mint_lemon_jasmine_tea', hot_chocolate: 'matcha_chocolate', corn_milk: 'hot_caramel_bubble_milk', caramel_ginger_milk_tea: 'hot_chocolate',
 };
 /** شنو يطيب ويا هذا الكوب من الأكل. النعناع والمانجو والزنجبيل ويا الدامبلنغ من منشورات المحل نفسه */
@@ -47,13 +47,13 @@ const ok = (k) => byKey[k] && !byKey[k].soldOut;
 /** مفتاح الوجه المعروض: الصنف اللي إله نكهات، بدون اختيار ينحسب بأول نكهة */
 const at = (d) => keyOf(d.key ? d : facesOf(d)[0]);
 /** يطيب ويا: من المشروب للأكل، ومن الأكل للمشروب. خلص اليوم؟ ينقترح غيره من نفس الجهة */
-export const pairOf = (d) => byKey[ok(PAIR[at(d)]) ? PAIR[at(d)] : (d.food ? DRINKS : FOOD).find((x) => ok(x.id))?.id];
+export const pairOf = (d) => lead(byKey[ok(PAIR[at(d)]) ? PAIR[at(d)] : (d.food ? DRINKS : FOOD).find((x) => ok(x.id))?.id]);
 
 /** ثلاث اقتراحات للمزاج، والصفحة تتبدل ويا كل ضغطة على «غيرهم» */
-export function forMood(id, page = 0) { const l = MOODS.find((m) => m.id === id).d.filter(ok); return Array.from({ length: Math.min(3, l.length) }, (_, i) => byKey[l[(page * 3 + i) % l.length]]); }
+export function forMood(id, page = 0) { const l = MOODS.find((m) => m.id === id).d.filter(ok); return Array.from({ length: Math.min(3, l.length) }, (_, i) => lead(byKey[l[(page * 3 + i) % l.length]])); }
 
 /** اقتراحات السلة: اللي يطيب ويا آخر اللي انضاف، وما يتكرر اللي موجود بالسلة */
 export function forCart(cart, n = 3) {
-  const has = new Set(cart.map((l) => l.id)), out = [], of = (l) => PAIR[at({ ...byId[l.id], ...(byId[l.id].opts?.faces && { key: `${l.id}:${l.pick}` }) })]; const add = (k) => { const id = byKey[k]?.id; if (out.length < n && ok(k) && !has.has(id)) { has.add(id); out.push(byKey[k]); } };
+  const has = new Set(cart.flatMap((l) => [l.id, byId[l.id].twin])), out = [], of = (l) => PAIR[at({ ...byId[l.id], ...(byId[l.id].opts?.faces && { key: `${l.id}:${l.pick}` }) })]; const add = (k) => { const d = lead(byKey[k]), id = d?.id; if (out.length < n && ok(k) && !has.has(id)) { has.add(id); out.push(d); } };
   const last = [...cart].reverse(); for (const l of last.slice(0, 2)) add(of(l)); for (const l of last) if (TWIN[l.id]) add(TWIN[l.id]); if (!last.some((l) => byId[l.id].food === 'dumplings')) add('dumpling_beef'); for (const l of last) add(NEXT[l.id]); for (const l of [...cart].reverse()) add(NEXT[NEXT[l.id]]); for (const m of MOODS) add(m.d[0]); return out;
 }

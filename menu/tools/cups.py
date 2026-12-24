@@ -9,9 +9,10 @@ OPEN={'hot_bubble_milk_tea','hot_caramel_bubble_milk','hot_caramel_bubble_coffee
 CLEAR={'americano','bubble_latte','chocolate_latte','matcha_latte','spanish_latte'}
 FLAT=[.4932,.1541,.4417,.1179] # سطح الشراب بصورة الكوب الحار: مستوي، فيلف ويا الكوب
 # المذاق اللي بيه قطع واگفة فوگ ما يلف سطحه، والكوب يتمايل بس (SWAY بـ js/stage.js)
-STAND={'corn_milk','hot_chocolate','caramel_ginger_milk_tea','hot_bubble_milk_tea','hot_caramel_bubble_milk','hot_caramel_bubble_coffee'}
-RIM={'hot_bubble_milk_tea':.282,'hot_caramel_bubble_milk':.282,'hot_caramel_bubble_coffee':.282,'hot_bubble_milk_tea_xl':.238,'hot_chocolate':.335,'caramel_ginger_milk_tea':.349,'corn_milk':.362} # أسفل حافة الورق من گدام
+STAND={'hot_bubble_latte','corn_milk','hot_chocolate','caramel_ginger_milk_tea','hot_bubble_milk_tea','hot_caramel_bubble_milk','hot_caramel_bubble_coffee'}
+RIM={'hot_bubble_milk_tea':.282,'hot_caramel_bubble_milk':.282,'hot_caramel_bubble_coffee':.282,'hot_bubble_milk_tea_xl':.238,'hot_chocolate':.335,'caramel_ginger_milk_tea':.349,'corn_milk':.362,'hot_espresso':.3654} # أسفل حافة الورق من گدام
 KK={'hot_bubble_milk_tea_xl':.24,'hot_bubble_milk_tea':.42,'hot_caramel_bubble_milk':.42,'hot_caramel_bubble_coffee':.42} # انحناء الحلقات مقاس من الصورة
+MINI={'hot_espresso':.66} # كوب أصغر من البقية (mini بـ js/data.js): صورته الصغيرة تنرسم بحجمها الحقيقي جنب غيرها
 FOOD=set(json.load(open(M+'tools/food.json')))
 os.makedirs(M+'img/t',exist_ok=True);out={}
 new={os.path.basename(f)[:-4]:f for d in SRC.split(',') for f in glob.glob(d+'/*.png')};ids=[os.path.basename(f)[:-5] for f in sorted(glob.glob(OLD+'/*.webp'))]
@@ -30,7 +31,9 @@ for id in ids:
     b=size(a,round(w*H/h),H)
     if id not in new: # القديمة أصغر: تكبير نظيف وحدّة خفيفة إلى أن تجي صورتها الجديدة
         c=b[...,:3].astype(np.float32);s=c+(c-cv2.GaussianBlur(c,(0,0),1.8))*.75;b[...,:3]=np.clip(s,0,255).round()
-    save(b,M+f'img/c/{id}.webp',87 if id in new else 82);k=min(1,420/h,460/w);save(size(a,round(w*k),round(h*k)),M+f'img/t/{id}.webp',84)
+    save(b,M+f'img/c/{id}.webp',87 if id in new else 82);k=min(1,420/h,460/w);z=size(a,round(w*k),round(h*k))
+    if id in MINI: c=np.zeros((420,315,4),np.uint8);k=420*MINI[id]/h;z=size(a,round(w*k),round(h*k));x=(315-z.shape[1])//2;c[420-z.shape[0]:,x:x+z.shape[1]]=z;z=c
+    save(z,M+f'img/t/{id}.webp',84)
     # الحدود
     al=b[...,3]>120;h,w=al.shape;L=np.zeros(h);R=np.zeros(h)
     for y in range(h):
@@ -59,6 +62,6 @@ for id in ids:
     S=np.median(np.array(rows),0);g=np.hanning(11);g/=g.sum();S=np.stack([np.convolve(np.pad(S[:,q],5,'edge'),g,'valid') for q in range(3)],1);S/=S[16:32].mean(0);lu=S@np.array([.299,.587,.114]);S=np.clip(lu,.5,1.5)[:,None]*np.clip(S/lu[:,None],.94,1.06);S=S**(.4 if id in CLEAR|STAND else .9) # اللي يتمايل بس يبقى أغلب ضوئه وياه
     if id.endswith('_xl'): S[:]=1 # كوب غامق وكتابته فاتحة: ضوؤه يبقى بصورته
     t=min(int(rim*h)+3,h-1);out[id]=dict(q=round(w/h,4),r=round(float(rim),4),k=K,c=round(float((Lb[t]+Rb[t])/2/w),4),w=round(float((Rb[t]-Lb[t])/2/w),4),e=b64(e.ravel()),s=b64(S.ravel()*128),n=1 if id in new else 0)
-    if id in new and K>.2 and id not in STAND: out[id]['l']=FLAT
+    if id in new and K>.2 and id not in STAND: k=1.3322/(h/w);out[id]['l']=FLAT if abs(k-1)<.01 else [FLAT[0],round(FLAT[1]*k,4),FLAT[2],round(FLAT[3]*k,4)] # الكوب الأقصر: نفس الوجه بنسبة طوله
 open(M+'js/cups.js','w').write('// يتولّد من tools/cups.py. q العرض÷الارتفاع، r ارتفاع الحافة، k انحناء الحلقات، c وw مركز الجسم ونص عرضه، e الحدود، s الضوء، l سطح الشراب المفتوح، n صورة جديدة عالية الدقة\nexport default {\n'+',\n'.join(f'  {k}: {json.dumps(v)}' for k,v in sorted(out.items()))+',\n};\n')
 print(len(out),sum(os.path.getsize(f) for f in glob.glob(M+'img/c/*'))//1024,'KB',sum(os.path.getsize(f) for f in glob.glob(M+'img/t/*'))//1024,'KB')

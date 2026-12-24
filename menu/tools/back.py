@@ -22,13 +22,18 @@ def join(A,B,n): # يلصق B بعد A ويا تداخل n. أول شي ينزل
     la,lb=lo(a),lo(b);j=(la*(1-m2)+lb*m2)+((a-la)*(1-m1)+(b-lb)*m1);return np.concatenate([A[:,:-n],j,B[:,n:]],1)
 # الأكواب الورقية الملونة: ظهرها سادة بلون الكوب نفسه سطر بسطر، بدل ما تنعاد عليه كتابة الوجه مقلوبة
 PLAIN={'hot_bubble_milk_tea':50,'hot_caramel_bubble_milk':50,'hot_caramel_bubble_coffee':50,'hot_bubble_milk_tea_xl':14}
-def plain(strip,p,r): # يمين ويسار الوجه حقيقي لحد وين يخلص، وبعده لون الكوب النظيف: بالجسم p من السطر (حتى الكتابة ما تدخل)، وبالحافة والقاعدة الوسط
+# والبيضة هم: جوانبها بالصورة ماخذة لون الخشب والظل، فكانت تطلع خطوط صفرة وهي تلف وتتبدل من بارد لساخن
+WHITE=['hot_matcha_latte','hot_bubble_latte','hot_espresso','hot_chocolate_latte','hot_spanish_latte','hot_americano','black_tea','golden_flower_tea'];PLAIN|={k:50 for k in WHITE}
+def plain(strip,p,r,white=False): # يمين ويسار الوجه حقيقي لحد وين يخلص، وبعده لون الكوب النظيف: بالجسم p من السطر (حتى الكتابة ما تدخل)، وبالحافة والقاعدة الوسط
     n=int((1.2-S0)*PX);t=np.zeros((H,W,3),np.float32);t[:,:n]=strip(S0,1.2,n);t[:,-n:]=strip(-1.2,-S0,n);q=strip(-1.02,1.02,400);l=q@np.array([.114,.587,.299]);o=np.argsort(l,1)
     row=lambda k:np.take_along_axis(q,o[:,slice(max(0,k*4-24),k*4+24),None],1).mean(1,keepdims=True);v=((np.arange(H)+.5)/H)[:,None,None];g=row(50).astype(np.float32);b=row(p)[:,0];lum=b@np.array([.114,.587,.299]);gr=np.abs(np.gradient(cv2.GaussianBlur(g[:,0]@np.array([.114,.587,.299]),(1,9),0).ravel()))*(v[:,0,0]>.8)*(v[:,0,0]<.98);end=int(gr.argmax());y=np.arange(H);z=(y>(r+.02)*H)&(y<end-12);c=[];ok=z.copy()
     for _ in range(6): # لون الجسم ينزل بهدوء من فوگ لجوّه، وأي سطر داخلته كتابة ما ينحسب
         f=np.polyval(np.polyfit(y[ok],lum[ok],2),y);d=np.abs(lum-f);ok=z&(d<max(2.5,1.4*np.median(d[z])))
     f=np.stack([np.polyval(np.polyfit(y[ok],b[ok,k],2),y) for k in range(3)],1)[:,None];g=np.where((y>(r+.012)*H)[:,None,None]&(y<end-3)[:,None,None],f,g).astype(np.float32);g=cv2.GaussianBlur(g,(1,0),sigmaX=.1,sigmaY=1.6)
-    x=np.arange(W);e=lambda z:(lambda z:z*z*(3-2*z))(np.clip(z,0,1));w=np.minimum(e((x-n*.22)/(n*.7)),e((W-1-x-n*.22)/(n*.7)))[None,:,None];return t*(1-w)+g*w+np.random.default_rng(3).normal(0,1.1,(H,W,1))*w
+    x=np.arange(W);e=lambda z:(lambda z:z*z*(3-2*z))(np.clip(z,0,1));w=np.minimum(e((x-n*.22)/(n*.7)),e((W-1-x-n*.22)/(n*.7)))[None,:,None]
+    if white: # اللون يمشي بهدوء من جنب الوجه اليمين لجنبه اليسار حول الظهر كله، وتفاصيل الورق تبقى: لا خطوط ولا لون خشب
+        lo=cv2.GaussianBlur(t,(0,0),sigmaX=9,sigmaY=14,borderType=cv2.BORDER_REPLICATE);body=((y>(r+.03)*H)&(y<end-6));ra,rb=[np.log((lo[body][:,q].mean(1)/g[body][:,0]).mean(0)) for q in (slice(0,8),slice(-8,None))];k=e(x/(W-1.))[:,None];g=g*np.where(body[:,None,None],np.exp(ra*(1-k)+rb*k)[None],1).astype(np.float32);t=np.where(body[:,None,None],t*np.clip(g/np.maximum(lo,1),.5,2),t)
+    return t*(1-w)+g*w+np.random.default_rng(3).normal(0,1.1,(H,W,1))*w
 ONLY=sys.argv[1].split(',') if len(sys.argv)>1 else M # أكواب محددة بس
 for id,m in M.items():
     if id not in ONLY: continue
@@ -44,6 +49,6 @@ for id,m in M.items():
     t=join(join(join(A,B,n),C,n),D,n);t=cv2.resize(t,(W,H),interpolation=cv2.INTER_AREA) if t.shape[1]!=W else t
     # اللون العام يمشي بهدوء من حافة الصورة اليمين للحافة اليسار، والتفاصيل تبقى
     t=t.clip(1,None);lo=cv2.GaussianBlur(t,(0,0),sigmaX=80,sigmaY=30,borderType=cv2.BORDER_REPLICATE);k=np.linspace(0,1,W)[None,:,None];to=lo[:,:20].mean(1,keepdims=True)*(1-k)+lo[:,-20:].mean(1,keepdims=True)*k;t=t*np.clip(to/lo,.4,2.5)**.9
-    if id in PLAIN: t=plain(strip,PLAIN[id],m['r']-m['k']*m['w']*m['q'])
+    if id in PLAIN: t=plain(strip,PLAIN[id],m['r']-m['k']*m['w']*m['q'],id in WHITE)
     cv2.imwrite(R+f'img/k/{id}.webp',t.clip(0,255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,60 if paper else 80]);tot+=os.path.getsize(R+f'img/k/{id}.webp')
 print(len(M),tot//1024,'KB')

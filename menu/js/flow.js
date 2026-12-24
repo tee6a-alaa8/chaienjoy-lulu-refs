@@ -1,6 +1,6 @@
 // رحلة الطلب، نفسها عند السيرفر وشاشة الكاشير وموبايل الزبون: جديد ← وافقنا (← ادفع، للطاولات والتوصيل اللي يدفع تحويل) ← يتحضّر ← جاهز ← استلم.
 // دوال صافية بدون واجهة ولا قاعدة بيانات.
-import { byId, SUGARS, SIZES, EXTRAS, SHOP, extraName, pickOf } from './data.js';
+import { byId, SUGARS, SIZES, EXTRAS, SHOP, TEMPS, tempOf, extraName, pickOf } from './data.js';
 import * as O from './order.js';
 
 export const OPEN = ['new', 'pay', 'making', 'ready'];
@@ -12,7 +12,7 @@ const one = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').rep
 /** الخيارات بالعربي لسطر واحد: يقراها الكاشير بالضبط */
 export function optsOf(l) {
   const d = byId[l.id], k = pickOf(d, l.pick);
-  return [d.xl ? SIZES.find((s) => s.id === l.size).ar : '', k ? (k.full ?? k).ar : '', d.food ? '' : SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)].filter(Boolean);
+  return [tempOf(d) === 'cold' ? TEMPS.cold.ar : '', d.xl ? SIZES.find((s) => s.id === l.size).ar : '', k ? (k.full ?? k).ar : '', d.food ? '' : SUGARS.find((s) => s.id === l.sugar).ar, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `+ ${extraName(e, d, 'ar')}`)].filter(Boolean);
 }
 
 /** طلب جديد من بيانات الزبون. السعر ينحسب هنا من المنيو، مو من موبايل الزبون */
