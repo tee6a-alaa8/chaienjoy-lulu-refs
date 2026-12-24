@@ -129,7 +129,7 @@ export class Stage {
       for (const c of cols) { const start = c[1] === 0, left = start === (this.rtl > 0); Object.assign(c, { css: `left:${left ? W / 2 - half - w : W / 2 + half}px;width:${w}px;top:${y}px;height:${h}px` }); }
     } else {
       const room = near && !low ? H * 0.17 : deep ? word2 : word, ww = low ? W * 0.5 : near ? Math.min(W - 136, 900) : Math.min(W, 1240) * (deep ? 0.88 : 0.92), p = this.fit(text, ww, low ? room * 0.84 : room, near && !low ? 2 : 3), y = near && !low ? floor2 - room - 12 : deep ? head + 4 : top;
-      cols.push(Object.assign([p.L, 0, p.px], { css: low ? `left:${this.rtl > 0 ? W * 0.07 : W * 0.43}px;width:${W * 0.5}px;top:${y}px;height:${room}px` : `left:0;width:100%;top:${y}px;height:${room}px` }));
+      cols.push(Object.assign([p.L, 0, p.px * (low && p.L.length > 2 ? 0.86 : 1)], { css: low ? `left:${this.rtl > 0 ? W * 0.07 : W * 0.43}px;width:${W * 0.5}px;top:${y}px;height:${room}px` : `left:0;width:100%;top:${y}px;height:${room}px` }));
     }
     n.innerHTML = cols.map(([L, , px], c) => `<p style="font-size:${px}px;--i:${c};${cols[c].css}">${L.map((x) => `<span>${x}</span>`).join('')}</p>`).join(''); const cls = near || wide || low ? ' front' : ''; n.className = cls;
     if (again || this.o.reduced) { this.wordEl.replaceChildren(n); return; }
