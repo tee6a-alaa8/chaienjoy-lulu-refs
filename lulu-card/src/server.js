@@ -144,5 +144,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   startScheduler();
   // بطاقات المحفظة المحفوظة قبل تاخذ الشكل الجديد (بعد ما يخلص الإقلاع بشوية)
   setTimeout(() => refreshSavedCards().then((r) => (r.google || r.apple) && console.log(`[wallet] الشكل الجديد وصل: Google ${r.google} · Apple ${r.apple}`)).catch((e) => console.warn('[wallet] refresh', e.message)), 15000).unref();
-  announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
+  const tellNews = () => announceRelease().then((r) => {
+    if (r.wait) setTimeout(tellNews, Math.min(r.wait + 1000, 30 * 60 * 1000)).unref();
+    else if (r.sent) console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`);
+  }).catch((e) => console.warn('[release]', e.message));
+  tellNews();
 }

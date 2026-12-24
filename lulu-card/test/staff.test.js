@@ -369,19 +369,24 @@ test('Friday message: a different phrase each Friday, once a day, in the custome
 test('release announcement: existing customers are told on the first deploy, one notification per new version, and the version feed carries «what is new»', async () => {
   const { announceRelease, WHATS_NEW } = await import('../src/release.js');
   db.setSetting('announce_version', null);
-  let r = await announceRelease();
+  // قبل وقت الكشف: ينتظر، وما ينرسل ولا ينحفظ شي (حتى لو السيرفر عاد التشغيل)
+  const early = await announceRelease({ now: Date.parse('2026-12-25T01:00:00+03:00'), at: '2026-12-25T20:30:00+03:00' });
+  assert.equal(early.reason, 'waiting'); assert.equal(early.wait, 19.5 * 3600 * 1000); assert.equal(early.sent, false);
+  assert.ok(!db.getSettings().announce_version);
+  const due = { now: Date.parse('2026-12-25T20:30:00+03:00'), at: '2026-12-25T20:30:00+03:00' };
+  let r = await announceRelease(due);
   assert.equal(r.sent, true); // فيه زبائن ولا إصدار مسجل: نعلمهم
   assert.equal(db.getSettings().announce_version, WHATS_NEW.version);
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.reason, 'same');
 
   const c = L.createCard(person({ name: 'ميس', gender: 'f' }));
   db.setSetting('announce_version', '1.0.0');
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.sent, true);
   assert.match(L.getCardById(c.id).notice_text, /ميس.*مطبخ لولو.*حضّري/);
   assert.ok(db.getDb().prepare("SELECT 1 FROM messages WHERE kind = 'update'").get());
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.sent, false); // ما يتكرر
 
   const v = await (await fetch(`${base}/api/version`)).json();

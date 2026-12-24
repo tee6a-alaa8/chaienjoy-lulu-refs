@@ -18,12 +18,17 @@ export const WHATS_NEW = Object.freeze({
   push: '🧋 {name}، انفتح مطبخ لولو! [حضّر|حضّري] مشروبك بـ 45 ثانية، [واربح|واربحي] نقاط، [والعب|والعبي] ويا شلّت[ك|چ]. بطل الأسبوع ياخذ كوب مجاني 🏆',
 });
 
+// وقت الإشعار (بتوقيت بغداد): النسخة تنزل بهدوء، والإشعار ينتظر وقت الكشف. فاضي = مباشرة بعد النشر
+export const ANNOUNCE_AT = '2026-12-25T20:30:00+03:00';
+
 // بعد النشر: مرة وحدة لكل إصدار. أول تشغيل بقاعدة فاضية ما يرسل شي. وإذا فيها زبائن ولا مسجل إصدار سابق، يرسل (هذا اللي يصير أول مرة بعد النسخة 1.4)
-export async function announceRelease() {
+export async function announceRelease({ now = Date.now(), at = ANNOUNCE_AT } = {}) {
   const s = getSettings();
   if (s.announce_version === WHATS_NEW.version) return { sent: false, reason: 'same' };
   // أول تشغيل بقاعدة فاضية: ما نزعج أحد. وإذا فيها زبائن (أول نشر بعد ما استلموا النسخة القديمة): نعلمهم
   const first = !s.announce_version && !getDb().prepare('SELECT 1 FROM cards LIMIT 1').get();
+  const wait = first || !at ? 0 : Date.parse(at) - now;
+  if (wait > 0) return { sent: false, reason: 'waiting', wait }; // ما ينحفظ شي، فإذا السيرفر عاد التشغيل يبقى ينتظر
   setSetting('announce_version', WHATS_NEW.version);
   if (first || s.announce_updates === false) return { sent: false, reason: first ? 'first-run' : 'off' };
   const r = await broadcast(WHATS_NEW.push, 'all', 'update', { whatsapp: false });
