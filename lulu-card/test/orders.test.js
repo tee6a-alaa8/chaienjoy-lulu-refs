@@ -1,6 +1,7 @@
 // طلبات المنيو: من موبايل الزبون لشاشة الكاشير، ورجوع.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { setup, person } from './helpers.js';
 
 const db = await setup();
@@ -96,6 +97,9 @@ test('when ordering is paused the menu is told so, and the menu and table codes 
   assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.match(await (await fetch(`${base}/menu/`)).text(), /og:image" content="http[^"]+\/menu\/img\/share\.jpg\?v=\w+"/); assert.equal((await fetch(`${base}/menu`, { redirect: 'manual' })).headers.get('location'), '/menu/'); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
   // كل صورة برقم نسختها: التعديل يوصل للموبايل فوراً، والقديمة ما تبقى عالقة
   const html = await (await fetch(`${base}/menu/`)).text(), rev = /data-img="(\w{10})" data-app="\w{10}"/.exec(html)?.[1]; assert.ok(rev); assert.ok(!/img\/[\w/-]+\.webp["' )]/.test(html), 'صورة بدون رقم نسخة');
+  // آخر المنيو: رقم إصداره ووقت نزوله، وتوقيع المصمم نفسه بالكارت
+  const [, ver, built] = /data-ver="(\d+\.\d+\.\d+)" data-built="([^"]+)"/.exec(html) ?? []; assert.equal(ver, JSON.parse(fs.readFileSync(new URL('../../menu/package.json', import.meta.url))).version); assert.ok(Date.now() - new Date(built) < 6e5 && Date.now() >= new Date(built));
+  assert.deepEqual((await import('../../menu/js/data.js')).MAKER, (await import('../src/shared/program.js')).MAKER);
   const cc = async (u) => (await fetch(base + u)).headers.get('cache-control');
   assert.match(await cc(`/menu/img/t/london_cake.webp?v=${rev}`), /immutable/); for (const u of ['/menu/', '/menu/cashier.html', '/menu/css/menu.css', '/menu/js/app.js', '/menu/img/t/london_cake.webp']) assert.equal(await cc(u), 'no-cache', u);
   assert.ok((await (await fetch(`${base}/menu/css/menu.css`)).text()).includes(`img/i/th.webp?v=${rev}`));

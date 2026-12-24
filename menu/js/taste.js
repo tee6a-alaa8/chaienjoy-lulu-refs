@@ -7,9 +7,9 @@ export const MOODS = [
   { id: 'best', c: '#e0a45c', d: ['caramel_bubble_coffee', 'mango_sago', 'mint_lemon_jasmine_tea', 'matcha_latte', 'strawberry_smoothie', 'caramel_bubble_milk', 'bubble_latte', 'strawberry_sago', 'lemon_jasmine_green_tea', 'chocolate_latte', 'mango_smoothie', 'oreo_protein', 'strawberry_protein'] },
   { id: 'fresh', c: '#c3d32f', d: ['mint_lemon_jasmine_tea', 'passion_fruit_jasmine_tea', 'lemon_mint_yogurt', 'pomegranate_lemon_tea', 'lemon_smoothie', 'lemon_jasmine_green_tea'] },
   { id: 'fruity', c: '#fbb829', d: ['mango_strawberry_milk', 'strawberry_sago', 'mango_smoothie', 'mango_sago', 'yellow_peach_four_seasons', 'strawberry_smoothie'] },
-  { id: 'coffee', c: '#b8763f', d: ['caramel_bubble_coffee', 'spanish_latte', 'bubble_latte', 'chocolate_latte', 'americano', 'hot_spanish_latte'] },
+  { id: 'coffee', c: '#b8763f', d: ['caramel_bubble_coffee', 'spanish_latte', 'bubble_latte', 'chocolate_latte', 'americano', 'hot_espresso'] },
   { id: 'sweet', c: '#e2ae6c', d: ['caramel_bubble_milk', 'pistachio_milkshake', 'chocolate_smoothie', 'banana_dragonfruit_milkshake', 'bubble_milk_tea', 'hot_chocolate'] },
-  { id: 'matcha', c: '#a9c65a', d: ['strawberry_matcha', 'matcha_latte', 'matcha_chocolate', 'hot_matcha_latte'] },
+  { id: 'matcha', c: '#a9c65a', d: ['strawberry_matcha', 'matcha_latte', 'matcha_chocolate'] },
   { id: 'hungry', c: '#e39a5c', d: ['dumpling_beef', 'dumpling_chicken', 'pizza_cookie'] },
   { id: 'dessert', c: '#d6a06e', d: ['london_cake', 'cheesecake_pistachio', 'butter_cookies:red', 'blueberry_cake', 'layer_cake:lotus', 'matilda_cake', 'chinese_cake', 'cheesecake_chocolate', 'lazy_cake'] },
   { id: 'warm', c: '#dca266', d: ['caramel_ginger_milk_tea', 'hot_chocolate', 'corn_milk', 'hot_caramel_bubble_milk', 'golden_flower_tea', 'hot_bubble_milk_tea'] },
@@ -23,8 +23,8 @@ export const NEXT = {
   banana_dragonfruit_milkshake: 'strawberry_sago', pistachio_milkshake: 'spanish_latte', strawberry_sago: 'strawberry_matcha', mango_sago: 'mango_strawberry_milk',
   matcha_latte: 'strawberry_matcha', bubble_latte: 'caramel_bubble_coffee', spanish_latte: 'caramel_bubble_milk', americano: 'bubble_latte', chocolate_latte: 'matcha_chocolate',
   caramel_bubble_milk: 'bubble_latte', caramel_bubble_coffee: 'strawberry_matcha', bubble_milk_tea: 'caramel_ginger_milk_tea', strawberry_protein: 'strawberry_smoothie', oreo_protein: 'chocolate_smoothie',
-  hot_matcha_latte: 'strawberry_matcha', hot_bubble_latte: 'hot_caramel_bubble_coffee', hot_espresso: 'spanish_latte', hot_chocolate_latte: 'chocolate_smoothie', hot_spanish_latte: 'caramel_bubble_coffee', hot_americano: 'hot_spanish_latte', hot_caramel_bubble_milk: 'corn_milk', hot_caramel_bubble_coffee: 'bubble_latte', hot_bubble_milk_tea: 'bubble_milk_tea',
-  black_tea: 'caramel_ginger_milk_tea', golden_flower_tea: 'mint_lemon_jasmine_tea', hot_chocolate: 'matcha_chocolate', corn_milk: 'hot_caramel_bubble_milk', caramel_ginger_milk_tea: 'hot_chocolate',
+  hot_matcha_latte: 'strawberry_matcha', hot_bubble_latte: 'hot_caramel_bubble_coffee', hot_espresso: 'spanish_latte', hot_chocolate_latte: 'chocolate_smoothie', hot_spanish_latte: 'caramel_bubble_coffee', hot_americano: 'hot_spanish_latte', hot_caramel_bubble_milk: 'corn_milk', hot_caramel_bubble_coffee: 'bubble_latte', hot_bubble_milk_tea: 'hot_caramel_bubble_milk',
+  black_tea: 'caramel_ginger_milk_tea', golden_flower_tea: 'mint_lemon_jasmine_tea', hot_chocolate: 'matcha_chocolate', corn_milk: 'caramel_ginger_milk_tea', caramel_ginger_milk_tea: 'hot_chocolate',
 };
 /** شنو يطيب ويا هذا الكوب من الأكل. النعناع والمانجو والزنجبيل ويا الدامبلنغ من منشورات المحل نفسه */
 export const PAIR = {
@@ -37,9 +37,9 @@ export const PAIR = {
   hot_matcha_latte: 'layer_cake:cloud', hot_bubble_latte: 'cheesecake_lotus', hot_espresso: 'matilda_cake', hot_chocolate_latte: 'butter_cookies:ny', hot_spanish_latte: 'london_cake', hot_americano: 'chocolate_cake', hot_caramel_bubble_milk: 'layer_cake:lotus', hot_caramel_bubble_coffee: 'lazy_cake', hot_bubble_milk_tea: 'chinese_cake',
   black_tea: 'chinese_cake', golden_flower_tea: 'dumpling_chicken', hot_chocolate: 'butter_cookies:double', corn_milk: 'pizza_cookie', caramel_ginger_milk_tea: 'dumpling_beef',
   // ومن الأكل للكوب
-  london_cake: 'spanish_latte', matilda_cake: 'americano', chocolate_cake: 'hot_americano', blueberry_cake: 'strawberry_matcha', lazy_cake: 'caramel_bubble_coffee', chinese_cake: 'black_tea',
-  cheesecake_pistachio: 'matcha_latte', cheesecake_chocolate: 'hot_espresso', cheesecake_lotus: 'bubble_latte', 'layer_cake:chocolate': 'chocolate_latte', 'layer_cake:cloud': 'hot_matcha_latte', 'layer_cake:lotus': 'caramel_bubble_milk', 'layer_cake:pistachio': 'pistachio_milkshake',
-  pizza_cookie: 'hot_spanish_latte', 'butter_cookies:double': 'hot_chocolate', 'butter_cookies:red': 'spanish_latte', 'butter_cookies:ny': 'hot_matcha_latte', dumpling_beef: 'mint_lemon_jasmine_tea', dumpling_chicken: 'mango_smoothie',
+  london_cake: 'spanish_latte', matilda_cake: 'americano', chocolate_cake: 'americano', blueberry_cake: 'strawberry_matcha', lazy_cake: 'caramel_bubble_coffee', chinese_cake: 'black_tea',
+  cheesecake_pistachio: 'matcha_latte', cheesecake_chocolate: 'hot_espresso', cheesecake_lotus: 'bubble_latte', 'layer_cake:chocolate': 'chocolate_latte', 'layer_cake:cloud': 'matcha_latte', 'layer_cake:lotus': 'caramel_bubble_milk', 'layer_cake:pistachio': 'pistachio_milkshake',
+  pizza_cookie: 'spanish_latte', 'butter_cookies:double': 'hot_chocolate', 'butter_cookies:red': 'spanish_latte', 'butter_cookies:ny': 'matcha_latte', dumpling_beef: 'mint_lemon_jasmine_tea', dumpling_chicken: 'mango_smoothie',
 };
 /** صحن ثاني بحشوة ثانية، حتى ما تصير حرب على آخر وحدة */
 const TWIN = { dumpling_beef: 'dumpling_chicken', dumpling_chicken: 'dumpling_beef' };
@@ -54,6 +54,6 @@ export function forMood(id, page = 0) { const l = MOODS.find((m) => m.id === id)
 
 /** اقتراحات السلة: اللي يطيب ويا آخر اللي انضاف، وما يتكرر اللي موجود بالسلة */
 export function forCart(cart, n = 3) {
-  const has = new Set(cart.map((l) => l.id)), out = [], of = (l) => PAIR[at({ ...byId[l.id], ...(byId[l.id].opts?.faces && { key: `${l.id}:${l.pick}` }) })]; const add = (k) => { const id = byKey[k]?.id; if (out.length < n && ok(k) && !has.has(id)) { has.add(id); out.push(byKey[k]); } };
+  const has = new Set(cart.flatMap((l) => [l.id, byId[l.id].twin])), out = [], of = (l) => PAIR[at({ ...byId[l.id], ...(byId[l.id].opts?.faces && { key: `${l.id}:${l.pick}` }) })]; const add = (k) => { const d = byKey[k], id = d?.id; if (out.length < n && ok(k) && !has.has(id)) { has.add(id); out.push(d); } };
   const last = [...cart].reverse(); for (const l of last.slice(0, 2)) add(of(l)); for (const l of last) if (TWIN[l.id]) add(TWIN[l.id]); if (!last.some((l) => byId[l.id].food === 'dumplings')) add('dumpling_beef'); for (const l of last) add(NEXT[l.id]); for (const l of [...cart].reverse()) add(NEXT[NEXT[l.id]]); for (const m of MOODS) add(m.d[0]); return out;
 }

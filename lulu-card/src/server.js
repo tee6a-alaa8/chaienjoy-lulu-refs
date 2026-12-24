@@ -85,7 +85,8 @@ export function createApp() {
     const list = (d) => fs.readdirSync(path.join(MENU_DIR, d), { recursive: true }).map(String).sort().map((f) => path.join(MENU_DIR, d, f)).filter((f) => fs.statSync(f).isFile());
     const hash = (dirs) => { const h = createHash('sha256'); for (const f of dirs.flatMap(list)) h.update(f.slice(MENU_DIR.length)).update(fs.readFileSync(f)); return h.digest('hex').slice(0, 10); };
     const imgRev = hash(['img']), appRev = createHash('sha256').update(imgRev + hash(['js', 'css']) + menuHtml).digest('hex').slice(0, 10);
-    const stamp = (s) => s.replace(/(img\/[\w/-]+\.(?:webp|png|jpg))(?=["')\s])/g, `$1?v=${imgRev}`).replace('<html ', `<html data-img="${imgRev}" data-app="${appRev}" `);
+    const menuVer = JSON.parse(fs.readFileSync(path.join(MENU_DIR, 'package.json'), 'utf8')).version; // إصدار المنيو ووقت نزوله يطلعون بآخر الصفحة
+    const stamp = (s) => s.replace(/(img\/[\w/-]+\.(?:webp|png|jpg))(?=["')\s])/g, `$1?v=${imgRev}`).replace('<html ', `<html data-img="${imgRev}" data-app="${appRev}" data-ver="${menuVer}" data-built="${VERSION.builtAt}" `);
     const read = (f) => fs.readFileSync(path.join(MENU_DIR, f), 'utf8');
     for (const [urls, type, text] of [[['/menu/', '/menu/index.html'], 'html', menuHtml], [['/menu/cashier.html'], 'html', read('cashier.html')], [['/menu/css/menu.css'], 'css', read('css/menu.css')], [['/menu/css/cashier.css'], 'css', read('css/cashier.css')]]) {
       const body = stamp(text); app.get(urls, (req, res, next) => (req.path === '/menu' ? next() : res.set('Cache-Control', 'no-cache').type(type).send(body)));

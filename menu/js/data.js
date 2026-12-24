@@ -1,6 +1,9 @@
 // بيانات المنيو: الأقسام والأسماء والأسعار نفس المنيو السابق وشاشات المحل.
 // حتى تغيّر سعر: عدّل price (الحجم الكبير) أو xl (كبير جداً). خلص المشروب اليوم؟ ضيف soldOut: true
 
+// توقيع المصمم بنهاية المنيو، نفسه بكارت الوفاء
+export const MAKER = { name: 'Omar Alaa Al-layla', handle: 'omar.a.allayla', url: 'https://www.instagram.com/omar.a.allayla/' };
+
 export const SHOP = {
   wa: '9647775997700',
   phone: '0777 599 7700',
@@ -35,10 +38,8 @@ export const CATS = [
 
 // تقسيم الساخن مثل شاشة المحل
 export const HOT_GROUPS = [
-  { id: 'coffee', ar: 'قهوة', en: 'Coffee', ku: 'قاوە' },
-  { id: 'bubble', ar: 'بوبل ميلك', en: 'Bubble milk', ku: 'بەبڵ میلک' },
-  { id: 'tea', ar: 'شاي', en: 'Hot tea', ku: 'چای' },
   { id: 'milk', ar: 'حليب خاص', en: 'Special milk', ku: 'شیری تایبەت' },
+  { id: 'tea', ar: 'شاي', en: 'Hot tea', ku: 'چای' },
 ];
 
 export const EXTRAS = [
@@ -95,7 +96,7 @@ export const ING = {
   bobo: { ar: 'بوبو بوبس', en: 'Bobo pops', ku: 'بۆبۆ پۆپس', c: '#ff6f61' },
   sago: { ar: 'ساغو', en: 'Sago', ku: 'ساگۆ', c: '#efe3cf' },
   protein: { ar: 'بروتين', en: 'Protein', ku: 'پڕۆتین', c: '#e9c9a4', a: 'milk' },
-  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b', a: 'soy' }, // المحل: مشروبا البروتين بدون گلوتين، فما ينكتب «بيه قمح»
+  oreo: { ar: 'أوريو', en: 'Oreo', ku: 'ئۆرێۆ', c: '#26262b' }, // المحل: مشروب بروتين الأوريو بدون گلوتين وبدون صويا
   walnut: { ar: 'جوز', en: 'Walnuts', ku: 'گوێز', c: '#94592c', a: 'nuts' },
   corn: { ar: 'ذرة', en: 'Corn', ku: 'گەنمەشامی', c: '#ffc72c' },
   ginger: { ar: 'زنجبيل', en: 'Ginger', ku: 'زەنجەفیل', c: '#dba24a' },
@@ -140,12 +141,15 @@ export const ING = {
   spicyMayo: { ar: 'سبايسي مايونيز', en: 'Spicy mayo', ku: 'مایۆنێزی توون', c: '#ef8a3c', a: 'egg' },
   whiteBelgian: { ar: 'چوكليت أبيض بلجيكي', en: 'Belgian white chocolate', ku: 'چۆکلێتی سپی بەلجیکی', c: '#f3e6cc', a: 'milk' },
   darkBelgian: { ar: 'دارك چوكليت بلجيكي', en: 'Belgian dark chocolate', ku: 'دارک چۆکلێتی بەلجیکی', c: '#4a2a1a', a: 'milk' },
+  water: { ar: 'ماء', en: 'Water', ku: 'ئاو', c: '#9fc3d6' },
 };
 
 // parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب.
 // إضافة ما تصير على مشروب معين؟ ضيف بآخر سطره مثلاً { no: ['coconut'] } وتختفي من خياراته
 // الآيس تي كله: بوبو بوبس وكوكونات جلي بس
-const NO_BY_CAT = { fruit_tea: ['bubble', 'sago', 'espresso', 'protein'] };
+// الحار كله، وبوبل الكراميل بارد وساخن: إسبريسو وبوبل بس
+const HOT_NO = ['coconut', 'bobo', 'sago', 'protein'];
+const NO_BY_CAT = { fruit_tea: ['bubble', 'sago', 'espresso', 'protein'], hot: HOT_NO };
 const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, ...(NO_BY_CAT[cat] && { no: NO_BY_CAT[cat] }), ...o });
 
 export const DRINKS = [
@@ -156,9 +160,9 @@ export const DRINKS = [
   p('lemon_black_tea', 'شاي أسود بالليمون', 'Lemon Black Tea', 'چایی ڕەش بە لیمۆ', 5500, 'fruit_tea', '#c9713c', ['ice', 'lemon', 'blackTea']),
   p('yellow_peach_four_seasons', 'ربيع الخوخ', 'Yellow Peach Tea', 'چایی خۆخی زەرد', 5500, 'fruit_tea', '#f36a2c', ['ice', 'tea', 'peach'], { xl: 6500 }),
 
-  p('strawberry_matcha', 'ماتشا الفراولة', 'Strawberry Matcha', 'ماچای فراولە', 6500, 'fresh_milk', '#a9c65a', ['ice', 'matcha', 'milk', 'strawberry']),
-  p('matcha_chocolate', 'شوكولاتة ماتشا', 'Matcha Chocolate', 'شۆکۆلاتەی ماچا', 5500, 'fresh_milk', '#8fae4a', ['ice', 'matcha', 'milk', 'chocolate']),
-  p('mango_strawberry_milk', 'مانجو و فراولة بالحليب', 'Mango Strawberry Milk', 'مانگۆ و فراولە بە شیر', 6500, 'fresh_milk', '#f9b233', ['ice', 'milk', 'mango', 'strawberry']),
+  p('strawberry_matcha', 'ماتشا الفراولة', 'Strawberry Matcha', 'ماچای فراولە', 6500, 'fresh_milk', '#a9c65a', ['ice', 'matcha', 'milk', 'strawberry', 'bobo'], { no: ['espresso', 'protein'] }),
+  p('matcha_chocolate', 'شوكولاتة ماتشا', 'Matcha Chocolate', 'شۆکۆلاتەی ماچا', 5500, 'fresh_milk', '#8fae4a', ['ice', 'matcha', 'milk', 'chocolate'], { no: ['protein', 'sago'] }),
+  p('mango_strawberry_milk', 'مانجو و فراولة بالحليب', 'Mango Strawberry Milk', 'مانگۆ و فراولە بە شیر', 6500, 'fresh_milk', '#f9b233', ['ice', 'milk', 'mango', 'strawberry'], { no: ['espresso', 'protein'] }),
   p('lemon_mint_yogurt', 'ليمون و نعناع باللبن', 'Lemon Mint Yogurt', 'لیمۆ و نەعنا بە ماست', 5500, 'fresh_milk', '#cfdf8e', ['ice', 'mint', 'lemon', 'yogurt']),
 
   p('mango_smoothie', 'سموذي المانجو', 'Mango Smoothie', 'سموزی مانگۆ', 5500, 'smoothie', '#fbb829', ['ice', 'mango', 'bobo'], { best: true }),
@@ -177,31 +181,42 @@ export const DRINKS = [
   p('matcha_latte', 'لاتيه ماتشا', 'Matcha Latte', 'لاتێی ماچا', 5500, 'coffee', '#a3bd57', ['ice', 'matcha', 'milk', 'coffee'], { best: true }),
   p('bubble_latte', 'لاتيه ببل', 'Bubble Latte', 'لاتێی بەبڵ', 5500, 'coffee', '#cf9c6c', ['ice', 'espresso', 'milk', 'caramel', 'bubble'], { best: true }),
   p('spanish_latte', 'سبانيش لاتيه', 'Spanish Latte', 'سپانیش لاتێ', 5000, 'coffee', '#d2ab84', ['ice', 'espresso', 'milk']),
-  p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso']),
+  p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso', 'water']),
   p('chocolate_latte', 'لاتيه الشوكولاتة', 'Chocolate Latte', 'لاتێی شۆکۆلاتە', 5500, 'coffee', '#bd8a6a', ['ice', 'espresso', 'milk', 'chocolate'], { best: true }),
 
-  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true }),
-  p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true }),
+  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true, no: HOT_NO }),
+  p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true, no: HOT_NO }),
   p('bubble_milk_tea', 'شاي حليب بالبوبل', 'Bubble Milk Tea', 'چایی شیر بە بەبڵ', 5500, 'bubble_milk', '#f29bb0', ['blackTea', 'milk', 'bubble'], { xl: 6500, isNew: true }),
 
-  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }),
+  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }), // الجوز ينضاف بس ويا بروتين بلس، للفراولة والأوريو
   p('oreo_protein', 'طاقة بروتين اوريو', 'Oreo Protein Energy', 'پڕۆتینی ئۆرێۆ', 6500, 'protein', '#dcb795', ['oreo', 'protein', 'bobo'], { best: true }),
 
-  p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk', 'coffee'], { g: 'coffee', isNew: true }),
-  p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'caramel', 'bubble'], { g: 'coffee', isNew: true }),
-  p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { g: 'coffee', isNew: true }),
-  p('hot_chocolate_latte', 'لاتيه الشوكولاتة ساخن', 'Hot Chocolate Latte', 'لاتێی شۆکۆلاتەی گەرم', 5500, 'hot', '#bd8a6a', ['espresso', 'milk', 'chocolate'], { g: 'coffee', isNew: true }),
-  p('hot_spanish_latte', 'سبانيش لاتيه ساخن', 'Hot Spanish Latte', 'سپانیش لاتێی گەرم', 5000, 'hot', '#d2ab84', ['espresso', 'milk'], { g: 'coffee', isNew: true }),
-  p('hot_americano', 'أمريكانو ساخن', 'Hot Americano', 'ئەمریکانۆی گەرم', 4000, 'hot', '#c4956a', ['espresso'], { g: 'coffee', isNew: true }),
-  p('hot_caramel_bubble_milk', 'بوبل كراميل بالحليب ساخن', 'Hot Caramel Bubble Milk', 'بەبڵ کاراملی بە شیری گەرم', 5500, 'hot', '#e2ae6c', ['milk', 'caramel', 'bubble'], { g: 'bubble', isNew: true }),
-  p('hot_caramel_bubble_coffee', 'بوبل كراميل بالقهوة ساخن', 'Hot Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوەی گەرم', 6500, 'hot', '#d08f54', ['coffee', 'milk', 'caramel', 'bubble'], { g: 'bubble', isNew: true }),
-  p('hot_bubble_milk_tea', 'شاي حليب بالبوبل ساخن', 'Hot Bubble Milk Tea', 'چایی شیر بە بەبڵی گەرم', 5500, 'hot', '#f29bb0', ['blackTea', 'milk', 'bubble'], { g: 'bubble', xl: 6500, xlImg: 'hot_bubble_milk_tea_xl', isNew: true }),
+  // المحل: هذني الثلاثة أول المشروبات الساخنة
+  p('caramel_ginger_milk_tea', 'شاي الحليب بالكراميل والزنجبيل', 'Caramel Ginger Milk Tea', 'چایی شیر بە کاراملی و زەنجەفیل', 5000, 'hot', '#dca266', ['ginger', 'blackTea', 'milk', 'caramel'], { g: 'milk', isNew: true }),
+  p('corn_milk', 'حليب الذرة', 'Corn Milk', 'شیری گەنمەشامی', 5000, 'hot', '#f7cf58', ['milk', 'corn'], { g: 'milk', isNew: true }),
+  p('hot_chocolate', 'هوت چوكليت', 'Hot Chocolate', 'هۆت شۆکۆلێت', 5000, 'hot', '#b57c5c', ['chocolate', 'milk'], { g: 'milk', isNew: true }),
+  p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk', 'coffee'], { isNew: true }),
+  p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'caramel', 'bubble'], { isNew: true }),
+  p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { sec: 'coffee', mini: true, no: EXTRAS.map((e) => e.id), isNew: true }),
+  p('hot_chocolate_latte', 'لاتيه الشوكولاتة ساخن', 'Hot Chocolate Latte', 'لاتێی شۆکۆلاتەی گەرم', 5500, 'hot', '#bd8a6a', ['espresso', 'milk', 'chocolate'], { isNew: true }),
+  p('hot_spanish_latte', 'سبانيش لاتيه ساخن', 'Hot Spanish Latte', 'سپانیش لاتێی گەرم', 5000, 'hot', '#d2ab84', ['espresso', 'milk'], { isNew: true }),
+  p('hot_americano', 'أمريكانو ساخن', 'Hot Americano', 'ئەمریکانۆی گەرم', 4000, 'hot', '#c4956a', ['espresso', 'water'], { isNew: true }),
+  p('hot_caramel_bubble_milk', 'بوبل كراميل بالحليب ساخن', 'Hot Caramel Bubble Milk', 'بەبڵ کاراملی بە شیری گەرم', 5500, 'hot', '#e2ae6c', ['milk', 'caramel', 'bubble'], { cup: 'big', isNew: true }),
+  p('hot_caramel_bubble_coffee', 'بوبل كراميل بالقهوة ساخن', 'Hot Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوەی گەرم', 6500, 'hot', '#d08f54', ['coffee', 'milk', 'caramel', 'bubble'], { cup: 'big', isNew: true }),
+  p('hot_bubble_milk_tea', 'شاي حليب بالبوبل ساخن', 'Hot Bubble Milk Tea', 'چایی شیر بە بەبڵی گەرم', 5500, 'hot', '#f29bb0', ['blackTea', 'milk', 'bubble'], { cup: 'big', xl: 6500, xlImg: 'hot_bubble_milk_tea_xl', isNew: true }),
   p('black_tea', 'شاي أسود', 'Black Tea', 'چایی ڕەش', 2000, 'hot', '#cf7c48', ['blackTea'], { g: 'tea', isNew: true }),
   p('golden_flower_tea', 'شاي الزهرة الذهبية', 'Golden Flower Tea', 'چایی گوڵی زێڕین', 2000, 'hot', '#eebb3f', ['goldenFlower'], { g: 'tea', isNew: true }),
-  p('hot_chocolate', 'هوت شوكليت', 'Hot Chocolate', 'هۆت شۆکۆلێت', 5000, 'hot', '#b57c5c', ['chocolate', 'milk'], { g: 'milk', isNew: true }),
-  p('corn_milk', 'حليب الذرة', 'Corn Milk', 'شیری گەنمەشامی', 5000, 'hot', '#f7cf58', ['milk', 'corn'], { g: 'milk', isNew: true }),
-  p('caramel_ginger_milk_tea', 'شاي الحليب بالكراميل والزنجبيل', 'Caramel Ginger Milk Tea', 'چایی شیر بە کاراملی و زەنجەفیل', 5000, 'hot', '#dca266', ['ginger', 'blackTea', 'milk', 'caramel'], { g: 'milk', isNew: true }),
 ];
+
+// بارد وساخن اختيار بنفس المشروب: hot_x هو الساخن مال x. كل واحد يعرف أخوه (twin)، والاسم الكبير (word) يبقى نفسه والكوب يتبدل.
+// بالسلة والواتساب والكاشير يبقون صنفين، حتى يبين بالضبط شنو يتحضّر. البارد هو اللي يطلع أول، والساخن من يختاره الزبون. mini: كوبه أصغر من البقية
+export const TEMPS = { cold: { ar: 'بارد', en: 'Iced', ku: 'سارد' }, hot: { ar: 'ساخن', en: 'Hot', ku: 'گەرم' } };
+for (const h of DRINKS) { const c = DRINKS.find((d) => h.id === 'hot_' + d.id); if (c) { c.twin = h.id; h.twin = c.id; h.sec = c.cat; h.word = c.word = { ar: c.ar, en: c.en, ku: c.ku }; } }
+// سعة الأكواب بالمللتر مثل ما گالها المحل: كوب الإسبريسو، كوب القهوة (الورقي الأبيض والشفاف القصير)، الكبير، والكبير جداً
+export const ML = { espresso: 100, coffee: 350, big: 520, xl: 650 };
+export const mlOf = (d, size) => (d.food ? 0 : ML[d.xl && size === 'xl' ? 'xl' : d.mini ? 'espresso' : d.cup ?? (d.cat === 'coffee' || d.cat === 'hot' ? 'coffee' : 'big')]);
+/** بارد لو ساخن؟ فارغ إذا المشروب شكل واحد */
+export const tempOf = (d) => (d.twin ? (d.cat === 'hot' ? 'hot' : 'cold') : '');
 
 // خيار واحد لكل صنف أكل. أول خيار هو الافتراضي، وprice يبدّل سعر الصنف. must = لازم الزبون يختار بنفسه
 const SAUCE = { id: 'sauce', ar: 'الصوص', en: 'Sauce', ku: 'سۆس', list: [
@@ -261,7 +276,9 @@ export const FOOD = [
 export const ITEMS = [...DRINKS, ...FOOD];
 
 export const byId = Object.fromEntries(ITEMS.map((d) => [d.id, d]));
-export const inCat = (c) => ITEMS.filter((d) => d.cat === c);
+/** القسم اللي ينلگى بيه الصنف. المشروب اللي ينعمل بارد وساخن إله مكان واحد: قسم البارد، والساخن يطلع من زر «ساخن» */
+export const secOf = (d) => d.sec ?? d.cat;
+export const inCat = (c) => ITEMS.filter((d) => secOf(d) === c && tempOf(d) !== 'hot');
 /** أوجه الصنف: كل نكهة مصورة وجه لحالها (butter_cookies:red)، والباقين وجه واحد هو الصنف نفسه */
 const FACES = Object.fromEntries(FOOD.filter((d) => d.opts?.faces).map((d) => [d.id, d.opts.list.map((o) => ({ ...d, key: `${d.id}:${o.id}`, pick: o.id, img: o.img, tint: o.tint, parts: o.parts, desc: o.desc, word: o.word ?? { ar: o.ar, en: o.en, ku: o.ku }, title: o.title ?? o.word }))]));
 export const facesOf = (d) => FACES[d.id] ?? [d];
