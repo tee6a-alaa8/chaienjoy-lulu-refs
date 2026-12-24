@@ -120,8 +120,8 @@ test('cashier API: sees the birthday gift with its last day and marks it used on
 });
 
 test('shop contact card for the customer: name, number, address', () => {
-  const v = P.shopVcard({ name: 'CHA i ENJOY', chinese: '茶乙已', phoneIntl: '+9647775997700', address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان', instagramUrl: 'https://www.instagram.com/chaienjoy_mosul/', hours: 'مفتحين 24 ساعة', menuUrl: 'https://chaienjoymosul.specter-iq.com' });
-  assert.match(v, /FN:CHA i ENJOY 茶乙已/);
+  const v = P.shopVcard({ name: 'CHA i ENJOY', chinese: '茶乙己', phoneIntl: '+9647775997700', address: 'الموصل – سايدين الصديق، مقابل باب طب الأسنان', instagramUrl: 'https://www.instagram.com/chaienjoy_mosul/', hours: 'مفتحين 24 ساعة', menuUrl: 'https://chaienjoymosul.specter-iq.com' });
+  assert.match(v, /FN:CHA i ENJOY 茶乙己/);
   assert.match(v, /TEL;TYPE=CELL:\+9647775997700/);
   assert.match(v, /ADR;TYPE=WORK:;;الموصل – سايدين الصديق، مقابل باب طب الأسنان;;;;/);
 });

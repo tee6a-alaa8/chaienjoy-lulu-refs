@@ -1,23 +1,37 @@
-"""back.py — ظهر الكوب: نفس طبقات المشروب وألوانه بدون كتابة ولا قطرات، مفرودة بالزاوية.
-المنيو يلف الكوب بيها، والكتابة تطلع مرة بكل نص لفّة مثل الكوب الحقيقي. يقرا js/cups.js وimg/c ويكتب img/k/<id>.webp"""
+"""back.py — ظهر كل كوب من صورته نفسها. الصورة تغطي ±1.08 من الزاوية، والفراغ لحد نص اللفّة الثاني ينخيّط من جوانبها
+(اللي ما عليها كتابة) بأقل خط يبين. يقرا js/cups.js وimg/c ويكتب img/k/<id>.webp:
+الزاوية من S0 لـ P-S0 بالعرض، وارتفاع الكوب بالطول."""
 import cv2,numpy as np,json,base64,os,subprocess
-from scipy.ndimage import gaussian_filter1d,distance_transform_edt
-PRINT=('americano','chocolate_latte','matcha_latte')
-R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
-M=json.loads(subprocess.check_output(['node','-e',"import('./js/cups.js').then(m=>console.log(JSON.stringify(m.default)))"],cwd=R));os.makedirs(R+'img/k',exist_ok=True);A,H,W=1.1,448,288;tot=0
+from scipy.ndimage import distance_transform_edt,gaussian_filter
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/';P=np.pi;S0=.9;W=520;H=1100;PX=W/(P-2*S0);OV=.12
+M=json.loads(subprocess.check_output(['node','-e',"import('./js/cups.js').then(m=>console.log(JSON.stringify(m.default)))"],cwd=R));os.makedirs(R+'img/k',exist_ok=True);tot=0
+def cut(E): # أقل خط فرق من فوگ لجوّه
+    h,w=E.shape;C=E.copy();
+    for y in range(1,h):
+        p=np.pad(C[y-1],1,constant_values=1e18);C[y]+=np.minimum(np.minimum(p[:-2],p[1:-1]),p[2:])
+    x=int(C[-1].argmin());out=np.zeros(h,int)
+    for y in range(h-1,-1,-1):
+        out[y]=x
+        if y: a=max(0,x-1);x=a+int(C[y-1,a:min(w,x+2)].argmin())
+    return out
+def join(A,B,n): # يلصق B بعد A ويا تداخل n. أول شي ينزل B أو يصعده شوية حتى تتطابق الطبقات، ويرجع لمكانه بآخره
+    g=lambda v:cv2.GaussianBlur(v,(0,0),4)[60:-60];a0=g(A[:,-n:]);best=min(range(-26,27),key=lambda d:float(((a0-g(np.roll(B[:,:n],d,0)))**2).mean())*(1+.012*abs(d)))
+    X,Y=np.meshgrid(np.arange(B.shape[1],dtype=np.float32),np.arange(B.shape[0],dtype=np.float32));r=1-X/B.shape[1];B=cv2.remap(B,X,Y-best*r*r*(3-2*r),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    a,b=A[:,-n:],B[:,:n];e=gaussian_filter(((a-b)**2).sum(2),(2,1));x=cut(e.astype(float));X=np.arange(n)[None];m=(X>x[:,None]).astype(np.float32)
+    lo=lambda v:cv2.GaussianBlur(v,(0,0),18);m1=cv2.GaussianBlur(m,(0,0),1.6)[...,None];m2=np.clip((X+.5)/n,0,1)[...,None].astype(np.float32) # اللون العام ينتقل بهدوء والتفاصيل تنتقل عالخط
+    la,lb=lo(a),lo(b);j=(la*(1-m2)+lb*m2)+((a-la)*(1-m1)+(b-lb)*m1);return np.concatenate([A[:,:-n],j,B[:,n:]],1)
 for id,m in M.items():
-    a=cv2.imread(R+f'img/c/{id}.webp',-1);h,w=a.shape[:2];rgb=a[...,:3].copy();al=a[...,3]
-    e=np.frombuffer(base64.b64decode(m['e']),np.uint8).reshape(64,2)/255.;paper=id.startswith('hot_') or m['k']>.2 or id=='bubble_milk_tea'
-    ix=distance_transform_edt(al<215,return_distances=False,return_indices=True);rgb=rgb[ix[0],ix[1]]
-    if id in PRINT: y=int(h*.5);o=cv2.morphologyEx(rgb[y:],cv2.MORPH_OPEN,np.ones((int(h*.09),int(h*.05)),np.uint8));rgb[y:]=cv2.blur(o,(31,9)) # كتابة ENJOY العريضة
-    k=int(h*.05)|1;med=cv2.medianBlur(cv2.medianBlur(rgb,k),k)
-    v=np.linspace(0,1,H);f=np.linspace(-A,A,W);L=np.interp(v,np.linspace(0,1,64),e[:,0]);Rr=np.interp(v,np.linspace(0,1,64),e[:,1]);c,hw=(L+Rr)/2,(Rr-L)/2
-    X=((c[:,None]+np.sin(f)[None]*hw[:,None]*.985)*w).astype(np.float32);Y=((v[:,None]+m['k']*hw[:,None]*m['q']*np.cos(f)[None])*h).clip(0,h-2).astype(np.float32)
-    t=cv2.remap(med,X,Y,cv2.INTER_LINEAR).astype(np.float32);g=t@np.array([.114,.587,.299],np.float32)
-    if paper: s=np.abs(f);col=np.median(t[:,(s>.55)&(s<.95)],1,keepdims=True);col*=(np.percentile(g[:,s<.7],75,axis=1)[:,None]/np.maximum(np.median(g[:,(s>.55)&(s<.95)],1)[:,None],8))[...,None];t=np.repeat(gaussian_filter1d(col,3,0),W,1)
-    else:
-        lo=gaussian_filter1d(gaussian_filter1d(g,W*.13,1,mode='nearest'),4,0);t*=(np.median(lo[:,W//4:-W//4],1,keepdims=True)/np.maximum(lo,8))[...,None]
-        # الأطراف بالصورة بيها انعكاس حافة البلاستك، فناخذ لونها من جوّه
-        q=np.clip((np.abs(f)-.78)/.2,0,1)[None,:,None];mir=t[:,np.clip(np.interp(np.where(np.abs(f)>.78,np.sign(f)*(1.56-np.abs(f)),f),f,np.arange(W)).round().astype(int),0,W-1)];t=t*(1-q)+mir*q
-    cv2.imwrite(R+f'img/k/{id}.webp',t.clip(0,255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,84]);tot+=os.path.getsize(R+f'img/k/{id}.webp')
+    a=cv2.imread(R+f'img/c/{id}.webp',-1);h,w=a.shape[:2];e=np.frombuffer(base64.b64decode(m['e']),np.uint8).reshape(64,2)/255.;S=np.frombuffer(base64.b64decode(m['s']),np.uint8).reshape(48,3)[:,::-1]/128.
+    ix=distance_transform_edt(a[...,3]<215,return_distances=False,return_indices=True);rgb=a[...,:3][ix[0],ix[1]]
+    v=(np.arange(H)+.5)/H;L=np.interp(v,np.linspace(0,1,64),e[:,0]);Rr=np.interp(v,np.linspace(0,1,64),e[:,1]);c,hw=(L+Rr)/2,(Rr-L)/2
+    def strip(f0,f1,n): # قطعة مفرودة من الصورة بين زاويتين، بدون ضوء الكوب الثابت
+        f=np.linspace(f0,f1,n);x=np.sin(f);X=((c[:,None]+x[None]*hw[:,None]*.985)*w-.5).astype(np.float32);Y=((v[:,None]+m['k']*hw[:,None]*m['q']*np.cos(f)[None])*h-.5).clip(0,h-2).astype(np.float32)
+        return cv2.remap(rgb,X,Y,cv2.INTER_CUBIC).astype(np.float32)/np.stack([np.interp(x,np.linspace(-1,1,48),S[:,q]) for q in range(3)],1)[None].astype(np.float32)
+    E0,E1=1.08+OV/2,P/2;paper=m['k']>.2 or id=='bubble_milk_tea';z=.84 if paper else .7;n=int(OV*PX);mid=int(round((E1-E0+OV*1.5)*PX))
+    A=strip(S0,E0+OV/2,int(round((E0+OV/2-S0)*PX)));B=strip(-z,-1.12,mid);C=strip(1.12,z,mid);D=strip(-(E0+OV/2),-S0,A.shape[1])
+    if paper: B,C=[cv2.GaussianBlur(q,(0,0),7) for q in (B,C)]
+    t=join(join(join(A,B,n),C,n),D,n);t=cv2.resize(t,(W,H),interpolation=cv2.INTER_AREA) if t.shape[1]!=W else t
+    # اللون العام يمشي بهدوء من حافة الصورة اليمين للحافة اليسار، والتفاصيل تبقى
+    t=t.clip(1,None);lo=cv2.GaussianBlur(t,(0,0),sigmaX=80,sigmaY=30,borderType=cv2.BORDER_REPLICATE);k=np.linspace(0,1,W)[None,:,None];to=lo[:,:20].mean(1,keepdims=True)*(1-k)+lo[:,-20:].mean(1,keepdims=True)*k;t=t*np.clip(to/lo,.4,2.5)**.9
+    cv2.imwrite(R+f'img/k/{id}.webp',t.clip(0,255).astype(np.uint8),[cv2.IMWRITE_WEBP_QUALITY,60 if paper else 80]);tot+=os.path.getsize(R+f'img/k/{id}.webp')
 print(len(M),tot//1024,'KB')

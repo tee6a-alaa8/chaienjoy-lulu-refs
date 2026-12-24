@@ -219,7 +219,6 @@ const CHINESE = { id: 'size', ar: 'الحجم', en: 'Size', ku: 'قەبارە', 
 ] };
 
 // الحلويات من منيو الحلويات الرسمي (كانون الأول 2026)، والدامبلنغ مثل ما وصلنا من المحل.
-// الترتيب هنا نفس ترتيب خرائط العمق بـ img/z.webp، فالصنف الجديد ينضاف بالآخر
 const f = (id, ar, en, ku, price, cat, tint, parts, desc, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, desc: { ar: desc[0], en: desc[1], ku: desc[2] }, food: CATS.find((c) => c.id === cat).dept, ...o });
 export const FOOD = [
   f('london_cake', 'لندن كيك', 'London Cake', 'لەندەن کێک', 5000, 'cake', '#d39a62', ['chocoCake', 'saltedCaramel', 'hazelnutSauce', 'belgianSauce'], ['طبقات من الچوكليت الخاص مع الكراميل المملّح وصوص البندق الأبيض، مغلّفة بالصوص البلجيكي.', 'Layers of our chocolate cake with salted caramel and white hazelnut sauce, coated in Belgian sauce.', 'چینەکانی چۆکلێتی تایبەت لەگەڵ کارامیلی سوێر و سۆسی فندقی سپی، بە سۆسی بەلجیکی داپۆشراوە.'], { trend: true }),

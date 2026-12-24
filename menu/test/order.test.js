@@ -87,7 +87,7 @@ test('كل صورة يطلبها المشهد موجودة: الصنف وصور�
   assert.deepEqual(names('l/'), ['berry', 'caramel', 'choco', 'coffee', 'jasmine', 'lotus', 'map', 'milk', 'pistachio', 'soy', 'spicy', 'tea']);
   assert.deepEqual(names('i/f/'), ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein', 'strawberry']);
   assert.deepEqual(names('i/'), ['biscuit', 'bits', 'bobo', 'bubble', 'cocoa', 'cookie', 'cream', 'cubes', 'dew', 'dump', 'grain', 'sago', 'sauce', 'steam', 'th', 'violet']);
-  const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)); for (const n of ['p', 'w']) for (const k of ['', '_far']) assert.ok(has(`b/corner_${n}${k}.webp`)); for (const n of ['z', 'd/box', 'd/bag']) assert.ok(has(`${n}.webp`), n);
+  const has = (p) => existsSync(new URL('../img/' + p, import.meta.url)); for (const n of ['p', 'w']) for (const k of ['', '_far']) assert.ok(has(`b/corner_${n}${k}.webp`)); for (const n of ['d/box', 'd/bag']) assert.ok(has(`${n}.webp`), n);
   const { hasPiece } = await import('../js/scene.js'), { meta } = await import('../js/gl.js'); for (const d of ITEMS) for (const x of d.parts) assert.ok(hasPiece(x), d.id + ' ' + x); // كل مكوّن إله قطعة حقيقية تطير
   for (const d of DRINKS) { const m = meta(d.id); assert.ok(m && m.q > 0.3 && m.q < 1 && m.r > 0 && m.r < 0.45 && m.E.length === 128, d.id); }
 });
