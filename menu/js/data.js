@@ -149,7 +149,7 @@ export const ING = {
 // الآيس تي كله: بوبو بوبس وكوكونات جلي بس
 // الحار كله، وبوبل الكراميل بارد وساخن: إسبريسو وبوبل بس
 const HOT_NO = ['coconut', 'bobo', 'sago', 'protein'];
-const NO_BY_CAT = { fruit_tea: ['bubble', 'sago', 'espresso', 'protein'], hot: HOT_NO };
+const NO_BY_CAT = { fruit_tea: ['bubble', 'sago', 'espresso', 'protein'], smoothie: ['espresso'], milkshake: ['espresso'], hot: HOT_NO };
 const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku, price, cat, tint, parts, ...(NO_BY_CAT[cat] && { no: NO_BY_CAT[cat] }), ...o });
 
 export const DRINKS = [
