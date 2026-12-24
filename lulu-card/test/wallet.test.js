@@ -18,7 +18,10 @@ process.env.GOOGLE_WALLET_SA_KEY_PATH = path.join(gdir, 'sa.pem');
 const db = await setup({ apple: true });
 const L = await import('../src/loyalty.js');
 const { buildPass, passJson } = await import('../src/wallet/pass.js');
-const { stripPng, LAYOUT } = await import('../src/wallet/strip.js');
+const { stripPng, LAYOUT } = await import('../src/wallet/face.js');
+const { heroPng, HERO } = await import('../src/wallet/face.js');
+const { refreshSavedCards } = await import('../src/wallet/refresh.js');
+const SCHEMA = JSON.parse(fs.readFileSync(new URL('./fixtures/google-wallet-v1.json', import.meta.url))).types;
 const { setApnsTransportForTests } = await import('../src/wallet/apns.js');
 const G = await import('../src/wallet/google.js');
 const P = await import('../src/photos.js');
@@ -191,7 +194,7 @@ test('Google Wallet: the card is created at Google first, and the save link stay
   const obj = gCalls[0].body;
   assert.equal(obj.classId, '3388000000012345678.chaienjoy_loyalty');
   assert.equal(obj.barcode.value, c.code);
-  assert.equal(obj.loyaltyPoints.balance.string, '0 / 10');
+  assert.equal(obj.loyaltyPoints.balance.string, '0 من 10');
   assert.equal(obj.textModulesData.find((m) => m.id === 'tier').header, 'رتبتچ: 🌸 زهرة الشاي');
   assert.equal(obj.linksModuleData.uris[0].description, 'افتحي كارتچ');
   assert.equal(obj.merchantLocations[0].latitude, 36.385262);
@@ -215,7 +218,7 @@ test('Google Wallet: every stamp updates the card and sends the message as a not
   assert.equal(gCalls.length, 2);
   assert.equal(gCalls[0].method, 'PATCH');
   assert.ok(gCalls[0].url.endsWith(encodeURIComponent(G.objectId(c))));
-  assert.equal(gCalls[0].body.loyaltyPoints.balance.string, '9 / 10');
+  assert.equal(gCalls[0].body.loyaltyPoints.balance.string, '9 من 10');
   assert.equal(gCalls[1].method, 'POST');
   assert.ok(gCalls[1].url.endsWith('/addMessage'));
   assert.equal(gCalls[1].body.message.messageType, 'TEXT_AND_NOTIFY');
@@ -276,4 +279,64 @@ test('Google Wallet: existing card is updated, a missing class is created, and a
     await G.saveUrl(c);
     assert.equal(G.googleSaves().last.detail, 'network down');
   } finally { gReply = keep; }
+});
+
+// أي حقل مو بتعريف Google الرسمي يخلي Google ترفض الطلب كله، وهذا صار قبل
+function unknownFields(value, type, at = type) {
+  const known = SCHEMA[type]; if (!known) return [];
+  return Object.entries(value).flatMap(([k, v]) => {
+    if (!(k in known)) return [`${at}.${k}`];
+    if (!known[k]) return [];
+    return (Array.isArray(v) ? v : [v]).flatMap((x) => unknownFields(x, known[k], `${at}.${k}`));
+  });
+}
+test('Google Wallet: every field we send exists in the official schema', () => {
+  assert.deepEqual(unknownFields({ hexBackgroundColor: 'x', loyaltyPoints: { balance: { nope: 1 } } }, 'LoyaltyObject'), ['LoyaltyObject.hexBackgroundColor', 'LoyaltyObject.loyaltyPoints.balance.nope']);
+  const c = L.createCard(person({ name: 'زينب', gender: 'f' }));
+  assert.deepEqual(unknownFields(G.loyaltyObject(c), 'LoyaltyObject'), []);
+  assert.deepEqual(unknownFields(G.loyaltyClass(), 'LoyaltyClass'), []);
+  assert.equal(G.loyaltyClass().reviewStatus, 'UNDER_REVIEW');
+});
+
+test('Google hero: the whole customer card, official size, transparent corners, changes with every stamp', () => {
+  const c = L.createCard(person({ name: 'Abdulrahman-Muhammad-Abdullah', gender: 'm' }));
+  const a = PNG.sync.read(heroPng(c));
+  assert.deepEqual([a.width, a.height], [HERO.width, HERO.height]);
+  assert.deepEqual([a.width, a.height], [1032, 812]);
+  assert.equal(a.data[3], 0); // الزاوية شفافة، يعني لون البطاقة بالمحفظة يبين وراها
+  assert.equal(a.data[(406 * 1032 + 516) * 4 + 3], 255);
+  const b = heroPng({ ...c, stamps: 1 }); assert.notDeepEqual(b, heroPng(c));
+  assert.notDeepEqual(heroPng({ ...c, name: 'ڕێبوار' }), heroPng(c));
+  assert.ok(heroPng({ ...c, name: '', rewards: 3, stamps: 10 }).length > 100000);
+});
+
+test('Google logos are the sizes Google asks for', () => {
+  for (const [f, w, h] of [['wallet-logo', 840, 840], ['wallet-wide', 1280, 400]]) {
+    const p = PNG.sync.read(fs.readFileSync(new URL(`../public/icons/${f}.png`, import.meta.url)));
+    assert.deepEqual([p.width, p.height], [w, h]);
+  }
+});
+
+test('a new card design reaches cards already saved in wallets, once', async () => {
+  const c = L.createCard(person({ name: 'سارة', gender: 'f' }));
+  gReply = () => ({ status: 200, json: { hasUsers: true } });
+  await G.saveUrl(c);
+  db.getDb().prepare("DELETE FROM wallet_secrets WHERE key IN ('google_class', 'google_face', 'apple_face')").run();
+  gCalls.length = 0;
+  const r = await refreshSavedCards({ gapMs: 0 });
+  assert.ok(gCalls[0].method === 'PATCH' && gCalls[0].url.includes('/loyaltyClass/'));
+  assert.ok(r.google >= 1);
+  assert.ok(gCalls.some((x) => x.method === 'PATCH' && x.url.endsWith(encodeURIComponent(G.objectId(c)))));
+  assert.ok(!gCalls.some((x) => x.url.endsWith('/addMessage'))); // تحديث صامت
+  gCalls.length = 0;
+  assert.deepEqual(await refreshSavedCards({ gapMs: 0 }), { google: 0, apple: 0 });
+  assert.equal(gCalls.length, 0);
+});
+
+test('if Google rejects the design we try again next time instead of marking it done', async () => {
+  db.getDb().prepare("DELETE FROM wallet_secrets WHERE key IN ('google_class', 'google_face')").run();
+  gReply = () => ({ status: 400, json: { error: { message: 'bad' } } });
+  await assert.rejects(refreshSavedCards({ gapMs: 0 }), /google class 400 bad/);
+  gReply = () => ({ status: 200, json: { hasUsers: true } });
+  assert.ok((await refreshSavedCards({ gapMs: 0 })).google >= 1);
 });

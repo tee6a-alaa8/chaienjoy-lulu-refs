@@ -7,6 +7,9 @@ import { getDb, getSettings, nowIso, activeGiftCupRows } from '../db.js';
 import { shortSig } from '../auth.js';
 import { tierInfo, progressLine, tierLine, rewardName, pointsInfo, MAKER, giftCupView } from '../shared/program.js';
 import { localParts } from '../time.js';
+import { FACE_VERSION } from './face.js';
+import { cardUrl, siteUrls } from '../home.js';
+import { LACQUER } from '../shared/art.js';
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
 const SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
@@ -27,15 +30,18 @@ export function signJwt(payload) {
 
 export const classId = () => `${config.google.issuerId}.${config.google.classSuffix}`;
 export const objectId = (card) => `${config.google.issuerId}.card_${card.id.replace(/-/g, '_')}`;
-export const heroUrl = (card) => `${config.baseUrl}/wallet/img/${card.id}/${shortSig(card.id)}/hero.png?v=${card.updated_ms}`;
+export const heroUrl = (card) => `${config.baseUrl}/wallet/img/${card.id}/${shortSig(card.id)}/hero.png?v=${card.updated_ms}&f=${FACE_VERSION}`;
 
+// كل الحقول هنا لازم تكون بتعريف Google الرسمي (REST v1: LoyaltyClass و LoyaltyObject)، وإلا يرفض الطلب كله. test/wallet.test.js يفحصها.
+const image = (file, label) => ({ sourceUri: { uri: `${config.baseUrl}/icons/${file}?f=${FACE_VERSION}` }, contentDescription: { defaultValue: { language: 'ar', value: label } } });
 export function loyaltyClass(settings = getSettings()) {
   return {
     id: classId(),
     issuerName: BRAND.name,
     programName: settings.program_name,
-    programLogo: { sourceUri: { uri: `${config.baseUrl}/icons/icon-512.png` }, contentDescription: { defaultValue: { language: 'ar', value: BRAND.name } } },
-    hexBackgroundColor: '#7A1C14',
+    programLogo: image('wallet-logo.png', BRAND.name), // دائرة: بالقائمة والإشعارات
+    wideProgramLogo: image('wallet-wide.png', BRAND.name), // الشعار الكامل فوك البطاقة
+    hexBackgroundColor: LACQUER.deep,
     reviewStatus: 'UNDER_REVIEW',
     multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
     homepageUri: { uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
@@ -59,12 +65,10 @@ export function loyaltyObject(card, settings = getSettings()) {
     state: 'ACTIVE',
     accountId: card.code,
     accountName: card.name || (f ? 'صديقة لولو' : 'صديق لولو'),
-    header: { defaultValue: { language: 'ar', value: `${t.emoji} ${t.name} ${t.zh}` } },
-    loyaltyPoints: { label: 'الأختام', balance: { string: `${card.stamps} / ${per}` } },
+    loyaltyPoints: { label: 'الأختام', balance: { string: `${card.stamps} من ${per}` } },
     secondaryLoyaltyPoints: { label: 'أكواب مجانية', balance: { int: card.rewards } },
     barcode: { type: 'QR_CODE', value: card.code, alternateText: card.code },
-    heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `${card.stamps} من ${per} أختام` } } },
-    hexBackgroundColor: '#7A1C14',
+    heroImage: { sourceUri: { uri: heroUrl(card) }, contentDescription: { defaultValue: { language: 'ar', value: `كارت الوفاء: ${t.name}، ${card.stamps} من ${per} أختام، وأكواب مجانية: ${card.rewards}` } } },
     textModulesData: [
       { id: 'progress', header: 'الكوب المجاني', body: progressLine({ stamps: card.stamps, per, rewards: card.rewards, gender: card.gender, reward: rewardName(settings, card.gender) }) },
       { id: 'tier', header: `${f ? 'رتبتچ' : 'رتبتك'}: ${t.emoji} ${t.name}`, body: tierLine(t, card.gender) },
@@ -76,7 +80,7 @@ export function loyaltyObject(card, settings = getSettings()) {
     ],
     linksModuleData: {
       uris: [
-        { id: 'card', uri: `${config.baseUrl}/c/${card.token}`, description: f ? 'افتحي كارتچ' : 'افتح كارتك' },
+        { id: 'card', uri: cardUrl(card), description: f ? 'افتحي كارتچ' : 'افتح كارتك' },
         { id: 'menu', uri: BRAND.menuUrl, description: 'المنيو والطلب أونلاين' },
         { id: 'ig', uri: BRAND.instagramUrl, description: `@${BRAND.instagram}` },
         { id: 'wa', uri: `https://wa.me/${BRAND.whatsapp.replace(/\D/g, '')}`, description: `واتساب CHA i ENJOY · ${BRAND.phone}` },
@@ -93,11 +97,24 @@ export function loyaltyObject(card, settings = getSettings()) {
   };
 }
 
+// شكل البطاقة العام (اللون والشعار والاسم) ينحفظ عند Google بالكلاس، فأي تغيير بيه لازم نرسله. نرسله بس لما يختلف عن آخر مرة
+const classPrint = () => crypto.createHash('sha256').update(JSON.stringify(loyaltyClass())).digest('hex').slice(0, 24);
+export async function syncClass({ missing = false } = {}) {
+  const db = getDb(); const print = classPrint();
+  if (!missing && db.prepare("SELECT value FROM wallet_secrets WHERE key = 'google_class'").get()?.value === print) return { status: 200, json: null, same: true };
+  let r = missing ? { status: 404 } : await request('PATCH', `${API}/loyaltyClass/${encodeURIComponent(classId())}`, loyaltyClass()); let created = false;
+  if (r.status === 404) { r = await request('POST', `${API}/loyaltyClass`, loyaltyClass()); created = r.status < 300; }
+  if (r.status >= 200 && r.status < 300) {
+    db.prepare("INSERT INTO wallet_secrets (key, value, updated_at) VALUES ('google_class', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").run(print, nowIso());
+  }
+  return { ...r, created };
+}
+
 // رابط "إضافة إلى Google Wallet". Google تگول الحد الآمن للـ JWT بالرابط 1800 حرف، وكارتنا كامل بالعربي يطلع فوق 4700.
 // لهذا السيرفر يسوي الكارت عند Google أول (API)، والرابط يحمل رقمه بس.
 export const SAFE_JWT = 1800;
 const link = (payload) => `https://pay.google.com/gp/v/save/${signJwt({
-  iss: config.google.serviceAccountEmail, aud: 'google', typ: 'savetowallet', iat: Math.floor(Date.now() / 1000), origins: [config.baseUrl], payload,
+  iss: config.google.serviceAccountEmail, aud: 'google', typ: 'savetowallet', iat: Math.floor(Date.now() / 1000), origins: siteUrls(), payload,
 })}`;
 
 // آخر محاولة حفظ (تطلع لصاحب المحل بتبويب المحافظ)
@@ -187,13 +204,10 @@ export async function checkGoogleAccess() {
     return { ok: false, code: 'http', status: r.status, detail: msg };
   };
   try {
-    const id = encodeURIComponent(classId());
-    const g = await request('GET', `${API}/loyaltyClass/${id}`);
-    if (g.status === 200) return { ok: true, created: false };
-    if (g.status !== 404) return fail(g);
-    const c = await request('POST', `${API}/loyaltyClass`, loyaltyClass());
-    if (c.status < 300) return { ok: true, created: true };
-    return fail(c);
+    const g = await request('GET', `${API}/loyaltyClass/${encodeURIComponent(classId())}`);
+    if (g.status !== 200 && g.status !== 404) return fail(g);
+    const c = await syncClass({ missing: g.status === 404 });
+    return c.status < 300 ? { ok: true, created: Boolean(c.created) } : fail(c);
   } catch (e) {
     return { ok: false, code: 'token', detail: String(e.message || e).slice(0, 200) };
   }

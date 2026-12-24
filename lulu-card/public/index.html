@@ -57,6 +57,17 @@
   <section id="shInvite" class="shin" hidden aria-live="polite"></section>
   <div id="haveCard" class="note" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
 
+  <button class="btn ghost small mine-btn" id="mineBtn" type="button" aria-expanded="false" aria-controls="mine">💳 عندي كارت من قبل</button>
+  <section class="card stack mine" id="mine" hidden aria-live="polite">
+    <h2 data-m="كارتك موجود وما يضيع" data-f="كارتچ موجود وما يضيع">كارتك موجود وما يضيع</h2>
+    <div id="mineOld" class="stack" hidden>
+      <p data-m="أختامك ونقاطك محفوظة. اضغط وينفتح كارتك مثل ما هو، بدون تسجيل جديد." data-f="أختامچ ونقاطچ محفوظة. اضغطي وينفتح كارتچ مثل ما هو، بدون تسجيل جديد.">أختامك ونقاطك محفوظة. اضغط وينفتح كارتك مثل ما هو، بدون تسجيل جديد.</p>
+      <a class="btn block" id="mineOpen" href="#" data-m="افتح كارتي" data-f="افتحي كارتي">افتح كارتي</a>
+    </div>
+    <p class="muted" id="mineLost"></p>
+    <a class="btn ghost block" id="mineWa" href="#" target="_blank" rel="noopener">💬 دز رسالة للمحل</a>
+  </section>
+
   <form id="join" class="card stack" style="margin-top:16px" novalidate>
     <div class="steps2" aria-hidden="true"><span class="on" id="s1"><i>1</i>معلوماتك</span><span class="sep"></span><span id="s2"><i>2</i>شكل الكارت</span></div>
 

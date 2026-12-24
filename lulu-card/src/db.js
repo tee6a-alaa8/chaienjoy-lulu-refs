@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS cards (
   profile_at TEXT,                  -- متى كمّل معلوماته الإضافية
   survey_at TEXT,                   -- آخر مرة جاوب على استبيان الرضا
   greet_off INTEGER NOT NULL DEFAULT 0, -- 1 = ما يريد تهاني الجمعة ورمضان والأعياد
+  home TEXT,
   look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
@@ -525,6 +526,7 @@ const V3_COLUMNS = {
 // النسخة الرابعة: حسابات الموظفين، رقم الطلب، معلومات الزبون الإضافية
 const V4_COLUMNS = {
   is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT', greet_off: 'INTEGER NOT NULL DEFAULT 0',
+  home: 'TEXT', // الرابط اللي الزبون سجل منه (src/home.js)
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة

@@ -4,7 +4,7 @@
 import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
 import { logoLockup } from './art.js';
 import { cleanInvite } from '/shared/shilla.js';
-import { normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
+import { waLink, normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
 
 const params = new URLSearchParams(location.search);
 const ref = params.get('ref');
@@ -20,7 +20,23 @@ $('#logo').innerHTML = logoLockup({ size: 1.05 });
 mountMaker();
 if (ref) $('#refNote').hidden = false;
 const saved = localStorage.getItem('lulu_card');
-if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = `/card.html?t=${encodeURIComponent(saved)}`; }
+const cardPage = (t) => `/card.html?t=${encodeURIComponent(t)}`;
+const askedMine = params.has('mine'); // جاي من الدومين الجديد يدوّر كارته المحفوظ هنا
+if (saved && askedMine) location.replace(cardPage(saved));
+if (saved) { $('#haveCard').hidden = false; $('#haveCardLink').href = cardPage(saved); }
+$('#mineBtn').hidden = Boolean(saved);
+
+// «عندي كارت من قبل»: يفتح كارته من الرابط القديم، أو يطلب رابطه من المحل على الواتساب
+function openMine(on = true) {
+  const g = gx(gender); const old = !askedMine && brand.oldHome;
+  $('#mine').hidden = !on; $('#mineBtn').setAttribute('aria-expanded', String(on));
+  $('#mineOld').hidden = !old; if (old) $('#mineOpen').href = `${old}/?mine=1`;
+  $('#mineLost').textContent = old ? g('إذا ما انفتح، دز رسالة للمحل من نفس رقمك ونرجعلك رابط كارتك.', 'إذا ما انفتح، دزي رسالة للمحل من نفس رقمچ ونرجعلچ رابط كارتچ.')
+    : g('ما لگينا كارتك محفوظ على هذا الموبايل. دز رسالة للمحل من نفس رقمك، ونرجعلك رابط كارتك بكل أختامه.', 'ما لگينا كارتچ محفوظ على هذا الموبايل. دزي رسالة للمحل من نفس رقمچ، ونرجعلچ رابط كارتچ بكل أختامه.');
+  $('#mineWa').textContent = g('💬 دز رسالة للمحل', '💬 دزي رسالة للمحل');
+  $('#mineWa').href = waLink(brand.whatsapp || '9647775997700', 'هلا، عندي كارت وفاء من قبل وأريد رابطه.');
+}
+$('#mineBtn').addEventListener('click', () => { const on = $('#mine').hidden; openMine(on); if (on) $('#mine').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
 
 for (let d = 1; d <= 31; d++) $('#bday-d').insertAdjacentHTML('beforeend', `<option value="${d}">${d}</option>`);
 MONTHS.forEach((m, i) => $('#bday-m').insertAdjacentHTML('beforeend', `<option value="${i + 1}">${m}</option>`));
@@ -34,6 +50,7 @@ function applyGender() {
   $('#perkFree').textContent = `كوب مجاني بعد كل ${stampsWord(brand.perReward)}`;
   const g = gx(gender);
   $('#name').placeholder = g('اسمك اللي يطلع على الكارت', 'اسمچ اللي يطلع على الكارت');
+  if (!$('#mine').hidden) openMine();
   renderChars();
   renderPreview();
 }
@@ -184,7 +201,7 @@ $('#join').addEventListener('submit', async (e) => {
     const stylize = pick === 'photo' && brand.stylize && $('#stylize').checked ? '&stylize=1' : '';
     location.href = `/card.html?t=${encodeURIComponent(r.token)}&new=1${stylize}${r.shilla ? '&shilla=1' : ''}`;
   } catch (ex) {
-    if (ex.body?.error === 'phone_taken') goStep(1);
+    if (ex.body?.error === 'phone_taken') { goStep(1); openMine(); }
     err(ex.body?.error === 'phone_taken' ? '#err1' : '#err2', ex.message);
     toast(ex.message, 'err');
     btn.disabled = false; btn.textContent = 'سوّيلي الكارت ✨';
@@ -196,6 +213,7 @@ api('/brand').then((b) => {
   $('#title').textContent = b.programName;
   document.title = `${b.programName} – CHA i ENJOY`;
   $('#stylizeRow').hidden = !b.stylize;
+  if (askedMine && !saved) openMine();
   applyGender();
 }).catch(() => applyGender());
 

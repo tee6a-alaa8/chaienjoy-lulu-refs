@@ -510,6 +510,20 @@ $('#waTestForm')?.addEventListener('submit', async (e) => {
   } catch (err) { out.textContent = err.message; }
 });
 
+// ---------- النسخة الاحتياطية ----------
+$('#bkBtn').addEventListener('click', () => { const f = $('#bkForm'); f.hidden = !f.hidden; $('#bkBtn').setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) $('#bkPin').focus(); });
+$('#bkForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const btn = $('#bkGo'); $('#bkErr').textContent = '';
+  if (!$('#bkPin').value.trim()) { $('#bkErr').textContent = 'اكتب رمز المالك أول'; return; }
+  btn.disabled = true;
+  try {
+    const r = await api('/admin/backup', { method: 'POST', body: { pin: $('#bkPin').value.trim() } });
+    $('#bkPin').value = '';
+    if (r.demo) toast('بالموقع الحقيقي ينزل ملف واحد بيه كل البيانات والصور 🗄️');
+    else { location.href = r.url; toast('بدى التنزيل ✅ احفظ الملف بمكان خاص'); }
+  } catch (err) { $('#bkErr').textContent = err.message; } finally { btn.disabled = false; }
+});
+
 // ---------- الزبائن ----------
 let qTimer;
 async function loadPeople() {

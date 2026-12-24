@@ -4,6 +4,7 @@
 // • برّا نافذة الـ 24 ساعة: قالب تسويقي معتمد من Meta (صورة + {{1}} الاسم + {{2}} الرسالة + زر "افتح الكارت").
 // • داخل النافذة (الزبون راسلنا خلال آخر 24 ساعة): رسالة صورة عادية ويا النص (بدون قالب).
 // • "إيقاف" يوقف الرسائل، و"تشغيل" يرجعها. حالة كل رسالة (وصلت، انقرت، فشلت) تنحفظ من الـ Webhook.
+import { cardUrl } from './home.js';
 import crypto from 'node:crypto';
 import { config, whatsappConfigured } from './config.js';
 import { getDb, getSettings, getSetting, setSetting, nowIso } from './db.js';
@@ -96,7 +97,7 @@ export async function sendWhatsApp(card, { kind = 'broadcast', body, force = fal
 // يرسم صورة البطاقة ويرفعها ويرسل الرسالة: صورة عادية داخل نافذة الـ 24 ساعة، وإلا القالب المعتمد
 async function deliver(card, { kind, body, variant = 0, settings = getSettings(), baseUrl = config.baseUrl, session = false }) {
   const text = templateText(body);
-  const link = `${baseUrl}/c/${card.token}`;
+  const link = card.id ? cardUrl(card) : `${baseUrl}/c/${card.token}`;
   const first = firstName(card.name) || (card.gender === 'f' ? 'صديقتنا' : 'صديقنا');
   const image = renderCardImage(card, { kind, variant, settings });
   const mediaId = await uploadImage(image);

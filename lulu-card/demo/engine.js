@@ -1521,6 +1521,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         const r = decideNameRequest(seg[2], { approve: body?.approve === true });
         return [200, { approved: r.approved, card: staffCard(r.card), requests: nameRequestsList() }];
       }
+      if (p === '/admin/backup') return [200, { demo: true }];
       if (p === '/admin/customers') return [200, { customers: listCustomers({ q: q('q') || '', limit: q('limit'), segment: q('segment') || 'all', sort: q('sort') || 'recent' }) }];
       if (p === '/admin/leaderboard') return [200, { leaderboard: leaderboard({ period: q('period') === 'month' ? 'month' : 'all', limit: q('limit') || 20 }) }];
       if (p === '/admin/messages') return [200, { messages: listMessages(40) }];

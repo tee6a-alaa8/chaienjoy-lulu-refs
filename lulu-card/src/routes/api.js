@@ -1,4 +1,6 @@
 // واجهة البرمجة (API): الزبون، الكاشير، وصاحب المحل.
+import { siteOf, homeOf, oldHomeFor } from '../home.js';
+import { newBackupLink, useBackupLink, sendBackup, backupName } from '../backup.js';
 import express from 'express';
 import QRCode from 'qrcode';
 import { config, BRAND, appleConfigured, googleConfigured } from '../config.js';
@@ -64,7 +66,7 @@ function cardOr404(req, res) {
 const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(buf) : res.sendStatus(404));
 
 // ================= الزبون =================
-api.get('/brand', (req, res) => res.json(brandInfo()));
+api.get('/brand', (req, res) => res.json({ ...brandInfo(), oldHome: oldHomeFor(req) }));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
 api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
@@ -73,6 +75,7 @@ api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(asy
   const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram, shilla: invite } = req.body || {};
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
   let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent, occupation, instagram });
+  getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id); card = L.getCardById(card.id);
   if (photo) card = P.savePhoto(card, photo);
   // وافق على الموقع بالتسجيل والموبايل سمح: نثبتها (ونقاطها) من أول لحظة
   if (location === true) card = (await L.grantPermission(card, 'location')).card;
@@ -91,7 +94,7 @@ api.get('/card/:token', (req, res) => {
     brand: brandInfo(settings),
     channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
     nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
-    joinUrl: `${config.baseUrl}/`,
+    joinUrl: `${homeOf(card)}/`,
   });
 });
 
@@ -280,6 +283,7 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
 api.post('/card/:token/push', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   if (!saveSubscription(card.id, req.body?.subscription)) return res.status(400).json({ error: 'bad_subscription' });
+  getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id); // إشعاراته من هذا الرابط، فرسائله هم عليه
   const r = await L.grantPermission(card, 'notify');
   res.status(201).json({ ok: true, award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
 }));
@@ -369,7 +373,7 @@ api.get('/staff/card/:code/photo.jpg', requireRole('cashier'), (req, res) => {
 api.get('/staff/card/:code/whatsapp', requireRole('cashier'), (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   if (!card.phone) return res.status(400).json({ error: 'no_phone', message: 'هذا الكارت ما بيه رقم واتساب' });
-  res.json({ link: L.cardLinkMessage(card, config.baseUrl) });
+  res.json({ link: L.cardLinkMessage(card) });
 });
 
 api.post('/staff/card/:code/stamp', requireRole('cashier'), small, wrap(async (req, res) => {
@@ -778,8 +782,8 @@ api.post('/admin/preview', owner, small, (req, res) => {
 
 api.post('/admin/automations/run', owner, wrap(async (req, res) => res.json(await runAutomations({ force: true }))));
 
-api.get('/admin/export.csv', owner, (req, res) => {
-  const rows = L.listCustomers({ all: true, segment: req.query.segment || 'all', sort: 'top' });
+function customersCsv(segment = 'all') {
+  const rows = L.listCustomers({ all: true, segment, sort: 'top' });
   // نمنع تنفيذ المعادلات بالإكسل (= + - @ ببداية الخلية)
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
   const settings = getSettings();
@@ -790,9 +794,24 @@ api.get('/admin/export.csv', owner, (req, res) => {
   const yes = (b) => (b ? 'نعم' : '');
   const lines = rows.map((c) => [c.code, c.name, c.gender === 'f' ? 'أنثى' : c.gender === 'm' ? 'ذكر' : '', c.phoneIntl, tierName(c), statusName(c.status), c.cardsDone, c.totalStamps,
     c.stamps, c.rewards, c.points, c.totalPoints, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.birthYear, c.age, c.createdAt, yes(c.push), yes(c.location), yes(c.review), yes(c.waOptOut)].map(esc).join(','));
+  return '\uFEFF' + [head.map(esc).join(','), ...lines].join('\n');
+}
+api.get('/admin/export.csv', owner, (req, res) => {
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="cha-i-enjoy-loyalty.csv"' });
-  res.send('﻿' + [head.map(esc).join(','), ...lines].join('\n'));
+  res.send(customersCsv(req.query.segment || 'all'));
 });
+
+// نسخة احتياطية كاملة: لازم رمز صاحب المحل مرة ثانية، لأن بيها كل البيانات. الرابط يشتغل مرة وحدة
+api.post('/admin/backup', owner, small, (req, res) => {
+  if (loginBlocked(req.ip)) return res.status(429).json({ error: 'too_many', message: 'محاولات كثيرة، جرّب بعد شوية' });
+  if (loginWithPin(req.body?.pin)?.role !== 'owner') { recordLoginFailure(req.ip); return res.status(403).json({ error: 'bad_pin', message: 'الرمز مو صحيح. اكتب رمز المالك' }); }
+  res.json({ url: `/api/admin/backup/${newBackupLink()}` });
+});
+api.get('/admin/backup/:key', owner, wrap(async (req, res) => {
+  if (!useBackupLink(req.params.key)) return res.status(410).type('text/plain; charset=utf-8').send('الرابط خلص وقته. ارجع للوحة واضغط «نسخة احتياطية» مرة ثانية');
+  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${backupName()}"`, 'Cache-Control': 'no-store' });
+  try { await sendBackup(res, customersCsv()); res.end(); } catch (e) { console.warn('[backup]', e.message); if (res.headersSent) res.destroy(); else throw e; }
+}));
 
 // أخطاء منطق الكارت ترجع برسالة عربية واضحة
 api.use((err, req, res, next) => {

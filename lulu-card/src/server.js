@@ -13,6 +13,7 @@ import { orders } from './routes/orders.js';
 import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
+import { refreshSavedCards } from './wallet/refresh.js';
 import { vapidKeys } from './push.js';
 import { pins } from './auth.js';
 import { startScheduler } from './automations.js';
@@ -110,5 +111,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
   startScheduler();
+  // بطاقات المحفظة المحفوظة قبل تاخذ الشكل الجديد (بعد ما يخلص الإقلاع بشوية)
+  setTimeout(() => refreshSavedCards().then((r) => (r.google || r.apple) && console.log(`[wallet] الشكل الجديد وصل: Google ${r.google} · Apple ${r.apple}`)).catch((e) => console.warn('[wallet] refresh', e.message)), 15000).unref();
   announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
 }

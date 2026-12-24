@@ -250,7 +250,17 @@
         <option value="recent">آخر زيارة</option><option value="top">الأوفى أول</option><option value="away">الأطول غياب</option>
       </select>
       <a class="btn ghost small" id="csv" href="/api/admin/export.csv">⬇️ تنزيل (Excel)</a>
+      <button class="btn ghost small" id="bkBtn" type="button" aria-expanded="false" aria-controls="bkForm">🗄️ نسخة احتياطية كاملة</button>
     </div>
+    <form class="card stack" id="bkForm" hidden style="margin-top:12px;max-width:620px">
+      <h2>🗄️ نسخة احتياطية كاملة</h2>
+      <p>ملف واحد بيه كل الزبائن، الأختام، النقاط، الإعدادات، والصور. الأحسن تنزلوه من اللابتوب مرة بالأسبوع.</p>
+      <p class="muted">الملف بيه أرقام الزبائن، فاحفظوه بمكان خاص ولا ترسلوه لأحد.</p>
+      <label class="field"><span class="label">اكتب رمز المالك للتأكيد</span>
+        <input class="input num" id="bkPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="max-width:200px"></label>
+      <div class="err" id="bkErr" role="alert"></div>
+      <div class="row"><button class="btn" id="bkGo" type="submit">نزّل النسخة</button></div>
+    </form>
     <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>نقاط</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th title="فعّل الموقع / تقييم Google">📍 ✍️</th><th><span class="sr-only">إجراءات</span></th></tr></thead><tbody id="people"></tbody></table></div>
   </section>
 

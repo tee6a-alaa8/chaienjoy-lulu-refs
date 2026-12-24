@@ -1,4 +1,5 @@
 // منطق كارت الوفاء: التسجيل، الأختام، الكوب المجاني، الرتب، التصنيفات، الدعوات، السحوبات، والرسائل.
+import { cardUrl } from './home.js';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { getDb, getSettings, nowIso, randomToken, activeGiftCupRows } from './db.js';
@@ -984,9 +985,9 @@ export function logGroupSend(segment, gender, text) {
 }
 
 // رابط الكارت على الواتساب (الكاشير يرسله لزبون مسح الكارت أو بدّل موبايله)
-export function cardLinkMessage(card, baseUrl) {
+export function cardLinkMessage(card) {
   const f = card.gender === 'f';
-  const text = `أهلاً ${firstName(card.name) || ''} 💛 هذا رابط ${getSettings().program_name} مالت${f ? 'چ' : 'ك'} من CHA i ENJOY: ${baseUrl}/c/${card.token}`;
+  const text = `أهلاً ${firstName(card.name) || ''} 💛 هذا رابط ${getSettings().program_name} مالت${f ? 'چ' : 'ك'} من CHA i ENJOY: ${cardUrl(card)}`;
   return waLink(card.phone, text.replace(/\s+/g, ' '));
 }
 

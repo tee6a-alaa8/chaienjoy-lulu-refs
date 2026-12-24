@@ -25,6 +25,8 @@ export const config = {
   port,
   // الرابط العام للسيرفر (لازم https حتى يشتغل Apple Wallet والإشعارات)
   baseUrl: (env.BASE_URL || `http://localhost:${port}`).replace(/\/$/, ''),
+  // روابط قديمة بعدها شغالة على نفس السيرفر (بعد ما ننتقل لدومين رسمي): الزبائن القدامى يبقون عليها
+  oldUrls: String(env.OLD_URLS || '').split(/[\s,]+/).filter((u) => /^https?:\/\/[^/]+\/?$/.test(u)).map((u) => u.replace(/\/$/, '').toLowerCase()),
   dataDir: env.DATA_DIR || path.join(root, 'data'),
   timeZone: env.TZ_NAME || 'Asia/Baghdad',
   sessionSecret: env.SESSION_SECRET || null, // إذا فارغ ينولد واحد ويتخزن بقاعدة البيانات
