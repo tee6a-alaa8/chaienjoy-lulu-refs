@@ -102,7 +102,7 @@ async function begin() {
   try {
     await Promise.all([stage.load(stageArt(d, steps)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
     const practice = !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id } }); if (v !== visit) return;
-    run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
+    pet = null; run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
     const at = steps.map((x, i) => (x.pick && i ? i : -1)).filter((i) => i > 0); run.petAt = st.stars && at.length ? at[Math.floor(Math.random() * at.length)] : -1; // مفاجأة لونا أو بندق: مرة بالجولة
   } catch (e) { return e.status === 0 ? offline(() => { lobby(); }) : e.body?.error === 'no_tries' ? refresh().then(done) : fail(e); }
   Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', jar: [], opts: [], from: null, heart: null, closed: false, close: 0, v: 0, active: false, cx: .5, rays: false, win: run.rules.win });
@@ -134,8 +134,11 @@ function pickView(s) {
   if (document.documentElement.dataset.kb) $('[data-pick]', ui).focus();
   // أول المستويات: إذا احتار، العلبة الصح تلمع
   if (run.rules.level < 2) after(3600, () => { if (run && run.i === step && !run.lock && !run.over) { stage.s.hint = s.pick; $(`[data-pick="${s.pick}"]`, ui)?.classList.add('hint'); } });
-  if (run.i === run.petAt) after(700, () => { if (run && run.i === step && !run.over) petInKitchen($('.kpicks', ui), { g, key: Math.random() < .5 ? 'luna' : 'bunduq', onTap: (why) => bonus(2000, why) }); });
+  if (run.petAt > -1 && run.petAt <= run.i && !pet) after(700, () => { const r = run; if (r && r.i === step && r.opts && !r.lock && !r.over && !pet) pet = petInKitchen($('.kpicks', ui), { g, key: Math.random() < .5 ? 'luna' : 'bunduq', onTap: (why) => bonus(2000, why), onGone: () => { r.petAt = -1; } }); });
 }
+// لونا وبندق مكانهم الكاونتر بس: أول ما تنفتح خطوة بيها زر من تحت يروحون، وإذا ما لحگ الزبون عليهم يرجعون بالاختيار الجاي
+let pet = null;
+function petAway() { pet?.off(); pet = null; if (run && run.petAt > -1 && run.petAt <= run.i) run.petAt = run.steps.findIndex((x, i) => i > run.i && x.pick); }
 const TAG = { pistachio: 'فستق', strawmash: 'مهروسة', cocojelly: 'جوز الهند', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', dragonsyrup: 'شراب التنين', dragon: 'فاكهة التنين' };
 // الأزرار الشفافة تنحط بالضبط فوك العلب المرسومة
 function placePicks() {
@@ -175,7 +178,7 @@ const TOOL = {
 const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], ice: ['ناقص شوية', 'زايد شوية'], pour: ['ناقص شوية', 'عبر الخط'], coffee: ['ناقص شوية', 'عبر الخط'], blend: ['بعده خشن', 'ساح زايد'], steam: ['بعده بارد', 'فار شوية'] };
 const TOP = 1.5;
 function toolView(s) {
-  if (run.over) return; if (s.tool === 'seal' || s.tool === 'lid') return closeView(s);
+  if (run.over) return; petAway(); if (s.tool === 'seal' || s.tool === 'lid') return closeView(s);
   $('.ksayb', root)?.remove(); const T = TOOL[s.tool]; const w = run.rules.win; const [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g);
   Object.assign(stage.s, { mode: s.tool, ing: s.ing || null, shown: null, v: 0, target: s.h || .2, win: w, active: false, grams: Math.round((s.h || .2) * 300 / 5) * 5 }); $('.ksheet', ui).hidden = false; banner(a, b, '', AT[s.tool]); tell(`${a}. ${b}`); const tight = ((1 - w) / TOP) * 100;
   $('.ksheet', ui).innerHTML = `<div class="kgauge" aria-hidden="true"><div class="kbar" style="--v:0"><span class="fill"></span><span class="zone" style="inset-inline-start:${tight}%;width:${(2 * w / TOP) * 100}%"></span><span class="pin"></span></div><div class="kmarks"><span class="a">${T.m[0]}</span><span class="m" style="inset-inline-start:${100 / TOP}%">${T.m[1]}</span><span class="z">${T.m[2]}</span></div></div>

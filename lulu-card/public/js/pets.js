@@ -153,10 +153,12 @@ const SURPRISE = {
   luna: { stage: 1, call: (g) => g('مسحة وحدة وأخليك تكمّل!', 'مسحة وحدة وأخليچ تكمّلين!'), why: 'لونا رضت' },
   bunduq: { stage: 1, call: (g) => g('لگيت شي ضايع! تاخذه؟', 'لگيت شي ضايع! تاخذينه؟'), why: 'بندق ساعدك' },
 };
-export function petInKitchen(box, { g, key, onTap }) {
+// off(): يختفي فوراً لما تنفتح خطوة بيها أزرار من تحت، حتى ما يغطي شي. onGone: خلصت زيارته (انضغط أو راح وحده)
+export function petInKitchen(box, { g, key, onTap, onGone }) {
   const S = SURPRISE[key]; const b = document.createElement('button'); b.type = 'button'; b.className = `kpet ${key}`; b.setAttribute('aria-label', `${key === 'luna' ? 'لونا' : 'بندق'}: ${S.call(g)}`);
   b.innerHTML = `<span class="kpet-b">${esc(S.call(g))}</span><img src="${still({ key, stage: S.stage })}" alt="">`; box.append(b);
-  let gone = false; const leave = (happy) => { if (gone) return; gone = true; b.disabled = true; b.classList.add(happy ? 'yay' : 'bye'); setTimeout(() => b.remove(), happy ? 1100 : 600); };
+  let gone = false; const leave = (happy) => { if (gone) return; gone = true; b.disabled = true; b.classList.add(happy ? 'yay' : 'bye'); setTimeout(() => b.remove(), happy ? 1100 : 600); onGone?.(); };
   voice(key, null, false); const t = setTimeout(() => leave(false), 5200);
   b.addEventListener('click', (e) => { e.stopPropagation(); if (gone) return; clearTimeout(t); unlock(); hearts(b, 7); voice(key, null, key === 'luna'); leave(true); onTap(key === 'bunduq' ? g('بندق ساعدك', 'بندق ساعدچ') : S.why); });
+  return { off() { gone = true; clearTimeout(t); b.disabled = true; b.classList.add('off'); setTimeout(() => b.remove(), 200); } };
 }

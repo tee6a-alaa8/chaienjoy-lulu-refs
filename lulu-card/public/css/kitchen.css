@@ -210,6 +210,7 @@ div.kd{cursor:default}
 .kpet.luna .kpet-b{left:4px}.kpet.bunduq .kpet-b{right:4px}
 .kpet.yay img{animation:kpyay 1.05s ease-out both}.kpet.yay .kpet-b{opacity:0}
 .kpet.bye{opacity:0;transform:translateY(40px);transition:opacity .5s,transform .5s;animation:none}
+.kpet.off{opacity:0;transform:translateY(40px);transition:opacity .16s,transform .16s;animation:none}.kpet:disabled{pointer-events:none}
 @keyframes kpL{0%{transform:translateX(-140%) rotate(-12deg)}100%{transform:none}}
 @keyframes kpR{0%{transform:translateX(140%) rotate(12deg)}100%{transform:none}}
 @keyframes kpbob{0%{transform:rotate(-3deg) scaleY(.985)}100%{transform:rotate(3deg) scaleY(1.02)}}

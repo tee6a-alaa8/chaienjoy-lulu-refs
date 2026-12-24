@@ -218,7 +218,7 @@ function renderFeedback(count) {
       <div class="fbq-tabs" role="group" aria-label="عرض الرسائل"><button type="button" class="btn small ghost" data-fbview="new" aria-pressed="${fbView === 'new'}">الجديدة</button><button type="button" class="btn small ghost" data-fbview="done" aria-pressed="${fbView === 'done'}">المنتهية</button></div></div>
     <p class="muted small" style="margin:0">الزبون يكتبها من كارته. «👥» يشوفها الكاشير هم، و«🔒» إلكم بس. إذا رديتوا، الرد يوصل للزبون إشعار ويطلع بكارته.</p>
     ${items.length ? `<ul class="fbq">${items.map((f) => `<li class="${f.audience === 'owner' ? 'owner' : ''}${f.status === 'done' ? ' done' : ''}">
-      <div class="fbq-who">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'}${f.phone ? ` · <span class="num">${esc(f.phone)}</span>` : ''} · ${esc(relTime(f.at))}</div></div>
+      <div class="fbq-who two">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small bits"><span class="num">${esc(f.code)}</span><span>${f.gender === 'f' ? '👧' : '👦'}</span>${f.phone ? `<span class="num">${esc(f.phone)}</span>` : ''}<span>${esc(relTime(f.at))}</span></div></div>
         <span class="chip">${FB_KIND[f.kind] || ''}</span><span class="chip">${f.audience === 'owner' ? '🔒 إلكم بس' : '👥 الكل'}</span></div>
       <p class="fbtext">${esc(f.body)}</p>
       ${f.reply ? `<div class="note gold fbreply"><b>💬 ردكم:</b> <span>${esc(f.reply)}</span></div>` : ''}

@@ -326,7 +326,7 @@ let fbSeen = null; // عدد الرسائل الجديدة بآخر مرة، ح�
 function renderFeedback(items) {
   $('#fbCount').hidden = !items.length; $('#fbCount').textContent = items.length;
   $('#fbList').innerHTML = items.length ? `<ul class="fbq">${items.map((f) => `<li${f.audience === 'owner' ? ' class="owner"' : ''}>
-    <div class="fbq-who">${moonHtml(avatarFor(f), { size: 40 })}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'} · ${esc(relTime(f.at))}</div></div><span class="chip">${FB_KIND[f.kind] || ''}</span></div>
+    <div class="fbq-who">${moonHtml(avatarFor(f), { size: 40 })}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small bits"><span class="num">${esc(f.code)}</span><span>${f.gender === 'f' ? '👧' : '👦'}</span><span>${esc(relTime(f.at))}</span></div></div><span class="chip">${FB_KIND[f.kind] || ''}</span></div>
     ${f.audience === 'owner' ? '<div class="small muted">🔒 لصاحب المحل بس</div>' : ''}
     <p class="fbtext">${esc(f.body)}</p>
     <div class="fbq-act"><button type="button" class="btn small" data-fbdone="${f.id}">✓ تم</button><button type="button" class="btn small ghost" data-fbopen="${esc(f.code)}">${f.gender === 'f' ? 'افتح كارتها' : 'افتح كارته'}</button></div>

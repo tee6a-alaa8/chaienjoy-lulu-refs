@@ -506,7 +506,9 @@ dialog.walletsoon ol.steps{margin:6px 0 0;padding-inline-start:22px;line-height:
 .fbq-who{display:flex;align-items:center;gap:10px;min-width:0}
 .fbq-who .moon{flex:none}
 .fbq-who .meta{flex:1;min-width:0}
-.fbq-who .meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbq-who .meta b{display:block;overflow-wrap:anywhere;line-height:1.35}
+.fbq-who .bits{display:flex;flex-wrap:wrap;gap:0 12px}.fbq-who .bits>*{white-space:nowrap}
+.fbq-who.two{flex-wrap:wrap}.fbq-who.two .meta{flex:1 1 205px}
 .fbq-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fbq textarea.input{min-height:64px;font-size:16px}
 .fbq-tabs{display:flex;gap:8px;flex-wrap:wrap}
