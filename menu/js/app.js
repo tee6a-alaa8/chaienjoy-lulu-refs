@@ -48,13 +48,20 @@ const stage = new Stage({ reduced, hook: () => t.hook, name: (d) => nm(d.word ??
 function deck(d, cat) {
   const l = stage.list, i = stage.i, dp = deptOf(cat); mem[dp] = cat; if (dp !== dept) { dept = dp; renderCats(); } if (stage.sized !== d) { stage.sized = d; xl = false; stage.grow(false); }
   $('#hname').textContent = nm(d); $('#slog').textContent = slogan(d); $('#desc').textContent = d.food ? nm(d.desc) : ''; $('#hint').hidden = reduced;
-  $('#pos').innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, k) => `<i class="${k === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
+  shelf(l, i);
   const fl = d.key && l.filter((x) => x.id === d.id); $('#sizes').classList.toggle('flv', !!fl);
-  $('#sizes').hidden = !(d.xl || fl) || d.soldOut; $('#sizes').innerHTML = fl ? `<legend class="sr">${nm(d.opts)}</legend>${fl.map((x) => `<label><input type="radio" name="stflv" value="${x.pick}" ${x === d ? 'checked' : ''}><span><img src="${thumb(x)}" alt=""><b>${nm(pickOf(d, x.pick))}</b></span></label>`).join('')}` : d.xl ? `<legend class="sr">${t.size}</legend>${SIZES.map((s) => `<label><input type="radio" name="stsize" value="${s.id}" ${(s.id === 'xl') === xl ? 'checked' : ''}><span><b>${nm(s)}</b> ${O.money(s.id === 'xl' ? d.xl : d.price)}</span></label>`).join('')}` : '';
+  $('#sizes').hidden = !(d.xl || fl) || d.soldOut; $('#sizes').innerHTML = fl ? `<legend class="sr">${nm(d.opts)}</legend>${fl.map((x) => `<label><input type="radio" name="stflv" value="${x.pick}" ${x === d ? 'checked' : ''}><span><b>${nm(pickOf(d, x.pick))}</b></span></label>`).join('')}` : d.xl ? `<legend class="sr">${t.size}</legend>${SIZES.map((s) => `<label><input type="radio" name="stsize" value="${s.id}" ${(s.id === 'xl') === xl ? 'checked' : ''}><span><b>${nm(s)}</b> ${O.money(s.id === 'xl' ? d.xl : d.price)}</span></label>`).join('')}` : '';
   cta(d); const nx = pairOf(d); $('#after').innerHTML = `<button type="button" data-show="${keyOf(nx)}"><img src="${thumb(nx)}" alt=""><span>${t.pair}: <b>${full(nx)}</b></span></button>`;
   for (const [id, off, x] of [['#prev', i === 0, t.prev], ['#next', i >= l.length - 1, t.next]]) { const b = $(id); b.disabled = off; b.setAttribute('aria-label', x); }
   $$('#cats [data-cat],#cats [data-item]').forEach((b) => { const on = b.dataset.item ? b.dataset.item === d.id : b.dataset.cat === cat; b.setAttribute('aria-pressed', on); if (on) center(b); });
   $$('#depts [data-dept]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dept === dp));
+}
+/** وين واصل على الرف: نقاط للرف القصير. الرف الطويل (الحلويات) كل صنف بصورته حتى تبين كلها من أول نظرة، وبضغطة يوصله */
+function shelf(l, i) {
+  const el = $('#pos'), strip = l.length > 12, k = strip ? lang + keyOf(l[0]) : ''; el.classList.toggle('strip', strip);
+  if (!strip) el.innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, n) => `<i class="${n === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
+  else if (el.dataset.k !== k) el.innerHTML = l.map((x, n) => `<button type="button" data-at="${n}" class="${n && x.cat !== l[n - 1].cat ? 'gap' : ''}" aria-label="${esc(full(x))}"><img src="${thumb(x)}" alt="" draggable="false"></button>`).join('');
+  el.dataset.k = k; if (strip) [...el.children].forEach((b, n) => { if (n === i) { b.setAttribute('aria-current', 'true'); center(b); } else b.removeAttribute('aria-current'); });
 }
 /** «ضيف للسلة» بضغطة وحدة، و«خصّصه» للسكر والإضافات. الصنف اللي لازم تنختار نكهته ينفتح مباشرة */
 function cta(d) {
@@ -258,6 +265,7 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-open]'))) openDrink(b.dataset.open);
   else if ((b = x('[data-lang]'))) { lang = b.dataset.lang; db.set('lang', lang); render(); stage.relabel(); deck(stage.d, stage.cat); stage.measure(); $('#langs button')?.focus(); }
   else if ((b = x('[data-cat]'))) stage.open(b.dataset.cat);
+  else if ((b = x('[data-at]'))) stage.go(+b.dataset.at);
   else if ((b = x('[data-item]'))) stage.go(stage.list.indexOf(byId[b.dataset.item]));
   else if ((b = x('[data-dept]'))) { if (b.dataset.dept !== dept) stage.show(inCat(mem[b.dataset.dept])[0]); }
   else if ((b = x('[data-show]'))) show(b.dataset.show);

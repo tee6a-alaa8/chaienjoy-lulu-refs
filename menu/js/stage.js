@@ -1,6 +1,6 @@
 // المسرح: لقطة وحدة متواصلة. السحب يمين ويسار يبدّل الصنف والكوب يلف وهو جاي،
 // والنزول يقرّب الكوب لحد ما ينترس الشاشة ويلف لفّة كاملة، وبعدها يبعد وتطلع مكوناته وحدة وحدة.
-import { ING, inCat, facesOf, keyOf, pic } from './data.js';
+import { ING, shelfOf, keyOf, pic } from './data.js';
 import { GL, P, meta } from './gl.js';
 import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
@@ -34,7 +34,7 @@ const COLD = (d) => !d.food && d.cat !== 'hot' && d.cat !== 'hot_milk_tea';
 export class Stage {
   /** o: { reduced, hook(), name(d), slogan(d), ing(id), step(name), change(d, cat), play(on) } */
   constructor(o) {
-    Object.assign(this, { o, list: [], cat: '', i: 0, pos: 0, p: 0, word: '', land: 1, big: 0, bigV: 0, drag: null, box: {}, intro: null, spin: 0 });
+    Object.assign(this, { o, list: [], i: 0, pos: 0, p: 0, word: '', land: 1, big: 0, bigV: 0, drag: null, box: {}, intro: null, spin: 0 });
     this.el = $('#stage'); this.pin = $('#pin'); this.gl = new GL($('#film')); this.scene = new Scene(this.gl);
     for (const k of ['steps', 'cafe', 'veil', 'fill', 'knob', 'flat']) this[k] = $('#' + k);
     this.wordEl = $('#word'); this.pen = document.createElement('canvas').getContext('2d');
@@ -43,6 +43,7 @@ export class Stage {
     this.steps.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.jump(+b.dataset.k < 0 ? NEAR + 0.5 : OPEN + STEP * (+b.dataset.k + 0.74)); });
   }
   get d() { return this.list[this.i]; }
+  get cat() { return this.d.cat; }
   get rtl() { return document.documentElement.dir === 'rtl' ? -1 : 1; }
   get tail() { return OPEN + STEP * this.d.parts.length; }
   get last() { return this.tail + TAIL; }
@@ -53,10 +54,13 @@ export class Stage {
     for (const e of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(e, skip, { once: true, passive: true });
     Promise.race([Promise.all([this.scene.intro(), this.gl.tex('c/' + pic(this.d)).ready, ...[...this.cafe.querySelectorAll('img')].map((x) => x.decode().catch(() => {}))]).catch(() => {}), new Promise((r) => { setTimeout(r, 3200); })]).then(() => { I.go = true; });
   }
-  open(cat, id) { this.cat = cat; this.list = inCat(cat).flatMap(facesOf); this.i = Math.max(0, this.list.findIndex((d) => keyOf(d) === id || d.id === id)); this.pos = this.i; this.select(); }
+  open(cat, id) {
+    const l = shelfOf(cat), at = (f) => l.findIndex(f), i = Math.max(0, id ? at((d) => keyOf(d) === id || d.id === id) : at((d) => d.cat === cat)); if (!id && keyOf(l[0]) === (this.d && keyOf(this.list[0]))) { this.go(i); return; } // نفس الرف: يسحب لمكانه
+    this.list = l; this.i = this.pos = i; this.select();
+  }
   /** يودّي لصنف معين، والصنف يطير من جوه لمكانه */
   show(d) { this.stop(); this.p = 0; this.land = 0; this.open(d.cat, keyOf(d)); }
-  go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; this.i = n; this.select(); }
+  go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; const far = n - this.pos; if (Math.abs(far) > 1.6) this.pos = n - Math.sign(far) * 1.6; this.i = n; this.select(); } // البعيد يجي بسحبة قصيرة، ما يمر على كل اللي بالنص
   top() { return scrollY + this.el.getBoundingClientRect().top; }
   jump(p) { this.stop(); scrollTo({ top: this.top() + p * this.box.H, behavior: this.o.reduced ? 'auto' : 'smooth' }); }
   /** يعرض القصة كلها لحاله بسرعة هادية، وأي لمسة توگفه */
@@ -124,7 +128,7 @@ export class Stage {
 
   bindDrag() {
     const p = this.pin;
-    p.addEventListener('pointerdown', (e) => { if (e.target.closest('button,a,input,nav') || this.intro || this.p > 0.25) return; this.drag = { x: e.clientX, pos: this.pos, on: false, t: performance.now(), id: e.pointerId }; });
+    p.addEventListener('pointerdown', (e) => { if (e.target.closest('button,a,input,nav,.strip') || this.intro || this.p > 0.25) return; this.drag = { x: e.clientX, pos: this.pos, on: false, t: performance.now(), id: e.pointerId }; });
     p.addEventListener('pointermove', (e) => {
       const g = this.drag; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x; if (!g.on && Math.abs(dx) > 7) { g.on = true; g.x = e.clientX; p.setPointerCapture(e.pointerId); return; }
       if (g.on) this.pos = clamp(g.pos - (this.rtl * dx) / (this.gap() * 1.05), -0.35, this.list.length - 0.65);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, WAS } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, WAS, shelfOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -284,4 +284,9 @@ test('الإضافة الموجودة أصلاً بالمشروب تنكتب ز�
   assert.equal(extraName(bubble, byId.americano, 'ar'), 'بوبل كراميل');
   const d = byId.americano; d.no = ['sago'];
   try { assert.deepEqual(O.cleanLine({ id: 'americano', extras: ['sago', 'bubble'], qty: 1 }).extras, ['bubble']); assert.equal(extrasOf(d).length, 5); } finally { delete d.no; }
+});
+test('قسم الحلويات رف واحد: كل الأصناف وكل النكهات تطلع بالسحب، من أي قسم تفتحه', () => {
+  const all = catsOf('sweets').flatMap((c) => inCat(c.id)).reduce((n, d) => n + (d.opts?.faces ? d.opts.list.length : 1), 0);
+  for (const c of catsOf('sweets')) { const l = shelfOf(c.id); assert.equal(l.length, all, c.id); assert.ok(l.some((d) => d.cat === c.id)); assert.equal(new Set(l.map((d) => d.key ?? d.id)).size, all); }
+  assert.equal(all, 17); for (const c of catsOf('drinks')) assert.deepEqual(shelfOf(c.id).map((d) => d.id), inCat(c.id).map((d) => d.id));
 });

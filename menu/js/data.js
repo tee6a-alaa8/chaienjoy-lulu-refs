@@ -276,6 +276,8 @@ export const pic = (d) => d.img ?? d.id;
 export const WAS = Object.fromEntries(LAYER.list.map((o) => [o.img, { id: 'layer_cake', pick: o.id }]));
 export const catsOf = (dept) => CATS.filter((c) => c.dept === dept);
 export const deptOf = (cat) => CATS.find((c) => c.id === cat).dept;
+/** الرف اللي يسحب عليه الزبون. الحلويات كلها رف واحد من أول كيكة لآخر كوكيز، والمشاريب كل صنف رفّه */
+export const shelfOf = (cat) => (deptOf(cat) === 'sweets' ? catsOf('sweets').flatMap((c) => inCat(c.id)) : inCat(cat)).flatMap(facesOf);
 /** الخيار اللي اختاره الزبون لصنف الأكل، أو أول خيار */
 export const pickOf = (d, id) => d.opts && (d.opts.list.find((x) => x.id === id) ?? d.opts.list[0]);
 /** أقل سعر للصنف يختلف حسب الحجم؟ نكتب «من» */
