@@ -92,6 +92,7 @@ test('a loyalty card is recognised on the order, and deleting the card keeps the
 test('when ordering is paused the menu is told so, and the menu and table codes are served', async () => {
   await call('PUT', '/staff/orders/settings', { open: false }, owner); assert.equal((await call('GET', '/orders/config')).body.open, false); assert.equal((await place({ type: 'pickup' })).status, 503);
   await call('PUT', '/staff/orders/settings', { open: true }, owner);
+  for (const [u, to] of [['/m', '/menu/'], ['/cashier', '/staff.html'], ['/staff', '/staff.html'], ['/orders', '/menu/cashier.html']]) assert.equal((await fetch(base + u, { redirect: 'manual' })).headers.get('location'), to);
   assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.match(await (await fetch(`${base}/menu/`)).text(), /og:image" content="http[^"]+\/menu\/img\/share\.jpg"/); assert.equal((await fetch(`${base}/menu`, { redirect: 'manual' })).headers.get('location'), '/menu/'); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
   assert.match(await (await fetch(`${base}/api/qr/table/3.svg`)).text(), /<svg/); assert.equal((await fetch(`${base}/api/qr/table/9.svg`)).status, 404);
   assert.ok(db.getSetting('orders_open'));

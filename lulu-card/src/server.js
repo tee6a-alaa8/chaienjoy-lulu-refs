@@ -64,10 +64,11 @@ export function createApp() {
     for (const [k, v] of Object.entries(req.query)) if (k !== 't' && typeof v === 'string' && /^[a-z]{1,12}$/.test(k)) q.set(k, v.slice(0, 40));
     res.redirect(302, `/card.html?${q}`);
   });
-  app.get('/staff', (req, res) => res.redirect(302, '/staff.html'));
+  app.get(['/staff', '/cashier'], (req, res) => res.redirect(302, '/staff.html')); // حساب الكاشير: الطلبات والأختام
   // المنيو والطلبات: نفس السيرفر، حتى حساب الزبون والكاشير واحد
   if (MENU_DIR) {
     app.get('/orders', (req, res) => res.redirect(302, '/menu/cashier.html'));
+    app.get('/m', (req, res) => res.redirect(302, '/menu/'));
     app.get(/^\/menu\/(test|tools|package\.json|README\.md)/, (req, res) => res.sendStatus(404));
     // الواتساب والانستا يحتاجون رابط الصورة كامل، فنحطه حسب عنوان هذا السيرفر
     const menuHtml = fs.readFileSync(path.join(MENU_DIR, 'index.html'), 'utf8').replace('content="img/share.jpg"', `content="${config.baseUrl}/menu/img/share.jpg"`).replace('<meta property="og:type"', `<meta property="og:url" content="${config.baseUrl}/menu/">\n<meta property="og:type"`);
