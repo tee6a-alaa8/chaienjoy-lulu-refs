@@ -1,6 +1,6 @@
 // كوب المشروب: يتركّب من صور المكونات طبقة فوق طبقة، بنفس منظور الكوب المرسوم.
 // تستخدمه اللعبة، وصور المنيو، والألبوم، حتى الشكل يطلع نفسه بكل مكان.
-import { label, labelArt } from './cup-label.js';
+import { label, labelArt, labelMesh } from './cup-label.js';
 export const CUP_W = 560, CUP_H = 860;
 const DIR = 'img/kitchen/';
 // مركز ونصف قطر باطن الكوب من القاع للحافة (21 مستوى): [x, y, rx, ry]
@@ -10,7 +10,7 @@ const SOLID = new Set(['ice', 'pearl', 'corn', 'strawberry', 'strawmash', 'mango
 export const isSolid = (k) => SOLID.has(k);
 const cache = new Map();
 export function art(name) {
-  if (!cache.has(name)) cache.set(name, new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => { i.ready = true; ok(i); }; i.onerror = () => { cache.delete(name); no(new Error(name)); }; i.src = `${DIR}${name}.webp`; cache.set(`${name}!`, i); }));
+  if (!cache.has(name)) cache.set(name, new Promise((ok, no) => { const i = new Image(); i.decoding = 'async'; i.onload = () => (i.decode ? i.decode().catch(() => { }) : Promise.resolve()).then(() => { i.ready = true; ok(i); }); i.onerror = () => { cache.delete(name); no(new Error(name)); }; i.src = `${DIR}${name}.webp`; cache.set(`${name}!`, i); }));
   return cache.get(name);
 }
 const got = (name) => { const i = cache.get(`${name}!`); return i?.ready ? i : null; };
@@ -38,7 +38,7 @@ function body(c, cup, a, b, wob = 0) {
 // st: { drink, layers: [{ ing, h }] (h ارتفاع فعلي من 0 لـ 1), closed, spin: لفة الكوب، wob: ميلان وجه السائل، rip: حلقات على الوجه }
 export function drawCup(ctx, st, x = 0, y = 0, scale = 1) {
   const { drink } = st; const cup = drink.cup; const p = PRE[cup]; const put = (n, al = 1) => { const i = got(n); if (i && al > 0) { ctx.globalAlpha = al; ctx.drawImage(i, 0, 0, CUP_W, CUP_H); ctx.globalAlpha = 1; } };
-  const print = (back, al = 1) => { const im = got(labelArt(cup)); if (!im) return; ctx.globalAlpha = al; ctx.drawImage(label(cup, im, st.spin || 0, back), 0, 0, CUP_W, CUP_H); ctx.globalAlpha = 1; };
+  const print = (back, al = 1) => { const im = got(labelArt(cup)); if (!im) return; ctx.globalAlpha = al; if (ctx.isGL) ctx.mesh(im, labelMesh(cup, st.spin || 0, back)); else ctx.drawImage(label(cup, im, st.spin || 0, back), 0, 0, CUP_W, CUP_H); ctx.globalAlpha = 1; };
   ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
   const hide = cup === 'hot' && st.closed;
   if (cup === 'coffee') { put('cup-coffee0', .55); print(true, .8); }
@@ -51,8 +51,10 @@ export function drawCup(ctx, st, x = 0, y = 0, scale = 1) {
       const w = l === lastL && !isSolid(l.ing) ? st.wob || 0 : 0; const k = layerArt(drink, l.ing); const im = got(`${p}col-${k}`), top = got(`${p}top-${k}`); const a = f, b = Math.min(.985, f + l.h); f = b; if (!im) continue;
       const solid = isSolid(k); const soft = prev && !solid && !prev.solid ? Math.min(.05, l.h * .5) : prev && !solid ? .012 : 0;
       if (soft) { // حد ناعم بين سائلين
-        tmp ||= document.createElement('canvas'); tmp.width = CUP_W; tmp.height = CUP_H; const t = tmp.getContext('2d'); t.save(); body(t, cup, Math.max(0, a - soft), b, w); t.clip(); t.drawImage(im, 0, 0, CUP_W, CUP_H); t.restore();
-        const lo = ring(cup, Math.max(0, a - soft)), hi = ring(cup, Math.min(1, a + soft)); const g = t.createLinearGradient(0, lo[1] + lo[3], 0, hi[1] + hi[3] * .4); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); t.globalCompositeOperation = 'destination-in'; t.fillStyle = g; t.fillRect(0, 0, CUP_W, CUP_H); t.globalCompositeOperation = 'source-over'; ctx.drawImage(tmp, 0, 0);
+        const lo = ring(cup, Math.max(0, a - soft)), hi = ring(cup, Math.min(1, a + soft)); const y0 = lo[1] + lo[3], y1 = hi[1] + hi[3] * .4;
+        if (ctx.isGL) { ctx.save(); body(ctx, cup, Math.max(0, a - soft), b, w); ctx.clip(); ctx.fadeImage(im, CUP_W, CUP_H, y1, y0); ctx.restore(); } else {
+        if (!tmp) { tmp = document.createElement('canvas'); tmp.width = CUP_W; tmp.height = CUP_H; } const t = tmp.getContext('2d'); t.clearRect(0, 0, CUP_W, CUP_H); t.save(); body(t, cup, Math.max(0, a - soft), b, w); t.clip(); t.drawImage(im, 0, 0, CUP_W, CUP_H); t.restore();
+        const g = t.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); t.globalCompositeOperation = 'destination-in'; t.fillStyle = g; t.fillRect(0, 0, CUP_W, CUP_H); t.globalCompositeOperation = 'source-over'; ctx.drawImage(tmp, 0, 0); }
       } else { ctx.save(); body(ctx, cup, a, b, w); ctx.clip(); ctx.drawImage(im, 0, 0, CUP_W, CUP_H); ctx.restore(); }
       if (top) { const r = ring(cup, b); if (solid) { const w = r[2] * 2.02, h = w * top.height / top.width; ctx.drawImage(top, r[0] - w / 2, r[1] + r[3] * 1.02 - h, w, h); } else {
         ctx.save(); ctx.translate(r[0], r[1]); ctx.rotate(w); ctx.drawImage(top, -r[2], -r[3], r[2] * 2, r[3] * 2);

@@ -2,6 +2,7 @@
 // الكاميرا تتنقل: من البار تقرب عالميزان، ومن محطة لمحطة تمشي على طول الكاونتر
 import { INGREDIENTS } from '/shared/kitchen.js';
 import { art, drawCup, ring, cupArt, isSolid, CUP_W, HEARTS } from './cup.js';
+import { createGL } from './gl2d.js';
 const LIP = [.1035, .523]; const lerp = (a, b, t) => a + (b - a) * t; const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t);
 const spring = (x = 0) => ({ x, v: 0, to: x }); const spr = (o, dt, k, d) => { const n = Math.max(1, Math.ceil(dt / .012)), q = dt / n; for (let i = 0; i < n; i++) { o.v += ((o.to - o.x) * k - o.v * d) * q; o.x += o.v * q; } return o.x; };
 const back = (t) => { const c = 1.7; const u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
@@ -34,12 +35,19 @@ const FRUIT = { smstraw: 'strawberry', smmango: 'mango', smpeach: 'peach', smapr
 const BITS = new Set(['banana', 'bobo', 'cocojelly', 'corn', 'ice', 'lemon', 'mango', 'mint', 'peach', 'pearl', 'sago', 'strawberry', 'strawmash']);
 export const bitOf = (k) => FRUIT[k] || (BITS.has(k) ? k : null);
 
-export function createStage(canvas) {
-  const c = canvas.getContext('2d'); const im = {}; let raf = 0, dead = false, last = 0, w = 0, h = 0, dpr = 1; const parts = []; const puffs = [];
+// قطع صغيرة نرسمها مرة وحدة ونعيد استعمالها، بدل ما ينحسب الوهج بكل لقطة
+const made = {}; const sprite = (k, z, draw) => (made[k] ||= (() => { const v = document.createElement('canvas'); v.width = v.height = z; draw(v.getContext('2d'), z); return v; })());
+const spark = (pale) => sprite(pale ? 'sp' : 'sg', 128, (x) => { x.translate(64, 64); x.fillStyle = pale ? '#FFF3C9' : '#FFC246'; x.shadowColor = '#FFB02E'; x.shadowBlur = 26; x.beginPath(); for (let n = 0; n < 8; n++) { const r = n % 2 ? 13.6 : 40; x[n ? 'lineTo' : 'moveTo'](Math.cos(n * Math.PI / 4) * r, Math.sin(n * Math.PI / 4) * r); } x.closePath(); x.fill(); });
+const puff = () => sprite('puff', 64, (x) => { const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+
+// flat: بدون كرت الشاشة (للموبايلات القديمة اللي ما بيها WebGL2)
+export function createStage(canvas, { flat = false } = {}) {
+  const swap = () => { const n = canvas.cloneNode(); canvas.replaceWith(n); watch?.unobserve(canvas); canvas = n; watch?.observe(n); }; let watch = null;
+  let c = null; if (!flat) try { c = createGL(canvas); } catch { swap(); } c ||= canvas.getContext('2d'); const im = {}; let raf = 0, dead = false, last = 0, w = 0, h = 0, dpr = 1; const parts = []; const puffs = [];
   // s: الحالة اللي تغيرها اللعبة. mode: idle | bar | scoop | ice | pour | coffee | blend | steam | seal | lid | top | done
   // opts: الخيارات المفتوحة بالبار [{ k, out }]، from: وين المكوّن اللي انضغط، jarPick: المكونات تنزل بجرة الخلاط
   const s = { drink: null, layers: [], mode: 'idle', ing: null, v: 0, target: .2, win: .1, active: false, jar: [], temp: 0, close: 0, closed: false, opts: [], from: null, jarPick: false, hint: null, heart: null, heartT: 1, top: 210, bottom: 640, grams: 0 };
-  let k = 0, mode = 'idle', modeT = 0, shake = 0, cam = 1, station = 0, slide = 1, dir = 1, snap = null; const tosses = []; const still0 = matchMedia('(prefers-reduced-motion: reduce)').matches; const get = (n) => { if (!(n in im)) { im[n] = null; art(n).then((i) => { im[n] = i; }).catch(() => { }); } return im[n]; };
+  let k = 0, mode = 'idle', modeT = 0, shake = 0, cam = 1, station = 0, slide = 1, dir = 1, snap = null, cut = 0; const tosses = []; const still0 = matchMedia('(prefers-reduced-motion: reduce)').matches; const get = (n) => { if (!(n in im)) { im[n] = null; art(n).then((i) => { im[n] = i; }).catch(() => { }); } return im[n]; };
   // الحركة: الكاميرا والكوب على نوابض، فكل شي بيه وزن. sq: انضغاط الكوب، tilt: ميلانه، wob: تموّج السائل، spin: لفته
   const M3 = { zoom: spring(1), sq: spring(), tilt: spring(), wob: spring(), spin: spring(), px: spring(), py: spring(), jx: spring() }; const rip = [], drops = [], orbit = [], drips = []; let flash = 0, spill = 0, ringT = 1, drag = false, coachIn = 0, wasOn = false;
   function physics(t, dt) {
@@ -73,11 +81,13 @@ export function createStage(canvas) {
         if (!inTub(o.k)) return; o.t = clamp((o.t || 0) + (o.out ? -dt * 5 : modeT > .1 + i * .06 ? dt * 4 : 0), 0, 1); if (!o.t || !open) return; const z = ease(o.t); const Q = quad(o.k, G, .02);
         c.save(); path(Q); c.clip(); c.globalAlpha = z; c.drawImage(open, G.x, G.y, BAR.w * q, BAR.h * q); c.restore();
         if (z < 1) { c.save(); c.globalAlpha = 1 - z; c.translate(0, -z * 34); path(quad(o.k, G, .004)); c.clip(); c.drawImage(shut, G.x, G.y, BAR.w * q, BAR.h * q); c.restore(); } // الغطا ينرفع
-        const on = s.hint === o.k; const glow = z * (on ? .6 + .4 * Math.sin(t * 7) : .85); c.save(); c.lineJoin = 'round'; c.shadowColor = '#FFC246'; c.shadowBlur = on ? 22 : 9; c.strokeStyle = `rgba(255,205,96,${glow})`; c.lineWidth = on ? 5 : 3; path(quad(o.k, G)); c.stroke(); c.restore();
+        const on = s.hint === o.k; const glow = z * (on ? .6 + .4 * Math.sin(t * 7) : .85); c.save(); c.lineJoin = 'round'; path(quad(o.k, G)); glowLine(on ? 5 : 3, on ? 20 : 9, `rgba(255,205,96,${glow.toFixed(2)})`, glow); c.restore();
       });
     }
-    if (e > 0) { c.globalAlpha = e; if (blur) c.drawImage(blur, G.x, G.y, BAR.w * q, BAR.h * q); else wall(); c.globalAlpha = 1; if (G.y > 0) { c.save(); c.beginPath(); c.rect(0, 0, w, G.y); c.clip(); c.globalAlpha = e; wall(); c.restore(); } const d = c.createLinearGradient(0, 0, 0, s.top + 40); d.addColorStop(0, `rgba(20,8,4,${.6 * e})`); d.addColorStop(1, 'rgba(20,8,4,0)'); c.fillStyle = d; c.fillRect(0, 0, w, s.top + 40); }
+    if (e > 0) { if (e >= 1) { c.fillStyle = '#1a100b'; c.fillRect(0, 0, w, h); } c.globalAlpha = e; if (blur) { if (yb < h) c.drawImage(blur, 0, BAR.h * .93, BAR.w, BAR.h * .068, 0, yb - 2, w, h - yb + 3); c.drawImage(blur, G.x, G.y, BAR.w * q, BAR.h * q); } else wall(); c.globalAlpha = 1; if (G.y > 0) { c.save(); c.beginPath(); c.rect(0, 0, w, G.y); c.clip(); c.globalAlpha = e; wall(); c.restore(); } const d = c.createLinearGradient(0, 0, 0, s.top + 40); d.addColorStop(0, 'rgba(20,8,4,.6)'); d.addColorStop(1, 'rgba(20,8,4,0)'); c.globalAlpha = e; c.fillStyle = d; c.fillRect(0, 0, w, s.top + 40); c.globalAlpha = 1; }
   }
+  // خط يلمع: خطين شفافين أعرض ورا الخط الأصلي (أخف هواية من shadowBlur)
+  function glowLine(wd, blur, col, a = 1) { c.lineWidth = wd + blur * 1.5; c.strokeStyle = `rgba(255,176,46,${(.13 * a).toFixed(3)})`; c.stroke(); c.lineWidth = wd + blur * .7; c.strokeStyle = `rgba(255,190,70,${(.24 * a).toFixed(3)})`; c.stroke(); c.lineWidth = wd; c.strokeStyle = col; c.stroke(); }
   const tone = (n) => rgb(INGREDIENTS[n]?.c || '#ffffff');
   function piece(n, x, y, z, r) { const b = bitOf(n); const i = b && get(`bit-${b}`); c.save(); c.translate(x, y); c.rotate(r); if (i) c.drawImage(i, -z / 2, -z / 2, z, z); else { const t = tone(n); c.fillStyle = css(mixc(t, [255, 255, 255], .12)); c.beginPath(); c.ellipse(0, 0, z * .42, z * .32, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); c.ellipse(-z * .1, -z * .1, z * .14, z * .07, -.5, 0, 7); c.fill(); } c.restore(); }
   function stream(x, y0, y1, n, wd, t, a = 1) {
@@ -86,7 +96,7 @@ export function createStage(canvas) {
   }
   const mid = () => w * (s.cx || .5);
   const cupView = () => { const V = nearView(); if (cam >= 1 || s.mode === 'done' || s.mode === 'top') return V; const e = ease(cam); const sc0 = Math.min((h - barGeo(s.top).front + 30) / 1060, .34); const sc = lerp(sc0, V.sc, e); return { sc, x: mid() - 280 * sc, y: lerp(h - 12 - 950 * sc0, V.y, e) }; };
-  const nearView = () => { const sH = s.bottom - s.top; const sc = s.mode === 'done' || s.mode === 'top' ? Math.min((sH - 24) / (s.drink?.cup === 'cold' && s.mode !== 'idle' ? 930 : 738), w * .84 / 860) : Math.min((sH - 74) / 800, w * 1.04 / 860); return { sc, x: mid() - 280 * sc, y: s.mode === 'done' || s.mode === 'top' ? s.bottom - 22 - 745 * sc : s.bottom + 2 - 926 * sc }; };
+  const nearView = () => { const sH = s.bottom - s.top; const sc = s.mode === 'done' || s.mode === 'top' ? Math.min((sH - 24) / (s.drink?.cup === 'cold' && s.mode !== 'idle' ? 930 : 738), w * .84 / 860) : Math.min((sH - 92) / 800, w * 1.04 / 860); return { sc, x: mid() - 280 * sc, y: s.mode === 'done' || s.mode === 'top' ? s.bottom - 22 - 745 * sc : s.bottom - 16 - 926 * sc }; }; // رقم الميزان لازم يبقى مبيّن فوك الشريط حتى لو قربت الكاميرا
   const live = () => { const L = s.layers.map((l) => ({ ...l })); if (['scoop', 'ice', 'pour', 'coffee'].includes(s.mode) && s.v > 0) L.push({ ing: s.ing, h: s.target * Math.min(1.35, s.v) }); return L; };
   const fillOf = (L) => Math.min(.985, L.reduce((a, l) => a + l.h, 0));
   function onScale(t, L) {
@@ -105,16 +115,16 @@ export function createStage(canvas) {
   function splash(x, y, n, v, ing = wetTop()) { if (still0 || !ing) return; for (let i = 0; i < n && drops.length < 46; i++) drops.push({ x: x + (Math.random() - .5) * 14, y, y0: y, vx: (Math.random() - .5) * v, vy: -v * (.7 + Math.random() * .9), z: 1.6 + Math.random() * 2.6, c: css(mixc(tone(ing), [255, 255, 255], .25)) }); }
   function rain(dt) { for (let i = drops.length; i--;) { const p = drops[i]; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > p.y0 + 3) { drops.splice(i, 1); continue; } c.fillStyle = p.c; c.beginPath(); c.ellipse(p.x, p.y, p.z, p.z * (1 + Math.min(.6, Math.abs(p.vy) / 500)), 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(p.x - p.z * .3, p.y - p.z * .4, p.z * .3, 0, 7); c.fill(); } }
   // نجوم تدور حول الكوب: اللي ورا تنرسم قبله، واللي گدام بعده
-  function halo(dt, x, yb, R, front) { for (let i = orbit.length; i--;) { const p = orbit[i]; if (front) { p.a += p.w * dt; p.y += p.vy * dt; p.l -= dt / p.L; p.r += 16 * dt; if (p.l <= 0) { orbit.splice(i, 1); continue; } } const z = Math.sin(p.a); if ((z > 0) !== front) continue; const X = x + Math.cos(p.a) * (R + p.r), Y = yb - p.y + z * R * .24; const q = p.z * (1 + z * .35) * Math.min(1, p.l * 2.4); c.save(); c.translate(X, Y); c.rotate(p.a * 1.3); c.globalAlpha = Math.min(1, p.l * 2) * (front ? 1 : .6); c.fillStyle = p.g ? '#FFF3C9' : '#FFC246'; c.shadowColor = '#FFB02E'; c.shadowBlur = 9; c.beginPath(); for (let n = 0; n < 8; n++) { const rr = n % 2 ? q * .34 : q; c[n ? 'lineTo' : 'moveTo'](Math.cos(n * Math.PI / 4) * rr, Math.sin(n * Math.PI / 4) * rr); } c.closePath(); c.fill(); c.restore(); } }
-  function groundRing(x, y, R, front) { if (ringT >= 1) return; const u = 1 - (1 - ringT) ** 3; const r = R * (1 + u * 1.5); c.save(); c.lineWidth = 9 * (1 - u) + 1; c.strokeStyle = `rgba(255,206,104,${.95 * (1 - ringT)})`; c.shadowColor = '#FFB02E'; c.shadowBlur = 18; c.beginPath(); c.ellipse(x, y, r, r * .27, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); c.stroke(); c.restore(); }
+  function halo(dt, x, yb, R, front) { for (let i = orbit.length; i--;) { const p = orbit[i]; if (front) { p.a += p.w * dt; p.y += p.vy * dt; p.l -= dt / p.L; p.r += 16 * dt; if (p.l <= 0) { orbit.splice(i, 1); continue; } } const z = Math.sin(p.a); if ((z > 0) !== front) continue; const X = x + Math.cos(p.a) * (R + p.r), Y = yb - p.y + z * R * .24; const q = p.z * (1 + z * .35) * Math.min(1, p.l * 2.4); c.save(); c.translate(X, Y); c.rotate(p.a * 1.3); c.globalAlpha = Math.min(1, p.l * 2) * (front ? 1 : .6); const sz = q * 3.2; c.drawImage(spark(p.g), -sz / 2, -sz / 2, sz, sz); c.restore(); } }
+  function groundRing(x, y, R, front) { if (ringT >= 1) return; const u = 1 - (1 - ringT) ** 3; const r = R * (1 + u * 1.5); c.beginPath(); c.ellipse(x, y, r, r * .27, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); glowLine(9 * (1 - u) + 1, 16, `rgba(255,206,104,${(.95 * (1 - ringT)).toFixed(2)})`, 1 - ringT); }
   // لولو تباوع عالشغل من ورا الميزان
   // side: بمحطات الأجهزة تطلع راسها من جنب الجهاز. بالبار تصير صغيرة يم الكوب، والكاميرا تقرب عليها ويا الكوب
   function coach(dt, on, side = null) {
-    const cv = s.coach; coachIn = clamp(coachIn + (on && cv ? 1 : -1) * dt * 2.6, 0, 1); if (!cv || !coachIn || !cv.width) return; const e = ease(coachIn), q = side == null ? ease(cam) : 1; const R = cv.width / cv.height;
+    const cv = s.coach; coachIn = clamp(coachIn + (on && cv ? 1 : -1) * dt * 2.6, 0, 1); if (!cv || !coachIn || !c.isGL) return; const e = ease(coachIn), q = side == null ? ease(cam) : 1; const R = cv.ratio;
     const H1 = Math.min((s.bottom - s.top) * 1.02, 430), x1 = side ?? Math.max(H1 * R * .30, mid() - w * .5 + H1 * R * .42, mid() - 290), b1 = s.bottom + 26; const area = h - barGeo(s.top).front, H0 = clamp(area * 1.28, 120, 270), x0 = Math.max(H0 * R * .5 + 2, mid() - 62 - H0 * R * .55), b0 = h + H0 * .33;
-    const H = lerp(H0, H1, q), x = lerp(x0, x1, q) - (1 - e) * (H * R + 30), b = lerp(b0, b1, q); c.save(); c.globalAlpha = Math.min(1, e * 1.4); c.drawImage(cv, x - H * R / 2, b - H, H * R, H); c.restore(); s.coachAt = [x, b - H, H * R, q];
+    const H = lerp(H0, H1, q), x = lerp(x0, x1, q) - (1 - e) * (H * R + 30), b = lerp(b0, b1, q); c.save(); c.globalAlpha = Math.min(1, e * 1.4); c.host(cv.paint, x - H * R / 2, b - H, H * R, H); c.restore(); s.coachAt = [x, b - H, H * R, q];
   }
-  function steamPuffs(dt, on, x, y) { if (on && Math.random() < dt * 26) puffs.push({ x: x + (Math.random() - .5) * 46, y, a: .5, r: 7 + Math.random() * 7 }); for (let i = puffs.length; i--;) { const p = puffs[i]; p.y -= 62 * dt; p.x += Math.sin(p.y * .05) * 14 * dt; p.r += 17 * dt; p.a -= .42 * dt; if (p.a <= 0) { puffs.splice(i, 1); continue; } const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r); g.addColorStop(0, `rgba(255,255,255,${p.a})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); } }
+  function steamPuffs(dt, on, x, y) { if (on && Math.random() < dt * 26) puffs.push({ x: x + (Math.random() - .5) * 46, y, a: .5, r: 7 + Math.random() * 7 }); for (let i = puffs.length; i--;) { const p = puffs[i]; p.y -= 62 * dt; p.x += Math.sin(p.y * .05) * 14 * dt; p.r += 17 * dt; p.a -= .42 * dt; if (p.a <= 0) { puffs.splice(i, 1); continue; } c.globalAlpha = p.a; c.drawImage(puff(), p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); } c.globalAlpha = 1; }
   // القلب ينزل عالكوب وينط نطة صغيرة
   const heartY = (dt) => { if (!s.heart) return 0; s.heartT = Math.min(1, (s.heartT ?? 1) + dt / .5); const u = s.heartT; return u < .55 ? -260 * (1 - (u / .55) ** 2) : -26 * Math.sin((u - .55) / .45 * Math.PI) * (1 - u) * 2; };
   // مكوّن يطير من البار لجرة الخلاط وينكب بيها
@@ -130,12 +140,12 @@ export function createStage(canvas) {
     if (!s.drink) { mode = 'idle'; station = 0; slide = 1; lobby(t); return; }
     if (s.mode !== mode) {
       mode = s.mode; modeT = 0; parts.length = 0; puffs.length = 0; const n = stationOf();
-      if (n !== station) { if (!still0 && canvas.width) { snap ||= document.createElement('canvas'); snap.width = canvas.width; snap.height = canvas.height; const sx = snap.getContext('2d'); sx.drawImage(canvas, 0, 0); const cut = Math.max(2, Math.floor(s.bottom * canvas.height / h) - 3); sx.drawImage(canvas, 0, cut, canvas.width, 2, 0, cut, canvas.width, canvas.height - cut); slide = 0; dir = n > station ? 1 : -1; eased = false; glide(0); } station = n; cam = mode === 'bar' ? 0 : 1; }
+      if (n !== station) { if (!still0 && canvas.width) { if (c.isGL) snap = c.snapshot(); else { snap ||= document.createElement('canvas'); snap.width = canvas.width; snap.height = canvas.height; snap.getContext('2d').drawImage(canvas, 0, 0); } cut = Math.max(2, Math.floor(s.bottom * snap.height / h) - 3); slide = 0; dir = n > station ? 1 : -1; eased = false; glide(0); } station = n; cam = mode === 'bar' ? 0 : 1; }
     }
     cam = still0 ? (mode === 'bar' ? 0 : 1) : clamp(cam + (mode === 'bar' ? -1 : 1) * dt * 2.7, 0, 1);
     if (slide >= 1) return scene(t, dt);
-    slide = Math.min(1, slide + dt / .5); const e = ease(slide); c.save(); c.translate(dir * w * (1 - e), 0); scene(t, dt); c.restore(); c.drawImage(snap, -dir * w * e, 0, w, h);
-    const X = dir > 0 ? w * (1 - e) : w * e; const g = c.createLinearGradient(X - 26, 0, X + 26, 0); g.addColorStop(0, 'rgba(20,8,4,0)'); g.addColorStop(.5, `rgba(20,8,4,${.55 * (1 - e)})`); g.addColorStop(1, 'rgba(20,8,4,0)'); c.fillStyle = g; c.fillRect(X - 26, 0, 52, h);
+    slide = Math.min(1, slide + dt / .5); const e = ease(slide); c.save(); c.translate(dir * w * (1 - e), 0); scene(t, dt); c.restore(); const sx = -dir * w * e, sy = cut * h / snap.height, two = 2 * h / snap.height; c.drawImage(snap, 0, 0, snap.width, cut + 2, sx, 0, w, sy + two); c.drawImage(snap, 0, cut, snap.width, 2, sx, sy, w, h - sy);
+    const X = dir > 0 ? w * (1 - e) : w * e; const g = c.createLinearGradient(X - 26, 0, X + 26, 0); g.addColorStop(0, 'rgba(20,8,4,0)'); g.addColorStop(.5, 'rgba(20,8,4,.55)'); g.addColorStop(1, 'rgba(20,8,4,0)'); c.globalAlpha = 1 - e; c.fillStyle = g; c.fillRect(X - 26, 0, 52, h); c.globalAlpha = 1;
   }
   // شاشة الطلب: البار وراهم والأغطية مسدودة
   function lobby() {
@@ -161,7 +171,7 @@ export function createStage(canvas) {
       const o = A.steamer, M = machine('steamer', o); coach(dt, true, Math.max(34, mid() - o.w * M.m * .40)); M.put('m-steamer-body'); M.put('m-steamer-wand'); const cs = o.unit * o.w * M.m / UNIT, [px, py] = M.p(o.cup); shadow(px, py + 3, 118 * cs, 26 * cs, .4); cupAt(px, py, cs, { layers: L }); steamPuffs(dt, k > .3, px, py - 420 * cs); const [ax, ay] = M.p([o.lcd[0], o.lcd[1]]), [bx, by] = M.p([o.lcd[2], o.lcd[3]]); c.fillStyle = Math.abs(s.v - 1) <= s.win && s.v ? '#67F09A' : '#FF5A47'; c.font = `700 ${(by - ay) * .72}px Tajawal`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.fillText(`${Math.round(20 + s.v * 45)}°`, (ax + bx) / 2, (ay + by) / 2 + 2);
     } else if (mode === 'seal') {
       const o = A.sealer, M = machine('sealer', o); M.put('m-sealer-back'); const cs = o.unit * o.w * M.m / UNIT, [px, py] = M.p(o.ring); const z = s.close; const lift = z > .72 ? Math.sin((z - .72) / .28 * Math.PI) * 9 : 0; cupAt(px, py - lift, cs, { layers: L, closed: z > .55 }, 144); M.put('m-sealer-front');
-      if (z > .3 && z < .72) { const g = c.createRadialGradient(px, py - 8, 2, px, py - 8, 90 * M.m * 2); g.addColorStop(0, `rgba(255,220,150,${.8 * Math.sin((z - .3) / .42 * Math.PI)})`); g.addColorStop(1, 'rgba(255,220,150,0)'); c.fillStyle = g; c.fillRect(px - 200, py - 200, 400, 400); steamPuffs(dt, true, px, py - 6); } else steamPuffs(dt, false, 0, 0);
+      if (z > .3 && z < .72) { const g = c.createRadialGradient(px, py - 8, 2, px, py - 8, 90 * M.m * 2); g.addColorStop(0, 'rgba(255,220,150,.8)'); g.addColorStop(1, 'rgba(255,220,150,0)'); c.globalAlpha = Math.sin((z - .3) / .42 * Math.PI); c.fillStyle = g; c.fillRect(px - 200, py - 200, 400, 400); c.globalAlpha = 1; steamPuffs(dt, true, px, py - 6); } else steamPuffs(dt, false, 0, 0);
       const [ax, ay] = M.p([o.go[0], o.go[1]]), [bx, by] = M.p([o.go[2], o.go[3]]); s.hit = [ax, ay, bx, by]; if (!z) { const q = .5 + .5 * Math.sin(t * 5); c.strokeStyle = `rgba(255,255,255,${.4 + .5 * q})`; c.lineWidth = 3; c.beginPath(); c.roundRect(ax - 5 - q * 3, ay - 5 - q * 3, bx - ax + 10 + q * 6, by - ay + 10 + q * 6, 10); c.stroke(); }
     } else {
       if (mode === 'done' && s.rays) { const x = mid(), y = lerp(s.top, s.bottom, .5); c.save(); c.translate(x, y); for (let i = 0; i < 12; i++) { c.rotate(Math.PI / 6); const g = c.createLinearGradient(0, 0, 0, -w * .8); g.addColorStop(0, 'rgba(255,214,130,.34)'); g.addColorStop(1, 'rgba(255,214,130,0)'); c.fillStyle = g; c.save(); c.rotate(t * .16); c.beginPath(); c.moveTo(0, 0); c.lineTo(-w * .1, -w * .8); c.lineTo(w * .1, -w * .8); c.fill(); c.restore(); } c.restore(); }
@@ -172,27 +182,43 @@ export function createStage(canvas) {
       c.save(); c.translate(mid(), by); c.rotate(still0 ? 0 : clamp(M3.tilt.x, -.09, .09)); c.scale(bounce * (1 - M3.sq.x * .55), bounce * (1 + M3.sq.x)); c.translate(-mid(), -by); drawCup(c, { drink: s.drink, layers: L, closed: s.closed || (mode === 'lid' && z >= 1), heart: s.heart, heartY: heartY(dt), spin: M3.spin.x, wob: still0 ? 0 : clamp(M3.wob.x, -.085, .085), rip }, x, y, sc);
       for (let i = drips.length; i--;) { const p = drips[i]; p.y += p.v * dt; if (p.y > 1) { drips.splice(i, 1); continue; } const q = ring(s.drink.cup, 1 - p.y); c.fillStyle = css(tone(mode === 'coffee' ? 'espresso' : s.ing || 'milk'), .95); c.beginPath(); c.ellipse(x + (q[0] + p.d * q[2] * .985) * sc, y + q[1] * sc, p.z * .55 * sc * 2.2, p.z * sc * 3.4, 0, 0, 7); c.fill(); }
       c.restore(); rain(dt); halo(dt, mid(), by, R0, true); groundRing(mid(), by - 14 * sc, R0, true);
-      if (flash > 0 && !still0) { const g = c.createRadialGradient(mid(), y + 420 * sc, 10, mid(), y + 420 * sc, 330 * sc); g.addColorStop(0, `rgba(255,232,170,${.55 * flash})`); g.addColorStop(1, 'rgba(255,220,140,0)'); c.fillStyle = g; c.fillRect(0, s.top, w, s.bottom - s.top + 40); }
+      if (flash > 0 && !still0) { const g = c.createRadialGradient(mid(), y + 420 * sc, 10, mid(), y + 420 * sc, 330 * sc); g.addColorStop(0, 'rgba(255,232,170,.55)'); g.addColorStop(1, 'rgba(255,220,140,0)'); c.globalAlpha = flash; c.fillStyle = g; c.fillRect(0, s.top, w, s.bottom - s.top + 40); c.globalAlpha = 1; }
       if (mode === 'lid' && z < 1) { const i = get(s.drink.cup === 'hot' ? 'cup-hotlid' : 'cup-coffeelid'); if (i) { c.globalAlpha = Math.min(1, modeT * 5); c.drawImage(i, x, y - (1 - ease(z)) * 150 * big, CUP_W * sc, 860 * sc); c.globalAlpha = 1; } }
       if (['scoop', 'ice', 'pour', 'coffee'].includes(mode)) { const T = at(Math.min(.985, F + s.target)); const q = ring(s.drink.cup, Math.min(.985, F + s.target)); c.setLineDash([7, 6]); c.lineWidth = 3; c.strokeStyle = Math.abs(s.v - 1) <= s.win && s.v ? '#5BE08C' : '#FFC46B'; c.beginPath(); c.ellipse(T[0], T[1], T[2] + 3, q[3] * sc + 2, 0, 0, Math.PI); c.stroke(); c.setLineDash([]); }
       if (pour) { const i = get(`pour-${mode === 'coffee' ? 'espresso' : s.ing}`); const q = 232 * big, lh = q * 460 / 520; const lx = sx + 2, ly = rim - 34 * big - (1 - k) * 16; if (k > .55) { if (rip.length < 4 && Math.random() < dt * 7) rip.push({ x: (Math.random() - .5) * .2, t: 0, p: 1 }); if (Math.random() < dt * (f < .08 ? 60 : 24)) splash(sx, sy, 1, f < .08 ? 150 : 95, mode === 'coffee' ? 'espresso' : s.ing); } if (k > .3) stream(lx, ly, sy, mode === 'coffee' ? 'espresso' : s.ing, 13 * big, t, Math.min(1, k * 1.3)); if (i) { c.save(); c.globalAlpha = s.from ? 1 : inn; const fl = s.from ? ease(clamp(modeT / .42, 0, 1)) : 1; const zz = lerp(.42, 1, fl); c.translate(s.from ? lerp(s.from.x, lx, fl) : lx + (1 - inn) * 70, s.from ? lerp(s.from.y, ly, fl) : ly); c.scale(zz, zz); c.rotate((1 - k) * .42); c.drawImage(i, -LIP[0] * q, -LIP[1] * lh, q, lh); c.restore(); } }
     }
     c.restore();
   }
-  function size() { dpr = Math.min(2, devicePixelRatio || 1); const W = canvas.clientWidth, H = canvas.clientHeight; if (W !== w || H !== h || canvas.width !== Math.round(W * dpr)) { w = W; h = H; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); } c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingQuality = 'high'; }
-  function loop(now) { if (dead) return; const t = now / 1000; const gap = t - last; const dt = clamp(gap, .001, .05); if (slide < 1) slide = Math.min(1, slide + clamp(gap - dt, 0, .2) / .5); last = t; api.tick?.(dt, t); size(); paint(t, dt); raf = requestAnimationFrame(loop); }
+  // قياس اللوحة يتغير بس إذا تغيرت الشاشة، فما نسأل المتصفح عنه بكل لقطة
+  let bw = 0, bh = 0; const measure = () => { bw = canvas.clientWidth; bh = canvas.clientHeight; }; watch = new ResizeObserver(measure); watch.observe(canvas);
+  // إذا الموبايل ما يلحق، نقلل دقة الرسم درجة درجة بدل ما تتقطع الحركة. إذا ما فاد (وضع توفير الطاقة مثلاً) نرجعها
+  const pace = { dpr: 2, n: 0, sum: 0, was: 0, prev: 2, lock: false, skip: 24, fps: 0 };
+  function keepUp(gap) {
+    if (gap > 2 || pace.skip-- > 0) return; pace.n++; pace.sum += gap; if (pace.n < 45 && pace.sum < 1.4) return; const avg = pace.sum / pace.n; pace.fps = Math.round(1 / avg); pace.n = pace.sum = 0; if (pace.lock) return;
+    if (pace.was) { if (avg > pace.was * .9) { pace.dpr = pace.prev; pace.lock = true; } pace.was = 0; return; }
+    const top = Math.min(pace.dpr, devicePixelRatio || 1); if (avg > .0225 && top > 1) { pace.prev = pace.dpr; pace.was = avg; pace.dpr = top > 1.5 ? 1.5 : top > 1.25 ? 1.25 : 1; pace.skip = 4; }
+  }
+  function size() { dpr = Math.min(pace.dpr, devicePixelRatio || 1); if (!bw) measure(); const W = bw, H = bh; if (W !== w || H !== h || canvas.width !== Math.round(W * dpr)) { w = W; h = H; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); shown = ''; } c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingQuality = 'high'; }
+  function loop(now) { if (dead) return; const t = now / 1000; const gap = t - last; const dt = clamp(gap, .001, .1); if (slide < 1) slide = Math.min(1, slide + clamp(gap - dt, 0, .2) / .5); last = t; raf = requestAnimationFrame(loop); api.tick?.(dt, t); size();
+    if (!s.drink) { const key = `${s.top | 0}|${s.bottom | 0}|${goal.top | 0}|${goal.bottom | 0}|${im['m-bar-closed'] ? 1 : 0}`; if (key === shown) return; shown = Math.abs(s.top - goal.top) + Math.abs(s.bottom - goal.bottom) < .6 ? key : ''; pace.skip = 12; } else { shown = ''; keepUp(gap); } // شاشة الطلب ثابتة، فما تنعاد
+    render(t, dt); }
+  let shown = ''; const render = (t, dt) => { if (c.lost) return; s.coach?.frame(t * 1000); paint(t, dt); c.flush?.(); };
+  // إذا النظام سحب كرت الشاشة (التطبيق راح للخلفية): نرجع نرسم أول ما يرجع، وإذا طوّل نكمل بالرسم العادي
+  if (c.isGL) { let wait = 0; c.onlost = () => { shown = ''; api.onlost?.(); wait = setTimeout(() => { if (!c.lost) return; swap(); c = canvas.getContext('2d'); w = 0; }, 2500); }; c.onback = () => { clearTimeout(wait); shown = ''; api.onback?.(); }; }
   const kick = { // اللعبة تنادي هذني ويا كل حدث
     pick() { M3.sq.v -= .5; M3.spin.v += (Math.random() < .5 ? -1 : 1) * 1.5; }, land(p = 1) { M3.sq.v -= 1.5 * p; M3.wob.v += .8 * p; },
     good(big) { if (still0) return; flash = 1; ringT = 0; M3.sq.v += 1.5; M3.zoom.v += .55; M3.spin.to += Math.PI * 2; const n = big ? 34 : 20; for (let i = 0; i < n; i++) orbit.push({ a: i / n * 6.283 + Math.random() * .3, w: 3.4 + Math.random() * 1.6, y: Math.random() * 20, vy: 70 + Math.random() * (big ? 190 : 130), r: 4, z: 6 + Math.random() * 7, l: 1, L: .95 + Math.random() * .6, g: i % 3 === 0 }); },
     miss(over) { M3.tilt.v += over ? 1.3 : -.9; M3.wob.v += 1.4; }, close() { M3.sq.v -= 2.1; M3.zoom.v += .3; },
   };
-  const api = { s, kick, aim(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); }, turn(d) { drag = true; M3.spin.to += d; }, drop() { drag = false; }, fresh() { M3.spin.to = M3.spin.x = 0; M3.spin.v = 0; orbit.length = drops.length = drips.length = rip.length = 0; spill = 0; }, tick: null, frame(top, bottom, now = false) { goal.top = top; goal.bottom = bottom; if (now) eased = false; }, shake: (n = 9) => { shake = n; }, start() { if (!raf && !dead) { last = performance.now() / 1000; raf = requestAnimationFrame(loop); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
+  const api = { s, kick, gl: () => (c.isGL && !c.lost ? c.gl : null), pace, onlost: null, onback: null, aim(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); }, turn(d) { drag = true; M3.spin.to += d; }, drop() { drag = false; }, fresh() { M3.spin.to = M3.spin.x = 0; M3.spin.v = 0; orbit.length = drops.length = drips.length = rip.length = 0; spill = 0; }, tick: null, frame(top, bottom, now = false) { goal.top = top; goal.bottom = bottom; if (now) eased = false; }, shake: (n = 9) => { shake = n; }, start() { if (!raf && !dead) { last = performance.now() / 1000; raf = requestAnimationFrame(loop); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
     toss(n, at) { tosses.push({ n, x: at.x, y: at.y, t: 0 }); }, moving: () => slide < 1,
     // أماكن الخيارات على الشاشة (للأزرار): العلب بمكانها بالبار، والسوائل صف واحد عالرف الفوقاني
     spots(keys) {
       size(); const G = barGeo(goal.top); const up = keys.filter((x) => !inTub(x)); const sw = Math.min(92, (w - 16) / Math.max(1, up.length)); const base = G.y + BAR.ledge * BAR.h * G.q + 6; const jh = Math.min(92, Math.max(64, base - goal.top + 4));
       return keys.map((key) => { if (!inTub(key)) { const i = up.indexOf(key); return { k: key, jug: true, x: w / 2 + (i - (up.length - 1) / 2) * sw - sw / 2, y: base - jh, w: sw, h: jh }; } const Q = quad(key, G); const x0 = Math.min(Q[0][0], Q[3][0]), x1 = Math.max(Q[1][0], Q[2][0]); return { k: key, x: x0, y: Q[0][1], w: x1 - x0, h: Q[2][1] - Q[0][1] }; });
     },
-    still(t = 1, n = 12) { size(); k = s.active ? 1 : 0; for (let i = 0; i < n; i++) { size(); paint(t + i * .05, .05); } }, load: (list) => Promise.all(list.map((n) => art(n).then((i) => { im[n] = i; }).catch(() => { im[n] = null; }))), hit: (x, y) => slide >= 1 && Boolean(s.hit) && x > s.hit[0] - 14 && x < s.hit[2] + 14 && y > s.hit[1] - 14 && y < s.hit[3] + 14, destroy() { dead = true; cancelAnimationFrame(raf); } };
+    still(t = 1, n = 12) { size(); k = s.active ? 1 : 0; for (let i = 0; i < n; i++) { size(); render(t + i * .05, .05); } },
+    // الصور تنرفع لكرت الشاشة قبل ما يبدي الوقت، واللي ما نحتاجها تنمسح منه
+    async load(list) { await Promise.all(list.map((n) => art(n).then((i) => { im[n] = i; }).catch(() => { im[n] = null; }))); if (!c.isGL || c.lost) return; c.trim(new Set([...list, 'm-bar-closed'].map((n) => im[n]).filter(Boolean))); let n = 0; for (const k of list) { if (im[k]) c.prime(im[k]); if (++n % 6 === 0) await new Promise((r) => setTimeout(r)); } }, hit: (x, y) => slide >= 1 && Boolean(s.hit) && x > s.hit[0] - 14 && x < s.hit[2] + 14 && y > s.hit[1] - 14 && y < s.hit[3] + 14, destroy() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); } };
   return api;
 }

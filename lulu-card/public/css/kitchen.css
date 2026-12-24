@@ -29,7 +29,7 @@
 .khud{display:flex;gap:8px;padding:10px 12px 0;align-items:center}
 .kpill{flex:1;height:46px;border-radius:14px;background:rgba(52,18,10,.82);border:1px solid rgba(255,220,170,.22);color:#FFF1DC;display:flex;align-items:center;gap:10px;padding:0 14px;font-weight:700;font-size:15px}
 .ktime{flex:1;height:8px;border-radius:9px;background:rgba(255,230,200,.2);overflow:hidden}
-.ktime i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FFB85C,#FFD995);transform-origin:right center}
+.ktime i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#FFB85C,#FFD995);transform-origin:right center;transition:transform .12s linear;will-change:transform}
 .khud.low .ktime i{background:#FF7A55}
 .khud.low .ksec{color:#FFB39A}
 .ksec{min-width:62px;text-align:start;font-variant-numeric:tabular-nums}
@@ -74,10 +74,10 @@
 .kopt.yes{border-color:var(--good);background:light-dark(#E6F6EC,#173d28);opacity:1}
 .kgauge{margin:0 4px 12px}
 .kbar{position:relative;height:22px;border-radius:12px;background:light-dark(#EBDCC6,#3b2515);margin-top:12px}
-.kbar .fill{position:absolute;inset-block:0;inset-inline-start:0;width:calc(var(--v)*100%);border-radius:12px;background:linear-gradient(270deg,#FFB85C,#FFD995)}
+.kbar .fill{position:absolute;inset-block:0;inset-inline-start:0;width:100%;clip-path:inset(0 0 0 calc((1 - var(--v))*100%) round 12px);background:linear-gradient(270deg,#FFB85C,#FFD995)}
 .kbar .zone{position:absolute;inset-block:-3px;background:var(--good);border:2.5px solid light-dark(#fff,#0f2a1a);border-radius:9px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-.kbar .pin{position:absolute;inset-inline-start:calc(var(--v)*100%);top:-12px;height:40px;width:4px;margin-inline-start:-2px;border-radius:3px;background:light-dark(#5E130D,#FFE3BC)}
-.kbar .pin::before{content:"";position:absolute;top:-3px;left:-6px;border:8px solid transparent;border-top-color:light-dark(#5E130D,#FFE3BC);border-bottom:0}
+.kbar .pin{position:absolute;inset-inline:0;top:-12px;height:40px;transform:translateX(calc(var(--v)*-100%));will-change:transform;pointer-events:none}.kbar .pin::after{content:"";position:absolute;inset-block:0;right:-2px;width:4px;border-radius:3px;background:light-dark(#5E130D,#FFE3BC)}
+.kbar .pin::before{content:"";position:absolute;top:-3px;right:-8px;border:8px solid transparent;border-top-color:light-dark(#5E130D,#FFE3BC);border-bottom:0}
 .kmarks{position:relative;height:22px;margin-top:8px;font-size:14px;font-weight:700;color:var(--soft)}
 .kmarks span{position:absolute;top:0}.kmarks .a{inset-inline-start:0}.kmarks .z{inset-inline-end:0}.kmarks .m{color:var(--good-t);transform:translateX(50%);white-space:nowrap}
 .khold{min-height:68px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;text-align:start}
@@ -232,7 +232,7 @@ div.kd{cursor:default}
 @media (max-width:379px){.klink{font-size:13.5px!important;padding-inline:2px!important;gap:3px}.klink svg{width:16px;height:16px}.kpill{font-size:13.5px;gap:7px}}
 @media (max-height:700px){.kres .kstreak,.kres .klv{display:none}}
 /* لولو ورا الميزان: مرسومة على لوحة المشهد، وهاي اللوحة مصدرها بس */
-.kcoach{position:absolute;left:0;top:0;width:220px;height:400px;opacity:0;pointer-events:none;z-index:-1}
+
 .ksayb{position:absolute;z-index:4;margin:0;max-width:min(56vw,230px);background:#FFFAF1;color:#42210f;font-weight:800;font-size:16px;line-height:1.35;padding:8px 13px;border-radius:18px 18px 18px 5px;box-shadow:0 1px 0 #fff inset,0 10px 20px -8px rgba(30,6,2,.75);pointer-events:none;animation:kSay .28s cubic-bezier(.2,1.5,.4,1)}
 @keyframes kSay{from{opacity:0;transform:scale(.7) translateY(10px)}}
 .kv:not(.page){touch-action:none}.kres,.ksheet{touch-action:pan-y}

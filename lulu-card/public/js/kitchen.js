@@ -10,7 +10,7 @@ import { createPuppet } from './puppet.js';
 import { unlock, play as snd, say, blip, preload, warm, soundOn, setSound } from './sound.js';
 
 const params = new URLSearchParams(location.search); const token = params.get('t') || '';
-const ui = $('#ui'); const root = $('#k'); const stage = createStage($('#stage'));
+const ui = $('#ui'); const root = $('#k'); const stage = createStage($('#stage'), { flat: params.has('flat') });
 let st = null, card = null, brand = {}, g = gx('m'), run = null, puppet = null, chosen = null, visit = 0, loop = null, holdKey = false;
 const cardUrl = () => `/card.html?t=${encodeURIComponent(token)}`;
 const seen = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* تصفح خاص */ } } };
@@ -47,16 +47,15 @@ function fit(now) {
 }
 new ResizeObserver(fit).observe(root);
 // لولو واگفة ورا الميزان: تباوع عالكوب، تفرح ويا المضبوط، وتحچي بصوتها، وكلامها ينكتب بفقاعة
-let coach = null, coachCv = null;
-let coachWait = null;
+let coach = null, coachWait = null;
 function makeCoach() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null; if (coachWait) return coachWait;
-  const cv = coachCv = Object.assign(document.createElement('canvas'), { className: 'kcoach' }); cv.setAttribute('aria-hidden', 'true'); root.append(cv);
-  const lost = () => { coach = null; coachWait = null; stage.s.coach = null; cv.remove(); coachCv = null; }; cv.addEventListener('puppetlost', lost, { once: true });
-  return (coachWait = createPuppet(cv, { key: 'lulu', stage: 0, keep: true }).then((p) => { coach = p; if (stage.s.coach === undefined || run) stage.s.coach = run ? cv : null; return p; }).catch(() => { lost(); return null; }));
+  const gl = stage.gl(); if (!gl) return null; // تنرسم ويا المشهد نفسه، مو بلوحة ثانية: هذا كان سبب التقطيع
+  const mine = (coachWait = createPuppet(null, { key: 'lulu', stage: 0, host: gl }).then((p) => { if (coachWait !== mine) return null; coach = p; if (run) stage.s.coach = p; return p; }).catch(() => { if (coachWait === mine) coachWait = null; return null; })); return mine;
 }
-function coachIn() { makeCoach(); if (coachCv) { coachCv.hidden = false; if (coach) stage.s.coach = coachCv; } }
-function coachOut() { stage.s.coach = null; if (coachCv) coachCv.hidden = true; $('.ksayb', root)?.remove(); }
+stage.onlost = () => { coach = null; coachWait = null; stage.s.coach = null; }; stage.onback = () => { if (run) coachIn(); };
+function coachIn() { makeCoach(); if (coach) stage.s.coach = coach; }
+function coachOut() { stage.s.coach = null; $('.ksayb', root)?.remove(); }
 const talk = (kind, act) => say('lulu', kind, coach, { act, line(t, ms) {
   if (!coach || !run || !stage.s.coach) return; $('.ksayb', root)?.remove(); const b = document.createElement('p'); b.className = 'ksayb'; b.textContent = t; const [x, y, W, q] = stage.s.coachAt || [70, root.clientHeight - 170, 90, 0]; root.append(b); const far = q < .5; b.style.left = `${Math.max(8, far ? x + W * .22 : x - b.offsetWidth / 2)}px`; b.style.top = `${Math.max($('[data-top]', ui)?.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4 || 0, far ? y - 6 : y - b.offsetHeight + 8)}px`; setTimeout(() => b.remove(), Math.max(1300, ms + 350));
 } });
@@ -177,7 +176,7 @@ const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], ice: ['ناق�
 const TOP = 1.5;
 function toolView(s) {
   if (run.over) return; if (s.tool === 'seal' || s.tool === 'lid') return closeView(s);
-  const T = TOOL[s.tool]; const w = run.rules.win; const [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g);
+  $('.ksayb', root)?.remove(); const T = TOOL[s.tool]; const w = run.rules.win; const [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g);
   Object.assign(stage.s, { mode: s.tool, ing: s.ing || null, shown: null, v: 0, target: s.h || .2, win: w, active: false, grams: Math.round((s.h || .2) * 300 / 5) * 5 }); $('.ksheet', ui).hidden = false; banner(a, b, '', AT[s.tool]); tell(`${a}. ${b}`); const tight = ((1 - w) / TOP) * 100;
   $('.ksheet', ui).innerHTML = `<div class="kgauge" aria-hidden="true"><div class="kbar" style="--v:0"><span class="fill"></span><span class="zone" style="inset-inline-start:${tight}%;width:${(2 * w / TOP) * 100}%"></span><span class="pin"></span></div><div class="kmarks"><span class="a">${T.m[0]}</span><span class="m" style="inset-inline-start:${100 / TOP}%">${T.m[1]}</span><span class="z">${T.m[2]}</span></div></div>
     <button class="kbtn khold" data-hold>${I.hand}<span>${c}<small>${e}</small></span></button>`; fit(); if (document.documentElement.dataset.kb) $('[data-hold]', ui).focus();
@@ -222,11 +221,12 @@ stage.tick = (dt) => {
   if (run.grow) { const q = run.grow; q.l.h = Math.min(q.to, q.l.h + dt * q.to / .42); if (q.l.h >= q.to) run.grow = null; }
   if (run.over || stage.moving() || run.chat > performance.now()) return; if (run.press) hold(true); run.ms += dt * 1000; // التنقل بين المحطات ما ينحسب من الوقت
   if (S.active) { S.v += dt / TOOL[S.mode].t * run.rules.speed; $('.kbar', ui)?.style.setProperty('--v', Math.min(1, S.v / TOP)); if (S.v >= TOP) { $('[data-hold]', ui)?.classList.remove('on'); commit(cur(), TOP); } }
-  const left = Math.max(0, ROUND_MS - run.ms); const bar = $('.ktime i', ui); if (bar) bar.style.transform = `scaleX(${left / ROUND_MS})`; const sec = Math.ceil(left / 1000);
+  const left = Math.max(0, ROUND_MS - run.ms); if (Math.abs(left - (run.shown ?? 1e9)) > 90) { run.shown = left; const bar = $('.ktime i', ui); if (bar) bar.style.transform = `scaleX(${left / ROUND_MS})`; } const sec = Math.ceil(left / 1000);
   if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) talk('hurry', 'wow'); else blip('tick'); } }
   if (left <= 0) { run.over = true; run.ms = ROUND_MS; S.active = false; hold.tag = null; loop?.stop(); loop = null; finish(false); }
 };
-function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button><button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button><button class="kbtn line" data-a="card">${I.exit} ${g('اطلع', 'اطلعي')} للكارت</button><small>${run.practice ? 'هذا تدريب، ما يروح عليك شي.'.replace('عليك', g('عليك', 'عليچ')) : 'إذا طلعت، تنحسب محاولة من محاولات اليوم.'.replace('طلعت', g('طلعت', 'طلعتي'))}</small>`; ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
+function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button><button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button><button class="kbtn line" data-a="card">${I.exit} ${g('اطلع', 'اطلعي')} للكارت</button><small>${run.practice ? 'هذا تدريب، ما يروح عليك شي.'.replace('عليك', g('عليك', 'عليچ')) : 'إذا طلعت، تنحسب محاولة من محاولات اليوم.'.replace('طلعت', g('طلعت', 'طلعتي'))}</small>${window.LULU_API_IMG && stage.pace.fps ? `<small>سرعة الرسم على هذا الجهاز: ${stage.pace.fps} لقطة بالثانية</small>` : ''}`; // السرعة تبين بالنسخة التجريبية بس
+  ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- النتيجة ----------

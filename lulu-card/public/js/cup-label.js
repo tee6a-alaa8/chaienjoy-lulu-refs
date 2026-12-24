@@ -12,6 +12,16 @@ const rad = (s, z) => s.B + (s.T - s.B) * Math.max(0, Math.min(1.02, z / s.H)) +
 const facing = (r, a, z) => { const n = [Math.cos(a), Math.sin(a)]; const p = [r * n[0], r * n[1]]; return -(p[0] * n[0] + (p[1] - CY) * n[1]) > 0; };
 const ROWS = 7; const cache = new Map();
 export const labelArt = (cup) => SHAPE[cup].img;
+// نفس الطبعة كمثلثات لكرت الشاشة: [x, y, u, v, ولون الإضاءة r g b a]
+const LIGHT = [[0, 20, 8, 4, .42], [.2, 20, 8, 4, .05], [.3, 255, 244, 220, .20], [.45, 255, 244, 220, 0], [.78, 20, 8, 4, .10], [1, 20, 8, 4, .46]]; const meshes = new Map();
+function lit(t) { let i = 0; t = Math.min(1, Math.max(0, t)); while (i < LIGHT.length - 2 && t > LIGHT[i + 1][0]) i++; const a = LIGHT[i], b = LIGHT[i + 1], u = (t - a[0]) / (b[0] - a[0]); return [1, 2, 3, 4].map((k) => (a[k] + (b[k] - a[k]) * u) * (k === 4 ? 255 : 1)); }
+export function labelMesh(cup, rot = 0, back = false) {
+  const key = `${cup}|${back ? 1 : 0}`, old = meshes.get(key); if (old && Math.abs(old.q - rot) < .001) return old.A;
+  const s = SHAPE[cup], N = Math.round(s.arc / .055), a0 = -Math.PI / 2 - s.arc / 2 + rot, R = F * s.T / D; const out = old?.out || new Float32Array(N * ROWS * 48); let n = 0;
+  const at = (i, j) => { const z = s.z[1] - (s.z[1] - s.z[0]) * j / ROWS; const p = project(rad(s, z), a0 + s.arc * i / N, z); return [p[0], p[1], i / N, j / ROWS, ...(back ? [20, 10, 6, 191] : lit((p[0] - (W / 2 - R)) / (2 * R)))]; };
+  for (let i = 0; i < N; i++) { const m = a0 + s.arc * (i + .5) / N; if (facing(rad(s, 2), m, 2) === back) continue; let a = at(i, 0), b = at(i + 1, 0); for (let j = 1; j <= ROWS; j++) { const d = at(i, j), e = at(i + 1, j); for (const p of [a, b, e, a, e, d]) { out.set(p, n); n += 8; } a = d; b = e; } }
+  const A = out.subarray(0, n); meshes.set(key, { q: rot, out, A }); return A;
+}
 // لوحة جاهزة بيها الطبعة عند هاي الزاوية. back: الكتابة اللي بظهر الكوب الزجاجي
 export function label(cup, im, rot = 0, back = false) {
   const q = Math.round(rot * 90) / 90; const key = `${cup}|${back ? 1 : 0}`; let e = cache.get(key); if (e && e.q === q) return e.cv;

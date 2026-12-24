@@ -1,6 +1,6 @@
 {
   "name": "lulu-card",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "private": true,
   "description": "كارت لولو: بطاقة ولاء رقمية لـ CHA i ENJOY (Apple Wallet + كارت ويب + إشعارات)",
   "type": "module",
