@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, WAS, shelfOf } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -94,8 +94,9 @@ test('كل صنف إله ثلاث لغات وصورة ومكونات معرّف�
 
 test('كل صورة يطلبها المشهد موجودة: الصنف وصورته الصغيرة وظهر الكوب والمكونات', async () => {
   const names = (dir) => readdirSync(new URL('../img/' + dir, import.meta.url)).filter((x) => x.endsWith('.webp')).map((x) => x.replace('.webp', '')).sort(), ids = ITEMS.map((d) => d.id).sort();
-  const shots = [...ids, ...ITEMS.filter((d) => d.opts?.faces).flatMap((d) => d.opts.list.map((o) => o.img))].sort(), solid = shots.filter((x) => !byId[x]?.opts?.faces && !(byId[x] && (!byId[x].food || byId[x].cat === 'dumplings')));
-  assert.deepEqual(names('c/'), shots); assert.deepEqual(names('t/'), shots); assert.deepEqual(names('m/'), solid); for (const x of solid) assert.ok(existsSync(new URL(`../img/m/${x}.bin`, import.meta.url)), x); // كل حلوى إلها مجسّم assert.deepEqual(names('k/'), DRINKS.map((d) => d.id).sort());
+  const own = ITEMS.filter((d) => d.xlImg).map((d) => d.xlImg), shots = [...ids, ...own, ...ITEMS.filter((d) => d.opts?.faces).flatMap((d) => d.opts.list.map((o) => o.img))].sort(), solid = shots.filter((x) => !own.includes(x) && !byId[x]?.opts?.faces && !(byId[x] && (!byId[x].food || byId[x].cat === 'dumplings')));
+  assert.deepEqual(names('c/'), shots); assert.deepEqual(names('t/'), shots); assert.deepEqual(names('m/'), solid); for (const x of solid) assert.ok(existsSync(new URL(`../img/m/${x}.bin`, import.meta.url)), x); // كل حلوى إلها مجسّم
+  assert.deepEqual(names('k/'), [...DRINKS.map((d) => d.id), ...own].sort());
   assert.deepEqual(names('l/'), ['berry', 'caramel', 'choco', 'coffee', 'jasmine', 'lotus', 'map', 'milk', 'pistachio', 'soy', 'spicy', 'tea']);
   assert.deepEqual(names('i/f/'), ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein', 'strawberry']);
   assert.deepEqual(names('i/'), ['biscuit', 'bits', 'bobo', 'bubble', 'cocoa', 'cookie', 'cream', 'cubes', 'dew', 'dump', 'grain', 'sago', 'sauce', 'steam', 'th', 'violet']);
@@ -292,4 +293,16 @@ test('قسم الحلويات رف واحد: كل الأصناف وكل النك
   const all = catsOf('sweets').flatMap((c) => inCat(c.id)).reduce((n, d) => n + (d.opts?.faces ? d.opts.list.length : 1), 0);
   for (const c of catsOf('sweets')) { const l = shelfOf(c.id); assert.equal(l.length, all, c.id); assert.ok(l.some((d) => d.cat === c.id)); assert.equal(new Set(l.map((d) => d.key ?? d.id)).size, all); }
   assert.equal(all, 17);
+});
+
+test('مشاريب البوبل الحارة بالكوب الكبير، والحجم الكبير جداً يطلع بكوبه الخاص', async () => {
+  const { default: CUPS } = await import('../js/cups.js'); const { readFileSync } = await import('node:fs'); const has = (k, id) => existsSync(new URL(`../img/${k}/${id}.webp`, import.meta.url));
+  for (const id of ['hot_caramel_bubble_milk', 'hot_caramel_bubble_coffee']) assert.equal(CUPS[id].q, CUPS.hot_bubble_milk_tea.q, `${id}: نفس شكل الكوب الكبير، مو كوب القهوة`);
+  const own = DRINKS.filter((d) => d.xlImg); assert.ok(own.some((d) => d.id === 'hot_bubble_milk_tea'));
+  for (const d of own) {
+    assert.ok(d.xl > d.price, d.id); assert.ok(CUPS[d.xlImg], d.xlImg); for (const k of ['c', 't', 'k']) assert.ok(has(k, d.xlImg), `img/${k}/${d.xlImg}`);
+    assert.equal(pic(sized(d, 'xl')), d.xlImg); assert.equal(pic(sized(d, 'big')), d.id); assert.equal(sized(d, 'xl').id, d.id, 'المشروب نفسه يبقى بالطلب');
+  }
+  const plain = byId.mango_sago; assert.equal(sized(plain, 'xl'), plain);
+  assert.match(readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), /thumb\(shown\(l\)\)/, 'السلة تعرض كوب الحجم المختار');
 });

@@ -195,7 +195,7 @@ export const DRINKS = [
   p('hot_americano', 'أمريكانو ساخن', 'Hot Americano', 'ئەمریکانۆی گەرم', 4000, 'hot', '#c4956a', ['espresso'], { g: 'coffee', isNew: true }),
   p('hot_caramel_bubble_milk', 'بوبل كراميل بالحليب ساخن', 'Hot Caramel Bubble Milk', 'بەبڵ کاراملی بە شیری گەرم', 5500, 'hot', '#e2ae6c', ['milk', 'caramel', 'bubble'], { g: 'bubble', isNew: true }),
   p('hot_caramel_bubble_coffee', 'بوبل كراميل بالقهوة ساخن', 'Hot Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوەی گەرم', 6500, 'hot', '#d08f54', ['coffee', 'milk', 'caramel', 'bubble'], { g: 'bubble', isNew: true }),
-  p('hot_bubble_milk_tea', 'شاي حليب بالبوبل ساخن', 'Hot Bubble Milk Tea', 'چایی شیر بە بەبڵی گەرم', 5500, 'hot', '#f29bb0', ['blackTea', 'milk', 'bubble'], { g: 'bubble', xl: 6500, isNew: true }),
+  p('hot_bubble_milk_tea', 'شاي حليب بالبوبل ساخن', 'Hot Bubble Milk Tea', 'چایی شیر بە بەبڵی گەرم', 5500, 'hot', '#f29bb0', ['blackTea', 'milk', 'bubble'], { g: 'bubble', xl: 6500, xlImg: 'hot_bubble_milk_tea_xl', isNew: true }),
   p('black_tea', 'شاي أسود', 'Black Tea', 'چایی ڕەش', 2000, 'hot', '#cf7c48', ['blackTea'], { g: 'tea', isNew: true }),
   p('golden_flower_tea', 'شاي الزهرة الذهبية', 'Golden Flower Tea', 'چایی گوڵی زێڕین', 2000, 'hot', '#eebb3f', ['goldenFlower'], { g: 'tea', isNew: true }),
   p('hot_chocolate', 'هوت شوكليت', 'Hot Chocolate', 'هۆت شۆکۆلێت', 5000, 'hot', '#b57c5c', ['chocolate', 'milk'], { g: 'milk', isNew: true }),
@@ -272,6 +272,8 @@ export const byKey = { ...byId, ...Object.fromEntries(Object.values(FACES).flat(
 export const keyOf = (d) => d.key ?? d.id;
 /** اسم ملف الصورة والمجسّم */
 export const pic = (d) => d.img ?? d.id;
+/** «كبير جداً» إله كوب خاص بالمحل (xlImg)؟ يطلع هو بدل الكوب العادي وين ما ينعرض هذا الحجم */
+export const sized = (d, size) => (size === 'xl' && d.xlImg ? { ...d, img: d.xlImg } : d);
 /** أصناف قديمة صارت نكهات بصنف واحد: السلال المحفوظة بموبايلات الزبائن تبقى تشتغل */
 export const WAS = Object.fromEntries(LAYER.list.map((o) => [o.img, { id: 'layer_cake', pick: o.id }]));
 export const catsOf = (dept) => CATS.filter((c) => c.dept === dept);
