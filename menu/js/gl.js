@@ -1,7 +1,8 @@
 // لوحة الرسم: كل اللي يتحرك بالمسرح ينرسم بكرت الشاشة، حتى الحركة تبقى ناعمة على الموبايل.
 // الصور تتجهّز بالخلفية وتنرفع وحدة بكل لقطة، فما يوگف السحب أبد.
 import CUPS from './cups.js';
-const url = (n) => new URL(`../img/${n}.webp`, import.meta.url).href;
+import { v as rev } from './rev.js';
+const url = (n) => rev(new URL(`../img/${n}.webp`, import.meta.url).href);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** الكتابة تطلع كل نص لفّة، فكل P ترجّع الشعار گدام */
 export const P = Math.PI;
@@ -104,11 +105,11 @@ export class GL {
   }
   async loadMesh(id, m) {
     try {
-      const r = await fetch(new URL(`../img/m/${id}.bin`, import.meta.url)); if (!r.ok) throw 0; const b = await r.arrayBuffer(), h = new Float32Array(b, 0, 16), g = this.g; if (!g || this.M[id] !== m) return; const [n, i] = h;
+      const r = await fetch(rev(new URL(`../img/m/${id}.bin`, import.meta.url).href)); if (!r.ok) throw 0; const b = await r.arrayBuffer(), h = new Float32Array(b, 0, 16), g = this.g; if (!g || this.M[id] !== m) return; const [n, i] = h;
       m.a = g.createVertexArray(); g.bindVertexArray(m.a); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Uint8Array(b, 64, n * 16), g.STATIC_DRAW); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint8Array(b, 64 + n * 16, i * 2), g.STATIC_DRAW);
       [[3, g.SHORT, 0], [1, g.UNSIGNED_SHORT, 6], [2, g.SHORT, 8], [3, g.BYTE, 12], [1, g.UNSIGNED_BYTE, 15]].forEach(([k, T, o], j) => { g.enableVertexAttribArray(j); g.vertexAttribPointer(j, k, T, true, 16, o); }); g.bindVertexArray(null); this.vao = null;
       Object.assign(m, { ok: true, n: i, s: h[2], D: h[3], c: h.slice(4, 7), up: h.slice(7, 10), x: h.slice(10, 14), r: h[14], span: Math.max(h[11] - h[10], 1) });
-    } catch { m.bad = true; }
+    } catch { setTimeout(() => { if (this.M[id] === m) delete this.M[id]; }, 4000); /* النت انقطع: نعيد المحاولة */ }
   }
   /** ورقة رسم جانبية بحواف ناعمة وعمق، حتى الكيكة تنرسم صح مهما دارت */
   paper(W, H) {

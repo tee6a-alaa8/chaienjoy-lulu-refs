@@ -4,6 +4,7 @@ import { ING, inCat, facesOf, keyOf, pic } from './data.js';
 import { GL, P, meta } from './gl.js';
 import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
+import { v } from './rev.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -13,8 +14,8 @@ const soft = (x) => x * x * x * (x * (x * 6 - 15) + 10); // تبدي وتوگف 
 const out = (x) => 1 - (1 - x) ** 3;
 const mix = (a, b, t) => a + (b - a) * t;
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-export const cupImg = (d) => `img/c/${pic(d)}.webp`;
-export const thumb = (d) => `img/t/${pic(d)}.webp`;
+export const cupImg = (d) => v(`img/c/${pic(d)}.webp`);
+export const thumb = (d) => v(`img/t/${pic(d)}.webp`);
 const KEYS = Object.keys(ING);
 /** صورة المكوّن الصغيرة من i/th.webp */
 export const ingPic = (p) => { const i = KEYS.indexOf(p); return `--x:${(((i % 8) / 7) * 100).toFixed(2)}%;--y:${((((i / 8) | 0) / (Math.ceil(KEYS.length / 8) - 1)) * 100).toFixed(2)}%`; };

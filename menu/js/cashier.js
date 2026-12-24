@@ -1,6 +1,7 @@
 // شاشة الطلبات للكاشير وصاحب المحل. صفحة وحدها، منفصلة عن صفحة الأختام، بنفس رمز الدخول.
 import { staffShop as shop } from './shop.js';
 import { Bell } from './bell.js';
+import { v } from './rev.js';
 import * as F from './flow.js';
 import { money } from './order.js';
 
@@ -63,7 +64,7 @@ function drawRing() {
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.id))].slice(0, 3), more = L.length - 1;
-  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="img/c/${id}.webp" alt="">`).join('')}</div></div>
+  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
     <div class="mid">${place(o)}${items(o)}${sum(o)}</div>
     <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div></footer></div>`;
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }

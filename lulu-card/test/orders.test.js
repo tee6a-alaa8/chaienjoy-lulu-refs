@@ -93,7 +93,12 @@ test('when ordering is paused the menu is told so, and the menu and table codes 
   await call('PUT', '/staff/orders/settings', { open: false }, owner); assert.equal((await call('GET', '/orders/config')).body.open, false); assert.equal((await place({ type: 'pickup' })).status, 503);
   await call('PUT', '/staff/orders/settings', { open: true }, owner);
   for (const [u, to] of [['/m', '/menu/'], ['/cashier', '/staff.html'], ['/staff', '/staff.html'], ['/orders', '/menu/cashier.html']]) assert.equal((await fetch(base + u, { redirect: 'manual' })).headers.get('location'), to);
-  assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.match(await (await fetch(`${base}/menu/`)).text(), /og:image" content="http[^"]+\/menu\/img\/share\.jpg"/); assert.equal((await fetch(`${base}/menu`, { redirect: 'manual' })).headers.get('location'), '/menu/'); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
+  assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.match(await (await fetch(`${base}/menu/`)).text(), /og:image" content="http[^"]+\/menu\/img\/share\.jpg\?v=\w+"/); assert.equal((await fetch(`${base}/menu`, { redirect: 'manual' })).headers.get('location'), '/menu/'); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
+  // كل صورة برقم نسختها: التعديل يوصل للموبايل فوراً، والقديمة ما تبقى عالقة
+  const html = await (await fetch(`${base}/menu/`)).text(), rev = /data-img="(\w{10})" data-app="\w{10}"/.exec(html)?.[1]; assert.ok(rev); assert.ok(!/img\/[\w/-]+\.webp["' )]/.test(html), 'صورة بدون رقم نسخة');
+  const cc = async (u) => (await fetch(base + u)).headers.get('cache-control');
+  assert.match(await cc(`/menu/img/t/london_cake.webp?v=${rev}`), /immutable/); for (const u of ['/menu/', '/menu/cashier.html', '/menu/css/menu.css', '/menu/js/app.js', '/menu/img/t/london_cake.webp']) assert.equal(await cc(u), 'no-cache', u);
+  assert.ok((await (await fetch(`${base}/menu/css/menu.css`)).text()).includes(`img/i/th.webp?v=${rev}`));
   assert.match(await (await fetch(`${base}/api/qr/table/3.svg`)).text(), /<svg/); assert.equal((await fetch(`${base}/api/qr/table/9.svg`)).status, 404);
   assert.ok(db.getSetting('orders_open'));
 });

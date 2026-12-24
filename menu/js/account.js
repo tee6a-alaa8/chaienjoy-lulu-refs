@@ -1,6 +1,7 @@
 // حساب الزبون ومتابعة الطلب. الحساب نفسه حساب كارت الوفاء إذا موجود على هذا الموبايل، والبيانات تبقى عند الزبون.
 import { connect, random } from './shop.js';
 import { ding } from './bell.js';
+import { v } from './rev.js';
 import { money, waLink } from './order.js';
 import { SHOP, byId } from './data.js';
 import * as F from './flow.js';
@@ -80,7 +81,7 @@ export class Account {
     const at = o.type === 'table' || tr ? { new: 0, pay: 1, making: 2, ready: 3, done: tr ? 5 : 4 }[o.status] : { new: 0, making: 1, ready: 2, done: 4 }[o.status], y = this.track.scrollTop, fee = o.fee;
     const pics = [...new Set(o.lines.map((l) => l.id))].filter((id) => byId[id]).slice(0, 3);
     this.track.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button>
-      <div class="scene${open ? ' live' : ''}" style="--tint:${byId[pics[0]]?.tint ?? '#c9a26a'}">${pics.map((id, i) => `<img src="img/c/${id}.webp" alt="" style="--i:${i}">`).join('')}</div>
+      <div class="scene${open ? ' live' : ''}" style="--tint:${byId[pics[0]]?.tint ?? '#c9a26a'}">${pics.map((id, i) => `<img src="${v(`img/c/${id}.webp`)}" alt="" style="--i:${i}">`).join('')}</div>
       <div class="body"><p class="tno">${o.type === 'table' ? `${t.type.table} ${o.table}` : t.type[o.type]}<span>${o.ref}</span></p><h2 id="tr-h" tabindex="-1" aria-live="polite">${h}</h2><p class="lead">${o.status === 'rejected' && o.reason ? `${esc(o.reason)}. ` : ''}${p}</p>${this.lost > 2 ? `<p class="er">${t.off}</p>` : ''}
       ${dead ? '' : `<ol class="way">${S.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}><i></i>${s}</li>`).join('')}</ol>`}
       ${o.status === 'pay' && tr ? this.transfer(o) : o.status === 'pay' ? `<div class="payup"><b>${t.cashier(this.iqd(F.total(o)))}</b><p>${t.tell(o.ref)}</p></div>` : ''}${o.eta && ['pay', 'making'].includes(o.status) ? `<p class="eta">${t.eta(o.eta)}</p>` : ''}
@@ -104,7 +105,7 @@ export class Account {
     const fld = (k, type, x = '') => `<div class="fld${bad && k === 'phone' ? ' bad' : ''}"><label for="ac-${k}">${t[k]}</label><input id="ac-${k}" name="${k}" type="${type}" value="${esc(f[k])}" ${x} ${bad && k === 'phone' ? 'aria-invalid="true" aria-describedby="ac-er"' : ''}>${bad && k === 'phone' ? `<p class="er" id="ac-er">${t.bad}</p>` : ''}</div>`;
     this.acct.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button><div class="body"><h2 id="ac-h" tabindex="-1">${esc(t.hi(f.name.trim().split(/\s+/)[0]))}</h2><p class="small">${t.sub}</p>
       <div id="ac-card">${this.cardHtml ?? ''}</div>
-      <section><h3>${t.orders}</h3>${L.length ? `<ul class="hist">${L.map((o) => `<li><img src="img/t/${o.lines?.[0]?.id}.webp" alt=""><div><b>${o.lines.map((l) => `${l.qty} × ${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}`).join(this.c.lang() === 'en' ? ', ' : '، ')}</b><small>${dt.format(o.at.new)} · ${this.iqd(F.total(o))} · ${t.isle[sk(o)]}</small></div><button type="button" class="lk" data-a="${F.isOpen(o) ? 'open' : 'again'}" data-tk="${o.token}">${F.isOpen(o) ? t.follow : t.again}</button></li>`).join('')}</ul>` : `<p class="small">${t.none}</p>`}</section>
+      <section><h3>${t.orders}</h3>${L.length ? `<ul class="hist">${L.map((o) => `<li><img src="${v(`img/t/${o.lines?.[0]?.id}.webp`)}" alt=""><div><b>${o.lines.map((l) => `${l.qty} × ${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}`).join(this.c.lang() === 'en' ? ', ' : '، ')}</b><small>${dt.format(o.at.new)} · ${this.iqd(F.total(o))} · ${t.isle[sk(o)]}</small></div><button type="button" class="lk" data-a="${F.isOpen(o) ? 'open' : 'again'}" data-tk="${o.token}">${F.isOpen(o) ? t.follow : t.again}</button></li>`).join('')}</ul>` : `<p class="small">${t.none}</p>`}</section>
       <form id="ac-f" novalidate>${fld('name', 'text', 'autocomplete="name" maxlength="60"')}${fld('phone', 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr"')}${fld('address', 'text', 'autocomplete="street-address" maxlength="200"')}<button class="btn wide">${t.save}</button></form>
       ${L.length || f.name || f.phone || f.address ? `<button type="button" class="lk" data-a="wipe">${t.wipe}</button>` : ''}${this.demo ? `<a class="btn ghost wide" href="cashier.html">${t.demo}</a>` : this.shop?.mode === 'server' ? `<a class="lk crew" href="/cashier">${t.crew}</a>` : ''}</div>`;
     $('#ac-f').onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); Object.assign(f, d); if (d.phone.trim() && !F.phoneOk(d.phone)) { this.drawMe(true); $('#ac-phone').focus(); return; } this.c.saveForm(); this.drawMe(); this.c.toast(t.saved); };

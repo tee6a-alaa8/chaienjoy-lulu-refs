@@ -6,6 +6,7 @@ import { Stage, cupImg, thumb, ingPic } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart } from './taste.js';
 import { Account } from './account.js';
+import { v, fresh } from './rev.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -131,7 +132,7 @@ function openDrink(k, idx = -1) {
       ${d.food ? `<div class="in">${inside}</div>` : ''}
       ${pr ? `<fieldset><legend>${t.pairAdd}</legend><label class="opt mate" style="${tone(pr)}"><input type="checkbox" name="also" value="${keyOf(pr)}"><span><img src="${thumb(pr)}" alt=""><b>${full(pr)}<small>${slogan(pr)}</small></b><em>+${O.money(pr.price)}</em></span></label></fieldset>` : ''}
       <div class="fld"><label for="dnote">${t.note}</label><input type="text" id="dnote" name="note" maxlength="120" value="${esc(l.note)}" placeholder="${esc(d.food ? t.notePhF : t.notePh)}"></div>
-      ${d.food === 'dumplings' ? `<figure class="sees"><figcaption><b>${t.sees}</b>${t.seesB}</figcaption><img src="img/d/box.webp" width="900" height="631" loading="lazy" alt=""><img src="img/d/bag.webp" width="631" height="631" loading="lazy" alt=""></figure>` : ''}
+      ${d.food === 'dumplings' ? `<figure class="sees"><figcaption><b>${t.sees}</b>${t.seesB}</figcaption><img src="${v('img/d/box.webp')}" width="900" height="631" loading="lazy" alt=""><img src="${v('img/d/bag.webp')}" width="631" height="631" loading="lazy" alt=""></figure>` : ''}
     </form>
     <div class="buy"><div class="step" role="group" aria-label="${t.qty}"><button type="button" data-q="-1" aria-label="${t.less}"><i></i></button><output id="dq" aria-live="polite">${l.qty}</output><button type="button" class="p" data-q="1" aria-label="${t.more}"><i></i></button></div><button class="btn" type="button" id="dadd"><span>${old ? t.save : t.add}</span><b id="dpr"></b></button></div>`;
   const f = $('#df');
@@ -271,3 +272,4 @@ document.addEventListener('click', (e) => {
 });
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 render(); stage.open('fresh_milk', FIRST); if (!scrollY && !seen()) stage.enter(); where(); addEventListener('scroll', where, { passive: true }); addEventListener('resize', where);
+fresh(() => !$('dialog[open]'));
