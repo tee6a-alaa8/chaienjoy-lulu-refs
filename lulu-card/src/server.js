@@ -7,6 +7,7 @@ import { openDb, getDb } from './db.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
+import { newHomeFor, siteId } from './home.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
 import { orders } from './routes/orders.js';
@@ -80,6 +81,13 @@ export function createApp() {
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
   // منطق البرنامج المشترك (الرتب والنصوص) للمتصفح
   app.use('/shared', express.static(path.join(ROOT, 'src/shared'), { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+
+  // الرابط القديم: صفحة الكارت والتسجيل تعرف وين الدومين الرسمي، وتنقل الزبون بهدوء إذا ينفع (public/js/move.js)
+  app.get(['/', '/index.html', '/card.html', '/card'], (req, res, next) => {
+    const to = newHomeFor(req); if (!to) return next();
+    const html = fs.readFileSync(path.join(ROOT, 'public', req.path.startsWith('/card') ? 'card.html' : 'index.html'), 'utf8');
+    res.set('Cache-Control', 'no-cache').type('html').send(html.replace('<head>', `<head>\n<script>window.LULU_MOVE=${JSON.stringify({ to, id: siteId() })}</script>`));
+  });
 
   app.use(express.static(path.join(ROOT, 'public'), {
     extensions: ['html'],

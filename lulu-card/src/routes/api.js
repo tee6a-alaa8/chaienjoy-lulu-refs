@@ -1,5 +1,5 @@
 // واجهة البرمجة (API): الزبون، الكاشير، وصاحب المحل.
-import { siteOf, homeOf, oldHomeFor } from '../home.js';
+import { siteOf, homeOf, oldHomeFor, siteId } from '../home.js';
 import { newBackupLink, useBackupLink, sendBackup, backupName } from '../backup.js';
 import express from 'express';
 import QRCode from 'qrcode';
@@ -70,6 +70,8 @@ const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control'
 
 // ================= الزبون =================
 api.get('/brand', (req, res) => res.json({ ...brandInfo(), oldHome: oldHomeFor(req) }));
+// الرابط القديم يسأل الدومين الجديد: إنت نفس السيرفر؟ (public/js/move.js)
+api.get('/site', (req, res) => res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).json({ id: siteId() }));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
 api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
@@ -287,6 +289,13 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   });
+});
+
+// انتقل للدومين الجديد: رسائله هم تصير عليه، إلا إذا عنده إشعارات شغالة من الرابط القديم (موبايل ثاني أو أيقونة)
+api.post('/card/:token/home', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  if (!getDb().prepare('SELECT 1 FROM push_subs WHERE card_id = ? LIMIT 1').get(card.id)) getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id);
+  res.status(204).end();
 });
 
 api.post('/card/:token/push', small, wrap(async (req, res) => {

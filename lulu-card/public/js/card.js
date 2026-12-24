@@ -1,5 +1,6 @@
 // صفحة كارت الزبون (كارت الوفاء بالطابع الصيني)
 // كل النصوص بصيغة الزبون: مؤنث للبنات ومذكر للولد (g('…', '…'))
+import './move.js'; // أول شي: زبون الرابط القديم ينتقل للدومين الجديد قبل ما يبدي أي شي
 import { seasonBanner, greetSection, toggleGreet, noteSeason } from './season.js';
 import {
   $, api, esc, toast, fmtDate, fmtBirthday, relTime, MONTHS, isIOS, isStandalone, confirmDialog, confetti,

@@ -73,6 +73,28 @@ test('the new domain tells the sign-up page where old cards are kept, the old on
   assert.equal((await call('GET', '/api/brand', { host: 'old.test' })).json.oldHome, null);
 });
 
+test('the old address tells its pages where the new domain is, the new domain does not', async () => {
+  const id = (await call('GET', '/api/site')).json.id;
+  assert.match(id, /^[0-9a-f]{18}$/);
+  const site = await call('GET', '/api/site', { host: 'old.test' });
+  assert.equal(site.json.id, id); assert.equal(site.headers['access-control-allow-origin'], '*');
+  for (const url of ['/', '/card.html?t=abc']) {
+    const old = (await call('GET', url, { host: 'old.test' })).buf.toString();
+    assert.ok(old.includes(`<head>\n<script>window.LULU_MOVE={"to":"${config.baseUrl}","id":"${id}"}</script>`), url);
+    assert.ok(!(await call('GET', url)).buf.toString().includes('window.LULU_MOVE='), url);
+    assert.ok(!(await call('GET', url, { host: 'evil.example' })).buf.toString().includes('window.LULU_MOVE='), url);
+  }
+});
+
+test('a customer who moves gets messages on the new domain, unless notifications still run on the old one', async () => {
+  const c = L.createCard(person({ name: 'رنا', gender: 'f' })); const home = () => L.getCardById(c.id).home;
+  assert.equal((await call('POST', `/api/card/${c.token}/home`)).status, 204); assert.equal(home(), config.baseUrl);
+  await call('POST', `/api/card/${c.token}/push`, { host: 'old.test', body: { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/old1', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } } } });
+  assert.equal(home(), 'https://old.test');
+  await call('POST', `/api/card/${c.token}/home`); assert.equal(home(), 'https://old.test');
+  assert.equal((await call('POST', '/api/card/nope/home')).status, 404);
+});
+
 test('full backup: owner only, needs the PIN again, link works once, and the file really restores', async () => {
   const P = await import('../src/photos.js');
   const c = L.createCard(person({ name: 'صورة', gender: 'f' })); P.savePhoto(c, await tinyPng(320, 320));

@@ -1,6 +1,7 @@
 // صفحة التسجيل: أول مرة يمسح QR الكاونتر
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
+import './move.js'; // أول شي: الـ QR القديم يفتح التسجيل بالدومين الجديد
 import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
 import { joinUnlock } from './unlock.js';
 import { logoLockup } from './art.js';
