@@ -1,6 +1,6 @@
 // المسرح: لقطة وحدة متواصلة. السحب يمين ويسار يبدّل الصنف والكوب يلف وهو جاي،
 // والنزول يقرّب الكوب لحد ما ينترس الشاشة ويلف لفّة كاملة، وبعدها يبعد وتطلع مكوناته وحدة وحدة.
-import { ING, byId, shelfOf, keyOf, lead, pic } from './data.js';
+import { ING, byId, shelfOf, keyOf, pic } from './data.js';
 import { GL, P, meta } from './gl.js';
 import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
@@ -46,7 +46,7 @@ export class Stage {
   get d() { return this.item(this.i); }
   get cat() { return this.list[this.i].cat; }
   /** المكان على الرف واحد للمشروب، والكوب اللي مبين بيه بارد لو ساخن حسب اختيار الزبون */
-  item(i) { const s = this.list[i]; return s && (this.temp[s.id] ?? lead(s)); }
+  item(i) { const s = this.list[i]; return s && (this.temp[s.id] ?? s); }
   get rtl() { return document.documentElement.dir === 'rtl' ? -1 : 1; }
   get tail() { return OPEN + STEP * this.d.parts.length; }
   get last() { return this.tail + TAIL; }

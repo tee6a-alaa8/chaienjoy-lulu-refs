@@ -186,8 +186,8 @@ export const DRINKS = [
   p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso', 'water']),
   p('chocolate_latte', 'لاتيه الشوكولاتة', 'Chocolate Latte', 'لاتێی شۆکۆلاتە', 5500, 'coffee', '#bd8a6a', ['ice', 'espresso', 'milk', 'chocolate'], { best: true }),
 
-  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true, lead: true, no: HOT_NO }),
-  p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true, lead: true, no: HOT_NO }),
+  p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true, no: HOT_NO }),
+  p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true, no: HOT_NO }),
   p('bubble_milk_tea', 'شاي حليب بالبوبل', 'Bubble Milk Tea', 'چایی شیر بە بەبڵ', 5500, 'bubble_milk', '#f29bb0', ['blackTea', 'milk', 'bubble'], { xl: 6500, isNew: true }),
 
   p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }), // الجوز ينضاف بس ويا بروتين بلس، للفراولة والأوريو
@@ -211,7 +211,7 @@ export const DRINKS = [
 ];
 
 // بارد وساخن اختيار بنفس المشروب: hot_x هو الساخن مال x. كل واحد يعرف أخوه (twin)، والاسم الكبير (word) يبقى نفسه والكوب يتبدل.
-// بالسلة والواتساب والكاشير يبقون صنفين، حتى يبين بالضبط شنو يتحضّر. lead: قسمه يفتح على كوبه الساخن. mini: كوبه أصغر من البقية
+// بالسلة والواتساب والكاشير يبقون صنفين، حتى يبين بالضبط شنو يتحضّر. البارد هو اللي يطلع أول، والساخن من يختاره الزبون. mini: كوبه أصغر من البقية
 export const TEMPS = { cold: { ar: 'بارد', en: 'Iced', ku: 'سارد' }, hot: { ar: 'ساخن', en: 'Hot', ku: 'گەرم' } };
 for (const h of DRINKS) { const c = DRINKS.find((d) => h.id === 'hot_' + d.id); if (c) { c.twin = h.id; h.twin = c.id; h.word = c.word = { ar: c.ar, en: c.en, ku: c.ku }; } }
 // سعة الأكواب بالمللتر مثل ما گالها المحل: كوب الإسبريسو، كوب القهوة (الورقي الأبيض والشفاف القصير)، الكبير، والكبير جداً
@@ -287,8 +287,6 @@ export const face = (d, pick) => facesOf(d).find((x) => x.pick === pick) ?? d;
 /** كل الأصناف والأوجه باسمها: byId مع butter_cookies:red وأخواتها */
 export const byKey = { ...byId, ...Object.fromEntries(Object.values(FACES).flat().map((d) => [d.key, d])) };
 export const keyOf = (d) => d.key ?? d.id;
-/** الشكل اللي يطلع أول: الساخن إذا المشروب lead، وإلا هو نفسه */
-export const lead = (d) => (d?.lead && !byId[d.twin].soldOut ? byId[d.twin] : d);
 /** اسم ملف الصورة والمجسّم */
 export const pic = (d) => d.img ?? d.id;
 /** «كبير جداً» إله كوب خاص بالمحل (xlImg)؟ يطلع هو بدل الكوب العادي وين ما ينعرض هذا الحجم */

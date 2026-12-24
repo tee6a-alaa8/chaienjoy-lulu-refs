@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, lead, tempOf, ML, mlOf } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, tempOf, ML, mlOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -160,8 +160,9 @@ test('بارد وساخن بنفس المشروب', () => {
   const cold = DRINKS.filter((d) => d.twin && tempOf(d) === 'cold'); assert.equal(cold.length, 8);
   for (const c of cold) { const h = byId[c.twin]; assert.equal(h.cat, 'hot', c.id); assert.equal(h.twin, c.id); assert.equal(tempOf(h), 'hot'); assert.equal(h.ar, c.ar + ' ساخن'); assert.equal(h.price, c.price, c.id); assert.equal(!!h.xl, !!c.xl, c.id); assert.ok(!h.parts.includes('ice'), c.id); for (const l of ['ar', 'en', 'ku']) { assert.equal(c.word[l], c[l]); assert.equal(h.word[l], c[l]); } }
   for (const d of DRINKS) if (!d.twin) assert.equal(tempOf(d), '', d.id);
-  assert.deepEqual(DRINKS.filter((d) => d.lead).map((d) => lead(d).id), ['hot_caramel_bubble_milk', 'hot_caramel_bubble_coffee']); // قسمهم يفتح على كوب الحار
-  byId.hot_caramel_bubble_milk.soldOut = true; try { assert.equal(lead(byId.caramel_bubble_milk).id, 'caramel_bubble_milk'); } finally { delete byId.hot_caramel_bubble_milk.soldOut; }
+  // البارد يطلع أول بكل الأقسام، والساخن بقسم المشروبات الساخنة بس
+  for (const d of shelfOf('hot')) if (d.twin) assert.equal(tempOf(d), d.cat === 'hot' ? 'hot' : 'cold', d.id);
+  for (const id of ['caramel_bubble_milk', 'caramel_bubble_coffee']) assert.ok(shelfOf('hot').some((d) => d.id === id && d.cat === 'bubble_milk'), id);
   const t = O.waText([line({ id: 'matcha_latte' }), line({ id: 'hot_matcha_latte' }), line({ id: 'bubble_milk_tea', size: 'xl' })], { type: 'pickup' }, { ref: 'A' });
   for (const x of ['*1 × لاتيه ماتشا* (بارد)', '*1 × لاتيه ماتشا ساخن*\n', '*1 × شاي حليب بالبوبل* (بارد، كبير جداً)']) assert.ok(t.includes(x), x);
 });

@@ -1,4 +1,4 @@
-import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, lead, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -95,7 +95,7 @@ function renderCats() {
 }
 
 /* ───── القائمة: كروت بصور كبيرة، وشريط الأقسام يبقى فوگ ويأشّر وين واصل ───── */
-const badge = (d) => (d.best || byId[d.twin]?.lead ? t.best : d.trend ? t.trend : d.isNew ? t.new : '');
+const badge = (d) => (d.best ? t.best : d.trend ? t.trend : d.isNew ? t.new : '');
 /** بارد لو ساخن على الكرت نفسه: الصورة والسعر وزر الإضافة يتبدلون ويا الاختيار */
 const swt = (d) => (d.twin ? `<div class="swt" role="group" aria-label="${esc(`${base(d)}: ${t.temp}`)}">${temps(d).map((x) => `<button type="button" class="${tempOf(x)}" data-temp="${x.id}" aria-pressed="${x === d}" ${x.soldOut ? 'disabled' : ''}>${ICO[tempOf(x)]}${nm(TEMPS[tempOf(x)])}</button>`).join('')}</div>` : '');
 const card = (d) => `<li class="card${d.food ? ' fd' : ''}${d.twin ? ' tw' : ''}${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="shot"><img src="${thumb(d)}" alt="" loading="lazy" decoding="async">${badge(d) ? `<em>${badge(d)}</em>` : ''}${both(d)}${swt(d)}</div><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${base(d)}</button><p>${slogan(d)}</p><div class="cf"><span class="rp">${d.soldOut ? t.soldOut : price(d)}${d.soldOut || d.food ? '' : `<small class="mls">${vol(d)}</small>`}</span>${d.soldOut ? '' : plus(d)}</div></li>`;
@@ -104,7 +104,7 @@ const group = (d) => `<li class="card fd grp${d.soldOut ? ' out' : ''}" style="$
 const cell = (d, i, l) => (d.opts?.faces ? group(d) : l[i + 1]?.opts?.faces && !(i % 2) ? card(d).replace('class="card', 'class="card row') : card(d)); // صنف وحيد قبل كرت النكهات ياخذ السطر كله
 let spy;
 function renderList() {
-  const body = (c) => (c.id === 'hot' ? HOT_GROUPS.map((g) => `<h5>${nm(g)}</h5><ul class="cards">${inCat('hot').filter((d) => d.g === g.id).map(cell).join('')}</ul>`).join('') : `<ul class="cards">${inCat(c.id).map(lead).map(cell).join('')}</ul>`);
+  const body = (c) => (c.id === 'hot' ? HOT_GROUPS.map((g) => `<h5>${nm(g)}</h5><ul class="cards">${inCat('hot').filter((d) => d.g === g.id).map(cell).join('')}</ul>`).join('') : `<ul class="cards">${inCat(c.id).map(cell).join('')}</ul>`);
   const one = (dp) => catsOf(dp).length === 1; $('#jump').setAttribute('aria-label', t.jump);
   $('#jump').innerHTML = DEPTS.map((d) => (one(d.id) ? `<a href="#c-${catsOf(d.id)[0].id}">${nm(d)}</a>` : catsOf(d.id).map((c) => `<a href="#c-${c.id}">${nm(c)}</a>`).join(''))).join('');
   $('#list').innerHTML = DEPTS.map((d) => `<section class="dep" id="l-${d.id}"><h3>${nm(d)}</h3>${catsOf(d.id).map((x) => `<section class="cat" id="c-${x.id}">${one(d.id) ? '' : `<h4${inCat(x.id).length === 1 && nm(inCat(x.id)[0]) === nm(x) ? ' class="sr"' : ''}>${nm(x)}</h4>`}${body(x)}</section>`).join('')}</section>`).join('');
