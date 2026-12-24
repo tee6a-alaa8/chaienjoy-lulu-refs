@@ -78,11 +78,18 @@ export function createShilla(store, kitchen) {
     checkCup(s); return own;
   }
   const openDuels = (sid) => store.duels(sid).filter((d) => !d.done_at && Date.parse(d.at) + H.DUEL_HOURS * HOUR > Date.now());
-  // المشروب مفتوح لأجل التحدي حتى لو بعده مقفول
-  const duelDrinks = (cardId) => { const me = store.memberOf(cardId); return me ? openDuels(me.shilla_id).filter((d) => (d.a === cardId && d.a_score == null) || (d.b === cardId && d.b_score == null)).map((d) => d.drink) : []; };
-  function onRound(cardId, { drink, score }) {
+  // التحديات اللي دورها على هذا الزبون: كل وحدة برقمها وصاحبها، حتى اللعبة تفتح التحدي اللي ضغط عليه بالضبط
+  const duelTurns = (cardId) => {
+    const me = cfg().enabled && store.memberOf(cardId); if (!me) return [];
+    return openDuels(me.shilla_id).filter((d) => (d.a === cardId && d.a_score == null) || (d.b === cardId && d.b_score == null)).map((d) => {
+      const mine = d.a === cardId; const o = store.card(mine ? d.b : d.a);
+      return { id: d.id, drink: d.drink, name: firstName(o?.name), gender: o?.gender || 'm', char: charOf(o), score: mine ? d.b_score : d.a_score, hours: Math.max(1, Math.ceil((Date.parse(d.at) + H.DUEL_HOURS * HOUR - Date.now()) / HOUR)) };
+    });
+  };
+  // duel: رقم التحدي اللي انلعبت الجولة علموده. الجولات العادية ما تأثر على أي تحدي
+  function onRound(cardId, { drink, score, duel = null }) {
     const me = store.memberOf(cardId); if (!me || !cfg().enabled) return null; const s = store.shilla(me.shilla_id); if (!s) return null; let out = null;
-    for (const d of openDuels(s.id).filter((x) => x.drink === drink)) {
+    for (const d of openDuels(s.id).filter((x) => x.id === duel && x.drink === drink)) {
       const side = d.a === cardId && d.a_score == null ? 'a' : d.b === cardId && d.b_score == null ? 'b' : null; if (!side) continue;
       store.setDuel(d, { [`${side}_score`]: score }); const other = side === 'a' ? d.b : d.a; const os = side === 'a' ? d.b_score : d.a_score; const oc = store.card(other); const mc = store.card(cardId); const of = oc?.gender === 'f';
       out = { name: firstName(oc?.name), gender: oc?.gender || 'm', mine: score, theirs: os };
@@ -233,6 +240,6 @@ export function createShilla(store, kitchen) {
   };
   function act(card, name, body) { if (!Object.hasOwn(ACTS, name)) throw err(card, 'bad_act', 'هالطلب مو موجود', 404); return ACTS[name](card, body && typeof body === 'object' ? body : {}); }
 
-  return { act, view, brief, preview, create, join, leave, remove, edit, post, heart, rsvp, duel, seen, mute, report, onStamp, onRound, takePending, duelDrinks, admin, adminDelete, adminReportDone, forget, cupOf, board };
+  return { act, view, brief, preview, create, join, leave, remove, edit, post, heart, rsvp, duel, seen, mute, report, onStamp, onRound, takePending, duelTurns, admin, adminDelete, adminReportDone, forget, cupOf, board };
 }
 export const DUEL_DRINKS = DRINKS.length;

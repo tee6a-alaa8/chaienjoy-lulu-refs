@@ -32,6 +32,9 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 let toastTimer;
+// الانتقال الناعم بين الصفحات ممكن ينقطع (الشاشة دارت أو الصفحة الثانية ما تدعمه): عادي، مو خطأ
+for (const ev of ['pageswap', 'pagereveal']) window.addEventListener(ev, (e) => { for (const k of ['ready', 'finished', 'updateCallbackDone']) e.viewTransition?.[k]?.catch(() => {}); });
+
 export function toast(msg, kind = '') {
   let el = $('#toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); }

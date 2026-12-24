@@ -129,12 +129,13 @@ CREATE TABLE IF NOT EXISTS play_rounds (
   drink INTEGER NOT NULL,
   ymd TEXT NOT NULL,                -- يوم الجولة بتوقيت بغداد
   started_at TEXT NOT NULL,
-  done_at TEXT,                     -- فارغ = بدأ وما كمّل (تنحسب محاولة)
+  done_at TEXT,                     -- فارغ = بدأ وما كمّل (ما تنحسب محاولة، لحد مرتين باليوم)
   level INTEGER NOT NULL DEFAULT 0,
   ms INTEGER,
   score INTEGER NOT NULL DEFAULT 0,
   stars INTEGER NOT NULL DEFAULT 0,
-  result TEXT
+  result TEXT,
+  duel INTEGER                      -- رقم التحدي إذا الجولة إله
 );
 CREATE INDEX IF NOT EXISTS play_rounds_card ON play_rounds(card_id, ymd);
 CREATE INDEX IF NOT EXISTS play_rounds_day ON play_rounds(ymd, done_at);
@@ -570,6 +571,8 @@ function migrate(d) {
   for (const [col, type] of Object.entries(V4_EVENT_COLUMNS)) {
     if (haveEv.size && !haveEv.has(col)) d.exec(`ALTER TABLE events ADD COLUMN ${col} ${type}`);
   }
+  const haveR = new Set(d.prepare('PRAGMA table_info(play_rounds)').all().map((c) => c.name));
+  if (haveR.size && !haveR.has('duel')) d.exec('ALTER TABLE play_rounds ADD COLUMN duel INTEGER');
   let added = false;
   for (const [col, type] of Object.entries(V2_COLUMNS)) {
     if (!have.has(col)) { d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`); added = true; }

@@ -135,7 +135,7 @@ api.get('/card/:token/kitchen', (req, res) => {
 });
 api.post('/card/:token/kitchen/start', rateLimit({ windowMs: 600000, max: 40 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
-  res.status(201).json(G.startRound(card, req.body?.drink));
+  res.status(201).json(G.startRound(card, req.body?.drink, { duel: req.body?.duel }));
 }));
 api.post('/card/:token/kitchen/finish', rateLimit({ windowMs: 600000, max: 80 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;

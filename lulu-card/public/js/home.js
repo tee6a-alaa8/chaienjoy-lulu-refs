@@ -125,7 +125,7 @@ function reply(i) {
   clearTimeout(airT); $('#hsText').closest('.hs-bub').classList.remove('air'); puppet?.act(rnd(['nod', 'hop', 'nod'])); idle = Date.now();
 }
 export function goTo(k) {
-  if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = `${kitchenUrl()}&drink=${card().shilla?.turn?.drink || ''}`; else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
+  if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = card().shilla?.turn ? `${kitchenUrl()}&duel=${card().shilla.turn.id}` : shillaUrl(); else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
   else if (k === 'map') window.open(ctx.state().brand.mapsUrl, '_blank', 'noopener'); else if (k === 'qr') ctx.openCode();
 }
 function onClick(e) {
@@ -211,7 +211,7 @@ export function shillaCard(c, g) {
   const t = s.turn; const o = t && (t.my === 'a' ? t.b : t.a); const n = s.members.length;
   return `<section class="shc" aria-labelledby="shT"><a href="${esc(shillaUrl())}"><span class="crew n${Math.min(n, 4)}" aria-hidden="true">${s.members.slice(0, 4).map(f).join('')}</span>
     <span class="tx"><b id="shT">${esc(s.name)}</b><span>${n < 2 ? `${g('دز الرابط لأصدقائك', 'دزي الرابط لصديقاتچ')} حتى تبدي السوالف` : s.last ? `<q><strong>${esc(s.last.name)}:</strong> ${esc(s.last.text)}</q>` : s.full ? 'امتلى كوب الشلّة هالأسبوع! 🎉' : `باقي ${dropsN(s.left)} ويمتلي كوب الشلّة`}</span><i style="--v:${s.pct}%"></i><em>${s.unread ? `${s.unread > 1 ? `${s.unread > 9 ? '+9' : s.unread} سوالف جديدة` : 'سالفة جديدة'}` : n < 2 ? g('ادعُ أصدقاءك', 'ادعي صديقاتچ') : g('افتح السوالف', 'افتحي السوالف')}</em></span></a>
-    ${t ? `<a class="ch" href="${esc(kitchenUrl())}&drink=${t.drink}"><img src="${cupPic(t.drink)}" alt="" width="34" height="47"><span><b>${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}</b><small>${o.score != null ? `${o.gender === 'f' ? 'جابت' : 'جاب'} ${o.score} بـ` : ''}${esc(t.drinkName)}</small></span><em>${g('العب', 'العبي')}</em></a>`.replace(/تحداك</, g('تحداك<', 'تحداچ<')) : ''}</section>`;
+    ${t ? `<a class="ch" href="${esc(kitchenUrl())}&duel=${t.id}"><img src="${cupPic(t.drink)}" alt="" width="34" height="47"><span><b>${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}</b><small>${o.score != null ? `${o.gender === 'f' ? 'جابت' : 'جاب'} ${o.score} بـ` : ''}${esc(t.drinkName)}</small></span><em>${g('العب', 'العبي')}</em></a>`.replace(/تحداك</, g('تحداك<', 'تحداچ<')) : ''}</section>`;
 }
 
 // ---------- مطبخ لولو ----------

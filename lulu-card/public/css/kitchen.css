@@ -237,3 +237,8 @@ div.kd{cursor:default}
 .ksayb{position:absolute;z-index:4;margin:0;max-width:min(56vw,230px);background:#FFFAF1;color:#42210f;font-weight:800;font-size:16px;line-height:1.35;padding:8px 13px;border-radius:18px 18px 18px 5px;box-shadow:0 1px 0 #fff inset,0 10px 20px -8px rgba(30,6,2,.75);pointer-events:none;animation:kSay .28s cubic-bezier(.2,1.5,.4,1)}
 @keyframes kSay{from{opacity:0;transform:scale(.7) translateY(10px)}}
 .kv:not(.page){touch-action:none}.kres,.ksheet{touch-action:pan-y}
+
+/* الخروج: زر واضح فوك باسم المكان اللي يرجعله. تحت زر البداية ما بقى أي زر يطلّع من اللعبة */
+.kic.out{width:auto;display:inline-flex;align-items:center;gap:4px;padding:0 13px 0 9px;font-weight:800;font-size:15px;font-family:inherit}.kic.out svg{width:19px;height:19px}
+.krow.kmore{margin-top:12px;justify-content:space-around}
+.kvs{width:100%;text-align:start;cursor:pointer;color:inherit;font:inherit;background:var(--sun);border-color:var(--sun-line);align-items:center}.kvs>div{flex:1;min-width:0}.kvs em{font-style:normal;font-weight:800;font-size:15px;color:#4A2A17;background:linear-gradient(180deg,#FFD88F,#FFC46B 60%);border-radius:13px;padding:9px 16px;flex:none}

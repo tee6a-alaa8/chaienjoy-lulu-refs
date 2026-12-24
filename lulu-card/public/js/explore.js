@@ -7,7 +7,7 @@ import { DRINKS, drinkById, ingName, isOpen } from '/shared/kitchen.js';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cup = (id) => `img/kitchen/d-${id}.webp`;
 const few = (n, one, two, f, many) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${f}` : `${n} ${many}`);
-const url = (p, tok) => `/${p}.html?t=${encodeURIComponent(tok)}`;
+const url = (p, tok) => `${p === 'kitchen' ? '/kitchen.html' : '/shilla.html'}?t=${encodeURIComponent(tok)}`;
 
 // ---------- الأبواب الأربعة ----------
 export function doorsCard(c, brand, g) {
@@ -30,7 +30,7 @@ export function todayList(c, tok, g) {
   if (s?.enabled) {
     const o = s.turn && (s.turn.my === 'a' ? s.turn.b : s.turn.a);
     L.push(!s.joined ? { k: 'shilla', pic: 'img/stickers/lulu-cheer.webp', t: g('سوّي شلّة وية أصدقائك', 'سوّي شلّة وية صديقاتچ'), s: 'سوالف وتحديات وكوب مشترك', go: g('ابدي', 'ابدي'), href: url('shilla', tok) }
-      : s.turn ? { k: 'shilla', pic: cup(s.turn.drink), t: `${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}`.replace('تحداك', g('تحداك', 'تحداچ')), s: esc(s.turn.drinkName), go: g('رد', 'ردي'), href: `${url('kitchen', tok)}&drink=${s.turn.drink}` }
+      : s.turn ? { k: 'shilla', pic: cup(s.turn.drink), t: `${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}`.replace('تحداك', g('تحداك', 'تحداچ')), s: esc(s.turn.drinkName), go: g('رد', 'ردي'), href: `${url('kitchen', tok)}&duel=${s.turn.id}` }
         : { k: 'shilla', done: !s.unread, pic: 'img/stickers/lulu-cheer.webp', t: s.unread ? `سوالف جديدة بـ «${esc(s.name)}»` : `«${esc(s.name)}»`, s: s.unread ? g('أصدقاؤك ينتظرون ردك', 'صديقاتچ ينتظرون ردچ') : 'قريت كل السوالف'.replace('قريت', g('قريت', 'قريتي')), go: g('افتح', 'افتحي'), href: url('shilla', tok) });
   }
   if (k?.enabled && k.pet) L.push({ k: 'pets', done: k.pet.cared, pic: 'img/stickers/luna-please.webp', t: k.pet.cared ? 'لونا وبندق فرحانين' : `${g('امسح', 'امسحي')} على لونا وبندق`, s: k.pet.cared ? `${g('ارجعلهم', 'ارجعيلهم')} باچر` : 'مسحة وحدة تكبر صداقتكم', go: g('روحلهم', 'روحيلهم'), x: 'pets' });

@@ -288,7 +288,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   const orders = createOrders({ S, settings: () => settings(), byToken: (t) => byToken(t), byId: (id) => byId(id), perOf, random: () => randomString(24, TOKEN_ALPHABET), auto: autoOrders,
     tell: (c, body) => onNotify({ token: c.token, title: settings().program_name, body, kind: 'order' }) });
   const kitchen = createKitchen({
-    season: (c) => seasonOf(c), extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
+    season: (c) => seasonOf(c), extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duels: (id) => shilla.duelTurns(id), afterRound: (id, r) => shilla.onRound(id, r),
     lp: (d) => localParts(d), settings: () => settings(), card: byId, id: () => randomString(16, TOKEN_ALPHABET),
     error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
     rounds: (id) => P.rounds.filter((r) => r.card_id === id),
@@ -308,7 +308,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     weekRows: (from, to) => {
       const best = new Map();
       for (const r of P.rounds) {
-        if (!r.done_at || r.ymd < from || r.ymd > to || !byId(r.card_id) || byId(r.card_id).is_staff) continue;
+        if (!r.done_at || r.duel || r.ymd < from || r.ymd > to || !byId(r.card_id) || byId(r.card_id).is_staff) continue;
         const k = `${r.card_id}|${r.ymd}`; const x = best.get(k);
         if (!x || r.score > x.best) best.set(k, { card_id: r.card_id, ymd: r.ymd, best: r.score, at: r.done_at });
       }
@@ -1394,7 +1394,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'name' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(requestNameChange(card, body?.name)) }];
       if (seg[2] === 'name' && seg.length === 3 && M === 'DELETE') return [200, { card: publicCard(cancelNameRequest(card)) }];
       if (seg[2] === 'kitchen' && seg.length === 3 && M === 'GET') return [200, kitchen.state(card)];
-      if (seg[2] === 'kitchen' && seg[3] === 'start' && M === 'POST') return [201, kitchen.start(card, body?.drink)];
+      if (seg[2] === 'kitchen' && seg[3] === 'start' && M === 'POST') return [201, kitchen.start(card, body?.drink, { duel: body?.duel })];
       if (seg[2] === 'kitchen' && seg[3] === 'finish' && M === 'POST') return [200, kitchen.finish(card, body || {})];
       if (seg[2] === 'shilla' && seg.length === 3 && M === 'GET') return [200, shilla.view(card)];
       if (seg[2] === 'shilla' && seg.length === 4 && M === 'POST') { const r = shilla.act(card, seg[3], body); bot(card, seg[3], body || {}, r); return [200, r]; }

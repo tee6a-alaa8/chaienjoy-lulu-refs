@@ -243,6 +243,9 @@ function remoteHandle(method, path, body, role) {
 // الصفحة الرئيسية تعرف وين وصل الزبون: باللعبة ناخذ الشاشة كلها حتى ما ينغطى زر الخروج
 if (isFrame) window.parent.postMessage({ lulu: 'page', page: location.pathname.split('/').pop() || 'index.html' }, '*');
 
+// الانتقال بين الصفحات ينقطع إذا شريط التجربة طلع أو اختفى بنصه: عادي، مو خطأ
+for (const ev of ['pageswap', 'pagereveal']) window.addEventListener(ev, (e) => { const t = e.viewTransition; for (const k of ['ready', 'finished', 'updateCallbackDone']) t?.[k]?.catch(() => {}); });
+
 window.addEventListener('message', (e) => {
   const m = e.data;
   if (!m || typeof m !== 'object' || !m.lulu) return;

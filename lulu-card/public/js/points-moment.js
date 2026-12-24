@@ -2,11 +2,12 @@
 // ما تسكّر الكيبورد ولا توكف شغل الزبون، وتطلع حتى فوك الحوارات. وإذا ربح نقاط وهو مو بالتطبيق، تطلع أول ما يفتح.
 import { esc } from './common.js';
 import { blip } from './sound.js';
+import { pointsLeft } from '/shared/program.js';
 
 const mem = new Map(); const queue = []; let busy = false; let host = null; let skip = null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((done) => { const t = setTimeout(done, ms); skip = () => { clearTimeout(t); done(); }; });
-export const ptsWord = (n) => (n === 1 ? 'نقطة' : n === 2 ? 'نقطتين' : n >= 3 && n <= 10 ? 'نقاط' : 'نقطة');
+export const ptsWord = (n) => (n >= 2 && n <= 10 ? 'نقاط' : 'نقطة'); // بعد الرقم: 1 نقطة، 2 نقاط، 15 نقطة
 
 function box() {
   if (host?.isConnected) return host;
@@ -55,7 +56,7 @@ export function showGains(card, token, { label, fresh = false, g = (m) => m } = 
   const per = card.points.per; let at = card.points.points - news.reduce((a, x) => a + x.amount, 0); while (at < 0) at += per;
   news.forEach((x, i) => {
     const from = at; at += x.amount; const stamp = at >= per; if (stamp) at %= per; const last = i === news.length - 1; const left = per - at;
-    pointsMoment({ amount: x.amount, why: label(x.why), from, to: stamp ? per : at, per, stamp, note: stamp ? `تعبّى الكوب! انضاف ${g('لكارتك', 'لكارتچ')} ختم هدية` : last ? `باقي ${left} ${ptsWord(left)} على ختم هدية` : '' });
+    pointsMoment({ amount: x.amount, why: label(x.why), from, to: stamp ? per : at, per, stamp, note: stamp ? `تعبّى الكوب! انضاف ${g('لكارتك', 'لكارتچ')} ختم هدية` : last ? `باقي ${pointsLeft(left)} على ختم هدية` : '' });
   });
   return news.length;
 }

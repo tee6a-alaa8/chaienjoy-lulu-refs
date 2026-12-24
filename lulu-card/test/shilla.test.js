@@ -95,12 +95,31 @@ test('challenge: opens the drink, both play once, winner is right', () => {
   const { l } = group(2); const [a, b] = l; const pub = S.view(a).members.find((x) => !x.me).id; const drink = S.view(a).drinks[0];
   assert.equal(code(() => S.duel(a, { to: pub, drink: 9999 })), 'locked'); assert.equal(code(() => S.duel(a, { to: S.view(a).me, drink })), 'self');
   const v = S.duel(a, { to: pub, drink }); assert.equal(v.duels.length, 1); assert.equal(v.duels[0].turn, true); assert.equal(code(() => S.duel(b, { to: S.view(a).me, drink })), 'duel_open');
-  assert.ok(G.kitchen.state(fresh(b)).drinks.find((x) => x.id === drink).open);
-  const r1 = S.onRound(a.id, { drink, score: 77 }); assert.deepEqual([r1.mine, r1.theirs], [77, null]); assert.equal(S.view(a).duels[0].turn, false);
-  S.onRound(a.id, { drink, score: 99 }); assert.equal(S.view(a).duels[0].a.score, 77); // أول نتيجة بس
-  const r2 = S.onRound(b.id, { drink, score: 88 }); assert.deepEqual([r2.mine, r2.theirs], [88, 77]);
+  const duel = v.duelId; assert.deepEqual(G.kitchen.state(fresh(b)).duels.map((x) => [x.id, x.drink, x.name, x.score]), [[duel, drink, 'صديق0', null]]);
+  assert.equal(S.onRound(a.id, { drink, score: 12 }), null); assert.equal(S.view(a).duels[0].turn, true); // جولة عادية بنفس المشروب ما تحرق التحدي
+  const r1 = S.onRound(a.id, { drink, score: 77, duel }); assert.deepEqual([r1.mine, r1.theirs], [77, null]); assert.equal(S.view(a).duels[0].turn, false);
+  S.onRound(a.id, { drink, score: 99, duel }); assert.equal(S.view(a).duels[0].a.score, 77); // أول نتيجة بس
+  const r2 = S.onRound(b.id, { drink, score: 88, duel }); assert.deepEqual([r2.mine, r2.theirs], [88, 77]);
   const end = S.view(b).msgs.at(-1); assert.equal(end.kind, 'duelend'); assert.equal(end.duel.b.win, true); assert.equal(S.view(b).duels.length, 0);
   assert.equal(S.view(b).cup.have, H.DROPS.duelWin + H.DROPS.duel);
+});
+
+// الغلط اللي طلع بتسجيل صاحب المحل: «دورك، العب» يفتح «خلصت محاولات اليوم»
+test('a challenge has its own turn: no tries needed, no try used, no points, and it survives leaving', () => {
+  const { l } = group(3); const [a, b, c] = l; const pub = (x) => S.view(a).members.find((y) => y.name === x).id; const drink = S.view(a).drinks[0];
+  const perfect = (d) => ({ picks: K.pickSteps(d).length, wrong: 0, amounts: K.stepsOf(d).filter((s) => !['seal', 'lid'].includes(s.tool)).map(() => 1) });
+  const back = (id) => db.prepare('UPDATE play_rounds SET started_at = ? WHERE id_pub = ?').run(new Date(Date.now() - 40000).toISOString(), id);
+  const end = (x, r) => { back(r.round); return G.finishRound(fresh(x), { round: r.round, ms: 14000, log: perfect(K.drinkById(r.drink)) }); };
+  const d1 = S.duel(a, { to: pub('صديق1'), drink }).duelId; const d2 = S.duel(a, { to: pub('صديق2'), drink }).duelId; // تحديين بنفس المشروب
+  for (let i = 0; i < 3; i++) end(a, G.startRound(fresh(a), drink)); const before = G.kitchenState(fresh(a)); assert.equal(before.tries.left, 0); assert.equal(before.duels.length, 2);
+  assert.equal(code(() => G.startRound(fresh(a), drink)), 'no_tries'); assert.equal(code(() => G.startRound(fresh(a), drink, { duel: 999999 })), 'duel_gone');
+  G.startRound(fresh(a), null, { duel: d2 }); // انقطعت بالنص
+  const r = G.startRound(fresh(a), null, { duel: d2 }); assert.equal(r.drink, drink); assert.equal(r.duel.name, 'صديق2'); const res = end(a, r);
+  assert.equal(res.challenge, true); assert.equal(res.gained, 0); assert.equal(res.duel.name, 'صديق2'); assert.deepEqual(res.state.duels.map((x) => x.id), [d1]); // الثاني بقى
+  assert.equal(res.state.pending.points, before.pending.points); assert.deepEqual(res.state.tries, before.tries); assert.deepEqual(res.state.week.me, before.week.me);
+  assert.equal(code(() => G.startRound(fresh(a), null, { duel: d2 })), 'duel_gone');
+  const lock = K.DRINKS.find((x) => !G.kitchenState(fresh(c)).drinks.find((y) => y.id === x.id).open); // مشروب مقفول عند صديقه: ينفتح للتحدي بس
+  db.prepare('UPDATE shilla_duels SET drink = ? WHERE id = ?').run(lock.id, d2); assert.equal(code(() => G.startRound(fresh(c), lock.id)), 'locked'); assert.equal(G.startRound(fresh(c), null, { duel: d2 }).drink, lock.id); assert.equal(G.kitchenState(fresh(c)).tries.left, 3);
 });
 
 test('meet invite, leaving, removing, renaming, muting and reporting', () => {

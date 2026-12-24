@@ -16,7 +16,7 @@ export const kitchen = createKitchen({
   error: (card, code, msg, status) => customerError(card.gender, code, msg, status),
   rounds: (id) => all('SELECT * FROM play_rounds WHERE card_id = ? ORDER BY id', id),
   round: (pub, id) => getDb().prepare('SELECT * FROM play_rounds WHERE id_pub = ? AND card_id = ?').get(pub, id) || null,
-  addRound: (r) => run('INSERT INTO play_rounds (id_pub, card_id, drink, ymd, started_at, level) VALUES (?, ?, ?, ?, ?, ?)', r.id_pub, r.card_id, r.drink, r.ymd, nowIso(), r.level),
+  addRound: (r) => run('INSERT INTO play_rounds (id_pub, card_id, drink, ymd, started_at, level, duel) VALUES (?, ?, ?, ?, ?, ?, ?)', r.id_pub, r.card_id, r.drink, r.ymd, nowIso(), r.level, r.duel ?? null),
   saveRound: (row, x) => run('UPDATE play_rounds SET done_at = ?, ms = ?, score = ?, stars = ? WHERE id = ?', nowIso(), x.ms, x.score, x.stars, row.id),
   saveResult: (row, json) => run('UPDATE play_rounds SET result = ? WHERE id = ?', json, row.id),
   points: (id) => all('SELECT * FROM play_points WHERE card_id = ? ORDER BY ymd', id),
@@ -35,12 +35,12 @@ export const kitchen = createKitchen({
   // حسابات الموظفين ما تدخل بالمسابقة حتى تبقى عادلة
   weekRows: (from, to) => all(
     `SELECT r.card_id, r.ymd, r.score best, MIN(r.done_at) at FROM play_rounds r JOIN cards c ON c.id = r.card_id
-     WHERE r.done_at IS NOT NULL AND r.ymd >= ? AND r.ymd <= ? AND c.is_staff = 0
-       AND r.score = (SELECT MAX(x.score) FROM play_rounds x WHERE x.card_id = r.card_id AND x.ymd = r.ymd AND x.done_at IS NOT NULL)
+     WHERE r.done_at IS NOT NULL AND r.duel IS NULL AND r.ymd >= ? AND r.ymd <= ? AND c.is_staff = 0
+       AND r.score = (SELECT MAX(x.score) FROM play_rounds x WHERE x.card_id = r.card_id AND x.ymd = r.ymd AND x.done_at IS NOT NULL AND x.duel IS NULL)
      GROUP BY r.card_id, r.ymd`, from, to),
   visitDays: (id, from) => all("SELECT at FROM events WHERE card_id = ? AND type = 'stamp' AND at >= ?", id, utc(from)).map((r) => localParts(new Date(r.at)).ymd).filter((y) => y >= from),
   setLook: (id, json) => run('UPDATE cards SET look = ?, updated_ms = ? WHERE id = ?', json, Date.now(), id),
-  extra: (id) => all('SELECT * FROM shilla_points WHERE card_id = ? ORDER BY ymd', id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
+  extra: (id) => all('SELECT * FROM shilla_points WHERE card_id = ? ORDER BY ymd', id), duels: (id) => shilla.duelTurns(id), afterRound: (id, r) => shilla.onRound(id, r),
   allRounds: (since) => all('SELECT card_id, drink, ymd, done_at FROM play_rounds WHERE ymd >= ?', since),
   allPoints: (since) => all('SELECT * FROM play_points WHERE ymd >= ?', since),
   visitCounts: (since) => all("SELECT c.id, COUNT(e.id) n FROM cards c LEFT JOIN events e ON e.card_id = c.id AND e.type = 'stamp' AND e.at >= ? WHERE c.is_staff = 0 GROUP BY c.id", utc(since)),

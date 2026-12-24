@@ -22,7 +22,7 @@ const later = (p) => Promise.resolve(p).catch((e) => console.warn('[shilla]', e.
 export const shilla = createShilla({
   lp: (d) => localParts(d), now: nowIso, settings: () => getSettings(), card: (id) => getCardById(id),
   error: (card, code, text, status) => customerError(card.gender, code, text, status),
-  rounds: (id) => all('SELECT ymd, score, stars, done_at FROM play_rounds WHERE card_id = ?', id),
+  rounds: (id) => all('SELECT ymd, score, stars, done_at, duel FROM play_rounds WHERE card_id = ?', id),
   points: (id) => all('SELECT * FROM play_points WHERE card_id = ?', id),
   visitDays: (id, from) => all("SELECT at FROM events WHERE card_id = ? AND type = 'stamp' AND at >= ?", id, utc(from)).map((r) => localParts(new Date(r.at)).ymd).filter((y) => y >= from),
   // الشلل والأعضاء

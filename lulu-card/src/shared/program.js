@@ -163,7 +163,9 @@ export function renderText(text, ctx = {}) {
 const cupsWord = (n) => (n === 1 ? 'كوب واحد' : n === 2 ? 'كوبين' : n <= 10 ? `${n} أكواب` : `${n} كوب`);
 export { cupsWord };
 // 8 نقاط، 20 نقطة، 104 نقاط
-export const pointsN = (n) => { const q = Math.abs(Number(n) || 0) % 100; return `${n} ${q >= 3 && q <= 10 ? 'نقاط' : 'نقطة'}`; };
+export const pointsN = (n) => { const q = Math.abs(Number(n) || 0) % 100; return `${n} ${q >= 2 && q <= 10 ? 'نقاط' : 'نقطة'}`; };
+// كم نقطة باقية: «باقي نقطة وحدة»، «باقي نقطتين»، «باقي 5 نقاط»
+export const pointsLeft = (n) => (n === 1 ? 'نقطة وحدة' : n === 2 ? 'نقطتين' : pointsN(n));
 export const stampsWord = (n) => (n === 1 ? 'ختم واحد' : n === 2 ? 'ختمين' : n <= 10 ? `${n} أختام` : `${n} ختم`);
 
 // سطر التقدم التسويقي: كم ختم باقي، وبعد آخر ختم الكوب المجاني
@@ -626,7 +628,7 @@ export function pointsInfo({ points = 0, gender, settings }) {
   const line = p === 0
     ? `كل ${per} نقطة ${f ? 'تعبّيلچ' : 'تعبّيلك'} كوب وينضاف ختم هدية ⭐`
     : left <= per * 0.25
-      ? `باقي ${pointsN(left)} بس ويتعبى الكوب ⭐ وينضاف ختم هدية!`
+      ? `باقي ${pointsLeft(left)} بس ويتعبى الكوب ⭐ وينضاف ختم هدية!`
       : `${f ? 'جمعتي' : 'جمعت'} ${p} من ${per} نقطة ⭐ باقي ${left} وينضاف ختم هدية`;
   return { points: p, per, left, fill: p / per, line, values: vals };
 }

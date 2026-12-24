@@ -47,7 +47,7 @@ function histText(h, g, tiers) {
     case 'stamp': return h.amount > 1 ? `${stampsWord(h.amount)} ☕` : 'ختم ☕';
     case 'bonus': return h.staff === 'referral' ? 'ختم هدية من الدعوة 💛' : h.staff === 'points' ? 'ختم هدية من النقاط ⭐' : 'هدية من عائلة لولو 🎁';
     case 'gift_expired': return 'خلص وقت كوب هدية ⌛';
-    case 'points': return `${h.amount < 0 ? '↩️' : '⭐'} ${pointsN(h.amount)}: ${POINT_WHY[h.staff] || h.staff || 'هدية'}`;
+    case 'points': return `${h.amount < 0 ? '↩️' : '⭐'} ${pointsN(h.amount)}: ${pointWhy(h.staff)}`;
     case 'reward': return h.amount > 1 ? `${h.amount} أكواب مجانية صارت جاهزة 🎉` : 'كوب مجاني صار جاهز 🎉';
     case 'redeem': return g('استلمت كوبك المجاني 💛', 'استلمتي كوبچ المجاني 💛');
     case 'rankup': { const t = tiers[h.amount]; return t ? `${g('صرت', 'صرتي')} ${t.emoji} ${t.name} 🎊` : 'رتبة جديدة 🎊'; }
@@ -57,7 +57,10 @@ function histText(h, g, tiers) {
 }
 
 // سبب النقاط بسجل الزيارات
-const POINT_WHY = { play: 'مطبخ لولو', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
+const POINT_WHY = { play: 'مطبخ لولو', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', shilla_cup: 'امتلى كوب الشلّة 🧋', shilla_meet: 'لمّة الشلّة بالمحل 👯', story: 'ستوري على الانستا 📸', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
+
+// السبب المكتوب يطلع مثل ما هو، ومفتاح داخلي مثل shilla_cup ما يطلع للزبون أبداً
+const pointWhy = (k) => POINT_WHY[k] || (k && !/^[a-z0-9_]+$/i.test(k) ? k : 'هدية من CHA i ENJOY');
 
 function notifBlock(ch, g) {
   if (!ch.vapidPublicKey || !pushSupported()) return '';
@@ -876,7 +879,7 @@ mountHome($('#hs'), {
 petsClicks(document, { token, refresh(card) { state.card = card; render(); } });
 
 // لحظة النقاط: لكل ربح جديد نجمة ذهبية ويا السبب
-const gains = () => showGains(state.card, token, { label: (w) => (POINT_WHY[w] || w || 'هدية من CHA i ENJOY').replace(/ ?(🔥|🌙|✍️)$/u, ''), g: gx(state.card.gender) });
+const gains = () => showGains(state.card, token, { label: (w) => pointWhy(w).replace(/ ?\p{Extended_Pictographic}\uFE0F?$/u, ''), g: gx(state.card.gender) });
 
 // البانر ينرسم من جديد لما يتبدل الموسم أو يصير الأذان (مو كل دقيقة)
 const sk = (c) => `${c.greetings}|${c.season?.kind}|${c.season?.key}|${c.season?.day}|${c.season?.before}`;

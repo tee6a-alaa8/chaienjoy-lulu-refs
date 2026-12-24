@@ -113,6 +113,13 @@ function relativize(code) {
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
 
+// حارس: رابط مطلق يبقى بالكود ينفتح بالتجربة «not found»، فالبناء يوگف ويگول وين
+function noAbsolute(name, code) {
+  const bad = code.match(/.{0,50}["'`(=]\/(?:\$\{[^}]*\}\.html|(?:card|staff|admin|poster|kitchen|shilla|index)\.html|(?:snd|img|css|icons)\/).{0,40}/g);
+  if (bad) throw new Error(`build-demo: رابط مطلق بـ ${name}:\n${bad.slice(0, 5).join('\n')}`);
+  return code;
+}
+
 const MOCK = '<script src="js/demo-mock.js"></script>';
 const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html', 'shilla.html': 'shilla.html' };
 
@@ -131,7 +138,7 @@ for (const [src, dest] of Object.entries(pages)) {
       bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [sharedPlugin],
     });
     if (dest === 'card.html') result.text = swap(result.outputFiles[0].text, 'shopVcard(brand)', `shopVcard({ ...brand, menuUrl: ${JSON.stringify(LIVE_MENU)} })`);
-    const js = `(async () => {\n${relativize(result.text || result.outputFiles[0].text)}\n})().catch((e) => console.error(e));\n`;
+    const js = `(async () => {\n${noAbsolute(dest, relativize(result.text || result.outputFiles[0].text))}\n})().catch((e) => console.error(e));\n`;
     const name = dest.replace('.html', '.js');
     fs.writeFileSync(path.join(out, 'js', name), js);
     html = html.replace('</body>', `<script src="js/${name}"></script>\n</body>`);
@@ -142,7 +149,7 @@ for (const [src, dest] of Object.entries(pages)) {
     .replace(/"\/menu\/cashier\.html"/g, '"orders.html"')
     .replace(/(href|src)="\/([^"/][^"]*)"/g, '$1="$2"')
     .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n${MOCK}`);
-  fs.writeFileSync(path.join(out, dest), relativize(html));
+  fs.writeFileSync(path.join(out, dest), noAbsolute(dest, relativize(html)));
 }
 
 // المنيو وشاشة الطلبات (../menu) داخل التجربة: نفس ملفاتهم، والطلبات تروح لمحرك التجربة (demo/orders-demo.js) مو للمحل
@@ -163,13 +170,13 @@ const menuPlugin = {
 const menuImg = (code) => code.replace(/(["'`])img\/([ct])\/\$\{/g, `$1${BLANK}menu/img/$2/\${`).replace(/(["'`(])(?:\.\.\/)?img\//g, '$1menu/img/');
 for (const [src, dest, css, js] of [['index.html', 'menu', 'menu.css', 'app.js'], ['cashier.html', 'orders', 'cashier.css', 'cashier.js']]) {
   const result = await esbuild.build({ entryPoints: [path.join(menuDir, 'js', js)], bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [menuPlugin], define: { 'import.meta.url': 'location.href' } });
-  fs.writeFileSync(path.join(out, 'js', `${dest}.js`), `(async () => {\n${relativize(menuImg(result.outputFiles[0].text))}\n})().catch((e) => console.error(e));\n`);
+  fs.writeFileSync(path.join(out, 'js', `${dest}.js`), `(async () => {\n${noAbsolute(dest, relativize(menuImg(result.outputFiles[0].text)))}\n})().catch((e) => console.error(e));\n`);
   fs.writeFileSync(path.join(out, 'css', `${dest}.css`), read(path.join(menuDir, 'css', css))
     .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(menuDir, 'fonts', f)).toString('base64')})`).replace(/url\(\.\.\/img\//g, 'url(../menu/img/'));
   let html = read(path.join(menuDir, src)).replace(/<link rel="(?:preload|manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '').replace(/<meta (?:property="og:|name="twitter:|name="claude:)[^>]*>\s*/g, '');
   html = swap(html, `<script type="module" src="js/${js}"></script>`, ''); html = swap(html, `css/${css}`, `css/${dest}.css`);
   html = html.replace('</body>', () => `<script src="js/${dest}.js"></script>\n</body>`).replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n${MOCK}`);
-  fs.writeFileSync(path.join(out, `${dest}.html`), relativize(menuImg(html)));
+  fs.writeFileSync(path.join(out, `${dest}.html`), noAbsolute(dest, relativize(menuImg(html))));
 }
 
 // 4) الصفحة الرئيسية للتجربة (الشاشات الثلاث)

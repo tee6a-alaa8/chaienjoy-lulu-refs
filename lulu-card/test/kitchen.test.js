@@ -66,10 +66,15 @@ test('three tries a day, the best one counts, points stay pending', () => {
   assert.equal(L.getCardById(c.id).points, start); // ما انضافت بعد
 });
 
-test('a started round counts as a try even if the customer leaves', () => {
-  const c = L.createCard(person());
-  G.startRound(c, 8);
-  assert.equal(G.kitchenState(c).tries.left, 2);
+test('an interrupted round does not use up a try, twice a day; only the last started round can be finished', () => {
+  const c = L.createCard(person()); const left = () => G.kitchenState(c).tries.left;
+  const a = G.startRound(c, 8); assert.equal(a.free, true); assert.equal(left(), 3);
+  const b = G.startRound(c, 8); assert.equal(b.free, true); assert.equal(left(), 3);
+  const d = G.startRound(c, 8); assert.equal(d.free, false); assert.equal(left(), 2); // الثالثة تنحسب
+  back(a.round, 30); back(b.round, 30); back(d.round, 30);
+  // ما يفتح كم جولة ويختار أحسنها
+  for (const old of [a, b]) assert.throws(() => G.finishRound(c, { round: old.round, ms: 12000, log: perfect(K.drinkById(8)) }), (e) => e.code === 'round_old');
+  const r = G.finishRound(c, { round: d.round, ms: 12000, log: perfect(K.drinkById(8)) }); assert.equal(r.stars, 3); assert.equal(r.state.tries.left, 2);
 });
 
 test('pending points join the card with the first purchase stamp, and only once', async () => {

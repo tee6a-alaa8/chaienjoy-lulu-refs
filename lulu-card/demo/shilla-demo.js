@@ -62,7 +62,7 @@ export function shillaBot(S, shilla, byId) {
     }
     const me = D.members.find((m) => m.card_id === card.id); const rest = me ? D.members.filter((m) => m.shilla_id === me.shilla_id && m.card_id !== card.id) : []; if (!rest.length) return;
     const who = byId(rest[(turn += 1) % rest.length].card_id); if (!who) return; const say = (fn) => setTimeout(() => { try { fn(); } catch { /* عرض بس */ } }, 1900);
-    if (act === 'duel') { const d = D.duels.find((x) => x.id === res.duelId); const f = d && byId(d.b); if (f) say(() => { shilla.onRound(f.id, { drink: d.drink, score: 70 }); shilla.act(f, 'post', { kind: 'say', key: 'hard' }); }); return; }
+    if (act === 'duel') { const d = D.duels.find((x) => x.id === res.duelId); const f = d && byId(d.b); if (f) say(() => { shilla.onRound(f.id, { drink: d.drink, score: 70, duel: d.id }); shilla.act(f, 'post', { kind: 'say', key: 'hard' }); }); return; }
     if (body.kind === 'meet') { const m = D.msgs.filter((x) => x.kind === 'meet' && x.card_id === card.id).at(-1); if (m) say(() => { shilla.act(who, 'rsvp', { id: m.id, yes: true }); shilla.act(who, 'post', { kind: 'sticker', key: 'luna-joy' }); }); return; }
     const to = body.to && D.members.find((m) => m.pub === body.to); const from = (to && byId(to.card_id)) || who; const [kind, key] = body.kind === 'say' ? RE[body.key] || ['sticker', FUN[turn % FUN.length]] : ['sticker', FUN[turn % FUN.length]];
     say(() => shilla.act(from, 'post', { kind, key }));

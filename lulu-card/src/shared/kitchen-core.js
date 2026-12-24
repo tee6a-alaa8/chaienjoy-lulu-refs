@@ -42,9 +42,9 @@ export function createKitchen(store) {
     const p = progress(card, { rounds, stickers, day });
     const from = K.weekStart(day); const board = K.weekBoard(weekRows(from));
     const mine = board.find((x) => x.cardId === card.id) || null;
-    const started = rounds.filter((r) => r.ymd === day).length;
+    const { started, ...tries } = K.triesOf(rounds, day, g.tries);
     const best = K.dailyBest(rounds).get(day) || null;
-    const more = extra(card.id); const pending = K.pendingOf([...points, ...more], day); const duels = store.duelDrinks?.(card.id) || [];
+    const more = extra(card.id); const pending = K.pendingOf([...points, ...more], day); const duels = store.duels?.(card.id) || [];
     const daily = K.drinkOfDay(day, g);
     const guest = K.guestOfDay(day, card.code, started);
     const mission = K.missionState({ rounds, visits: store.visitDays(card.id, from), today: day, week: mine?.total || 0 });
@@ -56,14 +56,14 @@ export function createKitchen(store) {
     const lineOf = genderize(K.guestLine(guest, day, started), card.gender);
     return {
       enabled: g.enabled, today: day,
-      tries: { total: g.tries, left: Math.max(0, g.tries - started) },
+      tries, duels, // duels: التحديات اللي دورها عليه
       best: best ? { score: best.best, stars: best.stars, points: points.find((x) => x.ymd === day)?.points || 0 } : null,
       pointsFor: g.points, pendingDays: g.pendingDays,
       month: { used: K.monthUsed([...points, ...more], day), cap: g.monthCap },
       pending: { points: pending.reduce((a, x) => a + x.points, 0), until: pending[0]?.until || null, items: pending.map((x) => ({ points: x.points, until: x.until })), lastDay: pending.filter((x) => x.until === day).reduce((a, x) => a + x.points, 0) },
       daily: daily.id, guest: { key: guest, line: lineOf },
       difficulty: K.difficulty(p.stars), stars: p.stars, streak: p.streakNow,
-      drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id) || duels.includes(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
+      drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
       album: { have: stickers.length, total: K.DRINKS.length },
       mission: { ...mission, text: genderize(mission.text, card.gender) },
       week: { from, to: ymdPlus(from, 6), top, players: board.length, me: mine ? { position: mine.position, total: mine.total, gap: mine.position > 1 ? board[mine.position - 2].total - mine.total : 0 } : null, on: g.champion, staff: Boolean(card.is_staff) },
@@ -80,17 +80,20 @@ export function createKitchen(store) {
     return { enabled: true, today: s.today, tries: s.tries, best: s.best, pending: { points: s.pending.points, until: s.pending.until, lastDay: s.pending.lastDay }, daily: s.daily, guest: s.guest, stars: s.stars, streak: s.streak, album: s.album, mission: s.mission, week: { me: s.week.me, players: s.week.players, to: s.week.to, on: s.week.on }, champion: s.champion, pet: s.pet, wardrobe: s.wardrobe, look: s.look };
   }
 
-  function start(card, drinkId) {
+  // duel: رقم التحدي. إله دوره حتى لو خلصت المحاولات أو المشروب مقفول، وإذا انقطع يرجعله
+  function start(card, drinkId, { duel = null } = {}) {
     const s = store.settings(); const g = K.gameSettings(s);
     if (!g.enabled) throw err(card, 'game_off', 'المطبخ مسكر هسه. [جرب|جربي] بعدين', 409);
     const st = state(card, s);
-    const drink = K.drinkById(drinkId || st.daily);
+    const turn = duel ? st.duels.find((x) => x.id === Number(duel)) : null;
+    if (duel && !turn) throw err(card, 'duel_gone', 'هذا التحدي خلص، أو [لعبت|لعبتي] [دورك|دورچ] بيه', 409);
+    const drink = K.drinkById(turn ? turn.drink : drinkId || st.daily);
     if (!drink) throw err(card, 'bad_drink', 'هذا الصنف مو موجود', 404);
-    if (!st.drinks.find((x) => x.id === drink.id).open) throw err(card, 'locked', `هذا الصنف ينفتح من [توصل|توصلين] ${K.starsNeeded(drink.id)} نجمة`, 409);
-    if (st.tries.left < 1) throw err(card, 'no_tries', '[خلصت|خلصتي] محاولات اليوم. [ارجع|ارجعي] باچر، والضيوف [ينتظرونك|ينتظرونچ]!', 409);
+    if (!turn && !st.drinks.find((x) => x.id === drink.id).open) throw err(card, 'locked', `هذا الصنف ينفتح من [توصل|توصلين] ${K.starsNeeded(drink.id)} نجمة`, 409);
+    if (!turn && st.tries.left < 1) throw err(card, 'no_tries', '[خلصت|خلصتي] محاولات اليوم. [ارجع|ارجعي] باچر، والضيوف [ينتظرونك|ينتظرونچ]!', 409);
     const id = store.id();
-    store.addRound({ id_pub: id, card_id: card.id, drink: drink.id, ymd: st.today, level: st.difficulty.level });
-    return { round: id, drink: drink.id, difficulty: st.difficulty, triesLeft: st.tries.left - 1, guest: st.guest };
+    store.addRound({ id_pub: id, card_id: card.id, drink: drink.id, ymd: st.today, level: st.difficulty.level, duel: turn ? turn.id : null });
+    return { round: id, drink: drink.id, difficulty: st.difficulty, triesLeft: st.tries.left - (turn ? 0 : 1), free: Boolean(turn) || st.tries.spare > 0, duel: turn, guest: st.guest };
   }
 
   // النتيجة تنحسب هنا من سجل الخطوات. الوقت لازم يكون منطقي، والجولة تنحسب مرة وحدة
@@ -100,6 +103,8 @@ export function createKitchen(store) {
     const settings = store.settings(); const g = K.gameSettings(settings);
     const drink = K.drinkById(row.drink); const win = K.levelRules(row.level).win;
     if (row.done_at) return { ...JSON.parse(row.result), again: true, state: state(card, settings) };
+    // بدأ جولة ثانية بعدها: هاي انتركت، حتى ما أحد يفتح عشر جولات ويختار أحسنها
+    if (!row.duel && store.rounds(card.id).filter((r) => !r.duel).at(-1)?.id_pub !== row.id_pub) throw err(card, 'round_old', '[بديت|بديتي] جولة ثانية بعد هاي، فما تنحسب', 409);
     const real = Date.now() - Date.parse(row.started_at);
     const time = Math.max(0, Math.round(Number(ms) || 0));
     if (time > real + 1500 || real > 15 * 60000) throw err(card, 'round_time', 'هاي الجولة خلص وقتها. [ابدأ|ابدئي] من جديد', 409);
@@ -111,12 +116,12 @@ export function createKitchen(store) {
     const rounds = store.rounds(card.id); const points = store.points(card.id);
     const mine = points.find((x) => x.ymd === row.ymd);
     let gained = 0;
-    if (row.ymd === before.today && !mine?.taken_at) {
+    if (!row.duel && row.ymd === before.today && !mine?.taken_at) {
       const want = K.dayPoints({ rounds, points, today: row.ymd, g: { ...g, monthCap: Math.max(0, g.monthCap - K.monthUsed(extra(card.id), row.ymd)) } });
       gained = Math.max(0, want - (mine?.points || 0));
       if (gained) store.putPoints({ card_id: card.id, ymd: row.ymd, points: want, until: ymdPlus(row.ymd, g.pendingDays - 1) });
     }
-    const duel = store.afterRound?.(card.id, { drink: drink.id, score: res.score }) || null;
+    const duel = store.afterRound?.(card.id, { drink: drink.id, score: res.score, duel: row.duel || null }) || null;
     const now = state(card, settings);
     const opened = now.drinks.filter((x) => x.open && !before.drinks.find((y) => y.id === x.id).open).map((x) => x.id);
     const w0 = before.wardrobe; const w1 = now.wardrobe;
@@ -125,9 +130,9 @@ export function createKitchen(store) {
       ...w1.props.filter((x, i) => x.open && !w0.props[i].open).map((x) => ({ kind: 'prop', key: x.key, name: x.name })),
     ];
     const result = {
-      ...res, drink: drink.id, ms: time, gained, opened, wear, duel,
-      bestToday: res.score >= (now.best?.score || 0), newRecord: res.stars > before.drinks.find((x) => x.id === drink.id).stars,
-      capped: gained === 0 && !before.best?.points && K.pointsForStars(res.stars, g) > 0 && now.month.used >= now.month.cap,
+      ...res, drink: drink.id, ms: time, gained, opened, wear, duel, challenge: Boolean(row.duel),
+      bestToday: !row.duel && res.score >= (now.best?.score || 0), newRecord: res.stars > before.drinks.find((x) => x.id === drink.id).stars,
+      capped: !row.duel && gained === 0 && !before.best?.points && K.pointsForStars(res.stars, g) > 0 && now.month.used >= now.month.cap,
     };
     store.saveResult(row, JSON.stringify(result));
     return { ...result, state: now };

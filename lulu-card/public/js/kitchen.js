@@ -1,6 +1,6 @@
 // مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
-import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, pickSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
 import { genderize } from '/shared/program.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup, HEARTS } from './cup.js';
@@ -11,8 +11,10 @@ import { unlock, play as snd, say, blip, preload, warm, soundOn, setSound } from
 
 const params = new URLSearchParams(location.search); const token = params.get('t') || '';
 const ui = $('#ui'); const root = $('#k'); const stage = createStage($('#stage'), { flat: params.has('flat') });
-let st = null, card = null, brand = {}, g = gx('m'), run = null, puppet = null, chosen = null, visit = 0, loop = null, holdKey = false;
-const cardUrl = () => `/card.html?t=${encodeURIComponent(token)}`;
+let st = null, card = null, brand = {}, g = gx('m'), run = null, puppet = null, chosen = null, duel = null, visit = 0, born = 0, loop = null, holdKey = false;
+const cardUrl = () => `/card.html?t=${encodeURIComponent(token)}`; const crewUrl = () => `/shilla.html?t=${encodeURIComponent(token)}&tab=chat`;
+// اللي جاي من تحدي يرجع لشلّته، والباقي للكارت
+const toCrew = () => Boolean(duel || run?.duel); const outText = () => (toCrew() ? 'رجوع للشلّة' : 'رجوع للكارت');
 const seen = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* تصفح خاص */ } } };
 const buzz = (n) => { try { navigator.vibrate?.(n); } catch { /* ما مدعوم */ } };
 const tell = (t) => { $('#live').textContent = t; };
@@ -66,20 +68,20 @@ async function person(el, key, stg = 2, look = null) {
 const flat = (el, key, stg) => { el.innerHTML = `<img src="${esc(fullCharImg(key, stg))}" data-fb="${esc(charImg(key, stg))}" alt="">`; };
 
 // ---------- الطلب ----------
-function lobby(id = chosen || st.daily) {
-  run = null; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = id === st.daily; const guest = isDay ? st.guest.key : guestFor(d);
-  if (!left && !lobby.practice) return done();
+// vs: التحدي اللي ضغط عليه بالضبط. إله دوره، وما ياخذ من محاولات اليوم
+function lobby(id = chosen || st.daily, vs = null) {
+  run = null; duel = vs; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = !vs && id === st.daily; const guest = vs?.char || (isDay ? st.guest.key : guestFor(d));
+  if (!vs && !left && !lobby.practice) return done();
   Object.assign(stage.s, { drink: null, mode: 'idle', heart: null }); const steps = stepsOf(d); const L = levelOf(st.stars);
-  const duel = card.shilla?.turn?.drink === id ? card.shilla.turn : null; const rival = duel && (duel.my === 'a' ? duel.b : duel.a);
-  const line = rival ? (rival.score == null ? `تحدي ويا ${esc(rival.name)}! أحسن نتيجة تفوز.` : `${esc(rival.name)} ${rival.gender === 'f' ? 'جابت' : 'جاب'} ${rival.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
-  show(`<div class="khud"><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button>
-    <div class="kpill">${left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : `${left} محاولات`}`}</span><span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: Math.min(6, st.tries.total) }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
+  const line = vs ? (vs.score == null ? `تحدي ويا ${esc(vs.name)}! أحسن نتيجة تفوز.` : `${esc(vs.name)} ${vs.gender === 'f' ? 'جابت' : 'جاب'} ${vs.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
+  show(`<div class="khud"><button class="kic out" data-a="card" aria-label="${outText()}">${I.back}<span>${vs ? 'الشلّة' : 'الكارت'}</span></button>
+    <div class="kpill">${vs ? `<span>${left ? 'التحدي ما ياخذ من محاولاتك' : 'التحدي ما يحتاج محاولة'}</span>`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : `${left} محاولات`}`}</span><span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: Math.min(6, st.tries.total) }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
     <div class="kbub" data-top>${line}</div>
-    <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="ضيف اليوم"></button></div>
-    <section class="ksheet">${levelBar(L)}<div class="krow"><h1>${esc(d.name)} ${rival ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1><button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button></div>
+    <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="${vs ? esc(vs.name) : 'ضيف اليوم'}"></button></div>
+    <section class="ksheet">${levelBar(L)}<div class="krow"><h1>${esc(d.name)} ${vs ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1>${vs ? `<span class="klink" style="cursor:default">باقي ${hoursN(vs.hours)}</span>` : `<button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button>`}</div>
       <ol class="krec">${steps.map((s, i) => `<li><i style="background:${s.pick ? INGREDIENTS[s.pick].c : s.tool === 'steam' ? '#E9E1D6' : '#2F9E62'}"></i>${i + 1}. ${esc(stepName(s, d))}</li>`).join('')}</ol>
-      <button class="kbtn" data-a="start">${left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
-      <div class="krow" style="margin-top:6px"><button class="klink out" data-a="card">${I.exit} رجوع للكارت</button><button class="klink" data-a="how">شلون ألعب؟</button><button class="klink" data-a="week">الترتيب</button><button class="klink" data-a="album">الألبوم</button></div></section>`, { scene: true });
+      <button class="kbtn" data-a="start">${vs ? g('ابدأ التحدي', 'ابدي التحدي') : left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
+      <div class="krow kmore"><button class="klink" data-a="how">شلون ألعب؟</button><button class="klink" data-a="week">الترتيب</button><button class="klink" data-a="album">الألبوم</button></div></section>`, { scene: true });
   lobby.guest = guest; person($('.who', ui), guest, 2).then((p) => { if (p) after(500, () => p.act('wave')); });
 }
 // مستوى المطبخ وشكد باقي للجاي، وشنو أول مشروب ينفتح
@@ -88,6 +90,7 @@ function levelBar(L, from = st.stars) {
   const n = nextDrink(); const pct = (s) => (L.to == null ? 100 : Math.max(4, Math.min(100, ((s - L.from) / (L.to - L.from)) * 100)));
   return `<div class="klv" role="img" aria-label="${esc(genderize(L.name, card.gender))}، ${starsN(st.stars)}"><img src="img/star.webp" alt="" width="26" height="26"><div><b>${esc(genderize(L.name, card.gender))}</b><span>${n ? `${starsN(n.need - st.stars)} وينفتح ${esc(drinkById(n.id).name)}` : L.to != null ? `${starsN(L.to - st.stars)} و${g('تصير', 'تصيرين')} ${esc(genderize(L.next, card.gender))}` : 'كل المشروبات مفتوحة'}</span><u><i style="width:${pct(from)}%" data-w="${pct(st.stars)}"></i></u></div></div>`;
 }
+const hoursN = (n) => (n === 1 ? 'ساعة' : n === 2 ? 'ساعتين' : n <= 10 ? `${n} ساعات` : `${n} ساعة`);
 const guestFor = (d) => GUESTS[hash(`${st.today}${d.key}`) % GUESTS.length];
 // الاسم بأل التعريف: «صبّي الحليب»
 const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', icedtea: 'الآيس تي', dragonsyrup: 'شراب فاكهة التنين', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', strawmash: 'الفراولة المهروسة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'قطع جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', lemon: 'الليمون', mint: 'النعناع' };
@@ -101,10 +104,11 @@ async function begin() {
   const steps = stepsOf(d); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal']); warm('lulu'); makeCoach();
   try {
     await Promise.all([stage.load(stageArt(d, steps)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
-    const practice = !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id } }); if (v !== visit) return;
-    pet = null; run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
+    const practice = !duel && !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id, ...(duel && { duel: duel.id }) } }); if (v !== visit) return;
+    pet = null; run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, duel, free: r.free, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
     const at = steps.map((x, i) => (x.pick && i ? i : -1)).filter((i) => i > 0); run.petAt = st.stars && at.length ? at[Math.floor(Math.random() * at.length)] : -1; // مفاجأة لونا أو بندق: مرة بالجولة
-  } catch (e) { return e.status === 0 ? offline(() => { lobby(); }) : e.body?.error === 'no_tries' ? refresh().then(done) : fail(e); }
+  } catch (e) { return e.status === 0 ? offline() : e.body?.error === 'no_tries' ? refresh().then(done) : e.body?.error === 'duel_gone' ? refresh().then(gone) : fail(e); }
+  guard();
   Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', jar: [], opts: [], from: null, heart: null, closed: false, close: 0, v: 0, active: false, cx: .5, rays: false, win: run.rules.win });
   show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">${SEC} ثانية</span></div>${soundBtn()}</div>
     <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(d.name)}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
@@ -228,38 +232,40 @@ stage.tick = (dt) => {
   if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) talk('hurry', 'wow'); else blip('tick'); } }
   if (left <= 0) { run.over = true; run.ms = ROUND_MS; S.active = false; hold.tag = null; loop?.stop(); loop = null; finish(false); }
 };
-function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button><button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button><button class="kbtn line" data-a="card">${I.exit} ${g('اطلع', 'اطلعي')} للكارت</button><small>${run.practice ? 'هذا تدريب، ما يروح عليك شي.'.replace('عليك', g('عليك', 'عليچ')) : 'إذا طلعت، تنحسب محاولة من محاولات اليوم.'.replace('طلعت', g('طلعت', 'طلعتي'))}</small>${window.LULU_API_IMG && stage.pace.fps ? `<small>سرعة الرسم على هذا الجهاز: ${stage.pace.fps} لقطة بالثانية</small>` : ''}`; // السرعة تبين بالنسخة التجريبية بس
+function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button>${run.amounts.length ? `<button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button>` : ''}<button class="kbtn line" data-a="card">${I.exit} ${outText()}</button><small>${run.practice ? `هذا تدريب، ما يروح ${g('عليك', 'عليچ')} شي.` : run.duel ? `إذا ${g('طلعت', 'طلعتي')}، التحدي يبقى ${g('ينتظرك', 'ينتظرچ')}.` : run.free ? `إذا ${g('طلعت', 'طلعتي')} هسه، ما تنحسب ${g('عليك', 'عليچ')} محاولة.` : `إذا ${g('طلعت', 'طلعتي')}، تنحسب محاولة من محاولات اليوم.`}</small>${window.LULU_API_IMG && stage.pace.fps ? `<small>سرعة الرسم على هذا الجهاز: ${stage.pace.fps} لقطة بالثانية</small>` : ''}`; // السرعة تبين بالنسخة التجريبية بس
   ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- النتيجة ----------
 async function finish(full) {
-  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const slow = performance.now() - r.t0 > minMs(r.d) ? minMs(r.d) : 0; const ms = Math.round(Math.min(Math.max(r.ms, slow), ROUND_MS)); // الجهاز البطيء عدّاده يتأخر، فما نظلم اللي لعب صدگ const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
+  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const slow = performance.now() - r.t0 > minMs(r.d) ? minMs(r.d) : 0; const ms = Math.round(Math.min(Math.max(r.ms, slow), ROUND_MS)); // الجهاز البطيء عدّاده يتأخر، فما نظلم اللي لعب صدگ
+  const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
   if (r.practice) return result({ ...local, practice: true }); tell('نحسب النتيجة');
   const v = visit; let res; try { res = await api(`/card/${token}/kitchen/finish`, { method: 'POST', body: { round: r.round, log, ms } }); } catch (e) { if (v !== visit) return; r.over = true; return result({ ...local, unsaved: true, msg: e.message, retry: e.status === 0 || e.status >= 500 }); }
-  st = res.state; if (v === visit) result(res);
+  st = res.state; if (r.duel) duel = null; if (v === visit) result(res);
 }
 function result(R) {
   const d = run.d; const three = R.stars === 3; clearPicksOnly(); Object.assign(stage.s, { mode: 'done', closed: R.complete, rays: R.stars > 0, cx: .3, v: 0, active: false }); if (!R.complete && !stage.s.layers.length) stage.s.closed = false; result.last = R;
-  const title = !R.complete ? 'خلص الوقت!' : three ? g('شغل شيفات!', 'شغل شيفات!') : R.stars === 2 ? 'حلو هواي!' : R.stars === 1 ? 'بداية حلوة!' : g('جرّب مرة ثانية', 'جرّبي مرة ثانية');
+  const title = !R.complete ? (run.quit ? 'الكوب بعده ناقص' : 'خلص الوقت!') : three ? g('شغل شيفات!', 'شغل شيفات!') : R.stars === 2 ? 'حلو هواي!' : R.stars === 1 ? 'بداية حلوة!' : g('جرّب مرة ثانية', 'جرّبي مرة ثانية');
   const weak = [['order', 40, `${g('ركز', 'ركزي')} على ترتيب المكونات`], ['amount', 40, `${g('شيل إصبعك', 'شيلي إصبعچ')} أول ما يوصل الأخضر`], ['speed', 20, 'أسرع شوية وتوصل للنجمة الجاية']].sort((a, b) => R[a[0]] / a[1] - R[b[0]] / b[1])[0]; const left = st.tries.left;
-  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : !R.complete ? `${g('كمّل', 'كمّلي')} كل الخطوات قبل ما يخلص الوقت` : weak[2]; const p = st.pending;
+  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : !R.complete ? `${g('كمّل', 'كمّلي')} كل الخطوات${run.quit ? ' حتى تزيد الدرجة' : ' قبل ما يخلص الوقت'}` : weak[2]; const p = st.pending;
   const notes = [];
   if (R.unsaved) notes.push(`<div class="knote" role="alert">${I.clock}<div><b>النتيجة ما انحفظت</b>${esc(R.msg || '')}</div></div>`);
   else if (R.practice) notes.push(`<div class="knote">${I.gift}<div><b>هذا تدريب، بدون نقاط</b>محاولات النقاط ترجع الساعة 12 بالليل.</div></div>`);
   else if (R.gained) notes.push(`<div class="knote"><span class="big">+${R.gained}</span><div><b>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</b>${g('اشترِ', 'اشتري')} أي مشروب لحد ${dayName(p.until)} وتنضاف ${g('لكارتك', 'لكارتچ')}.</div></div>`);
   else if (R.capped) notes.push(`<div class="knote">${I.gift}<div><b>${g('وصلت', 'وصلتي')} حد نقاط اللعب لهذا الشهر</b>النجوم والملابس والترتيب بعدها تنحسب.</div></div>`);
+  else if (R.challenge) { if (!R.duel) notes.push(`<div class="knote">${I.clock}<div><b>خلص وقت التحدي</b>${g('سوّي', 'سوّي')} تحدي جديد من الشلّة.</div></div>`); }
   else if (R.stars) notes.push(`<div class="knote">${I.gift}<div>نقاط اليوم تنحسب من أحسن محاولة ${g('إلك', 'إلچ')}، وهاي ما غيرتها.</div></div>`);
   if (R.duel) { const o = R.duel; const f = o.gender === 'f'; const won = o.theirs != null && o.mine > o.theirs; const tie = o.mine === o.theirs;
-    notes.unshift(`<a class="knote duel" href="/shilla.html?t=${encodeURIComponent(token)}&tab=chat"><span class="big">${o.theirs == null ? '🎯' : won ? '👑' : tie ? '🤝' : '💪'}</span><div><b>${o.theirs == null ? `نتيجتك وصلت لـ${esc(o.name)}`.replace('نتيجتك', g('نتيجتك', 'نتيجتچ')) : won ? `${g('فزت', 'فزتي')} على ${esc(o.name)}!` : tie ? `تعادل ويا ${esc(o.name)}` : `${esc(o.name)} ${f ? 'فازت' : 'فاز'} هالمرة`}</b>${o.theirs == null ? `ننتظر ${f ? 'دورها' : 'دوره'}` : `<bdi dir="ltr">${o.mine} : ${o.theirs}</bdi>`} · ${g('شوف', 'شوفي')} الشلّة</div></a>`); card.shilla.turn = null; }
+    notes.unshift(`<a class="knote duel" href="${esc(crewUrl())}"><span class="big">${o.theirs == null ? '🎯' : won ? '👑' : tie ? '🤝' : '💪'}</span><div><b>${o.theirs == null ? `نتيجتك وصلت لـ${esc(o.name)}`.replace('نتيجتك', g('نتيجتك', 'نتيجتچ')) : won ? `${g('فزت', 'فزتي')} على ${esc(o.name)}!` : tie ? `تعادل ويا ${esc(o.name)}` : `${esc(o.name)} ${f ? 'فازت' : 'فاز'} هالمرة`}</b>${o.theirs == null ? `ننتظر ${f ? 'دورها' : 'دوره'}` : `<bdi dir="ltr">${o.mine} : ${o.theirs}</bdi>`} · ${g('شوف', 'شوفي')} الشلّة</div></a>`); }
   const news = [...(R.opened || []).slice(0, 2).map((x) => `مشروب جديد: ${esc(drinkById(x).name)}`), ...(R.wear || []).slice(0, 2).map((x) => `${x.kind === 'color' ? 'لون ملابس جديد' : 'إكسسوار جديد'}: ${esc(x.name)}`)]; if (news.length) notes.push(`<div class="knote">${I.gift}<div><b>انفتح ${g('إلك', 'إلچ')}</b>${news.join(' · ')}</div></div>`);
-  show(`<div class="khud" data-top><button class="kic" data-a="card" aria-label="رجوع للكارت">${I.close}</button><span style="flex:1"></span>${R.stars ? `<button class="kic" data-a="share" aria-label="${g('شارك', 'شاركي')} النتيجة">${I.share}</button>` : ''}${soundBtn()}</div>
+  show(`<div class="khud" data-top><button class="kic out" data-a="card" aria-label="${outText()}">${I.back}<span>${toCrew() ? 'الشلّة' : 'الكارت'}</span></button><span style="flex:1"></span>${R.stars ? `<button class="kic" data-a="share" aria-label="${g('شارك', 'شاركي')} النتيجة">${I.share}</button>` : ''}${soundBtn()}</div>
     <div class="kduo res"><span style="width:44%"></span><button class="who" data-a="tap" aria-label="الضيف"></button></div>
     <section class="ksheet kres"><div class="kstars" role="img" aria-label="${R.stars ? starsN(R.stars) : 'بدون نجوم'}">${[0, 1, 2].map((i) => star(i < R.stars)).join('')}</div>
       <h1 tabindex="-1">${title}</h1><p class="sub">${tip} · <b>${R.score}</b> من 100</p>
       <ul class="kbars">${[['الترتيب', R.order, 40], ['الكمية', R.amount, 40], ['السرعة', R.speed, 20]].map(([n, a, m]) => `<li>${n}<b><bdi dir="ltr">${a}/${m}</bdi></b><u><i style="width:${(a / m) * 100}%"></i></u></li>`).join('')}</ul>${run.top >= 3 ? `<p class="kstreak"><b dir="ltr">×${run.top}</b> أطول سلسلة مضبوطات ${g('إلك', 'إلچ')} بهاي الجولة</p>` : ''}${R.practice ? '' : levelBar(levelOf(st.stars), run.before)}${notes.join('')}
-      ${R.unsaved && R.retry ? '<button class="kbtn" data-a="resend">نحفظها مرة ثانية</button>' : `<button class="kbtn" data-a="${left || R.practice ? 'again' : 'done'}">${left ? `${g('العب', 'العبي')} مرة ثانية (${left === 1 ? 'باقي محاولة' : `باقي ${left}`})` : R.practice ? `${g('تدرب', 'تدربي')} مرة ثانية` : 'شنو بعد؟'}</button>`}
-      <div class="ktwo"><button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">${I.exit} رجوع للكارت</button></div></section>`, { scene: true });
+      ${R.unsaved && R.retry ? '<button class="kbtn" data-a="resend">نحفظها مرة ثانية</button>' : R.challenge ? `<button class="kbtn" data-a="card">${toCrew() ? g('شوف الشلّة', 'شوفي الشلّة') : 'رجوع للكارت'}</button>` : `<button class="kbtn" data-a="${left || R.practice ? 'again' : 'done'}">${left ? `${g('العب', 'العبي')} مرة ثانية (${left === 1 ? 'باقي محاولة' : `باقي ${left}`})` : R.practice ? `${g('تدرب', 'تدربي')} مرة ثانية` : 'شنو بعد؟'}</button>`}
+      <div class="ktwo">${R.challenge ? `<button class="kbtn line" data-a="again">${left ? `${g('العب', 'العبي')} محاولاتك (${left})`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : g('تدرب', 'تدربي')}</button><button class="kbtn line" data-a="home">${I.exit} رجوع للكارت</button>` : `<button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">${I.exit} رجوع للكارت</button>`}</div></section>`, { scene: true });
   after(900, () => { const i = $('.klv i', ui); if (i) i.style.width = `${i.dataset.w}%`; }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
   $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
   if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
@@ -282,13 +288,13 @@ function howto() {
     <button class="kbtn" data-a="howok">فهمت، نبدي</button><button class="kbtn line" data-a="rules">النقاط والقوانين</button></div>`);
 }
 function rules() {
-  const [a, b, c] = st.pointsFor; show(`${head('النقاط والقوانين')}<div class="kbody2"><div class="kbox"><h2>النقاط</h2><ul class="krules"><li>نجمة = ${pts(a)}، نجمتين = ${pts(b)}، 3 نجوم = ${pts(c)}.</li><li>${st.tries.total} محاولات باليوم، وتنحسب أحسن وحدة.</li><li>النقاط تنتظر ${st.pendingDays} أيام، وتنضاف من ${g('تشتري', 'تشترين')} والكاشير يحط الختم.</li><li>الحد ${st.month.cap} نقطة بالشهر، و100 نقطة = ختم.</li></ul></div>
+  const [a, b, c] = st.pointsFor; show(`${head('النقاط والقوانين')}<div class="kbody2"><div class="kbox"><h2>النقاط</h2><ul class="krules"><li>نجمة = ${pts(a)}، نجمتين = ${pts(b)}، 3 نجوم = ${pts(c)}.</li><li>${st.tries.total} محاولات باليوم، وتنحسب أحسن وحدة.</li><li>إذا انقطعت الجولة قبل ما تكمل، ما تنحسب محاولة (لحد مرتين باليوم).</li><li>تحدي الشلّة إله دوره، وما ياخذ من المحاولات ولا ينطي نقاط.</li><li>النقاط تنتظر ${st.pendingDays} أيام، وتنضاف من ${g('تشتري', 'تشترين')} والكاشير يحط الختم.</li><li>الحد ${st.month.cap} نقطة بالشهر، و100 نقطة = ختم.</li></ul></div>
     <div class="kbox"><h2>الدرجة من 100</h2><ul class="krules"><li>40 للترتيب، وكل غلطة تنقص 5.</li><li>40 للكمية المضبوطة.</li><li>20 للسرعة.</li><li>من 40 نجمة، من 65 نجمتين، ومن 85 ثلاث نجوم.</li></ul></div>
     ${st.week.on ? '<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم.</li><li>الأول ياخذ كوب مجاني. إذا تعادلوا، يفوز اللي وصل أول.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>' : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو، والكميات بيها للعب مو وصفة المحل.</p></div>`);
 }
 function drinks(cat = 'all') {
   const list = DRINKS.filter((d) => cat === 'all' || d.cat === cat); const map = new Map(st.drinks.map((x) => [x.id, x])); const day = drinkById(st.daily);
-  show(`${head(`${g('اختار', 'اختاري')} المشروب`, st.stars ? `${g('عندك', 'عندچ')} ${starsN(st.stars)}، وكل نجمتين تفتح مشروب` : 'كل نجمتين تفتح مشروب جديد')}<div class="kbody2">
+  show(`${head(`${g('اختار', 'اختاري')} المشروب`, st.stars ? `${g('عندك', 'عندچ')} ${starsN(st.stars)}، وكل نجمتين تفتح مشروب` : 'كل نجمتين تفتح مشروب جديد')}<div class="kbody2">${duelRows()}
     <button class="kbox khow" data-drink="${day.id}" style="width:100%;text-align:start;cursor:pointer;color:inherit;background:var(--sun);border-color:var(--sun-line)"><span><img src="${thumb(day.id)}" alt=""></span><div><span class="ktag">صنف اليوم</span><b>${esc(day.name)}</b><p>يتبدل كل يوم الساعة 12 بالليل</p></div></button>
     <div class="kcats" role="group" aria-label="التصنيف">${[['all', 'الكل'], ...Object.entries(CATEGORIES)].map(([k, n]) => `<button data-cat="${k}" aria-pressed="${k === cat}">${esc(n)}</button>`).join('')}</div>
     <div class="kgrid">${list.map((d) => { const x = map.get(d.id); return `<button class="kd${x.open ? '' : ' lock'}${d.id === st.daily ? ' day' : ''}" ${x.open ? `data-drink="${d.id}"` : `data-lock="${x.need}"`}><img src="${thumb(d.id)}" alt="" loading="lazy"><span>${esc(d.name)}</span>${x.open ? starRow(x.stars) : `<span class="need">${I.lock} ${starsN(x.need)}</span>`}</button>`; }).join('')}</div></div>`);
@@ -309,26 +315,31 @@ function week() {
 }
 function done() {
   run = null; const p = st.pending; const b = st.best;
-  show(`${head('خلصت محاولات اليوم', 'ترجع الساعة 12 بالليل', 'card')}<div class="kbody2">
+  show(`${head('خلصت محاولات اليوم', 'ترجع الساعة 12 بالليل', 'card')}<div class="kbody2">${duelRows()}
     ${b ? `<div class="kbox khow"><span><img src="${thumb(chosen || st.daily)}" alt=""></span><div><p style="margin:0">أحسن محاولة اليوم</p><b style="font-size:24px">${b.score} من 100</b><span class="kd" style="display:inline-flex;border:0;padding:0;background:none">${starRow(b.stars)}</span></div></div>` : ''}
     ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} لحد ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
     <a class="kbtn" href="${esc(brand.mapsUrl)}" target="_blank" rel="noopener">${I.pin} ${g('شوف', 'شوفي')} الطريق للمحل</a>` : ''}
-    ${card.shilla?.turn ? `<div class="kbox"><h2>تحديك ينتظر</h2><p style="margin:0">${esc((card.shilla.turn.my === 'a' ? card.shilla.turn.b : card.shilla.turn.a).name)} بـ${esc(card.shilla.turn.drinkName)}. باچر تلعبه، باقي ${card.shilla.turn.hours} ساعة.</p></div>`.replace('تحديك', g('تحديك', 'تحديچ')).replace('تلعبه', g('تلعبه', 'تلعبينه')) : ''}
     <button class="kbtn line" data-a="practice">${g('تدرب', 'تدربي')} بدون نقاط</button><div class="ktwo" style="margin:0"><button class="kbtn line" data-a="week">بطل الأسبوع</button><button class="kbtn line" data-a="album">ألبوم المنيو</button></div></div>`);
 }
-function offline(again) { offline.again = again; show(`${head('ماكو إنترنت', '', 'card')}<div class="kbody2"><div class="kbox"><h2>المحاولة ما انحسبت</h2><p style="margin:0">${g('تأكد', 'تأكدي')} من الاتصال و${g('جرّب', 'جرّبي')} مرة ثانية.</p></div><button class="kbtn" data-a="retry">${g('جرّب', 'جرّبي')} مرة ثانية</button></div>`); }
+// التحديات المفتوحة: كل وحدة بزرها، وتنلعب بأي وقت
+const duelRows = () => st.duels.map((x) => `<button class="kbox khow kvs" data-duel="${x.id}"><span><img src="${thumb(x.drink)}" alt=""></span><div><span class="ktag">تحدي</span><b>${esc(x.name)}${x.score == null ? '' : ` ${x.gender === 'f' ? 'جابت' : 'جاب'} ${x.score}`}</b><p>${esc(drinkById(x.drink).name)}<br>باقي ${hoursN(x.hours)}</p></div><em>${g('العب', 'العبي')}</em></button>`).join('');
+// التحدي انلعب أو خلص وقته (مثلاً فتح إشعار قديم)
+function gone() { duel = null; show(`${head('التحدي', '', 'card')}<div class="kbody2"><div class="kbox"><h2>هذا التحدي خلص</h2><p style="margin:0">${g('لعبت دورك بيه، أو انتهى وقته. شوف النتيجة بالشلّة.', 'لعبتي دورچ بيه، أو انتهى وقته. شوفي النتيجة بالشلّة.')}</p></div>${duelRows()}<button class="kbtn" data-a="crew">${g('شوف', 'شوفي')} الشلّة</button><button class="kbtn line" data-a="lobby">${g('العب', 'العبي')} مطبخ لولو</button></div>`); }
+function offline() { show(`${head('ماكو إنترنت', '', 'card')}<div class="kbody2"><div class="kbox"><h2>المحاولة ما انحسبت</h2><p style="margin:0">${g('تأكد', 'تأكدي')} من الاتصال و${g('جرّب', 'جرّبي')} مرة ثانية.</p></div><button class="kbtn" data-a="retry">${g('جرّب', 'جرّبي')} مرة ثانية</button></div>`); }
 function fail(e) { show(`${head('مطبخ لولو', '', 'card')}<div class="kbody2"><div class="kbox"><h2>${esc(e.message)}</h2></div><button class="kbtn" data-a="card">رجوع للكارت</button></div>`); }
 const refresh = async () => { st = await api(`/card/${token}/kitchen`); };
 
 // ---------- الضغطات ----------
 const ACT = {
-  card() { location.href = cardUrl(); }, lobby() { lobby(); }, start: begin, how: howto, rules, album: () => album(), week, drinks: () => drinks(), done, close: closeCup, pause: () => pause(true), resume: () => pause(false), quit() { run.paused = false; $('.kpause', ui)?.remove(); run.over = true; finish(false); }, share: () => share().catch(() => { }),
-  howok() { seen.set('lulu_kitchen_how', '1'); lobby(); }, again() { lobby(run?.d.id); }, practice() { lobby.practice = true; lobby(); }, retry() { boot(); }, resend() { const r = run; r.over = false; finish(result.last.complete); },
+  // أول ثانية: الضغطة الثانية على «العب» بالكارت توصل هنا، فما نخليها تطلعه من اللعبة
+  card() { if (performance.now() - born < 900) return; location.href = toCrew() ? crewUrl() : cardUrl(); }, crew() { location.href = crewUrl(); }, home() { location.href = cardUrl(); }, lobby() { lobby(chosen || st.daily, duel); }, start: begin, how: howto, rules, album: () => album(), week, drinks: () => drinks(), done, close: closeCup, pause: () => pause(true), resume: () => pause(false), quit() { run.quit = true; run.paused = false; $('.kpause', ui)?.remove(); run.over = true; finish(false); }, share: () => share().catch(() => { }),
+  howok() { seen.set('lulu_kitchen_how', '1'); lobby(chosen || st.daily, duel); }, again() { if (run?.practice || (run?.duel && !st.tries.left)) lobby.practice = true; lobby(run?.duel ? st.daily : run?.d.id); }, practice() { lobby.practice = true; lobby(st.drinks.find((x) => x.id === chosen)?.open ? chosen : st.daily); }, retry() { boot(); }, resend() { const r = run; r.over = false; finish(result.last.complete); },
   sound(el) { setSound(!soundOn()); unlock(); el.innerHTML = soundOn() ? I.on : I.off; el.setAttribute('aria-pressed', soundOn()); }, tap() { unlock(); const w = lobby.guest || 'lulu'; say(w, 'laugh', puppet, { act: ['laugh', 'tickle', 'hop'][Math.floor(Math.random() * 3)] }); },
 };
 ui.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-a],[data-pick],[data-drink],[data-cat],[data-lock],[data-heart]'); if (!t) return; unlock();
+  const t = e.target.closest('[data-a],[data-pick],[data-drink],[data-duel],[data-cat],[data-lock],[data-heart]'); if (!t) return; unlock();
   if (t.dataset.heart) return heart(t.dataset.heart);
+  if (t.dataset.duel) { const x = st.duels.find((y) => y.id === Number(t.dataset.duel)); blip('tap'); return x ? lobby(x.drink, x) : gone(); }
   if (t.dataset.pick) return pick(t.dataset.pick, t); if (t.dataset.drink) { blip('tap'); return lobby(Number(t.dataset.drink)); } if (t.dataset.cat) { const y = ui.firstElementChild.scrollTop; drinks(t.dataset.cat); ui.firstElementChild.scrollTop = y; return; }
   if (t.dataset.lock) { blip('bad'); tell(`ينفتح بـ ${starsN(Number(t.dataset.lock))}`); t.animate?.([{ transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); return; } ACT[t.dataset.a]?.(t);
 });
@@ -350,7 +361,13 @@ async function boot() {
   if (!token) { location.replace('/'); return; }
   try { const [k, c] = await Promise.all([api(`/card/${token}/kitchen`), api(`/card/${token}`)]); st = k; card = c.card; brand = c.brand; g = gx(card.gender); } catch (e) { return e.status === 0 ? offline() : fail(e); }
   if (!st.enabled) return fail({ message: 'المطبخ مسكّر هسه، نرجع قريباً' });
-  const v = params.get('v'); if (v === 'album') return album(); if (v === 'week') return week(); if (v === 'drinks') return drinks(); const want = Number(params.get('drink')); if (st.drinks.find((x) => x.id === want)?.open) chosen = want; if (!seen.get('lulu_kitchen_how')) return howto(); lobby();
+  const v = params.get('v'); if (v === 'album') return album(); if (v === 'week') return week(); if (v === 'drinks') return drinks(); const want = Number(params.get('drink')); if (st.drinks.find((x) => x.id === want)?.open) chosen = want;
+  // العدّاد يبدي من تنرسم الشاشة فعلاً، حتى بالموبايل البطيء
+  born = Infinity; const shown = () => { if (born === Infinity) born = performance.now(); }; requestAnimationFrame(() => requestAnimationFrame(shown)); setTimeout(shown, 5000); const vs = Number(params.get('duel')); if (vs) { duel = st.duels.find((x) => x.id === vs) || null; if (!duel) return gone(); chosen = duel.drink; }
+  if (!seen.get('lulu_kitchen_how')) return howto(); lobby(chosen || st.daily, duel);
 }
+// زر الرجوع مال الموبايل أو سحبة الحافة بنص الجولة: توكف اللعبة، ما تطلعه. وبره الجولة يرجع طبيعي
+function guard() { if (!history.state?.k) history.pushState({ k: 1 }, ''); }
+addEventListener('popstate', () => { if (run && !run.over) { guard(); pause(true); return; } location.replace(toCrew() ? crewUrl() : cardUrl()); });
 window.addEventListener('pageshow', (e) => { if (e.persisted) boot(); });
 boot();

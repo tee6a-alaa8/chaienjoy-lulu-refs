@@ -282,10 +282,16 @@ export function progressOf({ rounds = [], stickers = [], missions = 0, champion 
   for (const { ymd } of days.sort((a, b) => (a.ymd < b.ymd ? -1 : 1))) { run = prev && ymdDiff(ymd, prev) === 1 ? run + 1 : 1; top = Math.max(top, run); prev = ymd; }
   return { best, stars: [...best.values()].reduce((a, b) => a + b, 0), streak: top, streakNow: streakOf(days, today), stickers: stickers.length, missions, champion };
 }
+// محاولات اليوم: تنحسب من تكمل. الجولة اللي انقطعت ما تنحسب، لحد مرتين باليوم. والتحدي إله دوره وما ياخذ محاولة
+export const FREE_BREAKS = 2;
+export function triesOf(rounds, day, total) {
+  const list = rounds.filter((r) => r.ymd === day && !r.duel); const done = list.filter((r) => r.done_at).length; const broken = list.length - done;
+  return { total, left: Math.max(0, total - done - Math.max(0, broken - FREE_BREAKS)), spare: Math.max(0, FREE_BREAKS - broken), started: list.length };
+}
 export function dailyBest(rounds) {
   const m = new Map();
   for (const r of rounds) {
-    if (!r.done_at) continue;
+    if (!r.done_at || r.duel) continue; // جولة التحدي تنحسب للتحدي بس، مو لنقاط اليوم ولا لبطل الأسبوع
     const x = m.get(r.ymd);
     if (!x || r.score > x.best) m.set(r.ymd, { ymd: r.ymd, best: r.score, stars: Math.max(r.stars, x?.stars || 0), at: r.done_at });
     else if (r.stars > x.stars) x.stars = r.stars;
