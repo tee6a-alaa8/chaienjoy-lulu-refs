@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import express from 'express';
 import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
+import { snapshotBefore } from './snapshot.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
@@ -118,7 +119,9 @@ export function createApp() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
+  const snap = snapshotBefore(VERSION.version); // قبل ما يتغير أي شي بالقاعدة
   openDb();
+  if (snap) console.log(`[snapshot] نسخة من بيانات ${snap.customers} زبون قبل الإصدار ${VERSION.version}: ${snap.file}`);
   seedStaff();
   vapidKeys();
   startOrderBell();
