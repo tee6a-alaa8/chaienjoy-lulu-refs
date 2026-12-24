@@ -1,4 +1,4 @@
-import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, keyOf, pic, sized, face, facesOf, inCat, secOf, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -67,7 +67,7 @@ function deck(d, cat) {
 function shelf(l, i) {
   const el = $('#pos'), strip = l.length > 12, k = strip ? lang + keyOf(l[0]) : ''; el.classList.toggle('strip', strip); el.classList.toggle('cups', strip && !l[0].food);
   if (!strip) el.innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, n) => `<i class="${n === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
-  else if (el.dataset.k !== k) el.innerHTML = catsOf(dept).map((c) => `<div role="group" aria-label="${esc(nm(c))}">${l.map((x, n) => (x.cat === c.id ? `<button type="button" data-at="${n}" aria-label="${esc(full(stage.item(n)))}"><img src="${thumb(stage.item(n))}" alt="" draggable="false" loading="lazy" decoding="async"></button>` : '')).join('')}</div>`).join('');
+  else if (el.dataset.k !== k) el.innerHTML = catsOf(dept).map((c) => `<div role="group" aria-label="${esc(nm(c))}">${l.map((x, n) => (secOf(x) === c.id ? `<button type="button" data-at="${n}" aria-label="${esc(full(stage.item(n)))}"><img src="${thumb(stage.item(n))}" alt="" draggable="false" loading="lazy" decoding="async"></button>` : '')).join('')}</div>`).join('');
   el.dataset.k = k; if (!strip) return; const b = $(`[data-at="${i}"]`, el), g = b.parentElement; $('[aria-current]', el)?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'true');
   { const x = stage.item(i), im = $('img', b); if (im.getAttribute('src') !== thumb(x)) { im.src = thumb(x); b.setAttribute('aria-label', full(x)); } } // تبدّل بارد وساخن؟ صورته بالشريط تتبدل وياه
   [...el.children].forEach((x) => x.classList.toggle('on', x === g)); 

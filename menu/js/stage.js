@@ -1,6 +1,6 @@
 // المسرح: لقطة وحدة متواصلة. السحب يمين ويسار يبدّل الصنف والكوب يلف وهو جاي،
 // والنزول يقرّب الكوب لحد ما ينترس الشاشة ويلف لفّة كاملة، وبعدها يبعد وتطلع مكوناته وحدة وحدة.
-import { ING, byId, shelfOf, keyOf, pic } from './data.js';
+import { ING, byId, shelfOf, secOf, keyOf, pic } from './data.js';
 import { GL, P, meta } from './gl.js';
 import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
@@ -44,7 +44,7 @@ export class Stage {
     this.steps.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.jump(+b.dataset.k < 0 ? NEAR + 0.5 : OPEN + STEP * (+b.dataset.k + 0.74)); });
   }
   get d() { return this.item(this.i); }
-  get cat() { return this.list[this.i].cat; }
+  get cat() { return secOf(this.list[this.i]); }
   /** المكان على الرف واحد للمشروب، والكوب اللي مبين بيه بارد لو ساخن حسب اختيار الزبون */
   item(i) { const s = this.list[i]; return s && (this.temp[s.id] ?? s); }
   get rtl() { return document.documentElement.dir === 'rtl' ? -1 : 1; }
@@ -58,11 +58,11 @@ export class Stage {
     Promise.race([Promise.all([this.scene.intro(), this.gl.tex('c/' + pic(this.d)).ready, ...[...this.cafe.querySelectorAll('img')].map((x) => x.decode().catch(() => {}))]).catch(() => {}), new Promise((r) => { setTimeout(r, 3200); })]).then(() => { I.go = true; });
   }
   open(cat, id) {
-    const l = shelfOf(cat), at = (f) => l.findIndex(f), i = Math.max(0, id ? at((d) => keyOf(d) === id || d.id === id) : at((d) => d.cat === cat)); this.turn = null; if (id && l[i].twin) this.temp[l[i].id] = l[i]; if (!id && keyOf(l[0]) === (this.d && keyOf(this.list[0]))) { this.go(i); return; } // نفس الرف: يسحب لمكانه
+    const l = shelfOf(cat), at = (f) => l.findIndex(f), i = Math.max(0, id ? at((d) => keyOf(d) === id || d.id === id || d.twin === id) : at((d) => secOf(d) === cat)); this.turn = null; if (id && l[i].twin) this.temp[l[i].id] = byId[id]; if (!id && keyOf(l[0]) === (this.d && keyOf(this.list[0]))) { this.go(i); return; } // نفس الرف: يسحب لمكانه
     this.list = l; this.i = this.pos = i; this.select();
   }
   /** يودّي لصنف معين، والصنف يطير من جوه لمكانه */
-  show(d) { this.stop(); this.p = 0; this.land = 0; this.open(d.cat, keyOf(d)); }
+  show(d) { this.stop(); this.p = 0; this.land = 0; this.open(secOf(d), keyOf(d)); }
   go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; const far = n - this.pos; if (Math.abs(far) > 1.6) this.pos = n - Math.sign(far) * 1.6; this.i = n; this.turn = null; this.select(); } // البعيد يجي بسحبة قصيرة، ما يمر على كل اللي بالنص
   top() { return scrollY + this.el.getBoundingClientRect().top; }
   jump(p) { this.stop(); scrollTo({ top: this.top() + p * this.box.H, behavior: this.o.reduced ? 'auto' : 'smooth' }); }

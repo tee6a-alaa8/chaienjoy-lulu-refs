@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, tempOf, ML, mlOf } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, sized, WAS, shelfOf, secOf, tempOf, ML, mlOf } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -36,7 +36,7 @@ test('الأصناف والأسعار مطابقة لشاشات المحل', () 
   assert.equal(DRINKS.length, 44);
   assert.deepEqual(catsOf('drinks').map((c) => c.id), Object.keys(BOARD));
   for (const [c, items] of Object.entries(BOARD)) {
-    assert.deepEqual(inCat(c).map((d) => d.id), Object.keys(items), c);
+    assert.deepEqual(DRINKS.filter((d) => d.cat === c).map((d) => d.id), Object.keys(items), c);
     for (const [id, pr] of Object.entries(items)) {
       const [a, b] = [pr].flat();
       assert.equal(byId[id].price, a, id); assert.equal(byId[id].xl, b, id);
@@ -87,7 +87,7 @@ test('كل صنف إله ثلاث لغات وصورة ومكونات معرّف�
     for (const k of ['ar', 'en', 'ku']) assert.ok(d[k], d.id + k);
     assert.ok(existsSync(new URL(`../img/c/${d.id}.webp`, import.meta.url)), 'صورة ' + d.id);
     assert.match(d.tint, /^#[0-9a-f]{6}$/);
-    if (d.cat === 'hot') assert.ok(HOT_GROUPS.some((g) => g.id === d.g), d.id);
+    if (secOf(d) === 'hot') assert.ok(HOT_GROUPS.some((g) => g.id === d.g), d.id);
     assert.ok(d.parts.length && new Set(d.parts).size === d.parts.length, d.id); d.parts.forEach((i) => assert.ok(ING[i], i));
   }
 });
@@ -140,7 +140,7 @@ test('أجوبة المحل: مكونات وإضافات وأكثر طلباً',
 
 test('إضافات كل مشروب مثل قائمة المحل', () => {
   const of = (id) => extrasOf(byId[id]).map((e) => e.id).sort(), all = EXTRAS.map((e) => e.id).sort(), but = (...x) => all.filter((e) => !x.includes(e)), two = ['bubble', 'espresso'];
-  for (const d of inCat('hot')) assert.deepEqual(of(d.id), d.id === 'hot_espresso' ? [] : two, d.id); // الحار: إسبريسو وبوبل بس، والإسبريسو بدون أي إضافة
+  for (const d of DRINKS.filter((x) => x.cat === 'hot')) assert.deepEqual(of(d.id), d.id === 'hot_espresso' ? [] : two, d.id); // الحار: إسبريسو وبوبل بس، والإسبريسو بدون أي إضافة
   const own = { caramel_bubble_milk: two, caramel_bubble_coffee: two, mango_strawberry_milk: but('espresso', 'protein'), strawberry_matcha: but('espresso', 'protein'), matcha_chocolate: but('protein', 'sago') };
   for (const d of DRINKS) if (!['hot', 'fruit_tea'].includes(d.cat)) assert.deepEqual(of(d.id), own[d.id] ?? all, d.id);
   assert.deepEqual(byId.hot_americano.parts, ['espresso', 'water']); assert.deepEqual(byId.americano.parts, ['ice', 'espresso', 'water']); assert.deepEqual(byId.hot_espresso.parts, ['espresso']); assert.ok(byId.hot_espresso.mini, 'كوب الإسبريسو أصغر'); assert.equal(DRINKS.filter((d) => d.mini).length, 1);
@@ -152,7 +152,7 @@ test('المشروبات الساخنة تبدي بالثلاثة الجديدة
   assert.deepEqual(ML, { espresso: 100, coffee: 350, big: 520, xl: 650 });
   const at = (ml, size) => DRINKS.filter((d) => mlOf(d, size) === ml).map((d) => d.id).sort();
   assert.deepEqual(at(100), ['hot_espresso']); assert.deepEqual(at(650, 'xl'), DRINKS.filter((d) => d.xl).map((d) => d.id).sort()); assert.equal(at(650, 'xl').length, 4);
-  for (const d of inCat('coffee')) assert.equal(mlOf(d), 350, d.id); for (const d of inCat('hot')) if (d.id !== 'hot_espresso') assert.equal(mlOf(d), /^hot_(caramel_)?bubble_(milk|coffee)/.test(d.id) ? 520 : 350, d.id);
+  for (const d of DRINKS.filter((x) => x.cat === 'coffee')) assert.equal(mlOf(d), 350, d.id); for (const d of DRINKS.filter((x) => x.cat === 'hot')) if (d.id !== 'hot_espresso') assert.equal(mlOf(d), /^hot_(caramel_)?bubble_(milk|coffee)/.test(d.id) ? 520 : 350, d.id);
   for (const d of DRINKS) { if (!['coffee', 'hot'].includes(d.cat)) assert.equal(mlOf(d, 'big'), 520, d.id); if (d.twin) assert.equal(mlOf(d), mlOf(byId[d.twin]), d.id); } for (const d of FOOD) assert.equal(mlOf(d), 0);
 });
 
@@ -160,9 +160,12 @@ test('بارد وساخن بنفس المشروب', () => {
   const cold = DRINKS.filter((d) => d.twin && tempOf(d) === 'cold'); assert.equal(cold.length, 8);
   for (const c of cold) { const h = byId[c.twin]; assert.equal(h.cat, 'hot', c.id); assert.equal(h.twin, c.id); assert.equal(tempOf(h), 'hot'); assert.equal(h.ar, c.ar + ' ساخن'); assert.equal(h.price, c.price, c.id); assert.equal(!!h.xl, !!c.xl, c.id); assert.ok(!h.parts.includes('ice'), c.id); for (const l of ['ar', 'en', 'ku']) { assert.equal(c.word[l], c[l]); assert.equal(h.word[l], c[l]); } }
   for (const d of DRINKS) if (!d.twin) assert.equal(tempOf(d), '', d.id);
-  // البارد يطلع أول بكل الأقسام، والساخن بقسم المشروبات الساخنة بس
-  for (const d of shelfOf('hot')) if (d.twin) assert.equal(tempOf(d), d.cat === 'hot' ? 'hot' : 'cold', d.id);
-  for (const id of ['caramel_bubble_milk', 'caramel_bubble_coffee']) assert.ok(shelfOf('hot').some((d) => d.id === id && d.cat === 'bubble_milk'), id);
+  // كل مشروب مرة وحدة بكل المنيو: البارد يطلع أول، والساخن من زره. وقسم الساخن للي ينعمل ساخن بس
+  const l = shelfOf('hot'); for (const d of l) assert.notEqual(tempOf(d), 'hot', d.id); for (const c of cold) assert.equal(secOf(byId[c.twin]), c.cat);
+  assert.deepEqual(inCat('coffee').map((d) => d.id), ['matcha_latte', 'bubble_latte', 'spanish_latte', 'americano', 'chocolate_latte', 'hot_espresso']);
+  assert.deepEqual(inCat('hot').map((d) => d.id), ['caramel_ginger_milk_tea', 'corn_milk', 'hot_chocolate', 'black_tea', 'golden_flower_tea']); assert.deepEqual(HOT_GROUPS.map((g) => g.id), ['milk', 'tea']);
+  assert.equal(new Set(l.map((d) => (d.word ?? d).ar)).size, l.length); for (const m of MOODS) assert.equal(new Set(m.d.map((k) => (byKey[k].word ?? byKey[k]).ar + (byKey[k].pick ?? ''))).size, m.d.length, m.id);
+  for (const d of FOOD) for (const x of facesOf(d)) assert.notEqual(tempOf(pairOf(x)), 'hot', keyOf(x));
   const t = O.waText([line({ id: 'matcha_latte' }), line({ id: 'hot_matcha_latte' }), line({ id: 'bubble_milk_tea', size: 'xl' })], { type: 'pickup' }, { ref: 'A' });
   for (const x of ['*1 × لاتيه ماتشا* (بارد)', '*1 × لاتيه ماتشا ساخن*\n', '*1 × شاي حليب بالبوبل* (بارد، كبير جداً)']) assert.ok(t.includes(x), x);
 });
@@ -312,8 +315,8 @@ test('الإضافة الموجودة أصلاً بالمشروب تنكتب ز�
   const d = byId.americano; d.no = ['sago'];
   try { assert.deepEqual(O.cleanLine({ id: 'americano', extras: ['sago', 'bubble'], qty: 1 }).extras, ['bubble']); assert.equal(extrasOf(d).length, 5); } finally { delete d.no; }
 });
-test('قسم المشاريب رف واحد: الـ 44 كلهم بالسحب، وكل صنف مشاريبه جنب بعضها', () => {
-  for (const c of catsOf('drinks')) { const l = shelfOf(c.id), at = l.flatMap((d, i) => (d.cat === c.id ? [i] : [])); assert.equal(l.length, DRINKS.length); assert.equal(new Set(l.map((d) => d.id)).size, 44); assert.equal(at.length, inCat(c.id).length); assert.equal(at.at(-1) - at[0], at.length - 1, c.id); }
+test('قسم المشاريب رف واحد: الـ 44 كلهم ينوصلون بالسحب (36 مكان، 8 منهم بارد وساخن)، وكل صنف مشاريبه جنب بعضها', () => {
+  for (const c of catsOf('drinks')) { const l = shelfOf(c.id), at = l.flatMap((d, i) => (secOf(d) === c.id ? [i] : [])); assert.equal(l.length, 36); assert.equal(new Set(l.flatMap((d) => [d.id, d.twin ?? d.id])).size, DRINKS.length); assert.equal(at.length, inCat(c.id).length); assert.equal(at.at(-1) - at[0], at.length - 1, c.id); }
 });
 test('قسم الحلويات رف واحد: كل الأصناف وكل النكهات تطلع بالسحب، من أي قسم تفتحه', () => {
   const all = catsOf('sweets').flatMap((c) => inCat(c.id)).reduce((n, d) => n + (d.opts?.faces ? d.opts.list.length : 1), 0);
