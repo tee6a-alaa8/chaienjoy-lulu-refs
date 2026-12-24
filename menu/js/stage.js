@@ -190,7 +190,7 @@ export class Stage {
     const jt = time % 3.4, jig = F && !still ? { chinese_cake: 0.085, cheesecake_pistachio: 0.012, cheesecake_chocolate: 0.012, cheesecake_lotus: 0.012 }[d.id] ?? 0 : 0, jelly = jig * Math.sin(jt * 15) * Math.exp(-jt * 2.1);
     const sw = p * 1.9, lean = still ? 0 : clamp(Math.sin(time * 0.6) * 0.05 * (1 - near) - Math.sin(sw) * 0.16 * ramp(p, 0, 0.4) + o * 0.25, -0.2, 0.2), nod = still ? 0 : Math.sin(time * 0.47) * 0.03 + near * 0.08 - Math.sin(sw * 0.8) * 0.05 * D;
     // الحلوى تدور على مهلها دورة وحدة كاملة وترجع لوجهها، وبعدها تتمايل ويا المكونات
-    const peek = PEEK.has(d.id), lim = (v) => (peek ? 0.72 * Math.tanh(v / 0.72) : v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * Math.sin(ease(way) * P * 2) : P * 2 * ease(way)) + Math.sin(time * 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
+    const peek = PEEK.has(d.id), lim = (v) => (peek ? 0.5 * Math.tanh(v / 0.5) : v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * Math.sin(ease(way) * P * 2) : P * 2 * ease(way)) + Math.sin(time * 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
     this.at = { x, y, w: h * g.q, h }; if ((p > 0.02 || this.idle > 0.7) && this.warmed !== d) { this.warmed = d; this.scene.warm(d.parts); }
     const cold = COLD(d), hot = F ? d.hot : !cold, puff = still ? 0 : clamp(1 - off * 2.4) * ramp(u, 0.7, 1);
     // البارد ينزل منه هوا الثلج، والحار يطلع منه بخار

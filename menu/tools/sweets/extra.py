@@ -1,8 +1,10 @@
 """الأصناف اللي شكلها خاص: الكيك الصيني (مخروط)، كيكة التوت (صندوق وفوگه كريمة)، لندن كيك (شريحتين)، وكل كوكيز (قرص)."""
 import sys
 from mesh3d import *
+from organic import *
 from scipy.spatial.transform import Rotation as Ro
 def cam0(w,h,D,up): c=Cam(w,h,0,0,D);c.n=unit(np.array(up,float)[None])[0];return c
+def FG(P): a,b=P.shape[:2];I=np.arange(a*b).reshape(a,b);return np.r_[np.c_[I[:-1,:-1].ravel(),I[:-1,1:].ravel(),I[1:,:-1].ravel()],np.c_[I[:-1,1:].ravel(),I[1:,1:].ravel(),I[1:,:-1].ravel()]]
 def quad(M,O,U,V,N,src=None,rest=None,flip=False):
     """وجه مستوي: O زاوية، U و V ضلعين. src نفس الشي للمكان اللي تنلگط منه الصورة"""
     P=np.array([O,O+U,O+V,O+U+V]);o,u,v=src or (O,U,V);G=np.array([o,o+u,o+v,o+u+v]);M.add(P,M.proj(G),np.tile(N,(4,1)),[[0,1,2],[1,3,2]],None if rest is None else np.tile(rest,(4,1)))
@@ -30,16 +32,21 @@ def blueberry(out,n='blueberry_cake'):
         return o+[(x[6]-np.log(2.8))/.5]
     x=min((least_squares(res,[np.radians(y),np.radians(p),0,np.log(1.),np.log(.5),np.log(.5),np.log(2.8),-.15,-.12]) for y in (25,40,55) for p in (25,40,55)),key=lambda z:z.cost).x;R,L,W,H,D,O=geo(x);print('blueberry yaw/pitch/roll',np.degrees(x[:3]).round(1),'L W H',np.round([L,W,H],2),'D',round(D,2),'res',np.abs(res(x)).max().round(2),'up',R[:,1].round(2))
     ex,up,ez=R[:,0],R[:,1],R[:,2];c=cam0(w,h,D,up);M=Mesh(c,rgb);g=np.array
-    # الجوانب: الطويل (گدام) والقصير (يسار) ظاهرين، والباقي نفسهم من الجهة الثانية
-    A=O;quad(M,A,ex*L,-up*H,ez);quad(M,A-ez*W,ez*W,-up*H,-ex);quad(M,A+ex*L-ez*W,-ex*L,-up*H,-ez,src=(A,ex*L,-up*H),rest=ez);quad(M,A+ex*L,-ez*W,-up*H,ex,src=(A-ez*W,ez*W,-up*H),rest=-ex)
-    quad(M,A,ex*L,-ez*W,up,src=(A-up*.03,ex*L,-up*H*.22),rest=ez)
+    A=O;sp=spare(M);bx=Box(A,ex*L,-up*H,-ez*W,.05,.016,5)
     # الكريمة: ظهرها مدوّر، وأسفلها متموّج مثل الوردات بالصورة
     ctr=A+ex*L/2-ez*W/2;Hc=.30*W/.5
     def P(f,v):
         sq=np.clip(1-np.abs(v)**7,0,1)**.5;lob=.055*np.abs(np.cos((v+1)*np.pi*2.4));ac=(W/2+.012+lob*W)*sq;return ctr+(v*(L/2+.02))[...,None]*ex+(np.cos(f)*ac)[...,None]*ez+(np.clip(np.sin(f),0,1)**.9*Hc*(1-.10*np.abs(np.sin((v+1)*np.pi*2.4)))*np.clip(1-np.abs(v)**5*.55,0,1)-.025)[...,None]*up
     def Nn(f,v): e=1e-3;return unit(np.cross(P(f+e,v)-P(f-e,v),P(f,np.clip(v+e,-1,1))-P(f,np.clip(v-e,-1,1))))
-    hb=300;y0=M.room(hb);F,V=np.meshgrid(np.linspace(0,np.pi,hb),np.linspace(-1,1,w),indexing='ij');d,q=P(F,V),P(np.pi-F,-V);nn=Nn(F,V);sg=np.sign((nn*(d-ctr)).sum(-1).mean());nn*=sg;nv=(nn*unit(-d)).sum(-1);k=ss(.16,.42,nv)[...,None];pr=lambda X:c.proj(X.reshape(-1,3)).reshape(hb,w,2);k=np.where(((pr(d)[...,1]<4)|(pr(d)[...,0]<3))[...,None],0,k);k=cv2.GaussianBlur(k,(0,0),4)[...,None];M.tex[y0:y0+hb,:w]=np.clip(samp(rgb,pr(d))*k+samp(rgb,pr(q))*(1-k),0,255)
-    F,V=np.meshgrid(np.linspace(0,np.pi,36),np.linspace(-1,1,90),indexing='ij');nn=np.nan_to_num(Nn(F,V))*sg;nb=np.nan_to_num(Nn(np.pi-F,-V))*sg;v=(nn*unit(-P(F,V))).sum(-1)>.13;M.grid(P(F,V),np.stack([(V+1)/2*(w-1)+.5,y0+F/np.pi*(hb-1)+.5,np.ones_like(F)],-1),nn,np.where(v[...,None],nn,nb));M.save(n,ctr-up*(H-Hc)/2,out)
+    GF,GV=np.meshgrid(np.linspace(0,np.pi,30),np.linspace(-1,1,70),indexing='ij');wp=Warp(c,tris(c,*[bx.pt(grid(bx,f))[0] for f in ('front','left','top')],P(GF,GV)),m)
+    hb=300;y0=M.room(hb+24)+12;F,V=np.meshgrid(np.linspace(0,np.pi,hb),np.linspace(-1,1,w),indexing='ij');d,q=P(F,V),P(np.pi-F,-V);nn=Nn(F,V);sg=np.sign((nn*(d-ctr)).sum(-1).mean());nn*=sg;nv=(nn*unit(-d)).sum(-1);far=ss(.7,.95,V);k=ss(.10+.12*far,.30+.2*far,nv)[...,None];pr=lambda X:(lambda q:q+wp.disp(q,-1.,True))(c.proj(X.reshape(-1,3))).reshape(hb,w,2);k=np.where(((pr(d)[...,1]<4)|(pr(d)[...,0]<3))[...,None],0,k);k=cv2.GaussianBlur(k,(0,0),4)[...,None];M.tex[y0:y0+hb,:w]=np.clip(samp(rgb,pr(d))*k+samp(rgb,pr(q))*(1-k),0,255);M.tex[y0-12:y0]=M.tex[y0];M.tex[y0+hb:y0+hb+12]=M.tex[y0+hb-1]
+    F,V=np.meshgrid(np.linspace(0,np.pi,36),np.linspace(-1,1,90),indexing='ij');nn=np.nan_to_num(Nn(F,V))*sg;nb=np.nan_to_num(Nn(np.pi-F,-V))*sg;v=ss(.02,.32,(nn*unit(-P(F,V))).sum(-1));L0=np.clip(nn@LIGHT,0,1)*v+(1-v);M.grid(wp(P(F,V),0.,True),np.stack([(V+1)/2*(w-1)+.5,y0+F/np.pi*(hb-1)+.5,np.ones_like(F)],-1),nn,dull(L0.reshape(-1)).reshape(nn.shape));
+    for f in FACE:
+        l=grid(bx,f);X,nn=bx.pt(l)
+        if f in('front','left','top'): Q=wp(X,5.);M.add(Q.reshape(-1,3),M.proj(Q.reshape(-1,3)),nn.reshape(-1,3),FG(X))
+        else:
+            l2=np.clip(l,.06,.94);l2=l2*[1,1,0] if f in('back','bottom') else l2*[0,1,1];R0,n0=bx.pt(l2);Q=wp(X,-9.);M.add(Q.reshape(-1,3),sp(R0).reshape(-1,3),nn.reshape(-1,3),FG(X),dull(1.,X.size//3))
+    M.save(n,ctr-up*(H-Hc)/2,out)
 def london(out,n='london_cake'):
     a,m=load(n);h,w=m.shape;rgb=bleed(a[...,:3],m)
     def geo(x,D): return Ro.from_euler('YXZ',x[:3]).as_matrix(),np.array([x[3],x[4],-x[5]])*D
@@ -56,14 +63,26 @@ def london(out,n='london_cake'):
         p,q=c.proj(np.array([O+R@[0,-H,0],O+R@[W,-H,0]]));y=p[1]+(q[1]-p[1])*(500-p[0])/(q[0]-p[0]);return o+[(y-434)/w/.015]
     z=min((least_squares(resb,[np.radians(y),x[1],0,-.05,.3,1.15]) for y in (-10,5,20)),key=lambda z:z.cost).x;Rb,Ob=geo(z,D);print('up A',R[:,1].round(2),'B',Rb[:,1].round(2));print('london B ypr',np.degrees(z[:3]).round(1),'depth',z[5].round(2),'res',np.abs(resb(z)).max().round(2))
     up=unit((R[:,1]+Rb[:,1])[None])[0];c=cam0(w,h,D,up);M=Mesh(c,rgb);f=lambda R,O:(O,R[:,0]*W,-R[:,1]*H,R[:,2]);A,B=f(R,O),f(Rb,Ob);kA,kB=-R[:,2]*T,-Rb[:,2]*T
-    for (O1,U,V,N),K,isB in ((A,kA,0),(B,kB,1)):
-        Oa,Ua,Va,Na=A;up1=-unit(V[None])[0];rt=unit(U[None])[0];ra=unit(Ua[None])[0]
-        if isB: # الجزء المغطّى من الشريحة الثانية ياخذ صورته من الأولى
-            nb=N;pt=lambda q:(lambda P:((P-O1)@U/(U@U),(P-O1)@V/(V@V)))(c.ray(q)[0]*((O1@N)/(c.ray(q)[0]@N)));(u0,v0),(u1,v1)=pt((531,150)),pt((512,428));at0,at1=u0-(u1-u0)/(v1-v0)*v0,u0+(u1-u0)/(v1-v0)*(1-v0);G=lambda a,b:O1+U*a+V*b;S=lambda a,b:Oa+Ua*a+Va*b
-            P=np.array([G(0,0),G(at0,0),G(0,1),G(at1,1)]);Q=np.array([S(0,0),S(at0,0),S(0,1),S(at1,1)]);M.add(P,M.proj(Q),np.tile(N,(4,1)),[[0,1,2],[1,3,2]],np.tile(Na,(4,1)));P=np.array([G(at0,0),G(1,0),G(at1,1),G(1,1)]);M.add(P,M.proj(P),np.tile(N,(4,1)),[[0,1,2],[1,3,2]])
-        else: quad(M,O1,U,V,N)
-        quad(M,O1+U+K,-U,V,-N,src=(Oa,Ua,Va),rest=Na)
-        quad(M,O1+K,-K,V,-rt,src=(Oa+kA,-kA,Va),rest=-ra);quad(M,O1+U+K,-K,V,rt,src=(Oa+kA,-kA,Va),rest=-ra);quad(M,O1+K,U,-K,up1,src=(Oa+kA,Va,-kA),rest=-ra*.8+up1*.25)
+    sp=spare(M);bA=Box(A[0],A[1],A[2],kA,.028,.010,3);bB=Box(B[0],B[1],B[2],kB,.028,.010,8);O1,U,V,N=B
+    pt=lambda q:(lambda P:((P-O1)@U/(U@U),(P-O1)@V/(V@V)))(c.ray(q)[0]*((O1@N)/(c.ray(q)[0]@N)));(u0,v0),(u1,v1)=pt((531,150)),pt((512,428));cutl=lambda b:np.clip(u0+(u1-u0)/(v1-v0)*(b-v0),.02,.9)
+    see=lambda b,L:[b.pt(grid(b,f))[0] for f in L];tA,tB=tris(c,*see(bA,('front','left','top'))),tris(c,*see(bB,('front','top','right')));wA=Warp(c,tA,m,occ=hull(tB,h,w));wB=Warp(c,tB,m,occ=hull(tA,h,w,3))
+    hide=cv2.dilate(wA.mask,np.ones((21,21),'u1'));ds=np.linspace(0,1,40);us=np.linspace(0,.9,120);UU,DD=np.meshgrid(us,ds,indexing='ij');q=c.proj(bB.pt(np.stack([UU,0*UU,DD],-1))[0].reshape(-1,3)).round().astype(int);hd=hide[q[:,1].clip(0,h-1),q[:,0].clip(0,w-1)].reshape(UU.shape)>0
+    tc=np.array([us[hd[:,i]].max(initial=0) for i in range(40)]);tc=gaussian_filter1d(tc,1.5,mode='nearest').clip(0,.62);cutt=lambda b:np.interp(b,ds,tc);pA=lambda l:bA.pt(l)
+    for b,wp,isB in ((bA,wA,0),(bB,wB,1)):
+        for f in FACE:
+            cu=cutl if f=='front' else cutt;L=[(grid(b,f),0)] if not(isB and f in('front','top')) else [(grid(b,f,a1=cu),1),(grid(b,f,a0=cu),0)]
+            for l,hid in L:
+                P,nn=b.pt(l);show=not hid and f in (('front','top') if isB else ('front','top','left'))
+                bk=1.12 if isB else 1.
+                if show: Q=wp(P,5.)*bk;M.add(Q.reshape(-1,3),M.proj(Q.reshape(-1,3)),nn.reshape(-1,3),FG(P))
+                elif hid:
+                    l2=l.copy();C0=cu(l[...,1] if f=='front' else l[...,2])+.012;l2[...,0]=np.clip(2*C0-l[...,0],0,.985);R0,_=b.pt(l2);Q=wp(P,-3.)*bk;M.add(Q.reshape(-1,3),M.proj(wp(R0,0.).reshape(-1,3)),nn.reshape(-1,3),FG(P))
+                else:
+                    Q=wp(P,-9.)*bk;l2=np.clip(l,.05,.95)
+                    if f in('front','back'): l2=l2*[1,1,0];rs_=1
+                    elif f in('left','right'): l2=np.stack([0*l2[...,0],l2[...,1],l2[...,2]],-1)
+                    else: l2=np.stack([0*l2[...,0],l2[...,0],l2[...,2]],-1)
+                    R0,n0=pA(l2);M.add(Q.reshape(-1,3),sp(R0).reshape(-1,3),nn.reshape(-1,3),FG(P),dull(1.,P.size//3))
     g=(A[0]+A[1]/2+A[2]/2+kA/2+B[0]+B[1]/2+B[2]/2+kB/2)/2;M.save(n,g,out)
 def cookie(out,n):
     """كوكيز وحدة: قرص مدور بسماكته، وجهه الصورة نفسها، وحافته مدورة وظهره من نفس القطعة"""

@@ -45,8 +45,8 @@ in vec3 p;in float w;in vec2 u;in vec3 n;in float l;uniform mat3 R;uniform vec4 
 void main(){vec3 X=c.xyz+R*(p*c.w);float z=-X.z;q=vec3(u*1.4,1.)*w;N=R*n;L=l;vec2 s=d.x*X.xy-B.xy*z;e=s/z;gl_Position=vec4(s/B.zw,(z+c.z)/d.y*z,z);}`;
 const FM = `#version 300 es
 precision highp float;in vec3 q;in vec3 N;in float L;in vec2 e;out vec4 o;uniform sampler2D t;uniform vec4 k;
-void main(){vec3 n=normalize(N);float a=max(dot(n,vec3(-.36,.74,.57)),0.);vec3 c=texture(t,q.xy/q.z,-.4).rgb*clamp((.7+.42*a)/(.7+.42*L),.76,1.24);
-float g=k.x*exp(-pow((e.x-e.y*.4-(k.y*2.4-1.2))/.2,2.));o=vec4(min(c*(1.+g*.5)+g*.05,vec3(1.))*k.z,1.);}`;
+void main(){vec3 n=normalize(N);float a=max(dot(n,vec3(-.36,.74,.57)),0.);vec4 z=texture(t,q.xy/q.z,-.4);float A=clamp((z.a-.42)/max(fwidth(z.a),.004)+.5,0.,1.);if(A<.04)discard;vec3 c=z.rgb/max(z.a,.02)*clamp((.7+.42*a)/(.7+.42*L),.76,1.24);
+float g=k.x*exp(-pow((e.x-e.y*.4-(k.y*2.4-1.2))/.2,2.));o=vec4(min(c*(1.+g*.5)+g*.05,vec3(1.))*k.z*A,A);}`;
 // السائل: صورة وحدة وخريطة تگول كل نقطة منه وين تجي على طول الشريط، فينساب ويرجع بدون تقطيع
 const FR = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,w;uniform vec4 k;uniform vec4 b;
@@ -153,8 +153,8 @@ export class GL {
     const [ux, uy, uz] = m.up, C = Math.cos(turn), S = Math.sin(turn), k = 1 - C, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
     const T = [[C + ux * ux * k, ux * uy * k - uz * S, ux * uz * k + uy * S], [uy * ux * k + uz * S, C + uy * uy * k, uy * uz * k - ux * S], [uz * ux * k - uy * S, uz * uy * k + ux * S, C + uz * uz * k]], A = [[ca, 0, sa], [sb * sa, cb, -sb * ca], [-cb * sa, sb, cb * ca]], R = [];
     for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) R.push(A[i][0] * T[0][j] + A[i][1] * T[1][j] + A[i][2] * T[2][j] + (i ? 0 : jel * m.up[j]));
-    g.bindFramebuffer(g.FRAMEBUFFER, f.a); g.viewport(0, 0, vw, vh); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, vw, vh); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.enable(g.DEPTH_TEST);
-    g.useProgram(p.p); this.prog = p; this.bind(m.t); g.uniformMatrix3fv(p.R, false, R); g.uniform4f(p.c, m.c[0], m.c[1], m.c[2], m.s); g.uniform4f(p.B, mx, my, bw, bh); g.uniform2f(p.d, m.D, m.r * 1.3); g.uniform4f(p.k, glint, time, 1, 0); g.bindVertexArray(m.a); g.drawElements(g.TRIANGLES, m.n, g.UNSIGNED_SHORT, 0); g.disable(g.DEPTH_TEST); g.enable(g.BLEND);
+    g.bindFramebuffer(g.FRAMEBUFFER, f.a); g.viewport(0, 0, vw, vh); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, vw, vh); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.enable(g.SAMPLE_ALPHA_TO_COVERAGE);
+    g.useProgram(p.p); this.prog = p; this.bind(m.t); g.uniformMatrix3fv(p.R, false, R); g.uniform4f(p.c, m.c[0], m.c[1], m.c[2], m.s); g.uniform4f(p.B, mx, my, bw, bh); g.uniform2f(p.d, m.D, m.r * 1.3); g.uniform4f(p.k, glint, time, 1, 0); g.bindVertexArray(m.a); g.drawElements(g.TRIANGLES, m.n, g.UNSIGNED_SHORT, 0); g.disable(g.DEPTH_TEST); g.disable(g.SAMPLE_ALPHA_TO_COVERAGE); g.enable(g.BLEND);
     g.bindFramebuffer(g.READ_FRAMEBUFFER, f.a); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, f.b); g.blitFramebuffer(0, 0, vw, vh, 0, 0, vw, vh, g.COLOR_BUFFER_BIT, g.NEAREST); g.invalidateFramebuffer(g.READ_FRAMEBUFFER, [g.COLOR_ATTACHMENT0, g.DEPTH_ATTACHMENT]); g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.SCISSOR_TEST); g.viewport(0, 0, this.c.width, this.c.height);
     const c = Math.cos(rot), s = Math.sin(rot), dx = mx * w, dy = -my * w; this.spr(f, x + c * dx - s * dy, y + s * dx + c * dy, W * (1 - 4 / vw), H * (1 - 4 / vh), rot, 2, vh - 2, vw - 4, 4 - vh, dim, dim, dim, al); this.flush(); return true;
   }

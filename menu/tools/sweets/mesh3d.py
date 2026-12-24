@@ -48,7 +48,9 @@ class Mesh:
         assert len(P)<65536 and uv.min()>-.35 and uv.max()<1.35,(n,uv.min(0),uv.max(0))
         v=np.zeros(len(P),dtype=[('p','<i2',3),('w','<u2'),('uv','<i2',2),('n','i1',3),('l','u1')]);v['p']=np.round(p/sc*32767);v['w']=np.round(w/wm*65535);v['uv']=np.round(np.clip(uv,-1,1)*32767)if False else np.round(uv/1.4*32767);v['n']=np.round(N*127);v['l']=np.round(L*255)
         head=np.array([len(P),len(F)*3,sc,cam.D,*c0,*cam.n,x0,x1,y0,y1,r,cam.h/cam.w],'<f4');open(out+n+'.bin','wb').write(head.tobytes()+v.tobytes()+F.astype('<u2').tobytes())
-        t=s.fine(n,1360);cv2.imwrite(out+n+'.webp',t,[cv2.IMWRITE_WEBP_QUALITY,88]);print(f'{n:22s} verts={len(P)} tris={len(F)} r={r:.2f} span x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]')
+        t=s.fine(n,1360)
+        if hasattr(s,'solid'): h,w=s.base.shape[:2];f=t.shape[1]/s.tex.shape[1];al=np.full(t.shape[:2],255,'u1');A0=FINE[n][...,3];A0=cv2.resize(A0,(round(w*f),round(h*f)),interpolation=cv2.INTER_AREA);al[:A0.shape[0],:A0.shape[1]]=A0;t=np.dstack([t,al])
+        cv2.imwrite(out+n+'.webp',t,[cv2.IMWRITE_WEBP_QUALITY,88]);print(f'{n:22s} verts={len(P)} tris={len(F)} r={r:.2f} span x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]')
 def samp(tex,q): return cv2.remap(tex,q[...,0].astype('f4'),q[...,1].astype('f4'),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE).astype(float)
 def arc(p): return np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]
 def at(p,s,t): return np.stack([np.interp(t,s,p[:,k]) for k in range(p.shape[1])],1)
