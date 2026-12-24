@@ -79,7 +79,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     <label class="orderbox">
       <span class="label" style="font-weight:800">🧾 رقم الطلب (من الوصل)${c.orderRequired ? ' <b style="color:var(--rust)">*</b>' : ''}</span>
       <input class="input num" id="orderNo" inputmode="numeric" autocomplete="off" maxlength="16" dir="ltr" placeholder="مثال: 1042" value="${esc(orderNo)}" style="text-align:center;font-size:22px;font-weight:800">
-      <span class="muted small">🕒 الوقت والتاريخ ينكتبون تلقائي: <b class="tnum" id="clock"></b> · الموظف: <b>${esc(me.name || '')}</b></span>
+      <span class="muted small">🕒 الوقت والتاريخ ينكتبون تلقائي: <b class="tnum" id="clock"></b>${me.name ? ` · الموظف: <b>${esc(me.name)}</b>` : ''}</span>
     </label>
     ${drinkRow(h)}
     <div class="row between">

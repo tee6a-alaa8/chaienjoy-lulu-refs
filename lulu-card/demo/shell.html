@@ -104,7 +104,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
   <figure id="p-customer" class="on">
     <figcaption><b>الزبون</b><small>يمسح QR الكاونتر، يسجل بالواتساب، وكارته جاهز بثواني</small>
       <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">🪪 كارت جاهز:
-        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="icon">افتح من الأيقونة</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
+        <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="icon">افتح من الأيقونة</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button><button type="button" data-ready="menu">اطلب من المنيو</button></span>
       <span class="helper where" role="group" aria-label="مكان الزبون">📍 مكان الزبون:
         <button type="button" data-where="near" aria-pressed="true">🏮 يم المحل</button><button type="button" data-where="far" aria-pressed="false">🏠 بعيد</button></span>
       <span class="helper where" role="group" aria-label="جو اليوم">🗓️ جو اليوم:
@@ -125,7 +125,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
 
 <dialog id="tools" aria-labelledby="toolsT">
   <h2 id="toolsT">أدوات التجربة</h2>
-  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="icon">افتح من الأيقونة</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button></span>
+  <span class="helper where" role="group" aria-label="كارت جاهز للتجربة">كارت جاهز: <button type="button" data-ready="m">ولد</button><button type="button" data-ready="f">بنت</button><button type="button" data-ready="new">تسجيل جديد</button><button type="button" data-ready="icon">افتح من الأيقونة</button><button type="button" data-ready="shilla">سوّي شلّة</button><button type="button" data-ready="invite">دعوة شلّة</button><button type="button" data-ready="menu">اطلب من المنيو</button></span>
   <span class="helper where" role="group" aria-label="جو اليوم">جو اليوم: <button type="button" data-day="" aria-pressed="true">عادي</button><button type="button" data-day="friday" aria-pressed="false">🕌 جمعة</button><button type="button" data-day="fasting" aria-pressed="false">🌙 قبل الفطور</button><button type="button" data-day="iftar" aria-pressed="false">🌙 بعد الفطور</button><button type="button" data-day="fitr" aria-pressed="false">🎉 عيد الفطر</button><button type="button" data-day="mosul" aria-pressed="false">🏛️ مناسبة</button></span>
   <span class="helper where" role="group" aria-label="مكان الزبون">مكان الزبون: <button type="button" data-where="near" aria-pressed="true">يم المحل</button><button type="button" data-where="far" aria-pressed="false">بعيد</button></span>
   <span class="helper" id="helper2"></span>
@@ -233,6 +233,7 @@ footer button{min-height:44px;border:1px solid var(--line);background:var(--card
     const b = e.target.closest?.('[data-ready]'); if (!b) return; tools.close(); showTab('customer');
     const f = byName('lulu-customer'); if (b.dataset.ready === 'new') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html'; return; }
     if (b.dataset.ready === 'invite') { try { localStorage.removeItem('lulu_card'); } catch { /* ignore */ } f.src = 'join.html?shilla=LULU24'; return; }
+    if (b.dataset.ready === 'menu') { f.src = `menu.html?${Date.now() % 1e6}`; return; }
     if (b.dataset.ready === 'icon') { const t = currentToken || decodeURIComponent((D.openReady('m') || '').split('t=')[1] || ''); try { sessionStorage.removeItem('lulu_open'); } catch { /* ignore */ } f.src = `card.html?t=${encodeURIComponent(t)}&o=${Date.now() % 1e6}`; return; }
     const url = D.openReady(b.dataset.ready); if (url) f.src = url;
   });

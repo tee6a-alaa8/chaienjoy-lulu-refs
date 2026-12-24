@@ -17,6 +17,7 @@ import { createShilla } from '../src/shared/shilla-core.js';
 import { SHILLA_DEFAULTS } from '../src/shared/shilla.js';
 import { shillaStore, sampleShilla, shillaBot } from './shilla-demo.js';
 import { samplePlay } from './play-seed.js';
+import { createOrders } from './orders-demo.js';
 import { GAME_DEFAULTS, drinkByKey } from '../src/shared/kitchen.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679';
@@ -135,13 +136,14 @@ export function stateFromSeed(seed, now = Date.now()) {
     cardMessages: [],
     draws: [],
     giftCups: [],
+    orders: [],
     waMessages: (seed.waMessages || []).map((m, i) => ({ ...m, id: i + 1, at: at(m.ago) })),
     feedback: (seed.feedback || []).map((f, i) => ({ ...f, id: i + 1, at: at(f.ago), done_at: at(f.done_ago) })),
   };
 }
 
 // stylize: دالة من الصفحة (بالتجربة تأثير بسيط بالـ canvas بدل الذكاء الاصطناعي). baseUrl: رابط صفحة الكارت.
-export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}, stylize = null, baseUrl = '' } = {}) {
+export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}, stylize = null, baseUrl = '', autoOrders = false } = {}) {
   const S = state;
   S.nameRequests = S.nameRequests || []; // تجربة محفوظة من قبل هذي الميزة
   S.feedback = S.feedback || [];
@@ -282,6 +284,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     notify: (c, body) => sendToCard(c, 'shilla', body, { setOffer: false }), give: (id, n, reason) => { const c = byId(id); const s = settings(); if (c && s.points_enabled && n > 0) announcePoints(c, { points: n, reason, ...addPointsRaw(c, n, reason, null, s), gift: true, why: POINT_REASON[reason] }, s); },
   }), { openDrinks: (id) => kitchen.openDrinks(id), outfit: (c) => { const l = kitchen.lookOf(c); return l.outfit ?? l.rank; } });
   const bot = shillaBot(S, shilla, byId);
+  const orders = createOrders({ S, settings: () => settings(), byToken: (t) => byToken(t), byId: (id) => byId(id), perOf, random: () => randomString(24, TOKEN_ALPHABET), auto: autoOrders,
+    tell: (c, body) => onNotify({ token: c.token, title: settings().program_name, body, kind: 'order' }) });
   const kitchen = createKitchen({
     season: (c) => seasonOf(c), extra: (id) => S.shilla.points.filter((x) => x.card_id === id), duelDrinks: (id) => shilla.duelDrinks(id), afterRound: (id, r) => shilla.onRound(id, r),
     lp: (d) => localParts(d), settings: () => settings(), card: byId, id: () => randomString(16, TOKEN_ALPHABET),
@@ -1397,7 +1401,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'look' && M === 'PUT') return [200, { card: publicCard(kitchen.setLook(card, body || {})) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
       if (seg.length === 2 && M === 'DELETE') {
-        shilla.forget(card.id);
+        shilla.forget(card.id); orders.unlink(card.id);
         S.cards = S.cards.filter((c) => c.id !== card.id);
         S.events = S.events.filter((e) => e.card_id !== card.id);
         S.cardMessages = S.cardMessages.filter((m) => m.card_id !== card.id);
@@ -1435,6 +1439,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'review' && M === 'POST') { markReviewClick(card); return [200, { ok: true, url: settings().review_url || null }]; }
       if (seg[2] === 'share.svg') return [200, { svg: cardImageSvg(card, { kind: 'broadcast', variant: Math.abs(Number(q('v')) || 0) % VARIANTS.length, headline: 'كارت الوفاء مالتي' }) }];
     }
+    if (seg[0] === 'orders' || (seg[0] === 'staff' && seg[1] === 'orders')) return orders.route(M, seg, body, role, need, role === 'owner' ? 'صاحب المحل' : 'الكاشير');
     if (p === '/staff/me') return [200, { role: role || null }];
     if (p === '/staff/login') return [200, { role: role || 'cashier' }];
     if (p === '/staff/logout') return [200, { ok: true }];

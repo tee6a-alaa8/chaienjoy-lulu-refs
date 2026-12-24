@@ -9,10 +9,13 @@ import * as esbuild from 'esbuild';
 import { DEFAULT_SETTINGS } from '../src/db.js';
 import { BRAND } from '../src/config.js';
 import { VERSION } from '../src/version.js';
+import { ITEMS } from '../../menu/js/data.js';
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const pub = path.join(root, 'public');
 const out = path.join(root, 'dist-demo');
+const menuDir = path.resolve(root, '../menu');
+const LIVE_MENU = 'https://chaienjoy-lulu-refs-production.up.railway.app/menu/'; // بالتجربة المنيو نسخة وياها، بس بطاقة الاتصال لازم بيها الرابط الحقيقي
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -28,7 +31,7 @@ const now = Date.now();
 const ago = (iso) => (iso ? Math.max(0, now - Date.parse(iso)) : null);
 const inWallet = (i) => i % 5 === 0 || i % 5 === 2;
 const seed = {
-  brand: BRAND,
+  brand: { ...BRAND, menuUrl: 'menu.html' },
   settings: {
     ...DEFAULT_SETTINGS,
     ...Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map(({ key, value }) => [key, JSON.parse(value)])),
@@ -55,7 +58,7 @@ fs.rmSync(tmp, { recursive: true, force: true });
 // الصفحات تستورد /shared/program.js (بالسيرفر ينخدم من src/shared): هنا ينحط داخل الحزمة
 const sharedPlugin = {
   name: 'shared',
-  setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); },
+  setup(build) { build.onResolve({ filter: /^\/shared\// }, (args) => ({ path: path.join(root, 'src', args.path) })); build.onResolve({ filter: /^\/menu\/js\// }, (args) => ({ path: path.join(menuDir, args.path.slice(6)) })); },
 };
 
 // الصور والأصوات. صفحة التجربة تتحمل 512 ملف، فالملفات اللي يطلبها الكود بس (مو الـ HTML) تنلزق ورا بعض بملفات أقل،
@@ -69,8 +72,17 @@ function pack(target, files) {
 }
 const inDir = (dir, re) => fs.readdirSync(path.join(out, dir)).filter((f) => re.test(f)).sort().map((f) => `${dir}/${f}`);
 pack('snd/all.mp3', inDir('snd', /\.mp3$/));
-for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
+// الشخصيات من رتبة 1 لـ 4 تنطلب من محرك الحركة بس، فصورتها تنزل ويا خرائطها بملف واحد (رتبة 0 والكريسمس يستعملها الـ HTML هم)
+for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.replace('.m.webp', '.webp')] : []), m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
 for (const [name, re] of [['cold', /^(col|top)-/], ['coffee', /^(ccol|ctop)-/], ['hot', /^(hcol|htop)-/], ['bits', /^bit-/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re));
+
+// صور المنيو: كل كوبين متجاورين ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
+const MENU_SKIP = /^(share\.jpg|b\/orders-)/;
+fs.cpSync(path.join(menuDir, 'img'), path.join(out, 'menu/img'), { recursive: true, filter: (p) => !MENU_SKIP.test(path.relative(path.join(menuDir, 'img'), p)) });
+const has = (f) => fs.existsSync(path.join(out, f));
+for (let i = 0; i < ITEMS.length; i += 2) pack(`menu/img/cups-${i / 2}.webp`, ITEMS.slice(i, i + 2).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
+pack('menu/img/thumbs.webp', inDir('menu/img/t', /\.webp$/)); pack('menu/img/fruit.webp', inDir('menu/img/i/f', /\.webp$/)); pack('menu/img/liquid.webp', inDir('menu/img/l', /\.webp$/));
+pack('menu/img/bits.webp', inDir('menu/img/i', /^(?!th\.).*\.webp$/)); // th تستعملها الألوان (CSS)
 
 // 2) المحرك + البديل عن fetch
 const buildMock = (dir, isPublic) => esbuild.build({
@@ -86,11 +98,15 @@ for (const f of ['kitchen.css', 'home.css', 'shilla.css']) fs.copyFileSync(path.
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 
+// تبديل لازم يصير: إذا تغيّر الأصل، البناء يوگف بدل ما تطلع تجربة خربانة
+function swap(code, from, to) { if (code.split(from).length !== 2) throw new Error(`build-demo: ما لگيت «${from}» مرة وحدة`); return code.replace(from, () => to); }
+
 // المسارات المطلقة (/card.html) تصير نسبية، لأن التجربة ما تنفتح من جذر الموقع
 function relativize(code) {
   return code
     .replace(/(location\.(?:href\s*=\s*|replace\())(['"`])\/\2/g, '$1$2join.html$2')
     .replace(/href=(\\?["'])\/\1/g, 'href=$1join.html$1')
+    .replace(/(["'`])\/(?:menu\/cashier\.html|cashier(?=\1))/g, '$1orders.html')
     .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen|shilla)\.html/g, '$1$2.html')
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
@@ -112,16 +128,42 @@ for (const [src, dest] of Object.entries(pages)) {
       stdin: { contents: entries.join('\n').replace(/from '\/js\//g, "from './js/"), resolveDir: pub, loader: 'js' },
       bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [sharedPlugin],
     });
-    const js = `(async () => {\n${relativize(result.outputFiles[0].text)}\n})().catch((e) => console.error(e));\n`;
+    if (dest === 'card.html') result.text = swap(result.outputFiles[0].text, 'shopVcard(brand)', `shopVcard({ ...brand, menuUrl: ${JSON.stringify(LIVE_MENU)} })`);
+    const js = `(async () => {\n${relativize(result.text || result.outputFiles[0].text)}\n})().catch((e) => console.error(e));\n`;
     const name = dest.replace('.html', '.js');
     fs.writeFileSync(path.join(out, 'js', name), js);
     html = html.replace('</body>', `<script src="js/${name}"></script>\n</body>`);
   }
   html = html
     .replace(/href="\/"/g, 'href="join.html"')
+    .replace(/"\/menu\/cashier\.html"/g, '"orders.html"')
     .replace(/(href|src)="\/([^"/][^"]*)"/g, '$1="$2"')
     .replace(/<meta charset="utf-8">/, `<meta charset="utf-8">\n${MOCK}`);
   fs.writeFileSync(path.join(out, dest), relativize(html));
+}
+
+// المنيو وشاشة الطلبات (../menu) داخل التجربة: نفس ملفاتهم، والطلبات تروح لمحرك التجربة (demo/orders-demo.js) مو للمحل
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#'; // mock.js يبدّلها بالصورة الملزوقة
+const menuPlugin = {
+  name: 'menu',
+  setup(build) {
+    build.onLoad({ filter: /menu\/js\/gl\.js$/ }, ({ path: p }) => {
+      let c = read(p);
+      c = swap(c, 'new URL(`../img/${n}.webp`, import.meta.url).href', '`menu/img/${n}.webp`'); c = swap(c, 'im.src = url(x.n);', ''); c = swap(c, 'try { await im.decode();', 'try { await window.LULU_SRC(im, url(x.n)); await im.decode();');
+      return { contents: c, loader: 'js' };
+    });
+  },
+};
+const menuImg = (code) => code.replace(/(["'`])img\/([ct])\/\$\{/g, `$1${BLANK}menu/img/$2/\${`).replace(/(["'`(])(?:\.\.\/)?img\//g, '$1menu/img/');
+for (const [src, dest, css, js] of [['index.html', 'menu', 'menu.css', 'app.js'], ['cashier.html', 'orders', 'cashier.css', 'cashier.js']]) {
+  const result = await esbuild.build({ entryPoints: [path.join(menuDir, 'js', js)], bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [menuPlugin], define: { 'import.meta.url': 'location.href' } });
+  fs.writeFileSync(path.join(out, 'js', `${dest}.js`), `(async () => {\n${relativize(menuImg(result.outputFiles[0].text))}\n})().catch((e) => console.error(e));\n`);
+  fs.writeFileSync(path.join(out, 'css', `${dest}.css`), read(path.join(menuDir, 'css', css))
+    .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(menuDir, 'fonts', f)).toString('base64')})`).replace(/url\(\.\.\/img\//g, 'url(../menu/img/'));
+  let html = read(path.join(menuDir, src)).replace(/<link rel="(?:preload|manifest|icon|apple-touch-icon)"[^>]*>\s*/g, '').replace(/<meta (?:property="og:|name="twitter:|name="claude:)[^>]*>\s*/g, '');
+  html = swap(html, `<script type="module" src="js/${js}"></script>`, ''); html = swap(html, `css/${css}`, `css/${dest}.css`);
+  html = html.replace('</body>', () => `<script src="js/${dest}.js"></script>\n</body>`).replace('<meta charset="utf-8">', () => `<meta charset="utf-8">\n${MOCK}`);
+  fs.writeFileSync(path.join(out, `${dest}.html`), relativize(menuImg(html)));
 }
 
 // 4) الصفحة الرئيسية للتجربة (الشاشات الثلاث)
@@ -133,8 +175,11 @@ shell(out, 'shell.html');
 const pubOut = path.join(root, 'dist-try');
 fs.rmSync(pubOut, { recursive: true, force: true });
 fs.cpSync(out, pubOut, { recursive: true });
-for (const n of ['staff', 'admin', 'poster']) for (const f of [`${n}.html`, `js/${n}.js`]) fs.rmSync(path.join(pubOut, f), { force: true });
+for (const n of ['staff', 'admin', 'poster', 'orders']) for (const f of [`${n}.html`, `js/${n}.js`]) fs.rmSync(path.join(pubOut, f), { force: true });
+fs.rmSync(path.join(pubOut, 'css/orders.css'));
+fs.writeFileSync(path.join(pubOut, 'menu.html'), swap(read(path.join(pubOut, 'menu.html')), '</head>', '<style>.crew{display:none!important}</style>\n</head>')); // ماكو شاشة كاشير هنا
 await buildMock(pubOut, true);
 shell(pubOut, 'shell-customer.html');
 
+for (const d of [out, pubOut]) { const n = fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).length; if (n > 512) throw new Error(`${path.basename(d)}: ${n} ملف، والصفحة تتحمل 512`); }
 console.log(`✓ النسخة التجريبية جاهزة: ${path.relative(process.cwd(), out)}/ ونسخة الزبائن ${path.relative(process.cwd(), pubOut)}/ (${seed.cards.length} زبون تجريبي)`);

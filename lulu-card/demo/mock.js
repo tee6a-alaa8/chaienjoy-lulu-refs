@@ -56,7 +56,7 @@ try {
       subscribe: async () => ({ toJSON: () => ({ endpoint: `https://demo.invalid/push/${Math.random().toString(36).slice(2)}`, keys: { p256dh: 'demo', auth: 'demo' } }) }),
     },
   };
-  Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => fakeReg, ready: Promise.resolve(fakeReg) }, configurable: true });
+  Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => fakeReg, getRegistration: async () => undefined, ready: Promise.resolve(fakeReg) }, configurable: true });
   if (!('PushManager' in window)) window.PushManager = function PushManager() {};
   window.Notification = {
     get permission() { return ls.getItem('lulu_demo_perm') || 'default'; },
@@ -137,8 +137,8 @@ function note(msg) {
   let el = document.getElementById('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
   el.className = 'toast'; el.textContent = msg;
-  requestAnimationFrame(() => el.classList.add('show'));
-  setTimeout(() => el.classList.remove('show'), 3200);
+  requestAnimationFrame(() => el.classList.add('show', 'on')); // on = اسمها بصفحات المنيو
+  setTimeout(() => el.classList.remove('show', 'on'), 3200);
 }
 window.print = () => note('بالنسخة الحقيقية ينطبع البوستر من هنا 🖨️');
 // نافذة جديدة ما تنفتح داخل العارض: روابط الواتساب ننفتحها كرابط عادي، والباقي ملاحظة
@@ -160,7 +160,7 @@ function loadState() {
     if (s?.v === 4) {
       const old = ['birthday_gift', 'birthday_text', 'winback_text', 'nudge_text'];
       for (const k of old) if (!(k in __SEED__.settings)) delete s.settings?.[k];
-      s.settings = { ...__SEED__.settings, ...s.settings };
+      s.settings = { ...__SEED__.settings, ...s.settings }; s.brand = __SEED__.brand;
       return s;
     }
   } catch { /* ignore */ }
@@ -198,7 +198,7 @@ if (isHost || !isFrame) {
     onNotify: (n) => listeners.forEach((fn) => fn({ type: 'notify', ...n })),
     onWhatsApp: (n) => listeners.forEach((fn) => fn({ type: 'whatsapp', ...n })),
     stylize: demoStylize,
-    baseUrl: new URL('./', location.href).href,
+    baseUrl: new URL('./', location.href).href, autoOrders: PUBLIC,
   });
 }
 
@@ -206,7 +206,7 @@ const roleForPage = (name, file) => {
   if (name === 'lulu-staff') return 'cashier';
   if (name === 'lulu-admin') return 'owner';
   if (name === 'lulu-customer') return null;
-  if (file === 'staff.html') return 'cashier';
+  if (file === 'staff.html' || file === 'orders.html') return 'cashier';
   if (file === 'admin.html' || file === 'poster.html') return 'owner';
   return null;
 };
@@ -289,7 +289,7 @@ window.LuluDemo = {
   },
   reset() {
     for (const k of [STORE_KEY, 'lulu_demo_v3', 'lulu_card', 'lulu_demo_perm', 'lulu_demo_geo', 'lulu_demo_cam', 'lulu_demo_where']) { try { ls.removeItem(k); } catch { /* ignore */ } }
-    for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^lulu_(stage|push)_/.test(k || '')) ls.removeItem(k); }
+    for (let i = ls.length - 1; i >= 0; i--) { const k = ls.key(i); if (/^(lulu_(stage|push)_|chai\.)/.test(k || '')) ls.removeItem(k); }
     location.reload();
   },
 };
@@ -303,11 +303,18 @@ async function packed(f, type) {
   if (!packs.has(file)) packs.set(file, realFetch(file).then((r) => { if (!r.ok) throw new Error(file); return r.arrayBuffer(); }).catch((e) => { packs.delete(file); throw e; }));
   return new Blob([(await packs.get(file)).slice(at, at + len)], { type });
 }
+// صور المنيو تنكتب داخل HTML: البناء يخليها صورة شفافة وبآخرها الاسم الحقيقي، وهنا تتبدل
+const realName = (v) => { const m = /^data:image\/gif;base64,[^#]+#(menu\/.+)$/.exec(v); return m ? m[1] : v; };
 const imgSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
 Object.defineProperty(HTMLImageElement.prototype, 'src', { ...imgSrc, set(v) {
-  if (!Object.hasOwn(__PACK__, v)) { imgSrc.set.call(this, v); return; }
+  v = realName(String(v)); if (!Object.hasOwn(__PACK__, v)) { imgSrc.set.call(this, v); return; }
   packed(v, 'image/webp').then((b) => { const u = URL.createObjectURL(b); this.addEventListener('load', () => setTimeout(() => URL.revokeObjectURL(u), 5000), { once: true }); imgSrc.set.call(this, u); }, () => this.dispatchEvent(new Event('error')));
 } });
+// للي ينتظر الصورة قبل ما يستعملها (لوحة رسم المنيو): ينحل الوعد بعد ما ينحط المصدر
+window.LULU_SRC = async (im, v) => {
+  if (!Object.hasOwn(__PACK__, v)) { im.src = v; return; }
+  const u = URL.createObjectURL(await packed(v, 'image/webp')); im.addEventListener('load', () => setTimeout(() => URL.revokeObjectURL(u), 5000), { once: true }); imgSrc.set.call(im, u);
+};
 window.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   const path = new URL(url, location.href).pathname;
@@ -319,6 +326,7 @@ window.fetch = async (input, init = {}) => {
   const role = roleForPage(window.name, page);
   const [status, data] = isFrame ? await remoteHandle(method, apiPath, body, role) : await localHandle(method, apiPath, body, role, page);
   if (!status) throw new TypeError('demo host not reachable');
+  if (page === 'orders.html' && /\/staff\/me$/.test(path)) Object.assign(data, { name: data.role === 'owner' ? 'صاحب المحل' : 'الكاشير', vapidPublicKey: 'demo' });
   if (status === 200 && /\/photo\/stylize$/.test(path)) setTimeout(() => note('بالتجربة هذا تأثير بسيط. بالنسخة الحقيقية الذكاء الاصطناعي يرسم الصورة بالطابع الصيني 🏮'), 400);
   // الكارت يگول «وصل رأيك للمحل»، وبالتجربة هذا مو صحيح
   if (PUBLIC && status < 300 && method === 'POST' && /\/feedback$/.test(path)) setTimeout(() => note('شكراً! بالتجربة الرأي ما يوصل وحده، دزوه بالواتساب من فوك'), 350);
@@ -390,6 +398,7 @@ async function qrFor(src) {
   return null;
 }
 function patchImages(root = document) {
+  for (const img of root.querySelectorAll?.('img[src*="#menu/"]') || []) img.src = img.getAttribute('src');
   for (const img of root.querySelectorAll?.('img[src*="api/"]') || []) {
     const src = img.getAttribute('src');
     img.removeAttribute('src');
@@ -397,14 +406,27 @@ function patchImages(root = document) {
   }
 }
 new MutationObserver((list) => {
-  for (const r of list) for (const n of r.addedNodes) if (n.nodeType === 1) { if (n.matches('img[src*="api/"]')) patchImages(n.parentNode); else patchImages(n); }
+  for (const r of list) for (const n of r.addedNodes) if (n.nodeType === 1) { if (n.matches('img[src*="api/"],img[src*="#menu/"]')) patchImages(n.parentNode); else patchImages(n); }
 }).observe(document.documentElement, { childList: true, subtree: true });
 
 // نسخة الزبائن: روابط الكارت والدعوة وهمية، فما نخلي أحد يدزها لصديق أو لواتساب المحل
-if (PUBLIC && !isHost) document.addEventListener('click', (e) => {
+if (PUBLIC && !isHost && page !== 'menu.html') document.addEventListener('click', (e) => {
   const t = e.target.closest?.('a[href*="wa.me/"],[data-a="sharelink"],[data-a="copylink"],#share'); if (!t) return;
   e.preventDefault(); if (!t.matches('a')) e.stopImmediatePropagation();
   note(page === 'shilla.html' ? 'بالتجربة أصدقاءكم يدخلون وحدهم بعد ثواني. بالنسخة الرسمية تندز الدعوة من هنا' : 'بالنسخة الرسمية ينفتح من هنا، والرسالة مكتوبة جاهزة');
+}, true);
+
+// المنيو والطلبات: ما نفتح واتساب حقيقي من التجربة (حتى ما يوصل طلب تجريبي للمحل أو لزبون). الطلب نفسه يوصل لشاشة الكاشير التجريبية
+if (page === 'menu.html' || page === 'orders.html') document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href*="wa.me/"],a.crew,#send'); if (!a) return; e.preventDefault();
+  const say = (m, after = 0) => setTimeout(() => {
+    document.getElementById('demo-note')?.remove(); const el = document.createElement('p'); el.id = 'demo-note'; el.setAttribute('role', 'status'); el.textContent = m;
+    el.style.cssText = 'position:fixed;z-index:99;inset-inline:16px;bottom:max(20px,env(safe-area-inset-bottom));margin:0 auto;max-width:360px;padding:12px 18px;border-radius:16px;background:#fff6e2;color:#2b1a10;font-weight:700;font-size:15px;line-height:1.6;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.45)';
+    ([...document.querySelectorAll('dialog[open]')].at(-1) || document.body).append(el); setTimeout(() => el.remove(), 4200);
+  }, after);
+  if (a.matches('.crew')) say('شاشة الكاشير هنا بتبويب «الكاشير»');
+  else if (a.id === 'send') { if (a.matches('.green')) say(PUBLIC ? 'هذا طلب تجريبي وما يوصل للمحل. بالموقع الحقيقي ينفتح الواتساب هم' : 'الطلب وصل لشاشة الكاشير. بالموقع الحقيقي ينفتح الواتساب هم', 1400); }
+  else say('بالموقع الحقيقي ينفتح الواتساب، والرسالة مكتوبة جاهزة');
 }, true);
 
 // روابط ما تشتغل بالتجربة
