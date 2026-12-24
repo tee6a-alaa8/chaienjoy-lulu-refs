@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
 import { contrast, inkOn, dusk, CREAM } from '../js/color.js';
-import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP } from '../js/data.js';
+import { DRINKS, FOOD, ITEMS, DEPTS, CATS, ING, EXTRAS, SUGARS, HOT_GROUPS, byId, inCat, catsOf, deptOf, pickOf, fromPrice, partsOf, allergensOf, extraName, extraPrice, extrasOf, SHOP, byKey, face, facesOf, keyOf, pic, WAS } from '../js/data.js';
 import { SLOGAN } from '../js/slogans.js';
 import { TXT, LANGS } from '../js/i18n.js';
 import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
@@ -26,7 +26,7 @@ const BOARD = {
 const SWEETS = {
   cake: { london_cake: 5000, matilda_cake: 4000, chocolate_cake: 3000, blueberry_cake: 3500, lazy_cake: 3500, chinese_cake: 5000 },
   cheesecake: { cheesecake_pistachio: 5000, cheesecake_chocolate: 5000, cheesecake_lotus: 5000 },
-  layer: { layer_chocolate: 3000, layer_cloud: 3000, layer_lotus: 3000, layer_pistachio: 3000 },
+  layer: { layer_cake: 3000 },
   cookies: { pizza_cookie: 3500, butter_cookies: 3500 },
   dumplings: { dumpling_beef: 6000, dumpling_chicken: 5000 },
 };
@@ -46,7 +46,7 @@ test('الأصناف والأسعار مطابقة لشاشات المحل', () 
 });
 
 test('الحلويات والدامبلنغ: الأصناف والأسعار والخيارات مطابقة لمنيو المحل', () => {
-  assert.deepEqual(CATS.map((c) => c.id), [...Object.keys(BOARD), ...Object.keys(SWEETS)]); assert.equal(FOOD.length, 17); assert.equal(ITEMS.length, 61);
+  assert.deepEqual(CATS.map((c) => c.id), [...Object.keys(BOARD), ...Object.keys(SWEETS)]); assert.equal(FOOD.length, 14); assert.equal(ITEMS.length, 58);
   for (const [c, items] of Object.entries(SWEETS)) { assert.deepEqual(inCat(c).map((d) => d.id), Object.keys(items), c); for (const [id, pr] of Object.entries(items)) { assert.equal(byId[id].price, pr, id); assert.equal(byId[id].food, deptOf(c)); } }
   assert.deepEqual(byId.chinese_cake.opts.list.map((o) => o.price), [5000, 7000, 20000]); assert.deepEqual(FOOD.filter(fromPrice).map((d) => d.id), ['chinese_cake']);
   assert.deepEqual(FOOD.filter((d) => d.opts?.id === 'sauce').map((d) => d.id), ['dumpling_beef', 'dumpling_chicken']); assert.equal(pickOf(byId.dumpling_beef).id, 'both');
@@ -63,9 +63,20 @@ test('الأكل: سعر الخيار، بدون سكر ولا إضافات، و
   c = O.addLine(c, { id: 'americano', qty: 5 }); assert.ok(O.freeDelivery(c)); assert.deepEqual(DEPTS.map((d) => O.deptCount(c, d.id)), [5, 6, 0]);
 });
 
+test('النكهات المصورة: كل نكهة وجه لحالها، والسلة صنف واحد ويا اختياره', () => {
+  assert.deepEqual(facesOf(byId.butter_cookies).map((d) => [keyOf(d), pic(d), d.word.ar]), [['butter_cookies:double', 'cookie_double', 'دبل چوكليت'], ['butter_cookies:red', 'cookie_red', 'ريد ڤيلڤيت'], ['butter_cookies:ny', 'cookie_ny', 'نيويورك']]);
+  assert.deepEqual(facesOf(byId.layer_cake).map(keyOf), ['layer_cake:chocolate', 'layer_cake:cloud', 'layer_cake:lotus', 'layer_cake:pistachio']); assert.deepEqual(facesOf(byId.london_cake), [byId.london_cake]);
+  for (const d of FOOD.filter((x) => x.opts?.faces)) for (const x of facesOf(d)) { assert.equal(byKey[keyOf(x)], x); assert.equal(face(d, x.pick), x); assert.equal(x.price, d.price); assert.deepEqual(partsOf(d, x.pick), x.parts); for (const l of ['ar', 'en', 'ku']) assert.ok(x.word[l] && x.title[l] && x.desc[l], keyOf(x)); }
+  // حساسية النكهة نفسها بس. وبدون اختيار تنحسب كل النكهات
+  assert.ok(allergensOf(byId.layer_cake, [], 'pistachio').includes('nuts')); assert.ok(!allergensOf(byId.layer_cake, [], 'lotus').includes('nuts')); assert.ok(allergensOf(byId.layer_cake).includes('nuts'));
+  // سلة قديمة بموبايل الزبون: كل لير كيك كان صنف لحاله
+  assert.deepEqual(Object.keys(WAS), ['layer_chocolate', 'layer_cloud', 'layer_lotus', 'layer_pistachio']); assert.deepEqual(line({ id: 'layer_lotus', qty: 2 }), { id: 'layer_cake', pick: 'lotus', extras: [], note: '', qty: 2 });
+  let c = O.addLine([], { id: 'layer_cake', pick: 'lotus' }); c = O.addLine(c, { id: 'layer_lotus' }); c = O.addLine(c, { id: 'layer_cake', pick: 'cloud' }); assert.deepEqual(c.map((l) => [l.pick, l.qty]), [['lotus', 2], ['cloud', 1]]); assert.equal(O.cartTotal(c), 9000);
+});
+
 test('حساسية الأكل: المكسرات والقمح، والصوص ينحسب حسب الاختيار', () => {
   for (const d of FOOD) assert.ok(allergensOf(d).includes('wheat'), d.id);
-  for (const id of ['london_cake', 'chocolate_cake', 'lazy_cake', 'cheesecake_pistachio', 'cheesecake_chocolate', 'layer_chocolate', 'layer_pistachio', 'pizza_cookie']) assert.ok(allergensOf(byId[id]).includes('nuts'), id);
+  for (const id of ['london_cake', 'chocolate_cake', 'lazy_cake', 'cheesecake_pistachio', 'cheesecake_chocolate', 'layer_cake', 'pizza_cookie']) assert.ok(allergensOf(byId[id]).includes('nuts'), id);
   assert.deepEqual(allergensOf(byId.dumpling_beef, [], 'both').sort(), ['egg', 'soy', 'wheat']); assert.deepEqual(allergensOf(byId.dumpling_beef, [], 'soy').sort(), ['soy', 'wheat']); assert.deepEqual(allergensOf(byId.dumpling_beef, [], 'spicy').sort(), ['egg', 'wheat']);
   assert.ok(!partsOf(byId.dumpling_beef, 'spicy').includes('soySauce')); assert.ok(!partsOf(byId.dumpling_beef, 'soy').includes('spicyMayo')); assert.deepEqual(partsOf(byId.dumpling_beef, 'both'), byId.dumpling_beef.parts); assert.deepEqual(partsOf(byId.americano), byId.americano.parts);
   for (const l of ['ar', 'en', 'ku']) for (const d of ITEMS) for (const a of allergensOf(d)) assert.ok(TXT[l].allergy[a], a);
@@ -83,7 +94,8 @@ test('كل صنف إله ثلاث لغات وصورة ومكونات معرّف�
 
 test('كل صورة يطلبها المشهد موجودة: الصنف وصورته الصغيرة وظهر الكوب والمكونات', async () => {
   const names = (dir) => readdirSync(new URL('../img/' + dir, import.meta.url)).filter((x) => x.endsWith('.webp')).map((x) => x.replace('.webp', '')).sort(), ids = ITEMS.map((d) => d.id).sort();
-  assert.deepEqual(names('c/'), ids); assert.deepEqual(names('t/'), ids); assert.deepEqual(names('k/'), DRINKS.map((d) => d.id).sort());
+  const shots = [...ids, ...ITEMS.filter((d) => d.opts?.faces).flatMap((d) => d.opts.list.map((o) => o.img))].sort(), solid = shots.filter((x) => !byId[x]?.opts?.faces && !(byId[x] && (!byId[x].food || byId[x].cat === 'dumplings')));
+  assert.deepEqual(names('c/'), shots); assert.deepEqual(names('t/'), shots); assert.deepEqual(names('m/'), solid); for (const x of solid) assert.ok(existsSync(new URL(`../img/m/${x}.bin`, import.meta.url)), x); // كل حلوى إلها مجسّم assert.deepEqual(names('k/'), DRINKS.map((d) => d.id).sort());
   assert.deepEqual(names('l/'), ['berry', 'caramel', 'choco', 'coffee', 'jasmine', 'lotus', 'map', 'milk', 'pistachio', 'soy', 'spicy', 'tea']);
   assert.deepEqual(names('i/f/'), ['apricot', 'banana', 'coconut', 'corn', 'dragon', 'ginger', 'lemon', 'mango', 'mint', 'oreo', 'passion', 'peach', 'pistachio', 'pomegranate', 'protein', 'strawberry']);
   assert.deepEqual(names('i/'), ['biscuit', 'bits', 'bobo', 'bubble', 'cocoa', 'cookie', 'cream', 'cubes', 'dew', 'dump', 'grain', 'sago', 'sauce', 'steam', 'th', 'violet']);
@@ -93,9 +105,9 @@ test('كل صورة يطلبها المشهد موجودة: الصنف وصور�
 });
 
 test('الاقتراحات أصناف موجودة، وما تقترح نفس الكوب', () => {
-  for (const m of MOODS) { assert.equal(new Set(m.d).size, m.d.length); m.d.forEach((id) => assert.ok(byId[id], id)); for (const l of ['ar', 'en', 'ku']) assert.ok(TXT[l].mood[m.id]); assert.equal(forMood(m.id, 1).length, 3); }
+  for (const m of MOODS) { assert.equal(new Set(m.d).size, m.d.length); m.d.forEach((id) => assert.ok(byKey[id] && !(byKey[id].opts?.faces && !byKey[id].key), id)); for (const l of ['ar', 'en', 'ku']) assert.ok(TXT[l].mood[m.id]); assert.equal(forMood(m.id, 1).length, 3); }
   for (const d of DRINKS) { assert.ok(byId[NEXT[d.id]] && !byId[NEXT[d.id]].food, d.id); assert.notEqual(NEXT[d.id], d.id); }
-  for (const d of ITEMS) { assert.ok(PAIR[d.id], d.id); assert.notEqual(!!pairOf(d).food, !!d.food, d.id); } // المشروب ينقترح وياه أكل، والأكل مشروب
+  for (const d of ITEMS.flatMap(facesOf)) { assert.ok(byKey[PAIR[keyOf(d)]], keyOf(d)); assert.notEqual(!!pairOf(d).food, !!d.food, d.id); } // المشروب ينقترح وياه أكل، والأكل مشروب
   assert.ok(forCart([line({ id: 'dumpling_beef' })]).some((d) => d.id === 'dumpling_chicken')); byId.dumpling_beef.soldOut = true; try { assert.ok(pairOf(byId.mint_lemon_jasmine_tea).food); assert.ok(!forMood('hungry').some((d) => d.id === 'dumpling_beef')); } finally { delete byId.dumpling_beef.soldOut; }
   const cart = [line({ id: 'strawberry_matcha' }), line({ id: 'caramel_bubble_coffee' })], s = forCart(cart).map((d) => d.id); assert.equal(new Set(s).size, 3); cart.forEach((l) => assert.ok(!s.includes(l.id)));
 });
@@ -105,8 +117,8 @@ test('صور المحل المرسلة للمرجع ما موجودة داخل �
 });
 
 test('جملة تسويقية مختلفة لكل صنف بثلاث لغات', () => {
-  assert.deepEqual(Object.keys(SLOGAN).sort(), ITEMS.map((d) => d.id).sort());
-  for (let l = 0; l < 3; l++) { const all = Object.values(SLOGAN).map((x) => x[l]); assert.equal(new Set(all).size, ITEMS.length); all.forEach((x) => assert.ok(x && x.length <= 42, x)); }
+  const shown = [...ITEMS, ...ITEMS.flatMap(facesOf)].map(pic); assert.deepEqual(Object.keys(SLOGAN).sort(), [...new Set(shown)].sort());
+  for (let l = 0; l < 3; l++) { const all = Object.values(SLOGAN).map((x) => x[l]); assert.equal(new Set(all).size, all.length); all.forEach((x) => assert.ok(x && x.length <= 42, x)); }
 });
 
 test('النصوص كاملة باللغات الثلاث', () => {
