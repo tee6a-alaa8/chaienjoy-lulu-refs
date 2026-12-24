@@ -83,7 +83,7 @@ def sign(y, size):
     lw, gap, zw = 5.9 * size, 0.3 * size, 2.5 * size
     x0 = 600 - (lw + gap + zw) / 2
     a(f'<g filter="url(#glow)" fill="#fbf8ff"><text x="{x0:.1f}" y="{y}" textLength="{lw:.1f}" lengthAdjust="spacingAndGlyphs" font-family="{FONT}" font-weight="700" font-size="{size}">CHA i ENJOY</text>'
-      f'<text x="{x0+lw+gap:.1f}" y="{y}" textLength="{zw:.1f}" lengthAdjust="spacing" font-family="{ZH}" font-size="{size*.8:.1f}">茶之己</text></g>')
+      f'<text x="{x0+lw+gap:.1f}" y="{y}" textLength="{zw:.1f}" lengthAdjust="spacing" font-family="{ZH}" font-size="{size*.8:.1f}">茶乙己</text></g>')
 sign(74, 36)
 
 # --- 2) الطابق الأول ورا زجاج صافي ---
@@ -101,7 +101,7 @@ for x in (60, 150, 240, 330):
     a(f'<circle cx="{x}" cy="11" r="3.2" fill="#fffbe9"/><circle cx="{x}" cy="11" r="9" fill="url(#lamp)" opacity=".7"/>')
 # حروف الجدار البيضة (مفرغة مثل الحقيقية)
 a(f'<g fill="none" stroke="#fffaf0" stroke-width="1.5" stroke-linejoin="round"><text x="{iw*0.12:.0f}" y="64" textLength="{iw*0.44:.0f}" lengthAdjust="spacingAndGlyphs" font-family="{FONT}" font-weight="700" font-size="30">CHA i ENJOY</text>'
-  f'<text x="{iw*0.58:.0f}" y="64" font-family="{ZH}" font-size="21" letter-spacing="2">茶之己</text></g>')
+  f'<text x="{iw*0.58:.0f}" y="64" font-family="{ZH}" font-size="21" letter-spacing="2">茶乙己</text></g>')
 # أيقونات البراند على الجدار الجانبي
 def flower(cx, cy, r, col='#fffaf0'):
     return ''.join(f'<ellipse cx="{cx}" cy="{cy-r*.55:.1f}" rx="{r*.32:.1f}" ry="{r*.5:.1f}" transform="rotate({i*60} {cx} {cy})" fill="{col}"/>' for i in range(6))

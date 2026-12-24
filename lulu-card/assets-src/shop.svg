@@ -55,7 +55,7 @@
 <path d="M390 104L810 136" stroke="url(#led)" stroke-width="4" filter="url(#glow)"/>
 <rect x="380" y="198" width="440" height="15" fill="#6b4428"/><rect x="380" y="198" width="440" height="3" fill="#8a5a36"/>
 <path d="M380 210H820" stroke="#ffb04a" stroke-width="3.4" filter="url(#glow)"/>
-<g filter="url(#glow)" fill="#fbf8ff"><text x="443.4" y="74" textLength="212.4" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="36">CHA i ENJOY</text><text x="666.6" y="74" textLength="90.0" lengthAdjust="spacing" font-family="WenQuanYi Zen Hei" font-size="28.8">茶之己</text></g>
+<g filter="url(#glow)" fill="#fbf8ff"><text x="443.4" y="74" textLength="212.4" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="36">CHA i ENJOY</text><text x="666.6" y="74" textLength="90.0" lengthAdjust="spacing" font-family="WenQuanYi Zen Hei" font-size="28.8">茶乙己</text></g>
 <rect x="390" y="213" width="420" height="159" fill="url(#slats)"/><rect x="390" y="213" width="420" height="159" fill="url(#woodShade)"/>
 <svg x="408" y="223" width="384" height="141" viewBox="0 0 384 141">
 <rect width="384" height="141" fill="url(#upWall)"/>
@@ -71,7 +71,7 @@
 <circle cx="150" cy="11" r="3.2" fill="#fffbe9"/><circle cx="150" cy="11" r="9" fill="url(#lamp)" opacity=".7"/>
 <circle cx="240" cy="11" r="3.2" fill="#fffbe9"/><circle cx="240" cy="11" r="9" fill="url(#lamp)" opacity=".7"/>
 <circle cx="330" cy="11" r="3.2" fill="#fffbe9"/><circle cx="330" cy="11" r="9" fill="url(#lamp)" opacity=".7"/>
-<g fill="none" stroke="#fffaf0" stroke-width="1.5" stroke-linejoin="round"><text x="46" y="64" textLength="169" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="30">CHA i ENJOY</text><text x="223" y="64" font-family="WenQuanYi Zen Hei" font-size="21" letter-spacing="2">茶之己</text></g>
+<g fill="none" stroke="#fffaf0" stroke-width="1.5" stroke-linejoin="round"><text x="46" y="64" textLength="169" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="30">CHA i ENJOY</text><text x="223" y="64" font-family="WenQuanYi Zen Hei" font-size="21" letter-spacing="2">茶乙己</text></g>
 <path d="M326 22V115" stroke="#2b1c12" stroke-width="1.6"/>
 <rect x="340" y="40" width="11" height="11" rx="3" transform="rotate(45 345.5 45.5)" fill="#fffaf0" opacity=".95"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(0 366 46)" fill="#fffaf0"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(60 366 46)" fill="#fffaf0"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(120 366 46)" fill="#fffaf0"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(180 366 46)" fill="#fffaf0"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(240 366 46)" fill="#fffaf0"/><ellipse cx="366" cy="41.6" rx="2.6" ry="4.0" transform="rotate(300 366 46)" fill="#fffaf0"/>
 <ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(0 346 72)" fill="#fffaf0"/><ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(60 346 72)" fill="#fffaf0"/><ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(120 346 72)" fill="#fffaf0"/><ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(180 346 72)" fill="#fffaf0"/><ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(240 346 72)" fill="#fffaf0"/><ellipse cx="346" cy="67.6" rx="2.6" ry="4.0" transform="rotate(300 346 72)" fill="#fffaf0"/><path d="M366 64l7 7-7 7-7-7z" fill="#fffaf0" opacity=".95"/>
@@ -93,7 +93,7 @@
 <path d="M376 404 L420 400 L456 386 L486 396 L522 380 L560 392 L586 384 L614 394 L652 378 L690 392 L730 384 L766 396 L824 400 L824 424 H376z" fill="url(#nightStone)" opacity=".85"/>
 <path d="M376 404 L420 400 L456 386 L486 396 L522 380 L560 392 L586 384 L614 394 L652 378 L690 392 L730 384 L766 396 L824 400 V372 H376z" fill="#ffc46b" opacity=".25" filter="url(#soft)"/>
 <path d="M376 404 L420 400 L456 386 L486 396 L522 380 L560 392 L586 384 L614 394 L652 378 L690 392 L730 384 L766 396 L824 400" stroke="#ffe0a0" stroke-width="2.2" fill="none" filter="url(#glow)"/>
-<g filter="url(#glow)" fill="#fbf8ff"><text x="426.0" y="438" textLength="236.0" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="40">CHA i ENJOY</text><text x="674.0" y="438" textLength="100.0" lengthAdjust="spacing" font-family="WenQuanYi Zen Hei" font-size="32.0">茶之己</text></g>
+<g filter="url(#glow)" fill="#fbf8ff"><text x="426.0" y="438" textLength="236.0" lengthAdjust="spacingAndGlyphs" font-family="Quicksand" font-weight="700" font-size="40">CHA i ENJOY</text><text x="674.0" y="438" textLength="100.0" lengthAdjust="spacing" font-family="WenQuanYi Zen Hei" font-size="32.0">茶乙己</text></g>
 <rect x="328" y="450" width="544" height="12" rx="2" fill="#171211"/><rect x="328" y="450" width="544" height="2" fill="#3a302b"/>
 <rect x="390" y="462" width="420" height="172" fill="#3a2414"/>
 <rect x="390" y="462" width="420" height="14" fill="#ffd08a"/><path d="M390 474H810" stroke="#ff9d3a" stroke-width="3" filter="url(#glow)"/>
