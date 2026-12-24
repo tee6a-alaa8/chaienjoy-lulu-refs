@@ -78,7 +78,7 @@ export function createApp() {
 
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
     console.error(err);
-    res.status(500).json({ error: 'server', message: 'صار خطأ بالسيرفر، جرّب مرة ثانية' });
+    res.status(500).json({ error: 'server', message: 'صار خطأ بالسيرفر، جرّبوا مرة ثانية' });
   });
   return app;
 }

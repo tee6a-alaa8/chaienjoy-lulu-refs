@@ -11,7 +11,7 @@ export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class ApiError extends Error {
-  constructor(status, body) { super(body?.message || 'صار خطأ، جرّب مرة ثانية'); this.status = status; this.body = body || {}; }
+  constructor(status, body) { super(body?.message || 'صار خطأ، جرّبوا مرة ثانية'); this.status = status; this.body = body || {}; }
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -24,7 +24,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(0, { error: 'offline', message: 'ماكو إنترنت، تأكد من الاتصال وجرّب مرة ثانية' });
+    throw new ApiError(0, { error: 'offline', message: 'ماكو إنترنت، تأكدوا من الاتصال وجرّبوا مرة ثانية' });
   }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) throw new ApiError(res.status, data);
@@ -171,7 +171,7 @@ export function sealsHtml(stamps, per, rewards = 0, { pop = -1, fill = 0 } = {})
 
 // تصغير صورة من الموبايل: مربعة من النص، JPEG، حتى ترتفع بسرعة
 export async function resizeImage(file, size = 640) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('اختار صورة (JPEG أو PNG)');
+  if (!file || !/^image\//.test(file.type)) throw new Error('الصورة لازم تكون JPEG أو PNG');
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('ما گدرنا نقرا الصورة')); i.src = url; });
@@ -253,7 +253,7 @@ function showUpdateBar(v) {
   const bar = document.createElement('div');
   bar.className = 'updbar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث وشوف الجديد</button>`;
+  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّثوا وشوفوا الجديد</button>`;
   bar.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(bar);
 }
@@ -338,7 +338,7 @@ export function takePhoto(gender, size = 640) {
       } catch (e) {
         msg.innerHTML = e?.name === 'NotAllowedError'
           ? `الكاميرا مسكّرة. ${howToHtml('camera', gender, { open: true })}`
-          : 'ما گدرنا نفتح الكاميرا. جرّب «اختار صورة» من المعرض.';
+          : 'ما گدرنا نفتح الكاميرا. تگدرون تختارون صورة من المعرض.';
       }
     };
     let result = null;

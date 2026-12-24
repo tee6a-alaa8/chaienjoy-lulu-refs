@@ -1572,7 +1572,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   const asError = (err) => {
     if (err instanceof LoyaltyError) return [err.status, { error: err.code, message: err.message, seconds: err.seconds }];
     console.error(err);
-    return [500, { error: 'server', message: 'صار خطأ، جرّب مرة ثانية' }];
+    return [500, { error: 'server', message: 'صار خطأ، جرّبوا مرة ثانية' }];
   };
 
   let lastSweep = '';

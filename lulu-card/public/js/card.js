@@ -792,7 +792,7 @@ function act(kind) {
 async function shareInvite() {
   const url = `${state.joinUrl}?ref=${encodeURIComponent(state.card.code)}`; const text = `خذ كارت الوفاء من CHA i ENJOY ☕ كل مشروب ختم، وبعد ${state.card.perReward} أختام الكوب المجاني علينا:`;
   if (navigator.share) { navigator.share({ title: 'كارت الوفاء – CHA i ENJOY', text, url }).catch(() => {}); return; }
-  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('انسخ الرابط ✅ دزه لأصدقائك', 'ok'); } catch { prompt('انسخ الرابط:', url); }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('انتسخ الرابط ✅ وجاهز للإرسال', 'ok'); } catch { prompt('انسخ الرابط:', url); }
 }
 // جولة التعريف: مرة وحدة، وما تطلع فوك شاشة ثانية
 // زبون جديد: الترحيب أول، بعده نجمة النقاط، وبعدها الجولة. كل وحدة وحدها
