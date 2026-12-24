@@ -55,6 +55,7 @@ function brandInfo(settings = getSettings()) {
     reviewUrl: settings.review_url || null,
     shop: settings.latitude && settings.longitude ? { lat: Number(settings.latitude), lng: Number(settings.longitude), radius: nearRadius(settings) } : null,
     pointsEnabled: Boolean(settings.points_enabled),
+    unlockPoints: settings.points_enabled ? ['welcome', 'notify', 'location'].reduce((n, k) => n + (Number(settings.points_values?.[k]) || 0), 0) : 0,
     maker: MAKER,
   };
 }

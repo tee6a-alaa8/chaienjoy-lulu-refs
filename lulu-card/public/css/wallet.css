@@ -79,3 +79,26 @@ dialog.icg::backdrop{background:rgba(24,6,2,.6);backdrop-filter:blur(4px)}
 .icg .later{appearance:none;border:0;background:none;min-height:44px;padding:4px 20px;font:700 16px/1.3 Tajawal,sans-serif;color:var(--soft);cursor:pointer}
 .perm-list>li.icn .e img{width:30px;height:30px;border-radius:8px;display:block}
 @media(prefers-reduced-motion:reduce){.icg .scr b{animation:none}}
+
+/* فتح الكود: الإشعارات والموقع بزر موافقة واحد */
+.unl{display:grid;gap:10px;justify-items:stretch;text-align:center;border:1.5px solid var(--gold);border-radius:22px;padding:0 16px 16px;overflow:hidden;background:light-dark(#FFFBF3,#241812)}
+.unl.pre{padding-top:16px}
+.unl h3{margin:0;font-size:21px;line-height:1.35;font-weight:800}.unl p{margin:0;color:var(--soft);line-height:1.5}
+.unl-top{position:relative;height:96px;margin:0 -16px 4px;display:grid;place-items:center;overflow:hidden;background:radial-gradient(80% 140% at 50% 0,#B8431F,#7A1C14 60%,#4C0F0A)}
+.unl-top .veil{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:.42;filter:blur(3.5px)}
+.unl-top .lk{position:relative;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#5B1B0C;background:radial-gradient(circle at 34% 26%,#FFF1CB,#FFCF74 46%,#D88A25);box-shadow:0 0 0 5px rgba(255,214,140,.22),0 12px 22px -8px #1a0400}
+.unl-top .lk svg{width:34px;height:34px}.unl-top .shk{transform-origin:16px 10.4px;animation:shk 3.6s ease-in-out infinite}
+@keyframes shk{0%,72%,100%{transform:none}80%{transform:translateY(-1.6px) rotate(9deg)}90%{transform:translateY(-.6px) rotate(3deg)}}
+.unl-t{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.unl-t li{display:grid;justify-items:center;align-content:start;gap:2px;padding:12px 8px;border-radius:16px;background:var(--field);border:1px solid var(--line)}
+.unl-t li span{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;margin-bottom:4px;color:light-dark(#A4471B,#FFC46B);background:light-dark(#FDEBD0,#38200f)}
+.unl-t svg{width:24px;height:24px}.unl-t b{font-size:16px}.unl-t small{font-size:14px;line-height:1.4;color:var(--soft)}
+.unl-t li.on{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 9%,var(--card))}
+.unl-t li.on span{color:#fff;background:var(--ok)}.unl-t li.on small{color:var(--ok);font-weight:800}
+.unl .unl-g{justify-self:center;padding:5px 14px;border-radius:999px;color:light-dark(#4A2A17,#FFDFA6);background:light-dark(#FFE7B8,#4a3010);font-size:15px;font-weight:700}
+.unl .unl-i{font-size:15px}.unl .unl-n{font-size:14px;color:var(--soft)}
+.unl details,.unl .note{text-align:start}
+dialog.welcome .unl{margin:14px 0}.unl h3{text-align:center!important}dialog.welcome h2{outline:none}
+.unl.ping{animation:unlPing .9s ease-out 2}
+@keyframes unlPing{0%{box-shadow:0 0 0 0 rgba(233,163,58,.75)}100%{box-shadow:0 0 0 16px rgba(233,163,58,0)}}
+@media(prefers-reduced-motion:reduce){.unl-top .shk,.unl.ping{animation:none}}

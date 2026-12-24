@@ -2,7 +2,7 @@
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
 import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
-import { iconOffer } from './home-icon.js';
+import { joinUnlock } from './unlock.js';
 import { logoLockup } from './art.js';
 import { cleanInvite } from '/shared/shilla.js';
 import { waLink, normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
@@ -104,7 +104,6 @@ function validateStep1() {
   if (d && Number(d) > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return `${MONTHS[m - 1]} ما بيه ${d} يوم 🙂`;
   if (y && d === '29' && m === '2' && !((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0)) return `سنة ${y} ما بيها 29 شباط 🙂`;
   if (!$('#consent').checked) return g('لازم توافق على حفظ رقمك حتى نراسلك بالهدايا', 'لازم توافقين على حفظ رقمچ حتى نراسلچ بالهدايا');
-  if (!$('#permsOk').checked) return g('لازم توافق على الإشعارات والموقع: بيهم توصلك الهدايا والتذكيرات', 'لازم توافقين على الإشعارات والموقع: بيهم توصلچ الهدايا والتذكيرات');
   return null;
 }
 
@@ -115,30 +114,24 @@ function goStep(n) {
   $('#join').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// الإشعارات والموقع: أول ما يأشّر على الموافقة نطلبهم (الموبايل يسأله «سماح»)
+// الإشعارات والموقع شرط لفتح الكود: الزبون يضغط «أوافق»، وبعدها الموبايل يسأله «سماح»
+let agreed = false;
 function renderPerms() {
-  const box = $('#permStatus');
-  if (!perms || !$('#permsOk').checked) { box.innerHTML = ''; return; }
-  const g = gx(gender);
-  const iosWeb = isIOS() && !isStandalone();
-  const row = (icon, title, st, kind) => {
-    const ok = st === 'granted';
-    const label = ok ? '✓ مفعّل' : st === 'unsupported' && kind === 'notify' && iosWeb ? 'بعد التسجيل' : st === 'pending' ? '…' : '✗ مو مفعّل';
-    const help = ok || st === 'pending' ? '' : kind === 'notify' && iosWeb
-      ? `<small class="muted" style="grid-column:1/-1">بالآيفون الإشعارات توصل من الكارت على الشاشة الرئيسية، ${g('ونعلّمك', 'ونعلّمچ')} الطريقة بعد التسجيل.</small>`
-      : howToHtml(kind, gender);
-    return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
-  };
-  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location')
-    + (iconOffer() ? `<div class="ps"><span aria-hidden="true">📲</span><span>${g('أيقونة كارتك على شاشتك', 'أيقونة كارتچ على شاشتچ')}</span><span class="st">بضغطة بعد التسجيل</span></div>` : '');
+  $('#unlBox').innerHTML = joinUnlock(gender, perms, brand?.unlockPoints || 0, { iosWeb: isIOS() && !isStandalone() });
 }
-$('#permsOk').addEventListener('change', async (e) => {
-  if (!e.target.checked) { renderPerms(); return; }
-  perms = { notify: 'pending', location: 'pending' }; renderPerms();
-  perms = await requestPerms();
-  renderPerms();
-  err('#err1');
+$('#unlBox').addEventListener('click', async (e) => {
+  if (!e.target.closest('#permsOk')) return;
+  // الطلب أول شي، حتى يبقى محسوب من ضغطة الزبون
+  agreed = true; const ask = requestPerms(); perms = { notify: 'pending', location: 'pending' }; renderPerms();
+  perms = await ask; renderPerms(); err('#err1');
 });
+
+// ما ضغط «أوافق» بعده: ناخذه للزر بلطف، بدون رسالة خطأ
+function nudgeUnlock() {
+  const box = $('#unlBox'); box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.classList.remove('ping'); void box.offsetWidth; box.classList.add('ping'); $('#permsOk')?.focus({ preventScroll: true });
+  toast(gx(gender)('باقي تفتح كودك، بضغطة وحدة 🔓', 'باقي تفتحين كودچ، بضغطة وحدة 🔓'));
+}
 
 $$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); renderPerms(); err('#err1'); }));
 $('#name').addEventListener('input', renderPreview);
@@ -146,6 +139,7 @@ $('#next').addEventListener('click', () => {
   const e = validateStep1();
   err('#err1', e);
   if (e) { toast(e, 'err'); return; }
+  if (!agreed) { nudgeUnlock(); return; }
   goStep(2);
 });
 $('#back').addEventListener('click', () => goStep(1));
@@ -181,6 +175,7 @@ $('#join').addEventListener('submit', async (e) => {
   const g = gx(gender);
   const e1 = validateStep1();
   if (e1) { goStep(1); err('#err1', e1); return; }
+  if (!agreed) { goStep(1); nudgeUnlock(); return; }
   if (pick === 'photo' && !photo) { err('#err2', g('اختار صورة، أو اختار شخصية من عائلة لولو', 'اختاري صورة، أو اختاري شخصية من عائلة لولو')); return; }
   err('#err2');
   const btn = $('#go'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> لحظة…';
@@ -216,7 +211,7 @@ api('/brand').then((b) => {
   document.title = `${b.programName} – CHA i ENJOY`;
   $('#stylizeRow').hidden = !b.stylize;
   if (askedMine && !saved) openMine();
-  applyGender();
+  applyGender(); renderPerms();
 }).catch(() => applyGender());
 
 // دعوة شلّة: يشوف منو دعاه قبل ما يسجل. إذا عنده كارت، يدخل الشلّة بضغطة وحدة

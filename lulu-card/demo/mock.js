@@ -29,7 +29,7 @@ const ls = (() => { try { window.localStorage.getItem('x'); return window.localS
 let hostWhere = ls.getItem('lulu_demo_where') === 'far' ? 'far' : 'near'; // مكان الزبون بالتجربة (الصفحة الرئيسية تحفظه)
 
 // ---------- شاشة «سماح» مثل اللي يطلعها الموبايل: التجربة ما توافق بمكان الزبون ----------
-if (/join\.html$/.test(location.pathname) || document.querySelector('#join')) for (const k of ['lulu_demo_perm', 'lulu_demo_geo']) ls.removeItem(k); // كل تسجيل جديد يبدي من الصفر
+if (/join\.html$/.test(location.pathname) || document.querySelector('#join')) for (const k of ['lulu_demo_perm', 'lulu_demo_geo', 'lulu_icon']) ls.removeItem(k); // كل تسجيل جديد يبدي من الصفر
 let asking = Promise.resolve();
 const askCss = document.createElement('style');
 askCss.textContent = `.phone-ask{width:min(310px,calc(100vw - 48px));border:0;border-radius:22px;padding:22px 20px 16px;text-align:center;background:light-dark(#fff,#2b2320);color:light-dark(#1d1714,#fbeee0);box-shadow:0 24px 60px -12px rgba(0,0,0,.6)}
@@ -37,16 +37,24 @@ askCss.textContent = `.phone-ask{width:min(310px,calc(100vw - 48px));border:0;bo
 .phone-ask div{display:grid;gap:8px}.phone-ask button{min-height:48px;border:0;border-radius:14px;font:inherit;font-weight:800;font-size:17px;cursor:pointer;background:light-dark(#f0e7dd,#453a34);color:inherit}.phone-ask button[data-v=granted]{background:#1F7A46;color:#fff}
 .phone-ask small{display:block;margin-top:12px;font-size:12.5px;opacity:.65}`;
 document.head.append(askCss);
-const ASK = { notify: ['🔔', 'يريد يرسل إشعارات', 'الهدايا والعروض وتذكير الكوب المجاني'], geo: ['📍', 'يريد يعرف موقعك', 'حتى يذكرك لما تكون قريب من المحل'] };
+const ASK = { notify: ['🔔', 'يريد يرسل إشعارات', 'الهدايا والعروض وتذكير الكوب المجاني'], geo: ['📍', 'يريد يعرف موقعك', 'حتى يذكرك لما تكون قريب من المحل'],
+  install: ['📲', 'كارت الوفاء', 'تصير أيقونته على الشاشة الرئيسية'] };
 function askLikePhone(kind) {
   asking = asking.then(() => new Promise((done) => {
     const [icon, title, why] = ASK[kind]; const d = document.createElement('dialog'); d.className = 'phone-ask'; d.setAttribute('aria-labelledby', 'paT');
-    d.innerHTML = `<span class="pa-i" aria-hidden="true">${icon}</span><b id="paT">«CHA i ENJOY» ${title}</b><p>${why}</p><div><button type="button" data-v="granted">سماح</button><button type="button" data-v="denied">لا</button></div><small>هيج يسأل الموبايل بالنسخة الحقيقية</small>`;
+    d.innerHTML = `<span class="pa-i" aria-hidden="true">${icon}</span><b id="paT">${kind === 'install' ? `تثبيت «${title}»؟` : `«CHA i ENJOY» ${title}`}</b><p>${why}</p><div><button type="button" data-v="granted">${kind === 'install' ? 'تثبيت' : 'سماح'}</button><button type="button" data-v="denied">لا</button></div><small>هيج يسأل الموبايل بالنسخة الحقيقية</small>`;
     const end = (v) => { d.close(); d.remove(); done(v); };
     d.addEventListener('click', (e) => { const v = e.target.closest('[data-v]')?.dataset.v; if (v) end(v); }); d.addEventListener('cancel', (e) => { e.preventDefault(); end('denied'); });
     document.body.append(d); d.showModal();
   })); return asking;
 }
+
+// سؤال «تثبيت؟» مثل Chrome بالأندرويد (الآيفون ما عنده هذا السؤال، فيشوف الحركات)
+if (/card\.html$/.test(location.pathname) && !/iPhone|iPad|iPod/.test(navigator.userAgent) && ls.getItem('lulu_icon') !== '1') window.addEventListener('load', () => setTimeout(() => {
+  const e = new Event('beforeinstallprompt', { cancelable: true }); let pick; e.userChoice = new Promise((r) => { pick = r; });
+  e.prompt = async () => { const v = await askLikePhone('install'); pick({ outcome: v === 'granted' ? 'accepted' : 'dismissed' }); if (v !== 'granted') setTimeout(() => window.dispatchEvent(e), 300); };
+  window.dispatchEvent(e);
+}, 900));
 
 // ---------- إشعارات وهمية (حتى زر "فعّل الإشعارات" يشتغل بالتجربة) ----------
 try {

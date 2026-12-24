@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/wallet.css">
 <style>
   .hero{padding:calc(16px + env(safe-area-inset-top)) 0 0}
   .hero h1{margin:14px 0 6px}
@@ -117,10 +118,7 @@
       </div>
       <label class="check"><input type="checkbox" id="consent">
         <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب من رقم المحل <span class="num">0777 599 7700</span> بالهدايا والعروض. أگدر أوقف الرسائل بأي وقت بكلمة «إيقاف»، وأحذف كارتي من صفحته.</span></label>
-      <label class="check"><input type="checkbox" id="permsOk">
-        <span><b>🔔📍 أوافق على تفعيل الإشعارات والموقع</b><br>
-        <small class="muted" data-m="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح»." data-f="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريبة من المحل. أول ما تأشّرين، الموبايل يسألچ «سماح».">حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح».</small></span></label>
-      <div class="perm-status" id="permStatus" aria-live="polite"></div>
+      <section class="unl pre" id="unlBox" aria-live="polite"></section>
       <div class="err" id="err1" role="alert"></div>
       <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
     </fieldset>

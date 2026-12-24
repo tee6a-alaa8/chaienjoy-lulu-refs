@@ -6,8 +6,9 @@ const KEY = 'lulu_icon';
 let ask = null; let changed = () => {};
 const android = /Android/i.test(navigator.userAgent);
 const inApp = /Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent); // متصفح داخل تطبيق ثاني: ما بيه «إضافة للشاشة»
-export const iconDone = () => { try { return isStandalone() || localStorage.getItem(KEY) === '1'; } catch { return isStandalone(); } };
-export const iconOffer = () => (android || isIOS()) && !iconDone();
+const opened = () => isStandalone() && !globalThis.LULU_API_IMG; // بالنسخة التجريبية المتصفح يتصرف كأنه أيقونة
+export const iconDone = () => { try { return opened() || localStorage.getItem(KEY) === '1'; } catch { return opened(); } };
+export const iconOffer = () => (android || isIOS() || Boolean(ask)) && !iconDone();
 export const canInstall = () => Boolean(ask);
 
 function done(gender) {
@@ -39,12 +40,12 @@ export function iconSteps(gender) {
     ['ok', `${press} «تثبيت»`, g('وتلگى الأيقونة على شاشتك', 'وتلگين الأيقونة على شاشتچ')],
   ];
 }
-function guide(gender) {
+function guide(gender, unlock) {
   if (document.querySelector('dialog.icg')) return;
   const g = gx(gender); const d = document.createElement('dialog'); d.className = 'icg'; d.setAttribute('aria-labelledby', 'icgT');
   d.innerHTML = `<div class="scr" aria-hidden="true">${'<i></i>'.repeat(5)}<b><img src="icons/icon-192.png" alt="" width="64" height="64"><small>كارت الوفاء</small></b>${'<i></i>'.repeat(2)}</div>
     <h2 id="icgT" tabindex="-1" autofocus>${g('كارتك أيقونة على شاشتك', 'كارتچ أيقونة على شاشتچ')}</h2>
-    ${inApp ? `<p class="warn">${g('افتح', 'افتحي')} الرابط بـ ${isIOS() ? 'Safari' : 'Chrome'} أول، حتى تطلع هاي الخيارات</p>` : '<p>3 حركات بس، ويفتح مثل أي تطبيق</p>'}
+    ${inApp ? `<p class="warn">${g('افتح', 'افتحي')} الرابط بـ ${isIOS() ? 'Safari' : 'Chrome'} أول، حتى تطلع هاي الخيارات</p>` : `<p>${unlock ? g('ضيفها، وافتح كارتك منها، وهناك ينفتح كودك', 'ضيفيها، وافتحي كارتچ منها، وهناك ينفتح كودچ') : '3 حركات بس، ويفتح مثل أي تطبيق'}</p>`}
     <ol>${iconSteps(gender).map(([k, t, s]) => `<li><span>${P[k]}</span><div><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</div></li>`).join('')}</ol>
     <button type="button" class="btn gold block" value="ok">${g('ضفتها ✓', 'ضفتها ✓')}</button><button type="button" class="later" value="later">بعدين</button>`;
   document.body.append(d);
@@ -53,11 +54,10 @@ function guide(gender) {
   d.showModal();
 }
 // ضغطة الزبون: الأندرويد يطلعله سؤال الموبايل، والباقي يشوف الحركات
-export async function addIcon(gender) {
-  if (!ask && android && globalThis.LULU_API_IMG) { toast('بالنسخة الحقيقية الموبايل يسأل «تثبيت؟»، وبضغطة تصير الأيقونة على الشاشة', 'ok'); try { localStorage.setItem(KEY, '1'); } catch { /* تصفح خاص */ } changed(); return; } // التجربة
+export async function addIcon(gender, { unlock = false } = {}) {
   // سؤال «تثبيت؟» ممكن يتأخر لحظة بعد فتح الصفحة
   for (let i = 0; !ask && android && !inApp && i < 12; i++) await new Promise((r) => setTimeout(r, 100));
-  if (!ask) { guide(gender); return; }
+  if (!ask) { guide(gender, unlock); return; }
   const e = ask; ask = null;
   try { await e.prompt(); const r = await e.userChoice; if (r?.outcome === 'accepted') { if (!iconDone()) done(gender); } else changed(); } catch { guide(gender); }
 }

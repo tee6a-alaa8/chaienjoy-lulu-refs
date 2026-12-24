@@ -241,6 +241,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       reviewUrl: s.review_url || null,
       shop: s.latitude && s.longitude ? { lat: Number(s.latitude), lng: Number(s.longitude), radius: nearRadius(s) } : null,
       pointsEnabled: Boolean(s.points_enabled),
+      unlockPoints: s.points_enabled ? ['welcome', 'notify', 'location'].reduce((n, k) => n + (Number(s.points_values?.[k]) || 0), 0) : 0,
       maker: MAKER,
     };
   }

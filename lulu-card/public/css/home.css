@@ -164,9 +164,6 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .hp .tierbadge{white-space:nowrap;overflow:hidden;min-width:0;flex:0 1 auto;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:12px 6px;height:32px;line-height:22px}
 @media (max-width:389px){html.xmas .hp .ctop::after{content:none}}
 .hp .ccard p{text-wrap:pretty}
-/* قفل الكود: عنوان وزر بعرض الكارت كله */
-.hp .codegate{grid-template-columns:1fr;gap:12px}
-.hp .codegate .gate-lock{width:100%;aspect-ratio:auto;height:64px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:30px}
 
 /* ---------- لونا وبندق ---------- */
 .pc{border-radius:28px;overflow:hidden;background:var(--card);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 24px 40px -24px rgba(60,14,6,.55)}
