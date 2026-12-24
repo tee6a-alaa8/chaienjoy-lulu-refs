@@ -181,7 +181,7 @@ export const DRINKS = [
   p('matcha_latte', 'لاتيه ماتشا', 'Matcha Latte', 'لاتێی ماچا', 5500, 'coffee', '#a3bd57', ['ice', 'matcha', 'milk', 'coffee'], { best: true }),
   p('bubble_latte', 'لاتيه ببل', 'Bubble Latte', 'لاتێی بەبڵ', 5500, 'coffee', '#cf9c6c', ['ice', 'espresso', 'milk', 'caramel', 'bubble'], { best: true }),
   p('spanish_latte', 'سبانيش لاتيه', 'Spanish Latte', 'سپانیش لاتێ', 5000, 'coffee', '#d2ab84', ['ice', 'espresso', 'milk']),
-  p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso']),
+  p('americano', 'أمريكانو', 'Americano', 'ئەمریکانۆ', 4000, 'coffee', '#c4956a', ['ice', 'espresso', 'water']),
   p('chocolate_latte', 'لاتيه الشوكولاتة', 'Chocolate Latte', 'لاتێی شۆکۆلاتە', 5500, 'coffee', '#bd8a6a', ['ice', 'espresso', 'milk', 'chocolate'], { best: true }),
 
   p('caramel_bubble_milk', 'بوبل كراميل بالحليب', 'Caramel Bubble Milk', 'بەبڵ کاراملی بە شیر', 5500, 'bubble_milk', '#e2ae6c', ['ice', 'milk', 'caramel', 'bubble'], { best: true, lead: true, no: HOT_NO }),

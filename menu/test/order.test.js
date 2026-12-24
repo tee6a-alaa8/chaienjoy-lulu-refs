@@ -143,7 +143,7 @@ test('إضافات كل مشروب مثل قائمة المحل', () => {
   for (const d of inCat('hot')) assert.deepEqual(of(d.id), d.id === 'hot_espresso' ? [] : two, d.id); // الحار: إسبريسو وبوبل بس، والإسبريسو بدون أي إضافة
   const own = { caramel_bubble_milk: two, caramel_bubble_coffee: two, mango_strawberry_milk: but('espresso', 'protein'), strawberry_matcha: but('espresso', 'protein'), matcha_chocolate: but('protein', 'sago') };
   for (const d of DRINKS) if (!['hot', 'fruit_tea'].includes(d.cat)) assert.deepEqual(of(d.id), own[d.id] ?? all, d.id);
-  assert.deepEqual(byId.hot_americano.parts, ['espresso', 'water']); assert.deepEqual(byId.hot_espresso.parts, ['espresso']); assert.ok(byId.hot_espresso.mini, 'كوب الإسبريسو أصغر'); assert.equal(DRINKS.filter((d) => d.mini).length, 1);
+  assert.deepEqual(byId.hot_americano.parts, ['espresso', 'water']); assert.deepEqual(byId.americano.parts, ['ice', 'espresso', 'water']); assert.deepEqual(byId.hot_espresso.parts, ['espresso']); assert.ok(byId.hot_espresso.mini, 'كوب الإسبريسو أصغر'); assert.equal(DRINKS.filter((d) => d.mini).length, 1);
   assert.deepEqual(O.cleanLine({ id: 'hot_americano', extras: ['protein', 'bubble', 'coconut'] }).extras, ['bubble']); // سلة محفوظة من قبل: الإضافة الممنوعة تنشال
 });
 
