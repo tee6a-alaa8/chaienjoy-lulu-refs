@@ -1,4 +1,4 @@
-import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, lead, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, lead, keyOf, pic, sized, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -6,7 +6,7 @@ import { Stage, cupImg, thumb, ingPic } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart } from './taste.js';
 import { Account } from './account.js';
-import { v, fresh } from './rev.js';
+import { v, fresh, release } from './rev.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -274,11 +274,15 @@ cd.addEventListener('click', (e) => {
 /* ───── اللغة والبداية ───── */
 let onStage = true;
 function where() { const on = $('#stage').getBoundingClientRect().bottom > innerHeight * 0.5; if (on !== onStage) { onStage = on; $('.top').classList.toggle('solid', !on); if (!on) stage.stop(); renderBar(); } $('#toast').style.setProperty('--lift', on ? $('#deck').offsetHeight + 8 + 'px' : '86px'); }
+// التوقيع بآخر المنيو: المصمم، وتحته رقم الإصدار ووقت آخر تحديث بتوقيت بغداد
+const IG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.2"/><circle cx="12" cy="12" r="4.1"/><circle class="d" cx="17.3" cy="6.7" r="1.25"/></svg>';
+const when = (d) => new Intl.DateTimeFormat({ ar: 'ar-IQ-u-nu-latn', en: 'en-GB', ku: 'ckb-IQ-u-nu-latn' }[lang], { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Baghdad' }).format(d);
+const maker = () => `<div class="maker"><a href="${MAKER.url}" target="_blank" rel="noopener" aria-label="${t.madeBy}: ${MAKER.name} · Instagram @${MAKER.handle}"><small>${t.madeBy}</small><b lang="en" dir="ltr">${MAKER.name}</b><span dir="ltr">${IG}@${MAKER.handle}</span></a>${release ? `<p><span>${t.release} <bdi>${release.ver}</bdi></span><time datetime="${release.at.toISOString()}">${t.updated} ${when(release.at)}</time></p>` : ''}</div>`;
 function render() {
   t = TXT[lang]; const R = document.documentElement; R.lang = lang === 'ku' ? 'ckb' : lang; R.dir = lang === 'en' ? 'ltr' : 'rtl'; document.title = t.title;
   $$('[data-t]').forEach((e) => { e.textContent = t[e.dataset.t]; });
   $('#langs').innerHTML = LANGS.filter((l) => l[0] !== lang).map(([k, s, n]) => `<button type="button" data-lang="${k}" aria-label="${n}" lang="${k === 'ku' ? 'ckb' : k}">${s}</button>`).join('');
-  $('#foot').innerHTML = `<b dir="ltr">CHA i ENJOY</b><p>${t.addressText}</p><p>${t.open24}</p><p><a href="tel:+${SHOP.wa}" dir="ltr">${SHOP.phone}</a> <a href="${SHOP.map}" target="_blank" rel="noopener">${t.map}</a> <a href="https://www.instagram.com/${SHOP.instagram}" target="_blank" rel="noopener" dir="ltr">@${SHOP.instagram}</a></p>`;
+  $('#foot').innerHTML = `<b dir="ltr">CHA i ENJOY</b><p>${t.addressText}</p><p>${t.open24}</p><p><a href="tel:+${SHOP.wa}" dir="ltr">${SHOP.phone}</a> <a href="${SHOP.map}" target="_blank" rel="noopener">${t.map}</a> <a href="https://www.instagram.com/${SHOP.instagram}" target="_blank" rel="noopener" dir="ltr">@${SHOP.instagram}</a></p>${maker()}`;
   renderNav(); renderList(); renderBar(); acc.label();
 }
 document.addEventListener('click', (e) => {

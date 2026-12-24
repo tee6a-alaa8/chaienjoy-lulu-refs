@@ -1,6 +1,9 @@
 // بيانات المنيو: الأقسام والأسماء والأسعار نفس المنيو السابق وشاشات المحل.
 // حتى تغيّر سعر: عدّل price (الحجم الكبير) أو xl (كبير جداً). خلص المشروب اليوم؟ ضيف soldOut: true
 
+// توقيع المصمم بنهاية المنيو، نفسه بكارت الوفاء
+export const MAKER = { name: 'Omar Alaa Al-layla', handle: 'omar.a.allayla', url: 'https://www.instagram.com/omar.a.allayla/' };
+
 export const SHOP = {
   wa: '9647775997700',
   phone: '0777 599 7700',
