@@ -285,8 +285,11 @@ test('الإضافة الموجودة أصلاً بالمشروب تنكتب ز�
   const d = byId.americano; d.no = ['sago'];
   try { assert.deepEqual(O.cleanLine({ id: 'americano', extras: ['sago', 'bubble'], qty: 1 }).extras, ['bubble']); assert.equal(extrasOf(d).length, 5); } finally { delete d.no; }
 });
+test('قسم المشاريب رف واحد: الـ 44 كلهم بالسحب، وكل صنف مشاريبه جنب بعضها', () => {
+  for (const c of catsOf('drinks')) { const l = shelfOf(c.id), at = l.flatMap((d, i) => (d.cat === c.id ? [i] : [])); assert.equal(l.length, DRINKS.length); assert.equal(new Set(l.map((d) => d.id)).size, 44); assert.equal(at.length, inCat(c.id).length); assert.equal(at.at(-1) - at[0], at.length - 1, c.id); }
+});
 test('قسم الحلويات رف واحد: كل الأصناف وكل النكهات تطلع بالسحب، من أي قسم تفتحه', () => {
   const all = catsOf('sweets').flatMap((c) => inCat(c.id)).reduce((n, d) => n + (d.opts?.faces ? d.opts.list.length : 1), 0);
   for (const c of catsOf('sweets')) { const l = shelfOf(c.id); assert.equal(l.length, all, c.id); assert.ok(l.some((d) => d.cat === c.id)); assert.equal(new Set(l.map((d) => d.key ?? d.id)).size, all); }
-  assert.equal(all, 17); for (const c of catsOf('drinks')) assert.deepEqual(shelfOf(c.id).map((d) => d.id), inCat(c.id).map((d) => d.id));
+  assert.equal(all, 17);
 });

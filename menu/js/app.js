@@ -48,20 +48,23 @@ const stage = new Stage({ reduced, hook: () => t.hook, name: (d) => nm(d.word ??
 function deck(d, cat) {
   const l = stage.list, i = stage.i, dp = deptOf(cat); mem[dp] = cat; if (dp !== dept) { dept = dp; renderCats(); } if (stage.sized !== d) { stage.sized = d; xl = false; stage.grow(false); }
   $('#hname').textContent = nm(d); $('#slog').textContent = slogan(d); $('#desc').textContent = d.food ? nm(d.desc) : ''; $('#hint').hidden = reduced;
-  shelf(l, i);
   const fl = d.key && l.filter((x) => x.id === d.id); $('#sizes').classList.toggle('flv', !!fl);
   $('#sizes').hidden = !(d.xl || fl) || d.soldOut; $('#sizes').innerHTML = fl ? `<legend class="sr">${nm(d.opts)}</legend>${fl.map((x) => `<label><input type="radio" name="stflv" value="${x.pick}" ${x === d ? 'checked' : ''}><span><b>${nm(pickOf(d, x.pick))}</b></span></label>`).join('')}` : d.xl ? `<legend class="sr">${t.size}</legend>${SIZES.map((s) => `<label><input type="radio" name="stsize" value="${s.id}" ${(s.id === 'xl') === xl ? 'checked' : ''}><span><b>${nm(s)}</b> ${O.money(s.id === 'xl' ? d.xl : d.price)}</span></label>`).join('')}` : '';
   cta(d); const nx = pairOf(d); $('#after').innerHTML = `<button type="button" data-show="${keyOf(nx)}"><img src="${thumb(nx)}" alt=""><span>${t.pair}: <b>${full(nx)}</b></span></button>`;
   for (const [id, off, x] of [['#prev', i === 0, t.prev], ['#next', i >= l.length - 1, t.next]]) { const b = $(id); b.disabled = off; b.setAttribute('aria-label', x); }
   $$('#cats [data-cat],#cats [data-item]').forEach((b) => { const on = b.dataset.item ? b.dataset.item === d.id : b.dataset.cat === cat; b.setAttribute('aria-pressed', on); if (on) center(b); });
   $$('#depts [data-dept]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dept === dp));
+  shelf(l, i); // بعد ما تثبت الأزرار، لأن الشريط يحسب مكانه من قياسه
 }
-/** وين واصل على الرف: نقاط للرف القصير. الرف الطويل (الحلويات) كل صنف بصورته حتى تبين كلها من أول نظرة، وبضغطة يوصله */
+/** وين واصل على الرف: نقاط للرف القصير. الرف الطويل بالصور، مقسّم مثل المنيو: القسم المفتوح تبين كل أصنافه سوا، والباقي قبله وبعده */
 function shelf(l, i) {
-  const el = $('#pos'), strip = l.length > 12, k = strip ? lang + keyOf(l[0]) : ''; el.classList.toggle('strip', strip);
+  const el = $('#pos'), strip = l.length > 12, k = strip ? lang + keyOf(l[0]) : ''; el.classList.toggle('strip', strip); el.classList.toggle('cups', strip && !l[0].food);
   if (!strip) el.innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, n) => `<i class="${n === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
-  else if (el.dataset.k !== k) el.innerHTML = l.map((x, n) => `<button type="button" data-at="${n}" class="${n && x.cat !== l[n - 1].cat ? 'gap' : ''}" aria-label="${esc(full(x))}"><img src="${thumb(x)}" alt="" draggable="false"></button>`).join('');
-  el.dataset.k = k; if (strip) [...el.children].forEach((b, n) => { if (n === i) { b.setAttribute('aria-current', 'true'); center(b); } else b.removeAttribute('aria-current'); });
+  else if (el.dataset.k !== k) el.innerHTML = catsOf(dept).map((c) => `<div role="group" aria-label="${esc(nm(c))}">${l.map((x, n) => (x.cat === c.id ? `<button type="button" data-at="${n}" aria-label="${esc(full(x))}"><img src="${thumb(x)}" alt="" draggable="false" loading="lazy" decoding="async"></button>` : '')).join('')}</div>`).join('');
+  el.dataset.k = k; if (!strip) return; const b = $(`[data-at="${i}"]`, el), g = b.parentElement; $('[aria-current]', el)?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'true');
+  [...el.children].forEach((x) => x.classList.toggle('on', x === g)); 
+  const z = el.getBoundingClientRect(), a = b.getBoundingClientRect(), q = g.getBoundingClientRect(), pad = 24, lo = q.left - z.left - pad, hi = q.right - z.right + pad, mid = (r) => r.left + r.width / 2 - z.left - z.width / 2; // المجموعة الكبيرة تملي الشريط وما ينشاف وياها غيرها
+  el.scrollBy({ left: lo > hi ? mid(q) : Math.min(hi, Math.max(lo, mid(a))), behavior: reduced ? 'auto' : 'smooth' });
 }
 /** «ضيف للسلة» بضغطة وحدة، و«خصّصه» للسكر والإضافات. الصنف اللي لازم تنختار نكهته ينفتح مباشرة */
 function cta(d) {
