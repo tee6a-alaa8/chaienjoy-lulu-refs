@@ -131,7 +131,7 @@ test('أجوبة المحل: مكونات وإضافات وأكثر طلباً',
   for (const id of ['matcha_latte', 'hot_matcha_latte']) assert.ok(partsOf(byId[id]).includes('coffee'), id); for (const l of ['ar', 'en', 'ku']) assert.doesNotMatch(TXT[l].allergyFood, /بيض|egg|هێلکە/);
   for (const d of inCat('fruit_tea')) assert.deepEqual(extrasOf(d).map((e) => e.id), ['coconut', 'bobo'], d.id); // الآيس تي: كوكونات جلي وبوبو بوبس بس
   const has = (id, ...x) => x.forEach((i) => assert.ok(byId[id].parts.includes(i), id + ' ' + i));
-  has('strawberry_matcha', 'bobo'); has('hot_americano', 'espresso', 'water'); has('strawberry_protein', 'walnut'); has('matcha_latte', 'coffee'); has('oreo_protein', 'bobo'); has('bubble_latte', 'caramel', 'bubble'); has('hot_bubble_latte', 'caramel', 'bubble'); has('strawberry_smoothie', 'coconut'); has('apricot_smoothie', 'coconut');
+  has('strawberry_matcha', 'bobo'); has('hot_americano', 'espresso', 'water'); has('matcha_latte', 'coffee'); has('oreo_protein', 'bobo'); has('bubble_latte', 'caramel', 'bubble'); has('hot_bubble_latte', 'caramel', 'bubble'); has('strawberry_smoothie', 'coconut'); has('apricot_smoothie', 'coconut');
   assert.deepEqual(inCat('smoothie').filter((d) => allergensOf(d).includes('milk')).map((d) => d.id), ['chocolate_smoothie']);
   const best = DRINKS.filter((d) => d.best).map((d) => d.id).sort(); assert.equal(best.length, 13); assert.deepEqual([...MOODS[0].d].sort(), best); assert.equal(MOODS[0].id, 'best');
   for (const id of ['dumpling_beef', 'dumpling_chicken']) { assert.match(byId[id].desc.ar, /^8 قطع/); assert.match(byId[id].desc.en, /^8 pieces/); } assert.match(byId.dumpling_beef.desc.ar, /لحم بقري/);
@@ -161,14 +161,14 @@ test('ماتشا الفراولة: فوك ثلج بس', () => {
   assert.deepEqual(byId.strawberry_matcha.parts, ['ice', 'matcha', 'milk', 'strawberry', 'bobo']);
 });
 
-test('الجوز: موجود ببروتين الفراولة، وينضاف لبروتين الأوريو ويا بروتين بلس', () => {
-  const S = byId.strawberry_protein, X = byId.oreo_protein; assert.ok(allergensOf(S).includes('nuts')); assert.ok(!X.parts.includes('walnut')); assert.ok(!allergensOf(X).includes('nuts')); assert.ok(allergensOf(X, ['protein']).includes('nuts'));
+test('الجوز ينضاف بس ويا بروتين بلس، للفراولة والأوريو', () => {
   for (const id of ['strawberry_protein', 'oreo_protein']) {
-    for (const a of ['wheat', 'soy']) assert.ok(!allergensOf(byId[id], ['protein']).includes(a), id + ' ' + a); // بدون گلوتين وبدون صويا مثل ما گال المحل
+    const d = byId[id]; assert.ok(!d.parts.includes('walnut')); assert.ok(!allergensOf(d).includes('nuts')); assert.ok(allergensOf(d, ['protein']).includes('nuts'));
+    for (const a of ['wheat', 'soy']) assert.ok(!allergensOf(d, ['protein']).includes(a), id + ' ' + a); // بدون گلوتين وبدون صويا مثل ما گال المحل
     assert.equal(O.unitPrice(line({ id, extras: ['protein'] })), 6500, 'بروتين بلس بدون زيادة'); assert.equal(O.unitPrice(line({ id, extras: ['protein', 'espresso'] })), 7500);
+    assert.match(O.waText([line({ id, extras: ['protein'] })], { type: 'pickup' }), /بروتين بلس ويا جوز/); assert.doesNotMatch(O.waText([line({ id })], { type: 'pickup' }), /جوز/);
   }
   assert.ok(!allergensOf(byId.americano, ['protein']).includes('nuts')); assert.equal(O.unitPrice(line({ id: 'americano', extras: ['protein'] })), 6000);
-  const w = (id) => O.waText([line({ id, extras: ['protein'] })], { type: 'pickup' }); assert.match(w('oreo_protein'), /بروتين بلس ويا جوز/); assert.match(w('strawberry_protein'), /بروتين بلس/); assert.doesNotMatch(w('strawberry_protein'), /ويا جوز/);
 });
 
 test('الإضافات تنحسب لكل كوب، مو مرة وحدة للطلب', () => {

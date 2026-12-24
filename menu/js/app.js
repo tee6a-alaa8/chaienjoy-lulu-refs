@@ -14,7 +14,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const FIRST = 'strawberry_matcha';
-const WALNUT_PHOTO = ['oreo_protein'];
+const WALNUT_PHOTO = ['strawberry_protein', 'oreo_protein'];
 
 /* ───── حفظ محلي بموبايل الزبون فقط ───── */
 const db = { get(k, d) { try { return JSON.parse(localStorage.getItem('chai.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('chai.' + k, JSON.stringify(v)); } catch { /* تصفح خاص */ } } };
@@ -166,7 +166,7 @@ function openDrink(k, idx = -1) {
     $('#dpr').textContent = `${O.money(O.lineTotal(l) + (also ? byKey[also].price : 0))} ${t.cur}`; $('#dq').textContent = l.qty; dd.classList.toggle('xl', l.size === 'xl' || l.pick === 'family');
     if (d.opts?.faces || d.xl || d.twin) { const im = $('.hd img', dd), src = cupImg(sized(F(), l.size)); if (!im.src.endsWith(src)) { im.src = src; im.animate?.([{ transform: 'scale(.82) rotate(-10deg)', opacity: 0.25 }, { opacity: 1 }], { duration: reduced ? 0 : 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' }); } }
     if (d.opts?.faces) { const x = F(); $('.hslog', dd).textContent = slogan(x); $('.desc', dd).textContent = nm(x.desc); dd.style.cssText = tone(x); }
-    const plus = d.cat === 'protein' && l.extras.includes('protein') && !d.parts.includes('walnut') ? ['walnut'] : [];
+    const plus = d.cat === 'protein' && l.extras.includes('protein') ? ['walnut'] : [];
     $('#ding').innerHTML = [...partsOf(d, l.pick).filter((i) => !ING[i].how), ...plus].map((i) => `<li><i style="${ingPic(i)}"></i>${nm(ING[i])}</li>`).join('') + allergensOf(d, l.extras, l.pick).map((a) => `<li class="al">${t.allergy[a]}</li>`).join('');
   };
   f.oninput = upd; f.onsubmit = (e) => { e.preventDefault(); $('#dadd').click(); };

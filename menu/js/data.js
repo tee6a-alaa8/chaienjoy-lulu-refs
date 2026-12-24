@@ -51,7 +51,6 @@ export const EXTRAS = [
 ];
 
 // بقسم البروتين: «بروتين» الإضافي يصير «بروتين بلس»، وينضاف وياه الجوز، وبدون زيادة بالسعر
-const PLUS = { ar: 'بروتين بلس', en: 'Protein Plus', ku: 'پڕۆتین پلەس' }; // للمشروب اللي الجوز موجود بيه أصلاً
 export const PROTEIN_PLUS = { ar: 'بروتين بلس ويا جوز', en: 'Protein Plus with walnuts', ku: 'پڕۆتین پلەس لەگەڵ گوێز' };
 
 export const SUGARS = [
@@ -188,7 +187,7 @@ export const DRINKS = [
   p('caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 'Caramel Bubble Coffee', 'بەبڵ کاراملی بە قاوە', 6500, 'bubble_milk', '#d08f54', ['ice', 'coffee', 'milk', 'caramel', 'bubble'], { best: true, lead: true, no: HOT_NO }),
   p('bubble_milk_tea', 'شاي حليب بالبوبل', 'Bubble Milk Tea', 'چایی شیر بە بەبڵ', 5500, 'bubble_milk', '#f29bb0', ['blackTea', 'milk', 'bubble'], { xl: 6500, isNew: true }),
 
-  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry', 'walnut'], { best: true }),
+  p('strawberry_protein', 'طاقة بروتين فراولة', 'Strawberry Protein Energy', 'پڕۆتینی فراولە', 6500, 'protein', '#f3a58f', ['protein', 'strawberry'], { best: true }), // الجوز ينضاف بس ويا بروتين بلس، للفراولة والأوريو
   p('oreo_protein', 'طاقة بروتين اوريو', 'Oreo Protein Energy', 'پڕۆتینی ئۆرێۆ', 6500, 'protein', '#dcb795', ['oreo', 'protein', 'bobo'], { best: true }),
 
   p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk', 'coffee'], { g: 'coffee', isNew: true }),
@@ -312,4 +311,4 @@ export const extrasOf = (d) => (d.food ? [] : EXTRAS.filter((e) => !d.no?.includ
 /** سعر الإضافة لهذا المشروب: بروتين بلس بدون زيادة على مشروبات البروتين */
 export const extraPrice = (e, d) => (e.id === 'protein' && d.cat === 'protein' ? 0 : e.price);
 /** إذا الإضافة موجودة أصلاً بالمشروب تنكتب «زيادة بوبل» حتى ما يتخربط الزبون ولا الكادر */
-export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? (d.parts.includes('walnut') ? PLUS : PROTEIN_PLUS)[lang] : d?.parts.includes(e.id) ? MORE[lang] + (lang === 'en' ? e.en.toLowerCase() : e[lang]) : e[lang]);
+export const extraName = (e, d, lang) => (e.id === 'protein' && d?.cat === 'protein' ? PROTEIN_PLUS[lang] : d?.parts.includes(e.id) ? MORE[lang] + (lang === 'en' ? e.en.toLowerCase() : e[lang]) : e[lang]);
