@@ -9,6 +9,7 @@ import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
+import { alarmHttp, alarmUpgrade } from './alarm.js';
 import { orders } from './routes/orders.js';
 import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
@@ -51,6 +52,7 @@ export function createApp() {
     handleWebhook(payload).then(() => res.sendStatus(200)).catch(next);
   });
 
+  app.use(alarmHttp); // منبّه الطلبات للموبايل الصامت
   app.use('/api', orders); // طلبات المنيو
   app.use('/api', api);
   app.use('/wallet', walletRouter);
@@ -103,12 +105,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   vapidKeys();
   startOrderBell();
   const p = pins();
-  createApp().listen(config.port, () => {
+  const server = createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
     console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
     const ws = walletStatus(); const from = (x) => (x.source === 'env' ? ' (من المتغيرات)' : x.source === 'dashboard' ? ' (من لوحة التحكم)' : '');
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
+  server.on('upgrade', alarmUpgrade);
   startScheduler();
   announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
 }

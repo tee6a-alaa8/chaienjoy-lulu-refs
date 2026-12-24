@@ -5,6 +5,7 @@ import * as Q from '../orders.js';
 import { config } from '../config.js';
 import { requireRole, rateLimit } from '../auth.js';
 import { saveOrderSubscription, vapidKeys } from '../push.js';
+import { alarmLinks, alarmReset, alarmTest } from '../alarm.js';
 
 export const orders = express.Router();
 const small = express.json({ limit: '24kb' });
@@ -37,6 +38,10 @@ orders.put('/staff/orders/settings', requireRole('manager'), small, run((req) =>
   if ('transfer' in (req.body || {}) && req.role !== 'owner') throw new Q.OrderError('owner_only', 'حساب التحويل يكتبه صاحب المحل بس', 403);
   return { settings: Q.setOrderSettings(req.body, req.user) };
 }));
+// منبّه الموبايل الصامت (قبل /:id حتى ما ينحسب رقم طلب)
+orders.get('/staff/orders/alarm', staff, run(() => alarmLinks()));
+orders.post('/staff/orders/alarm/test', staff, rateLimit({ windowMs: 600000, max: 20 }), run(() => alarmTest()));
+orders.post('/staff/orders/alarm/reset', requireRole('owner'), run(() => alarmReset()));
 orders.post('/staff/orders/:id', staff, small, run((req) => ({ order: Q.staffAct(req.params.id, String(req.body?.action || ''), req.body?.data, req.user) })));
 
 // QR كل طاولة: دائماً على عنوان هذا السيرفر، فيبقى صحيح إذا تغيّر الرابط
