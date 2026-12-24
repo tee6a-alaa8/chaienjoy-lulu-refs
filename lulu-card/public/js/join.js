@@ -2,6 +2,7 @@
 // الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
 import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
+import { iconOffer } from './home-icon.js';
 import { logoLockup } from './art.js';
 import { cleanInvite } from '/shared/shilla.js';
 import { waLink, normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
@@ -128,7 +129,8 @@ function renderPerms() {
       : howToHtml(kind, gender);
     return `<div class="ps ${ok ? 'ok' : st === 'pending' ? '' : 'no'}"><span aria-hidden="true">${icon}</span><span>${title}</span><span class="st">${label}</span>${help}</div>`;
   };
-  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location');
+  box.innerHTML = row('🔔', 'الإشعارات', perms.notify, 'notify') + row('📍', 'الموقع', perms.location, 'location')
+    + (iconOffer() ? `<div class="ps"><span aria-hidden="true">📲</span><span>${g('أيقونة كارتك على شاشتك', 'أيقونة كارتچ على شاشتچ')}</span><span class="st">بضغطة بعد التسجيل</span></div>` : '');
 }
 $('#permsOk').addEventListener('change', async (e) => {
   if (!e.target.checked) { renderPerms(); return; }

@@ -635,3 +635,9 @@ scripts/ · demo/ · test/
 - **رابط مباشر:** `/card.html?t=…&wallet=1` يفتح الشاشة مباشرة.
 - **قواعد Google المطبقة** ([Brand guidelines](https://developers.google.com/wallet/retail/loyalty-cards/resources/brand-guidelines)، [Pre-launch testing](https://developers.google.com/wallet/retail/loyalty-cards/test-and-go-live/prelaunch-testing)): الأزرار الرسمية بالعربي (`img/google-wallet-ar.svg` إضافة، و`img/google-wallet-view-ar.svg` عرض) بلا أي تعديل، ارتفاع 48dp أو أكثر، و8dp فارغة حولها. جملة «كارتك محفوظ» بعد الحفظ، وزر الإضافة يرجع إذا الزبون شال الكارت. فقرتين نص و4 روابط بالكثير بالكارت، والصورة PNG شفافة بفراغ 50px فوك وجوه.
 - **Apple Wallet مخفي** لحد ما تنضاف شهادة حساب المطورين من لوحة المالك ← المحافظ. بعدها الزر والشريط والتذكير يطلعون وحدهم للآيفون. قبل الإطلاق نزّلوا الزر الرسمي بالعربي من [صفحة Apple](https://developer.apple.com/wallet/add-to-apple-wallet-guidelines/) (يحتاج موافقة على شروطهم) وبدّلوا بيه `appleBadge`.
+
+## أيقونة الشاشة الرئيسية وقت التسجيل (1.9.8)
+- أول خطوة بشاشة الترحيب بعد التسجيل: «أيقونة كارتك على شاشتك» ← زر «ضيفها»، نفس شكل الإشعارات والموقع (`public/js/home-icon.js`).
+- **الأندرويد (Chrome):** الموبايل يسأل «تثبيت؟» والزبون يوافق، وتصير الأيقونة وحدها.
+- **الآيفون:** Apple ما تسمح للموقع يضيف أيقونة بزر، فتطلع 3 حركات بالصور وزر «ضفتها ✓».
+- الزر يطلع بعد التسجيل مو قبله، حتى الأيقونة تفتح كارت الزبون نفسه مو صفحة التسجيل. ويختفي من يصير مضاف.

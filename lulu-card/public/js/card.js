@@ -8,6 +8,7 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, pointsN, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
+import { iconOffer, iconDone, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
 import { launching, runLaunch, cancelLaunch } from './launch.js';
 import { mountHome, updateHome, enter, kitchenCard, shillaCard, closeWardrobe, ICON } from './home.js';
@@ -22,7 +23,7 @@ const params = new URLSearchParams(location.search);
 const token = params.get('t');
 const app = $('#app');
 let state = null;
-let installEvent = null;
+let welcomePaint = null; // شاشة الترحيب المفتوحة، حتى تتحدث إذا تغيّر شي
 let busy = ''; // نص العملية الجارية (مثل تحويل الصورة)
 let nearHere = false; // الزبون قريب من المحل هسه (من موقع المتصفح)
 let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
@@ -35,7 +36,7 @@ const SHOP_WA = '9647775997700'; // واتساب المحل
 
 $('#logo').innerHTML = logoLockup({ size: 0.9 });
 mountMaker();
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; softRender(); });
+watchIcon(() => { softRender(); welcomePaint?.(); }, () => state?.card?.gender);
 
 const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
 
@@ -238,6 +239,8 @@ function permSteps(card, g, { wa: withWa = true, pre = '' } = {}) {
   }
   const wa = waDone();
   const rows = [
+    { k: 'icon', cls: 'icn', show: iconOffer(), done: false, icon: '<img src="icons/icon-192.png" alt="" width="30" height="30">', t: g('أيقونة كارتك على شاشتك', 'أيقونة كارتچ على شاشتچ'),
+      d: 'تفتح بضغطة، مثل أي تطبيق', btn: `<button class="btn gold small" data-icon>${g('ضيفها', 'ضيفيها')}</button>`, help: '' },
     { k: 'wa', show: withWa, done: wa, doneLabel: '✓ تم', icon: '📲', t: 'واتساب المحل',
       d: wa ? g('رابط كارتك صار عندك بمحادثة المحل 💛', 'رابط كارتچ صار عندچ بمحادثة المحل 💛')
         : `${g('دز', 'دزي')} لرقم المحل رسالة جاهزة بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب`,
@@ -245,7 +248,7 @@ function permSteps(card, g, { wa: withWa = true, pre = '' } = {}) {
     { k: 'notify', show: notifyShow, done: card.perms.notify, icon: '🔔', t: 'الإشعارات', d: notifyD, btn: notifyBtn, help: notifyHelp },
     { k: 'location', show: locShow, done: card.perms.location, icon: '📍', t: 'الموقع', d: card.perms.location ? nearPromise(g) : locD, btn: locBtn, help: locHelp },
   ].filter((r) => r.show);
-  const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
+  const list = rows.map((r) => `<li class="${r.done ? 'done' : ''}${r.cls ? ` ${r.cls}` : ''}"><span class="e" aria-hidden="true">${r.icon}</span>
       <div><b>${r.t}</b> ${r.done ? '' : pts(r.k)}<br><span class="muted small">${r.d}</span></div>
       ${r.done ? `<span class="ok">${r.doneLabel || (card.points && Number(v[r.k]) > 0 && card.points.ways.find((w) => w.key === r.k)?.done ? `✓ +${v[r.k]}` : '✓ مفعّل')}</span>` : r.btn}${r.done ? '' : r.help}</li>`).join('');
   // هدية اكتمال التسجيل: تنضاف بس لما الخطوتين يخلصون
@@ -270,7 +273,7 @@ function permSteps(card, g, { wa: withWa = true, pre = '' } = {}) {
 }
 
 function permsSection(card, g) {
-  const missing = !waDone() || !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
+  const missing = iconOffer() || !waDone() || !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
   if (!missing) return '';
   return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g)}</section>`;
 }
@@ -298,13 +301,13 @@ function showWelcome() {
       ${permSteps(c, g, { wa: false, pre: 'w-' })}
       <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
   };
-  paint();
+  paint(); welcomePaint = paint;
   document.body.append(d);
   d.addEventListener('click', async (e) => {
     if (e.target.closest('button[value="ok"]')) { d.close(); return; }
     if (await handlePermClick(e)) paint();
   });
-  d.addEventListener('close', () => { d.remove(); render(); arrived?.(); setTimeout(maybeTour, 60); });
+  d.addEventListener('close', () => { welcomePaint = null; d.remove(); render(); arrived?.(); setTimeout(maybeTour, 60); });
   d.showModal();
   confetti();
 }
@@ -378,9 +381,9 @@ function codeGate(card, g) {
     </div></section>`;
 }
 function unlockedNote(g) {
-  if (!justUnlocked || isStandalone()) return '';
+  if (!justUnlocked || !iconOffer()) return '';
   return `<div class="note gold unlocked" role="status"><b>✅ ${g('انفتح كودك!', 'انفتح كودچ!')}</b> ${g('آخر خطوة: حط الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.', 'آخر خطوة: حطي الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.')}
-    ${installEvent ? `<button class="btn gold small" id="install">📲 ${g('أضفه هسه', 'أضيفيه هسه')}</button>` : (isIOS() ? howToHtml('notify', state.card.gender, { open: true }) : '')}</div>`;
+    ${iconOffer() ? `<button class="btn gold small" data-icon>📲 ${g('أضفه هسه', 'أضيفيه هسه')}</button>` : ''}</div>`;
 }
 
 // كمّل معلوماتك: للزبائن القدام (شغل، ستوري على الانستا)، وللجدد اللي ما كتبوها
@@ -494,11 +497,11 @@ function walletSoon(kind) {
     <p>${g(`عائلة لولو دا تجهز كارتك حتى ينضاف لـ ${name} بضغطة، ويطلعلك على شاشة القفل لما تكون قريب من المحل. أول ما يجهز، نفس هذا الزر يضيفه.`, `عائلة لولو دا تجهز كارتچ حتى ينضاف لـ ${name} بضغطة، ويطلعلچ على شاشة القفل لما تكونين قريبة من المحل. أول ما يجهز، نفس هذا الزر يضيفه.`)}</p>
     ${home ? `<p class="muted">${g('لحد ذاك الوقت، حط الكارت على الشاشة الرئيسية حتى يبقى يمك:', 'لحد ذاك الوقت، حطي الكارت على الشاشة الرئيسية حتى يبقى يمچ:')}</p>
     <ol class="steps">${home.map((s) => `<li>${s}</li>`).join('')}</ol>` : ''}
-    <div class="row" style="margin-top:14px">${installEvent ? `<button class="btn gold" value="install">📲 ${g('حطه على الشاشة الرئيسية', 'حطيه على الشاشة الرئيسية')}</button>` : ''}<button class="btn${installEvent ? ' ghost' : ''}" value="ok">تمام</button></div>`;
+    <div class="row" style="margin-top:14px">${canInstall() ? `<button class="btn gold" value="install">📲 ${g('حطه على الشاشة الرئيسية', 'حطيه على الشاشة الرئيسية')}</button>` : ''}<button class="btn${canInstall() ? ' ghost' : ''}" value="ok">تمام</button></div>`;
   document.body.append(d);
   d.addEventListener('click', (e) => { const v = e.target.closest('button')?.value; if (v) d.close(v); });
   d.addEventListener('close', () => {
-    if (d.returnValue === 'install' && installEvent) { installEvent.prompt(); installEvent = null; render(); }
+    if (d.returnValue === 'install') addIcon(state.card.gender);
     d.remove();
   });
   d.showModal();
@@ -604,6 +607,7 @@ async function confirmReview(b) {
 
 // أزرار الأذونات (بالترحيب وبالكارت). ترجع true إذا لازم نعيد الرسم
 async function handlePermClick(e) {
+  if (e.target.closest('[data-icon]')) { await addIcon(state.card.gender); return true; }
   const b = e.target.closest('[data-perm],[data-review],[data-rvok],[data-wa]'); if (!b) return false;
   // رابط الواتساب يفتح بصفحة ثانية، وإحنا بس نعلّم الخطوة إنها خلصت
   if (b.hasAttribute('data-wa')) { localStorage.setItem(waKey(), '1'); await new Promise((r) => setTimeout(r, 300)); return true; }
@@ -730,7 +734,7 @@ function draw({ pop = -1 } = {}) {
       ${walletNearHelp(channels, showApple, showGoogle, g)}
       ${showGoogle && channels.google ? googleHelp(g) : ''}
       ${notifBlock(channels, g)}
-      ${installEvent ? `<button class="btn ghost block" id="install">📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
+      ${iconOffer() ? `<button class="btn ghost block" data-icon>📲 ${g('حط الكارت على الشاشة الرئيسية', 'حطي الكارت على الشاشة الرئيسية')}</button>` : ''}
     </section>
 
     ${permsSection(card, g)}
@@ -1012,10 +1016,9 @@ app.addEventListener('click', async (e) => {
 app.addEventListener('click', async (e) => {
   const wl = e.target.closest('[data-wallet]');
   if (wl) { e.preventDefault(); walletSoon(wl.dataset.wallet); return; }
-  if (e.target.closest('[data-perm],[data-review],[data-rvok],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
+  if (e.target.closest('[data-icon],[data-perm],[data-review],[data-rvok],[data-wa]')) { if (await handlePermClick(e)) render(); return; }
   const t = e.target.closest('button'); if (!t) return;
   const g = gx(state.card.gender);
-  if (t.id === 'install' && installEvent) { installEvent.prompt(); installEvent = null; }
   if (t.id === 'stylize') stylize();
   if (t.id === 'gateGo') {
     t.disabled = true; t.dataset.sending = ''; gateTries++;
