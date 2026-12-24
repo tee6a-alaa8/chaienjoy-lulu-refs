@@ -29,6 +29,7 @@ const server = {
   card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
   me: () => call('/staff/me'), login: (pin) => call('/staff/login', 'POST', { pin }), logout: () => call('/staff/logout', 'POST', {}),
   async notifyStaff(vapid) { const r = await subscribe(vapid); if (r.ok) await call('/staff/push', 'POST', { subscription: r.sub }); return r; },
+  alarm: () => call('/staff/orders/alarm'), alarmTest: () => call('/staff/orders/alarm/test', 'POST', {}), alarmReset: () => call('/staff/orders/alarm/reset', 'POST', {}),
   board: () => call('/staff/orders'), act: (id, action, data) => call(`/staff/orders/${id}`, 'POST', { action, data }).then((r) => r.order), settings: (b) => call('/staff/orders/settings', 'PUT', b).then((r) => r.settings), summary: () => call('/staff/orders/summary'),
 };
 

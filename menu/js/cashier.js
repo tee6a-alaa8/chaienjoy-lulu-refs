@@ -1,6 +1,7 @@
 // شاشة الطلبات للكاشير وصاحب المحل. صفحة وحدها، منفصلة عن صفحة الأختام، بنفس رمز الدخول.
 import { staffShop as shop } from './shop.js';
 import { Bell } from './bell.js';
+import { v } from './rev.js';
 import * as F from './flow.js';
 import { money } from './order.js';
 
@@ -63,7 +64,7 @@ function drawRing() {
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.id))].slice(0, 3), more = L.length - 1;
-  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="img/c/${id}.webp" alt="">`).join('')}</div></div>
+  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
     <div class="mid">${place(o)}${items(o)}${sum(o)}</div>
     <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div></footer></div>`;
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }
@@ -76,7 +77,7 @@ function warn(msg, label, fn) { const w = $('#warn'); w.hidden = !msg; w.innerHT
 async function pull(force) {
   try {
     const b = await shop.board(); skew = b.now - Date.now(); if (lost) { lost = 0; warn(''); if (!bell.ok) bell.blocked(); }
-    const { now, ...rest } = b, s = JSON.stringify(rest); const fresh = B && b.open.some((o) => o.status === 'new' && !B.open.some((x) => x.id === o.id)); B = b; if (fresh) small = false;
+    const { now, ...rest } = b, s = JSON.stringify(rest); health(b.alarm); const fresh = B && b.open.some((o) => o.status === 'new' && !B.open.some((x) => x.id === o.id)); B = b; if (fresh) small = false;
     if (force || s !== shape) { shape = s; draw(); drawRing(); } else $$('time[data-id]').forEach((e) => { const o = B.open.find((x) => x.id === +e.dataset.id); if (o) { e.textContent = ago(mins(o)); e.classList.toggle('late', mins(o) >= LATE[o.status]); } });
   } catch (e) {
     if (e.status === 401) { location.reload(); return; }
@@ -102,10 +103,38 @@ const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل
 async function openMe() {
   const boss = me.role !== 'cashier', S = B.settings, s = boss ? await shop.summary().catch(() => null) : null;
   openSheet(`<h2 id="sheet-t" tabindex="-1">${esc(me.name)}</h2>
+    ${demo ? '' : `<button type="button" class="link${B.alarm?.on ? ' on' : ''}" id="alarm"><span>المنبّه، يرن حتى بالصامت<small>${B.alarm?.on ? linked(B.alarm.on) : 'مو مربوط بعد. اضغطوا وفعّلوه.'}</small></span></button>`}
     ${s ? `<div class="stat"><div><b>${s.orders}</b>طلب بآخر 24 ساعة</div><div><b>${money(s.sum)}</b>دينار</div><div><b>${s.gifts.length}</b>توصيل هدية</div></div>${s.gifts.length ? `<p>${s.gifts.map((g) => `${esc(g.ref)} إلى ${esc(g.name)}، من ${esc(g.by)}`).join('<br>')}</p>` : ''}` : ''}
     ${boss ? `<label class="set"><span>استقبال الطلبات من المنيو<small>إذا طفيته، المنيو يرسل بالواتساب بس.</small></span><input type="checkbox" id="s-open" ${S.open ? 'checked' : ''}></label>` : ''}
     ${me.role === 'owner' ? `<div><p class="set"><span>منو يكدر يهدي توصيل مجاني؟</span></p><div class="chips">${[['cashier', 'كل الكادر'], ['manager', 'المسؤول وفوق'], ['owner', 'بس أنا']].map(([k, t]) => `<button type="button" data-giftby="${k}" aria-pressed="${S.giftBy === k}">${t}</button>`).join('')}</div></div>${bank(S.transfer)}${demo ? '' : '<a class="btn line" href="tables.html" target="_blank">كروت QR للطاولات</a>'}` : ''}
     <button type="button" class="btn line" id="try">اسمع نغمة الطلب الجديد</button>${demo ? '' : '<button type="button" class="btn line" id="out">تبديل الموظف</button>'}`);
+}
+
+/* ───── المنبّه: يرن حتى لو الموبايل بالصامت وهالصفحة مسدودة ───── */
+const android = /Android/i.test(navigator.userAgent); let watch, away = false;
+const linked = (n) => (n ? `متصل هسه: ${n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : `${n} موبايلات`}` : 'ماكو موبايل متصل بعد');
+async function openAlarm() {
+  let A; try { A = await shop.alarm(); } catch (e) { toast(e.message, true); return; }
+  openSheet(`<h2 id="sheet-t" tabindex="-1">المنبّه، حتى بالصامت</h2>
+    <p>وضع السكون يكتم إشعارات المتصفح. هذا المنبّه يطلع بصوت «المنبّه» مال الموبايل نفسه، حتى والشاشة مقفولة، ويوقف أول ما أحد يوافق على الطلب.</p>
+    <p class="link${A.on ? ' on' : ''}" id="al-on" role="status">${linked(A.on)}</p>
+    <ol class="steps">
+      <li><b>نزّلوا تطبيق ntfy</b><span>مجاني من Google Play، وما يحتاج حساب.</span><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">افتح Google Play</a></li>
+      <li><b>اربطوه بالمحل</b><span>من نفس الموبايل. إذا طلب إذن الإشعارات، وافقوا.</span><a class="btn" href="${esc(A.link)}">اربط المنبّه</a></li>
+      <li><b>خلّوه يرن بلا توقف</b><span>داخل ntfy: النقاط الثلاث فوق، بعدها الإعدادات، وشغّلوا هذا الخيار:</span><code dir="ltr">Keep alerting for highest priority</code><span>وإذا طلع تنبيه عن البطارية، اضغطوا «إصلاح الآن».</span></li>
+      <li><b>ارفعوا صوت المنبّه</b><span>من إعدادات الصوت بالموبايل: صوت «المنبّه» للأخير، مو صوت الرنين.</span></li>
+      <li><b>جرّبوه</b><span>اضغطوا الزر، واقفلوا الشاشة، وخلّوا الموبايل صامت. يرن بعد 10 ثواني.</span><button type="button" class="btn" id="al-test">جرّب المنبّه</button></li>
+    </ol>
+    ${me.role === 'owner' && A.used ? '<button type="button" class="btn line" id="al-reset">افصل كل الموبايلات وابدأ من جديد</button>' : ''}`);
+  clearInterval(watch); watch = setInterval(async () => { const p = $('#al-on'); if (!sheet.open || !p) return clearInterval(watch); const n = (await shop.alarm().catch(() => A)).on; p.textContent = linked(n); p.classList.toggle('on', n > 0); }, 3000);
+}
+/** يراقب المنبّه: إذا كان مربوط وانقطع أكثر من 3 دقايق نبلّغ الكاشير، وإذا بعده ما مربوط بأندرويد نذكّره مرة وحدة */
+function health(a) {
+  if (!a || lost || !bell.ok) return; const bad = a.used && !a.on && a.off > 180000, ask = android && !a.used && !localStorage.getItem('chai.alarm');
+  if (bad === away && !(ask && $('#warn').hidden)) return; away = bad;
+  if (bad) warn('منبّه الموبايل مو متصل. افتحوا تطبيق ntfy وتأكدوا من النت.', 'شوف', openAlarm);
+  else if (ask) warn('إذا الموبايل بالصامت، ما تنسمع الطلبات. فعّلوا المنبّه.', 'فعّله', () => { localStorage.setItem('chai.alarm', '1'); warn(''); openAlarm(); });
+  else warn('');
 }
 
 /* ───── الأزرار ───── */
@@ -124,6 +153,9 @@ document.addEventListener('click', (e) => {
   else if (x('#stamps') && demo) { e.preventDefault(); toast('صفحة الأختام هي صفحة كارت الوفاء الموجودة، وما تنفتح بنسخة التجربة.'); }
   else if (x('#mini')) { small = true; ring.close(); }
   else if (x('#me')) openMe();
+  else if (x('#alarm')) openAlarm();
+  else if ((b = x('#al-test'))) { b.disabled = true; shop.alarmTest().then((r) => { toast(r.on ? 'اقفلوا الشاشة هسه، يرن بعد 10 ثواني' : 'ماكو موبايل متصل. سوّوا الخطوة 1 و2 أول', !r.on); setTimeout(() => { b.disabled = false; }, r.on ? 12000 : 0); }, (er) => { b.disabled = false; toast(er.message, true); }); }
+  else if (x('#al-reset')) shop.alarmReset().then(openAlarm, (er) => toast(er.message, true));
   else if (x('#try')) bell.unlock(2600);
   else if (x('#out')) shop.logout().finally(() => location.reload());
   else if (x('[data-close]')) sheet.close();
@@ -145,14 +177,14 @@ function login() {
 function begin() {
   return new Promise((done) => {
     gate.hidden = false; gate.innerHTML = `<div><span class="cjk"></span><h1>جاهزين نستقبل؟</h1><p>خلّوا هذي الشاشة مفتوحة. كل طلب جديد يرن لحد ما أحد يوافق عليه.</p><button type="button" class="btn" id="go">شغّل الجرس وابدأ</button><p>تسمعون النغمة ثانيتين، حتى تتأكدون الصوت عالي.</p></div>`;
-    $('#go').onclick = async (e) => { e.currentTarget.disabled = true; awake(); const ok = bell.unlock(1900), push = shop.notifyStaff(me.vapidPublicKey).catch(() => ({ ok: false })); await ok; done(); push.then((r) => { if (r.reason === 'ios') toast('حتى يرن الآيفون وهو مقفول: مشاركة، ثم إضافة إلى الشاشة الرئيسية، وافتحوها من هناك.'); }); };
+    $('#go').onclick = async (e) => { e.currentTarget.disabled = true; awake(); const ok = bell.unlock(1900), push = shop.notifyStaff(me.vapidPublicKey).catch(() => ({ ok: false })); await ok; done(); push.then((r) => { if (r.reason === 'denied') toast('إشعارات المتصفح مقفولة. المنبّه يوصّلكم الطلبات بدالها.', true); if (r.reason === 'ios') toast('حتى يرن الآيفون وهو مقفول: مشاركة، ثم إضافة إلى الشاشة الرئيسية، وافتحوها من هناك.'); }); };
   });
 }
 let lock; async function awake() { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* البطارية ضعيفة */ } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) { if (!lock || lock.released) awake(); pull(); tidy(); } });
 /** الإشعارات القديمة تنشال لأن الشاشة مفتوحة */
 const tidy = () => navigator.serviceWorker?.getRegistration('/').then((r) => r?.getNotifications()).then((l) => l?.filter((n) => n.data?.kind === 'staff-order').forEach((n) => n.close())).catch(() => {});
-function badge() { const b = $('#me'); b.innerHTML = `<i></i><span>${esc(me.name)}</span>`; b.classList.toggle('off', !B?.settings.open); b.setAttribute('aria-label', `${me.name}، ${B?.settings.open ? 'الاستقبال شغّال' : 'الاستقبال متوقف'}. افتح الإعدادات`); }
+function badge() { const b = $('#me'); b.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2Zm0 2.2c-4.6 0-8.4 2.6-8.4 5.8V21h16.8v-1c0-3.2-3.8-5.8-8.4-5.8Z"/></svg><span>${esc(me.name)}</span>`; b.classList.toggle('off', !B?.settings.open); b.setAttribute('aria-label', `${me.name}، ${B?.settings.open ? 'الاستقبال شغّال' : 'الاستقبال متوقف'}. افتح الإعدادات`); }
 
 me = await shop.me().catch(() => null);
 if (!me?.role) { await login(); me = await shop.me(); }

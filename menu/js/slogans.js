@@ -70,6 +70,10 @@ export const SLOGAN = {
   layer_pistachio: ['الفستق الأخضر بكل ملعقة', 'Green pistachio in every spoon', 'فستقی سەوز لە هەر کەوچکێکدا'],
 
   pizza_cookie: ['اسحب الشريحة، وشوف النوتيلا تمتد', 'Pull a slice, watch the Nutella stretch', 'پارچەکە ڕاکێشە و نوتێلاکە ببینە'],
+  layer_cake: ['طبقات كريمة بعلبة ذهبية', 'Layers of cream in a golden box', 'چینەکانی کرێم لە قوتووی زێڕیندا'],
+  cookie_double: ['كاكاو جوّه كاكاو', 'Cocoa inside cocoa', 'کاکاو لەناو کاکاودا'],
+  cookie_red: ['حمرة من برّه، وبيضة من جوّه', 'Red outside, white inside', 'سوور لە دەرەوە، سپی لە ناوەوە'],
+  cookie_ny: ['ذهبية ومليانة دارك چوكليت', 'Golden, full of dark chocolate', 'زێڕین و پڕ لە دارک چۆکلێت'],
   butter_cookies: ['زبدة حيوانية وقلب چوكليت بلجيكي', 'Real butter, Belgian chocolate heart', 'کەرەی ئاژەڵی و دڵی چۆکلێتی بەلجیکی'],
 
   dumpling_beef: ['آخر وحدة؟ لا تتقاسمها', 'The last one? Don’t share it', 'دوا دانە؟ بەشی مەکە'],

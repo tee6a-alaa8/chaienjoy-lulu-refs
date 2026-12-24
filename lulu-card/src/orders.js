@@ -6,6 +6,7 @@ import { MENU_DIR } from './config.js';
 import { getDb, getSettings, setSetting, randomToken } from './db.js';
 import { getCardByToken, getCardById, audit } from './loyalty.js';
 import { notifyStaff, pushOrder, sendWebPush } from './push.js';
+import * as alarm from './alarm.js';
 
 const load = (f) => import(pathToFileURL(path.join(MENU_DIR, 'js', f)).href);
 const F = MENU_DIR ? await load('flow.js') : null;
@@ -38,8 +39,10 @@ export function setOrderSettings(b = {}, user = {}) {
 }
 
 const where = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام من المحل');
+// المنبّه يگول النوع والعدد والمبلغ بس: شاشة الموبايل المقفول ما يطلع عليها اسم الزبون ولا رقمه
+if (F) alarm.describe((row) => { const o = parse(row), n = o.lines.reduce((s, l) => s + l.qty, 0); return { title: `🔔 طلب جديد: ${where(o)}`, message: `${o.ref} · ${n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : `${n} ${n < 11 ? 'أصناف' : 'صنف'}`} · ${F.total(o).toLocaleString('en-US')} د.ع. وافقوا من شاشة الطلبات حتى يوقف.` }; });
 const ring = (row, o) => {
-  getDb().prepare('UPDATE orders SET rings = rings + 1, rung_ms = ? WHERE id = ?').run(Date.now(), row.id);
+  const at = Date.now(); getDb().prepare('UPDATE orders SET rings = rings + 1, rung_ms = ? WHERE id = ?').run(at, row.id); alarm.ring(row, at);
   return notifyStaff(['cashier', 'manager', 'owner'], {
     title: `🔔 طلب جديد: ${where(o)}`, body: `${o.ref} · ${o.name} · ${o.lines.map((l) => `${l.qty}× ${l.ar}`).join('، ').slice(0, 110)} · ${F.total(o).toLocaleString('en-US')} د.ع`,
     tag: `order-${row.id}`, kind: 'staff-order', url: '/menu/cashier.html',
@@ -62,7 +65,8 @@ export function createOrder(body = {}, now = Date.now()) {
 
 function save(row, o) {
   const { id, token, card, ...rest } = o;
-  getDb().prepare('UPDATE orders SET status = ?, json = ?, updated_ms = ? WHERE id = ?').run(o.status, JSON.stringify(rest), Date.now(), row.id);
+  const at = Date.now(); getDb().prepare('UPDATE orders SET status = ?, json = ?, updated_ms = ? WHERE id = ?').run(o.status, JSON.stringify(rest), at, row.id);
+  if (row.status === 'new' && o.status !== 'new') { alarm.stop(row, at); for (const r of getDb().prepare("SELECT * FROM orders WHERE status = 'new'").all()) alarm.ring(r, at + 1); } // انقبل واحد: يسكت، وإذا أكو غيره ينتظر يرجع يرن
   return { ...o, id: row.id, token: row.token };
 }
 
@@ -102,7 +106,7 @@ function staffView(r) {
 export function board(user, now = Date.now()) {
   const db = getDb(), open = db.prepare(`SELECT * FROM orders WHERE status IN (${F.OPEN.map(() => '?').join(',')}) ORDER BY at_ms LIMIT 200`).all(...F.OPEN);
   const closed = db.prepare(`SELECT * FROM orders WHERE status NOT IN (${F.OPEN.map(() => '?').join(',')}) AND updated_ms > ? ORDER BY updated_ms DESC LIMIT 40`).all(...F.OPEN, now - DAY / 2);
-  return { now, open: open.map(staffView), closed: closed.map(staffView), settings: settings(), mayGift: mayGift(user.role) };
+  return { now, open: open.map(staffView), closed: closed.map(staffView), settings: settings(), mayGift: mayGift(user.role), alarm: alarm.alarmState() };
 }
 export const newCount = () => getDb().prepare("SELECT COUNT(*) n FROM orders WHERE status = 'new'").get().n;
 

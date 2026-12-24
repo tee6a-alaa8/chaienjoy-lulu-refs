@@ -1,6 +1,7 @@
 // كارت الوفاء – سيرفر CHA i ENJOY
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import express from 'express';
 import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
@@ -10,6 +11,7 @@ import { VERSION } from './version.js';
 import { newHomeFor, siteId } from './home.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
+import { alarmHttp, alarmUpgrade } from './alarm.js';
 import { orders } from './routes/orders.js';
 import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
@@ -53,6 +55,7 @@ export function createApp() {
     handleWebhook(payload).then(() => res.sendStatus(200)).catch(next);
   });
 
+  app.use(alarmHttp); // منبّه الطلبات للموبايل الصامت
   app.use('/api', orders); // طلبات المنيو
   app.use('/api', api);
   app.use('/wallet', walletRouter);
@@ -74,8 +77,16 @@ export function createApp() {
     app.get(/^\/menu\/(test|tools|package\.json|README\.md)/, (req, res) => res.sendStatus(404));
     // الواتساب والانستا يحتاجون رابط الصورة كامل، فنحطه حسب عنوان هذا السيرفر
     const menuHtml = fs.readFileSync(path.join(MENU_DIR, 'index.html'), 'utf8').replace('content="img/share.jpg"', `content="${config.baseUrl}/menu/img/share.jpg"`).replace('<meta property="og:type"', `<meta property="og:url" content="${config.baseUrl}/menu/">\n<meta property="og:type"`);
-    app.get(['/menu/', '/menu/index.html'], (req, res, next) => (req.path === '/menu' ? next() : res.set('Cache-Control', 'no-cache').type('html').send(menuHtml)));
-    app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(html|js|css)$/.test(file) ? 'no-cache' : 'public, max-age=604800') }));
+    // رقم نسخة على كل صورة (من محتواها)، حتى التعديل يوصل لكل الموبايلات فوراً، والصور اللي ما تغيرت تبقى محفوظة وسريعة
+    const list = (d) => fs.readdirSync(path.join(MENU_DIR, d), { recursive: true }).map(String).sort().map((f) => path.join(MENU_DIR, d, f)).filter((f) => fs.statSync(f).isFile());
+    const hash = (dirs) => { const h = createHash('sha256'); for (const f of dirs.flatMap(list)) h.update(f.slice(MENU_DIR.length)).update(fs.readFileSync(f)); return h.digest('hex').slice(0, 10); };
+    const imgRev = hash(['img']), appRev = createHash('sha256').update(imgRev + hash(['js', 'css']) + menuHtml).digest('hex').slice(0, 10);
+    const stamp = (s) => s.replace(/(img\/[\w/-]+\.(?:webp|png|jpg))(?=["')\s])/g, `$1?v=${imgRev}`).replace('<html ', `<html data-img="${imgRev}" data-app="${appRev}" `);
+    const read = (f) => fs.readFileSync(path.join(MENU_DIR, f), 'utf8');
+    for (const [urls, type, text] of [[['/menu/', '/menu/index.html'], 'html', menuHtml], [['/menu/cashier.html'], 'html', read('cashier.html')], [['/menu/css/menu.css'], 'css', read('css/menu.css')], [['/menu/css/cashier.css'], 'css', read('css/cashier.css')]]) {
+      const body = stamp(text); app.get(urls, (req, res, next) => (req.path === '/menu' ? next() : res.set('Cache-Control', 'no-cache').type(type).send(body)));
+    }
+    app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(woff2)$/.test(file) ? 'public, max-age=604800' : /[?&]v=/.test(res.req.originalUrl) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
   }
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
@@ -112,12 +123,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   vapidKeys();
   startOrderBell();
   const p = pins();
-  createApp().listen(config.port, () => {
+  const server = createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
     console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
     const ws = walletStatus(); const from = (x) => (x.source === 'env' ? ' (من المتغيرات)' : x.source === 'dashboard' ? ' (من لوحة التحكم)' : '');
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });
+  server.on('upgrade', alarmUpgrade);
   startScheduler();
   // بطاقات المحفظة المحفوظة قبل تاخذ الشكل الجديد (بعد ما يخلص الإقلاع بشوية)
   setTimeout(() => refreshSavedCards().then((r) => (r.google || r.apple) && console.log(`[wallet] الشكل الجديد وصل: Google ${r.google} · Apple ${r.apple}`)).catch((e) => console.warn('[wallet] refresh', e.message)), 15000).unref();

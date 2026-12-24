@@ -1,4 +1,4 @@
-import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, ING, byId, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, ING, byId, byKey, keyOf, pic, face, facesOf, inCat, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -6,6 +6,7 @@ import { Stage, cupImg, thumb, ingPic } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart } from './taste.js';
 import { Account } from './account.js';
+import { v, fresh } from './rev.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -26,36 +27,48 @@ const tableHash = /^#table-(\d{1,2})$/.exec(location.hash); // QR الطاولة
 if (tableHash && O.tableNo(tableHash[1])) { form.type = 'table'; form.table = tableHash[1]; }
 let t = TXT[lang];
 const nm = (x) => x[lang] ?? x.ar;
-const slogan = (d) => SLOGAN[d.id][{ ar: 0, en: 1, ku: 2 }[lang]];
+const slogan = (d) => SLOGAN[pic(d)][{ ar: 0, en: 1, ku: 2 }[lang]];
 const price = (d) => `${fromPrice(d) ? `<small>${t.from}</small> ` : ''}${O.money(d.price)} <small>${t.cur}${d.unit ? ' ' + t.per[d.unit] : ''}</small>`;
 const sep = () => (lang === 'en' ? ', ' : '، ');
 const tone = (d) => `--tint:${d.tint};--tink:${inkOn(d.tint)};--dusk:${dusk(d.tint)}`;
 const num = (n) => (lang === 'en' ? String(n) : String(n).replace(/\d/g, (c) => '٠١٢٣٤٥٦٧٨٩'[c]));
 const ICO = { cash: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="18" height="11" rx="2.2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.4 9.6v0M17.6 14.4v0"/></svg>', transfer: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.4"/><path d="M3 10h18M6.6 14.8h4"/></svg>', bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 8h11.6l-1 11.2a2 2 0 0 1-2 1.8H9.2a2 2 0 0 1-2-1.8L6.2 8Z"/><path d="M9 8V6.6a3 3 0 0 1 6 0V8"/></svg>', wa: '<svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a9.3 9.3 0 0 0-8 14.1L2.8 21.2l4.6-1.2A9.3 9.3 0 1 0 12 2.6Zm5.4 13.2c-.2.6-1.3 1.2-1.8 1.3-.5 0-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8 0-1.4.7-2 1-2.3.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.1.1.3 0 .5l-.8 1c-.1.2-.2.3 0 .6.1.2.7 1.1 1.4 1.8 1 .9 1.8 1.1 2 1.2.3.2.4.1.6 0l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.4Z"/></svg>', tune: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h9M18.5 7.5H20M4 16.5h2M11.5 16.5H20"/><circle cx="15.7" cy="7.5" r="2.4"/><circle cx="8.7" cy="16.5" r="2.4"/></svg>', list: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5H20M8.5 12H20M8.5 17.5H20M4 6.5h.1M4 12h.1M4 17.5h.1"/></svg>', delivery: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h10.5v9.8H3zM13.5 10h3.8l3.2 3.2v3.1h-7"/><circle cx="7.3" cy="17.6" r="1.9"/><circle cx="16.9" cy="17.6" r="1.9"/></svg>', pickup: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 10v9.5h15V10M3.5 10l1.6-5h13.8l1.6 5a2.9 2.9 0 0 1-5.6 0 2.9 2.9 0 0 1-5.8 0 2.9 2.9 0 0 1-5.6 0ZM10 19.5v-5h4v5"/></svg>', table: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.5h17M12 9.5v9.5M8 19h8M5.5 5.5v4M18.5 5.5v4"/></svg>' };
-const both = (d) => (d.xl ? `<em class="two">${t.two}</em>` : '');
+const both = (d) => (d.xl || d.opts?.faces ? `<em class="two">${d.xl ? t.two : t.flavs(num(d.opts.list.length))}</em>` : '');
+/** اسم الصنف ويا نكهته: «كوكيز ريد ڤيلڤيت» */
+const full = (d) => nm(d.title ?? d);
+/** سطر سلة من مفتاح الوجه: butter_cookies:red */
+const lineOf = (k) => { const d = byKey[k]; return { id: d.id, ...(d.pick && { pick: d.pick }), qty: 1 }; };
 /** زر + يضيف بضغطة. إذا الصنف لازم ينختار بيه نكهة، يفتح التفاصيل بدل ما يختار مكان الزبون */
-const plus = (d) => `<button class="plus" type="button" ${d.opts?.must ? `data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}"` : `data-quick="${d.id}" aria-label="${esc(t.quick(nm(d)))}"`}></button>`;
+const plus = (d) => `<button class="plus" type="button" ${d.opts?.must && !d.key ? `data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}"` : `data-quick="${keyOf(d)}" aria-label="${esc(t.quick(full(d)))}"`}></button>`;
 
 /* ───── المسرح ───── */
 const mem = { drinks: 'fresh_milk', sweets: 'cake', dumplings: 'dumplings' }; let dept = ''; let xl = false; // آخر صنف بكل قسم حتى يرجعله، والحجم المختار على المسرح
 const hintText = (on) => { const b = $('#hint'); b.classList.toggle('on', on); };
-const stage = new Stage({ reduced, hook: () => t.hook, name: nm, slogan, ing: (i) => nm(ING[i]), step: (n) => t.step(n), change: deck, play: hintText });
+const stage = new Stage({ reduced, hook: () => t.hook, name: (d) => nm(d.word ?? d), slogan, ing: (i) => nm(ING[i]), step: (n) => t.step(n), change: deck, play: hintText });
 function deck(d, cat) {
-  const l = stage.list, i = stage.i, dp = deptOf(cat); mem[dp] = cat; if (dp !== dept) { dept = dp; renderCats(); } if (stage.sized !== d.id) { stage.sized = d.id; xl = false; stage.grow(false); }
+  const l = stage.list, i = stage.i, dp = deptOf(cat); mem[dp] = cat; if (dp !== dept) { dept = dp; renderCats(); } if (stage.sized !== d) { stage.sized = d; xl = false; stage.grow(false); }
   $('#hname').textContent = nm(d); $('#slog').textContent = slogan(d); $('#desc').textContent = d.food ? nm(d.desc) : ''; $('#hint').hidden = reduced;
-  $('#pos').innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, k) => `<i class="${k === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
-  $('#sizes').hidden = !d.xl || d.soldOut; $('#sizes').innerHTML = d.xl ? `<legend class="sr">${t.size}</legend>${SIZES.map((s) => `<label><input type="radio" name="stsize" value="${s.id}" ${(s.id === 'xl') === xl ? 'checked' : ''}><span><b>${nm(s)}</b> ${O.money(s.id === 'xl' ? d.xl : d.price)}</span></label>`).join('')}` : '';
-  cta(d); const nx = pairOf(d); $('#after').innerHTML = `<button type="button" data-show="${nx.id}"><img src="${thumb(nx)}" alt=""><span>${t.pair}: <b>${nm(nx)}</b></span></button>`;
+  shelf(l, i);
+  const fl = d.key && l.filter((x) => x.id === d.id); $('#sizes').classList.toggle('flv', !!fl);
+  $('#sizes').hidden = !(d.xl || fl) || d.soldOut; $('#sizes').innerHTML = fl ? `<legend class="sr">${nm(d.opts)}</legend>${fl.map((x) => `<label><input type="radio" name="stflv" value="${x.pick}" ${x === d ? 'checked' : ''}><span><b>${nm(pickOf(d, x.pick))}</b></span></label>`).join('')}` : d.xl ? `<legend class="sr">${t.size}</legend>${SIZES.map((s) => `<label><input type="radio" name="stsize" value="${s.id}" ${(s.id === 'xl') === xl ? 'checked' : ''}><span><b>${nm(s)}</b> ${O.money(s.id === 'xl' ? d.xl : d.price)}</span></label>`).join('')}` : '';
+  cta(d); const nx = pairOf(d); $('#after').innerHTML = `<button type="button" data-show="${keyOf(nx)}"><img src="${thumb(nx)}" alt=""><span>${t.pair}: <b>${full(nx)}</b></span></button>`;
   for (const [id, off, x] of [['#prev', i === 0, t.prev], ['#next', i >= l.length - 1, t.next]]) { const b = $(id); b.disabled = off; b.setAttribute('aria-label', x); }
   $$('#cats [data-cat],#cats [data-item]').forEach((b) => { const on = b.dataset.item ? b.dataset.item === d.id : b.dataset.cat === cat; b.setAttribute('aria-pressed', on); if (on) center(b); });
   $$('#depts [data-dept]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.dept === dp));
 }
+/** وين واصل على الرف: نقاط للرف القصير. الرف الطويل (الحلويات) كل صنف بصورته حتى تبين كلها من أول نظرة، وبضغطة يوصله */
+function shelf(l, i) {
+  const el = $('#pos'), strip = l.length > 12, k = strip ? lang + keyOf(l[0]) : ''; el.classList.toggle('strip', strip);
+  if (!strip) el.innerHTML = l.length < 2 ? '' : `<span class="sr">${t.of(num(i + 1), num(l.length))}</span>${l.map((_, n) => `<i class="${n === i ? 'on' : ''}" aria-hidden="true"></i>`).join('')}`;
+  else if (el.dataset.k !== k) el.innerHTML = l.map((x, n) => `<button type="button" data-at="${n}" class="${n && x.cat !== l[n - 1].cat ? 'gap' : ''}" aria-label="${esc(full(x))}"><img src="${thumb(x)}" alt="" draggable="false"></button>`).join('');
+  el.dataset.k = k; if (strip) [...el.children].forEach((b, n) => { if (n === i) { b.setAttribute('aria-current', 'true'); center(b); } else b.removeAttribute('aria-current'); });
+}
 /** «ضيف للسلة» بضغطة وحدة، و«خصّصه» للسكر والإضافات. الصنف اللي لازم تنختار نكهته ينفتح مباشرة */
 function cta(d) {
-  const must = d.opts?.must, pr = `<b>${xl ? `${O.money(d.xl)} <small>${t.cur}</small>` : must || d.unit ? price(d) : `${O.money(d.price)} <small>${t.cur}</small>`}</b>`;
-  $('#cta').innerHTML = d.soldOut ? `<button class="btn" type="button" disabled>${t.soldOut}</button>` : `<button class="btn add" type="button" ${must ? `data-open="${d.id}"` : `data-quick="${d.id}"`}><span>${t.add}</span>${pr}</button>${must ? '' : `<button class="btn tune" type="button" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${d.food ? '' : ICO.tune}<span>${d.food && !d.opts ? t.view : t.tune}</span></button>`}`;
+  const must = d.opts?.must && !d.key, pr = `<b>${xl ? `${O.money(d.xl)} <small>${t.cur}</small>` : must ? price(d) : `${O.money(d.price)} <small>${t.cur}</small>`}</b>`;
+  $('#cta').innerHTML = d.soldOut ? `<button class="btn" type="button" disabled>${t.soldOut}</button>` : `<button class="btn add" type="button" ${must ? `data-open="${d.id}"` : `data-quick="${keyOf(d)}"`}><span>${(!must && t.addOne[d.unit]) || t.add}</span>${pr}</button>${must ? '' : `<button class="btn tune" type="button" data-open="${keyOf(d)}" aria-label="${esc(t.open(full(d)))}">${d.food ? '' : ICO.tune}<span>${d.food && (!d.opts || d.key) ? t.view : t.tune}</span></button>`}`;
 }
-$('#sizes').addEventListener('change', (e) => { xl = e.target.value === 'xl'; stage.grow(xl); cta(stage.d); });
+$('#sizes').addEventListener('change', (e) => { if (e.target.name === 'stflv') { const v = e.target.value; stage.go(stage.list.findIndex((x) => x.id === stage.d.id && x.pick === v)); $(`#sizes input[value="${v}"]`)?.focus({ preventScroll: true }); return; } xl = e.target.value === 'xl'; stage.grow(xl); cta(stage.d); });
 function center(b) { const c = b.parentElement, a = b.getBoundingClientRect(), z = c.getBoundingClientRect(); c.scrollBy({ left: a.left - z.left - (z.width - a.width) / 2, behavior: reduced ? 'auto' : 'smooth' }); }
 const FACE = { drinks: 'strawberry_matcha', sweets: 'cheesecake_lotus', dumplings: 'dumpling_beef' };
 function renderNav() {
@@ -71,12 +84,15 @@ function renderCats() {
 /* ───── القائمة: كروت بصور كبيرة، وشريط الأقسام يبقى فوگ ويأشّر وين واصل ───── */
 const badge = (d) => (d.best ? t.best : d.trend ? t.trend : d.isNew ? t.new : '');
 const card = (d) => `<li class="card${d.food ? ' fd' : ''}${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="shot"><img src="${thumb(d)}" alt="" loading="lazy" decoding="async">${badge(d) ? `<em>${badge(d)}</em>` : ''}${both(d)}</div><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${nm(d)}</button><p>${slogan(d)}</p><div class="cf"><span class="rp">${d.soldOut ? t.soldOut : price(d)}</span>${d.soldOut ? '' : plus(d)}</div></li>`;
+/** الصنف اللي إله نكهات: كرت عريض، وكل نكهة بيه وحدها بصورتها وزر إضافتها */
+const group = (d) => `<li class="card fd grp${d.soldOut ? ' out' : ''}" style="${tone(d)}"><div class="gh"><button type="button" class="nm" data-open="${d.id}" aria-label="${esc(t.open(nm(d)))}">${nm(d)}</button><span class="rp">${d.soldOut ? t.soldOut : price(d)}</span><p>${slogan(d)}</p></div><ul class="fl n${d.opts.list.length}">${facesOf(d).map((x) => `<li style="${tone(x)}"><button type="button" class="fs" data-open="${x.key}" aria-label="${esc(t.see(full(x)))}"><img src="${thumb(x)}" alt="" loading="lazy" decoding="async"></button><b>${nm(pickOf(d, x.pick))}</b>${d.soldOut ? '' : plus(x)}</li>`).join('')}</ul></li>`;
+const cell = (d, i, l) => (d.opts?.faces ? group(d) : l[i + 1]?.opts?.faces && !(i % 2) ? card(d).replace('class="card', 'class="card row') : card(d)); // صنف وحيد قبل كرت النكهات ياخذ السطر كله
 let spy;
 function renderList() {
-  const body = (c) => (c.id === 'hot' ? HOT_GROUPS.map((g) => `<h5>${nm(g)}</h5><ul class="cards">${inCat('hot').filter((d) => d.g === g.id).map(card).join('')}</ul>`).join('') : `<ul class="cards">${inCat(c.id).map(card).join('')}</ul>`);
+  const body = (c) => (c.id === 'hot' ? HOT_GROUPS.map((g) => `<h5>${nm(g)}</h5><ul class="cards">${inCat('hot').filter((d) => d.g === g.id).map(cell).join('')}</ul>`).join('') : `<ul class="cards">${inCat(c.id).map(cell).join('')}</ul>`);
   const one = (dp) => catsOf(dp).length === 1; $('#jump').setAttribute('aria-label', t.jump);
   $('#jump').innerHTML = DEPTS.map((d) => (one(d.id) ? `<a href="#c-${catsOf(d.id)[0].id}">${nm(d)}</a>` : catsOf(d.id).map((c) => `<a href="#c-${c.id}">${nm(c)}</a>`).join(''))).join('');
-  $('#list').innerHTML = DEPTS.map((d) => `<section class="dep" id="l-${d.id}"><h3>${nm(d)}</h3>${catsOf(d.id).map((x) => `<section class="cat" id="c-${x.id}">${one(d.id) ? '' : `<h4>${nm(x)}</h4>`}${body(x)}</section>`).join('')}</section>`).join('');
+  $('#list').innerHTML = DEPTS.map((d) => `<section class="dep" id="l-${d.id}"><h3>${nm(d)}</h3>${catsOf(d.id).map((x) => `<section class="cat" id="c-${x.id}">${one(d.id) ? '' : `<h4${inCat(x.id).length === 1 && nm(inCat(x.id)[0]) === nm(x) ? ' class="sr"' : ''}>${nm(x)}</h4>`}${body(x)}</section>`).join('')}</section>`).join('');
   spy?.disconnect(); const seen = new Map(); spy = new IntersectionObserver((E) => { E.forEach((e) => seen.set(e.target.id, e.isIntersecting)); const now = $$('.cat').find((c) => seen.get(c.id)); if (!now) return; $$('#jump a').forEach((a) => { const on = a.hash === '#' + now.id; if (on === (a.getAttribute('aria-current') === 'true')) return; if (on) { a.setAttribute('aria-current', 'true'); center(a); } else a.removeAttribute('aria-current'); }); }, { rootMargin: '-140px 0px -55% 0px' }); $$('.cat').forEach((c) => spy.observe(c));
 }
 
@@ -95,41 +111,42 @@ function toast(msg, undo, see) {
   clearTimeout(toastT); toastT = setTimeout(off, 5000);
 }
 /** الكوب يطير للسلة */
-function fly(id, from) {
-  if (reduced || !from) return; const a = from.getBoundingClientRect(), z = $('#cartbtn').getBoundingClientRect(); if (!a.width) return; const im = new Image(); im.src = cupImg(byId[id]); im.alt = ''; im.className = 'fly'; const h = Math.min(a.height, innerHeight * 0.5);
+function fly(line, from) {
+  if (reduced || !from) return; const a = from.getBoundingClientRect(), z = $('#cartbtn').getBoundingClientRect(); if (!a.width) return; const im = new Image(); im.src = cupImg(face(byId[line.id], line.pick)); im.alt = ''; im.className = 'fly'; const h = Math.min(a.height, innerHeight * 0.5);
   Object.assign(im.style, { height: h + 'px', left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px' }); document.body.append(im); const x = z.left + z.width / 2 - a.left - a.width / 2, y = z.top + z.height / 2 - a.top - a.height / 2;
   im.animate([{ transform: 'translate(-50%,-50%)' }, { transform: `translate(calc(-50% + ${x * 0.35}px),calc(-50% + ${y * 0.75 - 40}px)) rotate(200deg) scale(.45)`, offset: 0.6 }, { transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px)) rotate(360deg) scale(.06)` }], { duration: 760, easing: 'cubic-bezier(.45,.05,.35,1)' }).finished.finally(() => { im.remove(); bump(); });
 }
 function put(line, idx = -1, from, also) {
-  const before = cart; cart = idx < 0 ? O.addLine(cart, line) : O.replaceLine(cart, idx, line); if (also) cart = O.addLine(cart, { id: also, qty: 1 }); saveCart(); if (idx >= 0) return; if (from && !reduced) fly(line.id, from); else bump();
-  toast(t.added([line.id, also].filter(Boolean).map((x) => nm(byId[x])).join(lang === 'en' ? ' and ' : lang === 'ku' ? ' و ' : ' و')), () => { cart = before; saveCart(); }, true);
+  const before = cart; cart = idx < 0 ? O.addLine(cart, line) : O.replaceLine(cart, idx, line); if (also) cart = O.addLine(cart, lineOf(also)); saveCart(); if (idx >= 0) return; if (from && !reduced) fly(line, from); else bump();
+  toast(t.added([face(byId[line.id], line.pick), byKey[also]].filter(Boolean).map(full).join(lang === 'en' ? ' and ' : lang === 'ku' ? ' و ' : ' و')), () => { cart = before; saveCart(); }, true);
 }
 
 /* ───── تفاصيل الصنف وتخصيصه ───── */
 const dd = $('#drink');
-function openDrink(id, idx = -1) {
-  const d = byId[id]; if (!d || d.soldOut) return; const old = idx >= 0 ? cart[idx] : null; const l = old ? { ...old, extras: [...old.extras] } : { id, size: 'big', sugar: 'normal', pick: pickOf(d)?.id, extras: [], note: '', qty: 1 }; if (!old && d.xl && xl && stage.d === d) l.size = 'xl';
-  const pr = !old && pairOf(d); let also = ''; dd.style.cssText = tone(d); dd.classList.toggle('fd', !!d.food);
+function openDrink(k, idx = -1) {
+  const id = byKey[k]?.id, d = byId[id]; if (!d || d.soldOut) return; const old = idx >= 0 ? cart[idx] : null; const l = old ? { ...old, extras: [...old.extras] } : { id, size: 'big', sugar: 'normal', pick: byKey[k].pick ?? pickOf(d)?.id, extras: [], note: '', qty: 1 }; if (!old && d.xl && xl && stage.d === d) l.size = 'xl';
+  const pr = !old && pairOf(face(d, l.pick)), F = () => face(d, l.pick); let also = ''; dd.style.cssText = tone(F()); dd.classList.toggle('fd', !!d.food);
   const opt = (name, type, v, label, sub, on) => `<label class="opt"><input type="${type}" name="${name}" value="${v}" ${on ? 'checked' : ''}><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></label>`;
   const inside = `<p class="lab">${t.inside}</p><ul class="ing" id="ding"></ul><p class="small">${d.food ? t.allergyFood : t.allergyNote}${WALNUT_PHOTO.includes(id) ? ' ' + t.walnutPhoto : ''}</p>`;
   dd.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button>
-    <div class="hd"><div><h2 id="dname" tabindex="-1">${nm(d)}</h2><p class="hslog">${slogan(d)}</p>${lang === 'en' ? '' : `<p class="en">${d.en}</p>`}</div><img src="${cupImg(d)}" alt=""></div>
+    <div class="hd"><div><h2 id="dname" tabindex="-1">${nm(d)}</h2><p class="hslog">${slogan(F())}</p>${lang === 'en' ? '' : `<p class="en">${d.en}</p>`}</div><img src="${cupImg(F())}" alt=""></div>
     <form class="body" id="df" novalidate>
-      ${d.food ? `<p class="desc">${nm(d.desc)}</p>` : inside}
+      ${d.food ? `<p class="desc">${nm(F().desc)}</p>` : inside}
       ${d.xl ? `<fieldset class="szs"><legend>${t.size}</legend><div class="opts">${SIZES.map((s) => opt('size', 'radio', s.id, `<img src="${thumb(d)}" alt="" class="${s.id}">${nm(s)}`, `${O.money(s.id === 'xl' ? d.xl : d.price)} ${t.cur}`, l.size === s.id)).join('')}</div></fieldset>` : ''}
-      ${d.opts ? `<fieldset><legend>${nm(d.opts)}</legend><div class="opts">${d.opts.list.map((o) => opt('pick', 'radio', o.id, nm(o), o.price ? `${O.money(o.price)} ${t.cur}` : o.sub ? nm(o.sub) : '', l.pick === o.id)).join('')}</div></fieldset>` : ''}
+      ${d.opts ? `<fieldset${d.opts.faces ? ` class="flvs n${d.opts.list.length}"` : ''}><legend>${nm(d.opts)}</legend><div class="opts">${d.opts.list.map((o) => opt('pick', 'radio', o.id, (o.img ? `<img src="${thumb(o)}" alt="">` : '') + nm(o), o.price ? `${O.money(o.price)} ${t.cur}` : o.sub ? nm(o.sub) : '', l.pick === o.id)).join('')}</div></fieldset>` : ''}
       ${d.food ? '' : `<fieldset><legend>${t.sugar}</legend><div class="opts">${SUGARS.map((s) => opt('sugar', 'radio', s.id, nm(s), '', l.sugar === s.id)).join('')}</div></fieldset>
       <fieldset><legend>${t.extras}</legend><div class="opts two">${extrasOf(d).map((e) => opt('extras', 'checkbox', e.id, extraName(e, d, lang), extraPrice(e, d) ? `+${O.money(extraPrice(e, d))} ${t.cur}` : t.free0, l.extras.includes(e.id))).join('')}</div></fieldset>`}
       ${d.food ? `<div class="in">${inside}</div>` : ''}
-      ${pr ? `<fieldset><legend>${t.pairAdd}</legend><label class="opt mate" style="${tone(pr)}"><input type="checkbox" name="also" value="${pr.id}"><span><img src="${thumb(pr)}" alt=""><b>${nm(pr)}<small>${slogan(pr)}</small></b><em>+${O.money(pr.price)}</em></span></label></fieldset>` : ''}
+      ${pr ? `<fieldset><legend>${t.pairAdd}</legend><label class="opt mate" style="${tone(pr)}"><input type="checkbox" name="also" value="${keyOf(pr)}"><span><img src="${thumb(pr)}" alt=""><b>${full(pr)}<small>${slogan(pr)}</small></b><em>+${O.money(pr.price)}</em></span></label></fieldset>` : ''}
       <div class="fld"><label for="dnote">${t.note}</label><input type="text" id="dnote" name="note" maxlength="120" value="${esc(l.note)}" placeholder="${esc(d.food ? t.notePhF : t.notePh)}"></div>
-      ${d.food === 'dumplings' ? `<figure class="sees"><figcaption><b>${t.sees}</b>${t.seesB}</figcaption><img src="img/d/box.webp" width="900" height="631" loading="lazy" alt=""><img src="img/d/bag.webp" width="631" height="631" loading="lazy" alt=""></figure>` : ''}
+      ${d.food === 'dumplings' ? `<figure class="sees"><figcaption><b>${t.sees}</b>${t.seesB}</figcaption><img src="${v('img/d/box.webp')}" width="900" height="631" loading="lazy" alt=""><img src="${v('img/d/bag.webp')}" width="631" height="631" loading="lazy" alt=""></figure>` : ''}
     </form>
     <div class="buy"><div class="step" role="group" aria-label="${t.qty}"><button type="button" data-q="-1" aria-label="${t.less}"><i></i></button><output id="dq" aria-live="polite">${l.qty}</output><button type="button" class="p" data-q="1" aria-label="${t.more}"><i></i></button></div><button class="btn" type="button" id="dadd"><span>${old ? t.save : t.add}</span><b id="dpr"></b></button></div>`;
   const f = $('#df');
   const upd = () => {
     const fd = new FormData(f); l.size = fd.get('size') ?? 'big'; l.sugar = fd.get('sugar'); l.pick = fd.get('pick') ?? undefined; also = fd.get('also') ?? ''; l.extras = fd.getAll('extras'); l.note = fd.get('note');
-    $('#dpr').textContent = `${O.money(O.lineTotal(l) + (also ? byId[also].price : 0))} ${t.cur}`; $('#dq').textContent = l.qty; dd.classList.toggle('xl', l.size === 'xl' || l.pick === 'family');
+    $('#dpr').textContent = `${O.money(O.lineTotal(l) + (also ? byKey[also].price : 0))} ${t.cur}`; $('#dq').textContent = l.qty; dd.classList.toggle('xl', l.size === 'xl' || l.pick === 'family');
+    if (d.opts?.faces) { const x = F(), im = $('.hd img', dd), src = cupImg(x); if (!im.src.endsWith(src)) { im.src = src; im.animate?.([{ transform: 'scale(.82) rotate(-10deg)', opacity: 0.25 }, { transform: 'none', opacity: 1 }], { duration: reduced ? 0 : 380, easing: 'cubic-bezier(.2,.9,.3,1.2)' }); } $('.hslog', dd).textContent = slogan(x); $('.desc', dd).textContent = nm(x.desc); dd.style.cssText = tone(x); }
     const plus = d.cat === 'protein' && l.extras.includes('protein') ? ['walnut'] : [];
     $('#ding').innerHTML = [...partsOf(d, l.pick).filter((i) => !ING[i].how), ...plus].map((i) => `<li><i style="${ingPic(i)}"></i>${nm(ING[i])}</li>`).join('') + allergensOf(d, l.extras, l.pick).map((a) => `<li class="al">${t.allergy[a]}</li>`).join('');
   };
@@ -144,13 +161,13 @@ dd.addEventListener('close', () => { if (!dd.open) dd.innerHTML = ''; }); // إ�
 const md = $('#mood');
 function openMood(id, p = 0) {
   const x = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
-  md.innerHTML = id ? `${x}<div class="body" style="--tint:${MOODS.find((m) => m.id === id).c}"><h2 id="mname" tabindex="-1">${t.mood[id]}</h2><ul class="trio">${forMood(id, p).map((d, i) => `<li class="${d.food ? 'fd' : ''}" style="${tone(d)};--i:${i}"><button type="button" data-show="${d.id}" aria-label="${esc(t.see(nm(d)))}"><img src="${thumb(d)}" alt=""></button><div><b>${nm(d)}</b><p>${slogan(d)}</p><span class="rp">${price(d)}</span></div>${plus(d)}</li>`).join('')}</ul>
+  md.innerHTML = id ? `${x}<div class="body" style="--tint:${MOODS.find((m) => m.id === id).c}"><h2 id="mname" tabindex="-1">${t.mood[id]}</h2><ul class="trio">${forMood(id, p).map((d, i) => `<li class="${d.food ? 'fd' : ''}" style="${tone(d)};--i:${i}"><button type="button" data-show="${keyOf(d)}" aria-label="${esc(t.see(full(d)))}"><img src="${thumb(d)}" alt=""></button><div><b>${full(d)}</b><p>${slogan(d)}</p><span class="rp">${price(d)}</span></div>${plus(d)}</li>`).join('')}</ul>
     <div class="row">${MOODS.find((m) => m.id === id).d.length > 3 ? `<button type="button" class="btn" data-mood="${id}" data-p="${p + 1}">${t.other}</button>` : ''}<button type="button" class="btn ghost" data-mood="">${t.back}</button></div></div>`
     : `${x}<div class="body"><h2 id="mname" tabindex="-1">${t.moodT}</h2><p class="small">${t.moodB}</p><div class="moods">${MOODS.map((m, i) => `<button type="button" data-mood="${m.id}" class="${byId[m.d[0]].food ? 'fd' : ''}" style="--tint:${m.c};--i:${i}"><img src="${thumb(byId[m.d[0]])}" alt=""><span>${t.mood[m.id]}</span></button>`).join('')}</div></div>`;
   if (!md.open) md.showModal(); md.scrollTop = 0; $('#mname').focus({ preventScroll: true });
 }
 /** يوديه لكوب معين والكوب يطير گدامه */
-function show(id) { $$('dialog[open]').forEach((d) => d.close()); scrollTo({ top: 0, behavior: 'instant' }); stage.show(byId[id]); }
+function show(k) { $$('dialog[open]').forEach((d) => d.close()); scrollTo({ top: 0, behavior: 'instant' }); stage.show(byKey[k]); }
 /** الدخولية مرة وحدة بكل زيارة */
 function seen() { try { const s = sessionStorage.getItem('chai.seen'); sessionStorage.setItem('chai.seen', '1'); return s; } catch { return false; } }
 
@@ -163,7 +180,7 @@ function openCart(k = 1) { errs = []; sent = null; step = cart.length ? k : 1; r
 const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [d.xl ? nm(SIZES.find((s) => s.id === l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
 function lineView(l, i) {
   const d = byId[l.id], o = optsOf(l);
-  return `<article class="line${d.food ? ' fd' : ''}" style="${tone(d)}"><div class="pic"><img src="${thumb(d)}" alt=""></div><div class="li"><div class="lh"><h3>${nm(d)}</h3><b>${O.money(O.lineTotal(l))} <small>${t.cur}</small></b></div>${o.length ? `<p>${o.join(sep())}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}
+  return `<article class="line${d.food ? ' fd' : ''}" style="${tone(face(d, l.pick))}"><div class="pic"><img src="${thumb(face(d, l.pick))}" alt=""></div><div class="li"><div class="lh"><h3>${nm(d)}</h3><b>${O.money(O.lineTotal(l))} <small>${t.cur}</small></b></div>${o.length ? `<p>${o.join(sep())}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}
     <div class="lf"><div class="step" role="group" aria-label="${t.qty}: ${esc(nm(d))}"><button type="button" class="${l.qty === 1 ? 'bin' : ''}" data-cq="${i},-1" aria-label="${l.qty === 1 ? t.remove : t.less}"><i></i></button><output>${l.qty}</output><button class="p" type="button" data-cq="${i},1" aria-label="${t.more}"><i></i></button></div>${l.qty > 1 ? `<span class="ea">${l.qty} × ${O.money(O.unitPrice(l))}</span>` : ''}<button class="lk" type="button" data-edit="${i}">${t.edit}</button></div></div></article>`;
 }
 function fld(k, label, type = 'text', extra = '') {
@@ -194,7 +211,7 @@ function renderCart() {
     cd.innerHTML = `${x}<div class="body"><h2 id="cname">${t.cart} <small>${t.items(n, cart.some((l) => byId[l.id].food))}</small></h2>${prog}
     <div class="lines">${cart.map(lineView).join('')}</div>
     ${del ? `<div class="ship">${O.freeDelivery(cart) ? `<b>${t.free}</b>` : `${t.toFree(O.toFree(cart))}<progress max="${SHOP.freeFrom}" value="${O.deptCount(cart, 'drinks')}" aria-hidden="true"></progress>`}</div>` : ''}
-    <section class="with"><h3>${t.withCart}</h3><ul>${forCart(cart).map((d) => `<li style="${tone(d)}"><button type="button" data-more="${d.id}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button></li>`).join('')}</ul></section></div>
+    <section class="with"><h3>${t.withCart}</h3><ul>${forCart(cart).map((d) => `<li style="${tone(d)}"><button type="button" data-more="${keyOf(d)}" aria-label="${esc(t.quick(full(d)))}"><img src="${thumb(d)}" alt=""><span>${full(d)}</span><b>+ ${O.money(d.price)}</b></button></li>`).join('')}</ul></section></div>
     <div class="buy"><button type="button" class="btn ghost" data-close>${t.more2}</button><button type="button" class="btn main" id="go"><span>${t.go}</span><b>${money()}</b></button></div>`;
     $('#go').onclick = () => { step = 2; renderCart(); cd.scrollTop = 0; $('#cname').focus({ preventScroll: true }); }; return;
   }
@@ -228,7 +245,7 @@ cd.addEventListener('click', (e) => {
   const q = e.target.closest('[data-cq]'), ed = e.target.closest('[data-edit]'), rm = e.target.closest('[data-del]');
   if (q) { const [i, k] = q.dataset.cq.split(',').map(Number); cart = O.setQty(cart, i, cart[i].qty + k); sent = null; saveCart(); keep(renderCart, `[data-cq="${i},${k}"]`); }
   if (rm) { cart = O.setQty(cart, +rm.dataset.del, 0); sent = null; saveCart(); keep(renderCart, '.lk,.x'); }
-  const mo = e.target.closest('[data-more]'); if (mo) { const d = byId[mo.dataset.more]; if (d.opts?.must) { cd.close(); openDrink(d.id); return; } cart = O.addLine(cart, { id: d.id, qty: 1 }); saveCart(); keep(renderCart, '[data-more],#go'); }
+  const mo = e.target.closest('[data-more]'); if (mo) { const d = byKey[mo.dataset.more]; if (d.opts?.must && !d.key) { cd.close(); openDrink(d.id); return; } cart = O.addLine(cart, lineOf(mo.dataset.more)); saveCart(); keep(renderCart, '[data-more],#go'); }
   if (ed) { cd.close(); openDrink(cart[+ed.dataset.edit].id, +ed.dataset.edit); }
 });
 
@@ -244,10 +261,11 @@ function render() {
 }
 document.addEventListener('click', (e) => {
   const x = (s) => e.target.closest(s); let b;
-  if ((b = x('[data-quick]'))) { const on = !!b.closest('#cta'); put({ id: b.dataset.quick, qty: 1, ...(on && xl ? { size: 'xl' } : {}) }, -1, on ? stage : b.closest('li')?.querySelector('img') ?? b); }
+  if ((b = x('[data-quick]'))) { const on = !!b.closest('#cta'); put({ ...lineOf(b.dataset.quick), ...(on && xl ? { size: 'xl' } : {}) }, -1, on ? stage : b.closest('li')?.querySelector('img') ?? b); }
   else if ((b = x('[data-open]'))) openDrink(b.dataset.open);
   else if ((b = x('[data-lang]'))) { lang = b.dataset.lang; db.set('lang', lang); render(); stage.relabel(); deck(stage.d, stage.cat); stage.measure(); $('#langs button')?.focus(); }
   else if ((b = x('[data-cat]'))) stage.open(b.dataset.cat);
+  else if ((b = x('[data-at]'))) stage.go(+b.dataset.at);
   else if ((b = x('[data-item]'))) stage.go(stage.list.indexOf(byId[b.dataset.item]));
   else if ((b = x('[data-dept]'))) { if (b.dataset.dept !== dept) stage.show(inCat(mem[b.dataset.dept])[0]); }
   else if ((b = x('[data-show]'))) show(b.dataset.show);
@@ -262,3 +280,4 @@ document.addEventListener('click', (e) => {
 });
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 render(); stage.open('fresh_milk', FIRST); if (!scrollY && !seen()) stage.enter(); where(); addEventListener('scroll', where, { passive: true }); addEventListener('resize', where);
+fresh(() => !$('dialog[open]'));

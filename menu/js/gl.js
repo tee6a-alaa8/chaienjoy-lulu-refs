@@ -1,7 +1,8 @@
 // لوحة الرسم: كل اللي يتحرك بالمسرح ينرسم بكرت الشاشة، حتى الحركة تبقى ناعمة على الموبايل.
 // الصور تتجهّز بالخلفية وتنرفع وحدة بكل لقطة، فما يوگف السحب أبد.
 import CUPS from './cups.js';
-const url = (n) => new URL(`../img/${n}.webp`, import.meta.url).href;
+import { v as rev } from './rev.js';
+const url = (n) => rev(new URL(`../img/${n}.webp`, import.meta.url).href);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** الكتابة تطلع كل نص لفّة، فكل P ترجّع الشعار گدام */
 export const P = Math.PI;
@@ -39,6 +40,14 @@ void main(){vec2 X=vec2((v.x-.5)*2.*${PX},(v.y-.5)*2.*${PY}*r.x);float up=clamp(
 float c=cos(k.x),s=sin(k.x),C=cos(k.y),S=sin(k.y);const float D=7.;mat2 m=mat2(D*c-X.x*s*C,D*s*S-X.y*s*C,X.x*S,D*C+X.y*S);vec2 p=inverse(m)*(X*D);
 vec2 u=vec2(p.x*.5+.5,p.y/r.x*.5+.5),e=step(vec2(0.),u)*step(u,vec2(1.));vec4 q=texture(t,u,-.5)*e.x*e.y;
 float g=b.x*exp(-pow((u.x+u.y*.45-(b.y*2.1-.35))/.17,2.));vec3 l=q.rgb*(1.+g*.55)+q.a*g*.06;o=vec4(min(l,vec3(q.a))*k.w,q.a)*r.y;}`;
+// الحلويات مجسّمات حقيقية: شكل كل قطعة محسوب من صورتها، والصورة نفسها ملبّسة عليها. نفس الكاميرا اللي تصورت بيها، فلفّة صفر = الصورة بالضبط
+const VM = `#version 300 es
+in vec3 p;in float w;in vec2 u;in vec3 n;in float l;uniform mat3 R;uniform vec4 c,B;uniform vec2 d;out vec3 q;out vec3 N;out float L;out vec2 e;
+void main(){vec3 X=c.xyz+R*(p*c.w);float z=-X.z;q=vec3(u*1.4,1.)*w;N=R*n;L=l;vec2 s=d.x*X.xy-B.xy*z;e=s/z;gl_Position=vec4(s/B.zw,(z+c.z)/d.y*z,z);}`;
+const FM = `#version 300 es
+precision highp float;in vec3 q;in vec3 N;in float L;in vec2 e;out vec4 o;uniform sampler2D t;uniform vec4 k;
+void main(){vec3 n=normalize(N);float a=max(dot(n,vec3(-.36,.74,.57)),0.);vec4 z=texture(t,q.xy/q.z,-.4);float A=clamp((z.a-.42)/max(fwidth(z.a),.004)+.5,0.,1.);if(A<.04)discard;vec3 c=z.rgb/max(z.a,.02)*clamp((.7+.42*a)/(.7+.42*L),.76,1.24);
+float g=k.x*exp(-pow((e.x-e.y*.4-(k.y*2.4-1.2))/.2,2.));o=vec4(min(c*(1.+g*.5)+g*.05,vec3(1.))*k.z*A,A);}`;
 // السائل: صورة وحدة وخريطة تگول كل نقطة منه وين تجي على طول الشريط، فينساب ويرجع بدون تقطيع
 const FR = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,w;uniform vec4 k;uniform vec4 b;
@@ -62,7 +71,7 @@ export class GL {
     const g = this.c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.g = null; if (!g) return;
     const sh = (k, s) => { const x = g.createShader(k); g.shaderSource(x, s); g.compileShader(x); return x; };
     const mk = (vs, fs, at, un) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, vs)); const f = sh(g.FRAGMENT_SHADER, fs); g.attachShader(p, f); at.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.warn('shader', g.getShaderInfoLog(f) || g.getProgramInfoLog(p)); return null; } const o = { p }; for (const n of un) o[n] = g.getUniformLocation(p, n); g.useProgram(p); g.uniform1i(g.getUniformLocation(p, 't'), 0); if (o.w !== undefined) g.uniform1i(o.w, 1); if (o.u !== undefined) g.uniform1i(o.u, 2); return o; };
-    this.pb = mk(VB, FB, ['a', 'b'], ['V']); this.pc = mk(VQ, FC, ['p'], ['M', 'w', 'u', 'e', 's', 'L', 'g', 'k', 'al']); this.pf = mk(VQ, FF, ['p'], ['M', 'k', 'b', 'r']); this.pr = mk(VQ, FR, ['p'], ['M', 'w', 'k', 'b']); if (!this.pb || !this.pc || !this.pf || !this.pr) return;
+    this.pb = mk(VB, FB, ['a', 'b'], ['V']); this.pc = mk(VQ, FC, ['p'], ['M', 'w', 'u', 'e', 's', 'L', 'g', 'k', 'al']); this.pf = mk(VQ, FF, ['p'], ['M', 'k', 'b', 'r']); this.pr = mk(VQ, FR, ['p'], ['M', 'w', 'k', 'b']); this.pm = mk(VM, FM, ['p', 'w', 'u', 'n', 'l'], ['R', 'c', 'B', 'd', 'k']); if (!this.pb || !this.pc || !this.pf || !this.pr) return; this.M = {}; this.F = null;
     this.vq = g.createVertexArray(); g.bindVertexArray(this.vq); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     this.vb = g.createVertexArray(); g.bindVertexArray(this.vb); this.buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, this.buf); this.d = new Float32Array(MAX * 32); g.bufferData(g.ARRAY_BUFFER, this.d.byteLength, g.DYNAMIC_DRAW); for (const i of [0, 1]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 4, g.FLOAT, false, 32, i * 16); }
     const ix = new Uint16Array(MAX * 6); for (let i = 0; i < MAX; i++) ix.set([0, 1, 2, 1, 3, 2].map((q) => q + i * 4), i * 6); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW); g.bindVertexArray(null);
@@ -89,6 +98,27 @@ export class GL {
   }
   /** يفرّغ الصور اللي ما انستعملت من زمان حتى ما تنترس ذاكرة الموبايل */
   trim() { const big = Object.values(this.T).filter((x) => x.ok); let sum = big.reduce((a, x) => a + x.w * x.h, 0); for (const x of big.sort((a, b) => a.used - b.used)) { if (sum < 24e6 || this.tick - x.used < 240) break; sum -= x.w * x.h; this.g.deleteTexture(x.t); delete this.T[x.n]; } }
+
+  /** مجسّم من img/m/. الشكل ملف صغير، والصورة تنطلب وياه */
+  mesh(id) {
+    if (!this.pm) return null; let m = this.M[id]; if (!m) { m = this.M[id] = { ok: false }; this.loadMesh(id, m); } const t = this.tex('m/' + id); m.t = t; return m.ok && t.ok ? m : null;
+  }
+  async loadMesh(id, m) {
+    try {
+      const r = await fetch(rev(new URL(`../img/m/${id}.bin`, import.meta.url).href)); if (!r.ok) throw 0; const b = await r.arrayBuffer(), h = new Float32Array(b, 0, 16), g = this.g; if (!g || this.M[id] !== m) return; const [n, i] = h;
+      m.a = g.createVertexArray(); g.bindVertexArray(m.a); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Uint8Array(b, 64, n * 16), g.STATIC_DRAW); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, new Uint8Array(b, 64 + n * 16, i * 2), g.STATIC_DRAW);
+      [[3, g.SHORT, 0], [1, g.UNSIGNED_SHORT, 6], [2, g.SHORT, 8], [3, g.BYTE, 12], [1, g.UNSIGNED_BYTE, 15]].forEach(([k, T, o], j) => { g.enableVertexAttribArray(j); g.vertexAttribPointer(j, k, T, true, 16, o); }); g.bindVertexArray(null); this.vao = null;
+      Object.assign(m, { ok: true, n: i, s: h[2], D: h[3], c: h.slice(4, 7), up: h.slice(7, 10), x: h.slice(10, 14), r: h[14], span: Math.max(h[11] - h[10], 1) });
+    } catch { setTimeout(() => { if (this.M[id] === m) delete this.M[id]; }, 4000); /* النت انقطع: نعيد المحاولة */ }
+  }
+  /** ورقة رسم جانبية بحواف ناعمة وعمق، حتى الكيكة تنرسم صح مهما دارت */
+  paper(W, H) {
+    const g = this.g, F = this.F, need = Math.max(W, H); if (F && F.w >= need) return F; if (F) { g.deleteFramebuffer(F.a); g.deleteFramebuffer(F.b); g.deleteRenderbuffer(F.c); g.deleteRenderbuffer(F.d); g.deleteTexture(F.t); }
+    const n = Math.min(1408, Math.ceil(need / 128) * 128), f = { w: n, h: n, ok: true, a: g.createFramebuffer(), b: g.createFramebuffer(), c: g.createRenderbuffer(), d: g.createRenderbuffer(), t: g.createTexture() }, k = Math.min(4, g.getParameter(g.MAX_SAMPLES));
+    g.bindFramebuffer(g.FRAMEBUFFER, f.a); g.bindRenderbuffer(g.RENDERBUFFER, f.c); g.renderbufferStorageMultisample(g.RENDERBUFFER, k, g.RGBA8, n, n); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, f.c); g.bindRenderbuffer(g.RENDERBUFFER, f.d); g.renderbufferStorageMultisample(g.RENDERBUFFER, k, g.DEPTH_COMPONENT16, n, n); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, f.d);
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, f.t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, n, n); for (const [q, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, q, v); this.bound = null;
+    g.bindFramebuffer(g.FRAMEBUFFER, f.b); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, f.t, 0); g.bindFramebuffer(g.FRAMEBUFFER, null); return this.F = f;
+  }
 
   /* ───── الرسم ───── */
   begin() { const g = this.g; this.tick++; this.pump(); if (this.tick % 300 === 0) this.trim(); g.viewport(0, 0, this.c.width, this.c.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); this.blend('over'); this.bound = null; this.prog = null; }
@@ -117,6 +147,17 @@ export class GL {
   food(id, x, y, w, rot, { a = 0, b = 0, j = 0, dim = 1, al = 1, glint = 0, time = 0 } = {}) {
     const t = this.tex('c/' + id); if (!t.ok) return false; const r = t.h / t.w, g = this.g, p = this.pf, W = w * PX, H = w * r * PY; this.use(p, t); this.mat(p.M, x, y, W, H, W / 2, H / 2, rot);
     g.uniform4f(p.b, glint, time, 0, 0); g.uniform2f(p.r, r, al); g.uniform4f(p.k, a, b, j, dim); this.quad(); return true;
+  }
+  /** حلوى مجسّمة: w عرض صورتها، turn لفّتها حول نفسها، a وb ميلانها، j رجفتها. ترجع false إذا بعدها ما جاهزة */
+  cake(id, x, y, w, rot, { turn = 0, a = 0, b = 0, j: jel = 0, dim = 1, al = 1, glint = 0, time = 0 } = {}) {
+    const m = this.mesh(id); if (!m) return false; this.flush(); const g = this.g, p = this.pm, [x0, x1, y0, y1] = m.x, pad = 1.06, bw = (x1 - x0) / 2 * pad, bh = (y1 - y0) / 2 * pad, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, W = bw * 2 * w, H = bh * 2 * w, z = Math.min(this.k, 1408 / Math.max(W, H)), vw = Math.max(8, Math.round(W * z)), vh = Math.max(8, Math.round(H * z)), f = this.paper(vw, vh);
+    const [ux, uy, uz] = m.up, C = Math.cos(turn), S = Math.sin(turn), k = 1 - C, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    const T = [[C + ux * ux * k, ux * uy * k - uz * S, ux * uz * k + uy * S], [uy * ux * k + uz * S, C + uy * uy * k, uy * uz * k - ux * S], [uz * ux * k - uy * S, uz * uy * k + ux * S, C + uz * uz * k]], A = [[ca, 0, sa], [sb * sa, cb, -sb * ca], [-cb * sa, sb, cb * ca]], R = [];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) R.push(A[i][0] * T[0][j] + A[i][1] * T[1][j] + A[i][2] * T[2][j] + (i ? 0 : jel * m.up[j]));
+    g.bindFramebuffer(g.FRAMEBUFFER, f.a); g.viewport(0, 0, vw, vh); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, vw, vh); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.disable(g.BLEND); g.enable(g.DEPTH_TEST); g.enable(g.SAMPLE_ALPHA_TO_COVERAGE);
+    g.useProgram(p.p); this.prog = p; this.bind(m.t); g.uniformMatrix3fv(p.R, false, R); g.uniform4f(p.c, m.c[0], m.c[1], m.c[2], m.s); g.uniform4f(p.B, mx, my, bw, bh); g.uniform2f(p.d, m.D, m.r * 1.3); g.uniform4f(p.k, glint, time, 1, 0); g.bindVertexArray(m.a); g.drawElements(g.TRIANGLES, m.n, g.UNSIGNED_SHORT, 0); g.disable(g.DEPTH_TEST); g.disable(g.SAMPLE_ALPHA_TO_COVERAGE); g.enable(g.BLEND);
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, f.a); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, f.b); g.blitFramebuffer(0, 0, vw, vh, 0, 0, vw, vh, g.COLOR_BUFFER_BIT, g.NEAREST); g.invalidateFramebuffer(g.READ_FRAMEBUFFER, [g.COLOR_ATTACHMENT0, g.DEPTH_ATTACHMENT]); g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.SCISSOR_TEST); g.viewport(0, 0, this.c.width, this.c.height);
+    const c = Math.cos(rot), s = Math.sin(rot), dx = mx * w, dy = -my * w; this.spr(f, x + c * dx - s * dy, y + s * dx + c * dy, W * (1 - 4 / vw), H * (1 - 4 / vh), rot, 2, vh - 2, vw - 4, 4 - vh, dim, dim, dim, al); this.flush(); return true;
   }
   /** سائل ملتف حول الكوب: side صفر گدام و1 وره، from وto أي جزء منه ظاهر، shade ظله على الكوب */
   liquid(kind, x, y, u, rot, { side = 0, from = -0.1, to = 1.2, flip = 1, dy = 0, v = 1, time = 0, shade = 0 } = {}) {
