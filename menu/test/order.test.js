@@ -241,6 +241,20 @@ test('رحلة الطلب: الطاولة تدفع أول، والتوصيل م�
   assert.equal(mk({ type: 'delivery', phone: '07701234567', address: 'الزهور' }).fee.mode, 'ask'); assert.equal(F.create({ items: [{ id: 'americano', qty: 5 }], form: { type: 'delivery', name: 'نور', phone: '07701234567', address: 'الزهور' } }).fee.mode, 'free');
 });
 
+test('الدفع: كاش أو تحويل للتوصيل بس، والتحويل ينتظر الأجرة وبعدها المبلغ', () => {
+  const items = [{ id: 'hot_matcha_latte', qty: 1 }], form = { type: 'delivery', name: 'نور', phone: '07701234567', address: 'حي الزهور', pay: 'transfer' }, acct = { label: 'زين كاش', number: '07700000000', name: 'المحل' };
+  const mk = (o = {}) => F.create({ items, form: { ...form, ...o }, ref: 'T1003' }, { token: 't' });
+  assert.deepEqual([mk().pay, mk({ pay: 'cash' }).pay, mk({ pay: undefined }).pay, mk({ pay: 'x' }).pay, mk({ type: 'pickup' }).pay, mk({ type: 'table', table: 2 }).pay], ['transfer', 'cash', 'cash', 'cash', 'cash', 'counter']);
+  assert.equal(F.act(mk({ pay: 'cash' }), 'accept').status, 'making');
+  let o = F.act(mk(), 'accept'); assert.equal(o.status, 'pay'); assert.throws(() => F.act(o, 'paid'), /أجرة التوصيل/); assert.equal(F.forCustomer(o, acct).transfer, undefined);
+  o = F.act(o, 'fee', { amount: 3000 }); assert.deepEqual(F.forCustomer(o, acct).transfer, acct); assert.equal(F.forCustomer(o).transfer, undefined);
+  assert.match(F.reply(o, acct), /\*الكلي: 8,500 د\.ع\* تحويل على حساب المحل[^]*زين كاش: \*07700000000\*\nباسم: المحل/); assert.ok(!F.reply(o, acct).includes('كاش عند الاستلام'));
+  const c = F.act(o, 'cash'); assert.equal(c.pay, 'cash'); assert.equal(c.status, 'making'); assert.equal(o.pay, 'transfer'); assert.throws(() => F.act(c, 'cash'), F.FlowError);
+  o = F.act(o, 'paid'); assert.equal(o.status, 'making'); assert.throws(() => F.act(o, 'fee', { amount: 1000 }), /واصل تحويل/); assert.equal(F.forCustomer(o, acct).transfer, undefined);
+  assert.match(F.reply(F.act(o, 'ready')), /واصلنا بالتحويل، ما عليك شي/);
+  const cart = [O.cleanLine(items[0])], ref = { ref: 'A1' }; assert.match(O.waText(cart, form, ref), /الدفع: \*تحويل على حساب المحل\*/); assert.match(O.waText(cart, { ...form, pay: 'cash' }, ref), /الدفع: كاش عند الاستلام/); assert.match(O.waText(cart, { ...form, type: 'pickup' }, ref), /الدفع: كاش عند الاستلام/);
+});
+
 test('كل مكوّن إله لون، والكلام فوقه واضح', () => {
   for (const [k, i] of Object.entries(ING)) { assert.match(i.c, /^#[0-9a-f]{6}$/, k); assert.ok(contrast(i.c, inkOn(i.c)) >= 4.5, k); }
   for (const d of ITEMS) { assert.ok(contrast(d.tint, inkOn(d.tint)) >= 4.5, d.id); assert.ok(contrast(dusk(d.tint), CREAM) >= 7, d.id); }

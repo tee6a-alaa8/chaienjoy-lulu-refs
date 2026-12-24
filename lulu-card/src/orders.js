@@ -22,12 +22,18 @@ const guard = (fn) => { try { return fn(); } catch (e) { if (F && e instanceof F
 
 const parse = (r) => r && { ...JSON.parse(r.json), id: r.id, token: r.token };
 const byToken = (t) => (t ? getDb().prepare('SELECT * FROM orders WHERE token = ?').get(String(t)) : null);
-export const settings = () => { const s = getSettings(); return { open: ordersReady && s.orders_open !== false, giftBy: s.orders_gift_by || 'cashier' }; };
+export const settings = () => { const s = getSettings(); return { open: ordersReady && s.orders_open !== false, giftBy: s.orders_gift_by || 'cashier', transfer: s.orders_transfer?.number ? s.orders_transfer : null }; };
 export const mayGift = (role) => (RANK[role] || 0) >= RANK[settings().giftBy];
 
-export function setOrderSettings(b = {}) {
+const line = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+export function setOrderSettings(b = {}, user = {}) {
   if ('open' in b) setSetting('orders_open', Boolean(b.open));
   if ('giftBy' in b) { if (!RANK[b.giftBy]) throw new OrderError('invalid', 'القيمة مو صحيحة'); setSetting('orders_gift_by', b.giftBy); }
+  if ('transfer' in b) {
+    const a = { label: line(b.transfer?.label, 40), number: line(b.transfer?.number, 60), name: line(b.transfer?.name, 60) };
+    if (a.number && !/\d{4}/.test(a.number.replace(/[\s-]/g, ''))) throw new OrderError('invalid', 'رقم الحساب مو كامل');
+    setSetting('orders_transfer', a); audit(user.name || 'صاحب المحل', 'transfer_account', null, a.number ? `${a.label} ${a.number}`.trim() : 'انشال');
+  }
   return settings();
 }
 
@@ -78,12 +84,12 @@ export function staffAct(id, action, data, user) {
   if (gift) audit(user.name, 'delivery_gift', row.card_id ? getCardById(row.card_id) : null, `${o.ref} · ${o.name} · ${o.address}`);
   if (o.status !== was.status) tellCustomer(row, o);
   else if (action === 'fee' && o.status !== 'new') {
-    const n = o.fee.amount; Promise.resolve(pushOrder(row.id, { title: n ? `أجرة التوصيل ${n.toLocaleString('en-US')} د.ع · ${o.ref}` : `التوصيل هدية منا إلك · ${o.ref}`, body: `الكلي ${F.total(o).toLocaleString('en-US')} د.ع، كاش عند الاستلام`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
+    const n = o.fee.amount; Promise.resolve(pushOrder(row.id, { title: n ? `أجرة التوصيل ${n.toLocaleString('en-US')} د.ع · ${o.ref}` : `التوصيل هدية منا إلك · ${o.ref}`, body: `الكلي ${F.total(o).toLocaleString('en-US')} د.ع، ${F.byTransfer(o) ? 'افتح الطلب وشوف رقم الحساب' : 'كاش عند الاستلام'}`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
   }
   return staffView({ ...row, json: JSON.stringify(o), status: o.status });
 }
 
-export function customerOrder(token) { const r = byToken(token); if (!r) throw new OrderError('not_found', 'الطلب مو موجود', 404); return F.forCustomer(parse(r)); }
+export function customerOrder(token) { const r = byToken(token); if (!r) throw new OrderError('not_found', 'الطلب مو موجود', 404); return F.forCustomer(parse(r), settings().transfer); }
 export function customerCancel(token) { const r = byToken(token); if (!r) throw new OrderError('not_found', 'الطلب مو موجود', 404); return F.forCustomer(save(r, guard(() => F.act(parse(r), 'cancel')))); }
 export const orderIdByToken = (token) => byToken(token)?.id ?? null;
 

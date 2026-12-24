@@ -45,6 +45,8 @@ const SAY = {
   ar: {
     new: [['وصلنا طلبك', 'رن عند الكاشير هسه، وراح نأكده.'], ['طلبك صار عدنا', 'الكاشير دا يشوفه، ثواني ونرد.']],
     pay: [['وافقنا على طلبك', 'مر على الكاشير وادفع، ونبدي نحضّره بنفس اللحظة.'], ['كلشي جاهز نبدي', 'باقي الدفع عند الكاشير، والباقي علينا.']],
+    'pay.fee': [['وافقنا على طلبك', 'نحسب سعر التوصيل لمنطقتك، وبعدها يطلعلك المبلغ الكامل ورقم الحساب.']],
+    'pay.transfer': [['باقي التحويل', 'حوّل المبلغ على حساب المحل، ونبدي نحضّر أول ما يوصل.']],
     making: [['دا نحضّره إلك', 'طازج، ومثل ما طلبته بالضبط.'], ['بيد الباريستا هسه', 'كل طبقة تاخذ وقتها حتى تطلع صح.'], ['الريحة طلعت', 'طلبك دا يتحضّر، شوية وتذوقه.']],
     'ready.call': [['طلبك جاهز', 'مر علينا بالكاونتر واستلمه وهو بأحلى حالة.'], ['صار وقت أول رشفة', 'طلبك ينتظرك على الكاونتر.']],
     'ready.bring': [['طلبك جايك', 'ابقى مرتاح، إحنا نوصّله لطاولتك.']],
@@ -56,6 +58,8 @@ const SAY = {
   en: {
     new: [['We got your order', 'It just rang at the counter. We will confirm it shortly.']],
     pay: [['Order accepted', 'Please pay at the cashier and we start making it right away.']],
+    'pay.fee': [['Order accepted', 'We are working out delivery for your area. Then you will see the full amount and the account number.']],
+    'pay.transfer': [['Just the transfer left', 'Send the amount to the shop’s account and we start as soon as it arrives.']],
     making: [['We’re making it now', 'Fresh, and exactly the way you asked.']],
     'ready.call': [['It’s ready', 'Pick it up at the counter while it’s at its best.']],
     'ready.bring': [['It’s on its way to you', 'Stay comfortable, we’ll bring it to your table.']],
@@ -65,4 +69,6 @@ const SAY = {
     cancelled: [['Order cancelled', 'No problem. The menu is here any time.']],
   },
 };
-export const say = (o, lang = 'ar') => { const L = SAY[lang] ?? SAY.ar; return turn(L[o.status === 'ready' ? `ready.${o.how || 'call'}` : o.status], o.ref, new Date(o.at?.new ?? Date.now())); };
+/** حالة الطلب ونوعها: الجاهز حسب طريقة استلامه، والدفع حسب التحويل والأجرة */
+export const stateOf = (o) => (o.status === 'ready' ? `ready.${o.how || 'call'}` : o.status === 'pay' && o.pay === 'transfer' ? (o.fee?.mode === 'ask' ? 'pay.fee' : 'pay.transfer') : o.status);
+export const say = (o, lang = 'ar') => { const L = SAY[lang] ?? SAY.ar; return turn(L[stateOf(o)], o.ref, new Date(o.at?.new ?? Date.now())); };

@@ -65,6 +65,17 @@ test('tables pay first, then collect it, or the staff brings it', async () => {
   assert.equal((await act(o.id, 'done')).body.order.status, 'done');
 });
 
+test('delivery by transfer: only the owner writes the account, and the customer sees it when it is time to pay', async () => {
+  const set = (transfer, who) => call('PUT', '/staff/orders/settings', { transfer }, who); assert.notEqual((await set({ number: '07700000000' }, cashier)).status, 200);
+  assert.equal((await set({ number: '12' }, owner)).status, 400); assert.deepEqual((await set({ label: ' زين  كاش ', number: '0770 000 0000', name: 'المحل', junk: 1 }, owner)).body.settings.transfer, { label: 'زين كاش', number: '0770 000 0000', name: 'المحل' });
+  assert.match(L.auditList(3)[0].detail, /0770 000 0000/); assert.equal((await call('GET', '/orders/config')).body.transfer, undefined);
+  const { token } = (await place({ type: 'delivery', address: 'حي الزهور', pay: 'transfer' }, { ref: 'X1001' })).body.order, me = async () => (await call('GET', `/orders/${token}`)).body.order, id = (await find('X1001')).id;
+  await call('POST', `/orders/${token}/push`, { subscription: sub('payer') }); assert.equal((await act(id, 'accept')).body.order.status, 'pay'); assert.equal((await me()).transfer, undefined); assert.equal((await act(id, 'paid')).body.error, 'fee_first');
+  await tick(); sent.length = 0; await act(id, 'fee', { amount: 3000 }); await tick(); assert.match(sent[0].body, /21,000 د\.ع، افتح الطلب وشوف رقم الحساب/); assert.equal((await me()).transfer.number, '0770 000 0000');
+  assert.equal((await act(id, 'paid')).body.order.status, 'making'); assert.equal((await me()).transfer, undefined); await act(id, 'ready'); await act(id, 'done');
+  assert.equal((await set({ number: '' }, owner)).body.settings.transfer, null);
+});
+
 test('the customer can cancel only before it is accepted; staff can refuse with a reason', async () => {
   const a = (await place({ type: 'pickup' }, { ref: 'C1001' })).body.order; assert.equal((await call('POST', `/orders/${a.token}/cancel`, {})).body.order.status, 'cancelled');
   const b = (await place({ type: 'pickup' }, { ref: 'C1002' })).body.order; await act((await find('C1002')).id, 'accept'); assert.equal((await call('POST', `/orders/${b.token}/cancel`, {})).status, 409);
@@ -81,7 +92,7 @@ test('a loyalty card is recognised on the order, and deleting the card keeps the
 test('when ordering is paused the menu is told so, and the menu and table codes are served', async () => {
   await call('PUT', '/staff/orders/settings', { open: false }, owner); assert.equal((await call('GET', '/orders/config')).body.open, false); assert.equal((await place({ type: 'pickup' })).status, 503);
   await call('PUT', '/staff/orders/settings', { open: true }, owner);
-  assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
+  assert.equal((await fetch(`${base}/menu/`)).status, 200); assert.match(await (await fetch(`${base}/menu/`)).text(), /og:image" content="http[^"]+\/menu\/img\/share\.jpg"/); assert.equal((await fetch(`${base}/menu`, { redirect: 'manual' })).headers.get('location'), '/menu/'); assert.equal((await fetch(`${base}/menu/test/order.test.js`)).status, 404); assert.equal((await fetch(`${base}/orders`, { redirect: 'manual' })).headers.get('location'), '/menu/cashier.html');
   assert.match(await (await fetch(`${base}/api/qr/table/3.svg`)).text(), /<svg/); assert.equal((await fetch(`${base}/api/qr/table/9.svg`)).status, 404);
   assert.ok(db.getSetting('orders_open'));
 });

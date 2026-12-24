@@ -1,4 +1,5 @@
 // كارت الوفاء – سيرفر CHA i ENJOY
+import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
@@ -68,6 +69,9 @@ export function createApp() {
   if (MENU_DIR) {
     app.get('/orders', (req, res) => res.redirect(302, '/menu/cashier.html'));
     app.get(/^\/menu\/(test|tools|package\.json|README\.md)/, (req, res) => res.sendStatus(404));
+    // الواتساب والانستا يحتاجون رابط الصورة كامل، فنحطه حسب عنوان هذا السيرفر
+    const menuHtml = fs.readFileSync(path.join(MENU_DIR, 'index.html'), 'utf8').replace('content="img/share.jpg"', `content="${config.baseUrl}/menu/img/share.jpg"`).replace('<meta property="og:type"', `<meta property="og:url" content="${config.baseUrl}/menu/">\n<meta property="og:type"`);
+    app.get(['/menu/', '/menu/index.html'], (req, res, next) => (req.path === '/menu' ? next() : res.set('Cache-Control', 'no-cache').type('html').send(menuHtml)));
     app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(html|js|css)$/.test(file) ? 'no-cache' : 'public, max-age=604800') }));
   }
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));

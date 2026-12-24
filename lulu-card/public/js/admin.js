@@ -1124,7 +1124,7 @@ if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team'].includ
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
-const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة' };
+const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل' };
 let teamBusy = false;
 async function loadTeam() {
   const el = $('#tab-team');

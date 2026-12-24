@@ -34,7 +34,8 @@ orders.get('/staff/orders/count', staff, run(() => ({ count: Q.ordersReady ? Q.n
 orders.get('/staff/orders/summary', requireRole('manager'), run(() => Q.summary()));
 orders.put('/staff/orders/settings', requireRole('manager'), small, run((req) => {
   if ('giftBy' in (req.body || {}) && req.role !== 'owner') throw new Q.OrderError('owner_only', 'هذا الإعداد لصاحب المحل بس', 403);
-  return { settings: Q.setOrderSettings(req.body) };
+  if ('transfer' in (req.body || {}) && req.role !== 'owner') throw new Q.OrderError('owner_only', 'حساب التحويل يكتبه صاحب المحل بس', 403);
+  return { settings: Q.setOrderSettings(req.body, req.user) };
 }));
 orders.post('/staff/orders/:id', staff, small, run((req) => ({ order: Q.staffAct(req.params.id, String(req.body?.action || ''), req.body?.data, req.user) })));
 

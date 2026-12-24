@@ -7,7 +7,7 @@ import { money } from './order.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), iqd = (n) => `${money(n)} د.ع`;
 const demo = shop.mode === 'demo';
-const LANES = [['new', 'جديد', 'ماكو طلب جديد', 'أول ما يوصل طلب، يرن الجرس وتطلع بطاقته هنا.'], ['pay', 'ننتظر الدفع', 'محد مطلوب منه دفع', 'طلبات الطاولات تنتظر هنا لحد ما تستلمون المبلغ.'], ['making', 'يتحضّر', 'ماكو شي بالتحضير', 'الطلب يوصل هنا بعد الموافقة.'], ['ready', 'جاهز', 'ماكو طلب جاهز', 'الطلبات الجاهزة تبقى هنا لحد ما يستلمها الزبون.']];
+const LANES = [['new', 'جديد', 'ماكو طلب جديد', 'أول ما يوصل طلب، يرن الجرس وتطلع بطاقته هنا.'], ['pay', 'ننتظر الدفع', 'محد مطلوب منه دفع', 'الطاولات والتوصيل اللي يدفع تحويل ينتظرون هنا لحد ما يوصل المبلغ.'], ['making', 'يتحضّر', 'ماكو شي بالتحضير', 'الطلب يوصل هنا بعد الموافقة.'], ['ready', 'جاهز', 'ماكو طلب جاهز', 'الطلبات الجاهزة تبقى هنا لحد ما يستلمها الزبون.']];
 const LATE = { new: 2, pay: 10, making: 15, ready: 10 };
 let me = null, B = null, tab = 'new', shape = '', skew = 0, small = false, seen = null, lost = 0; const draft = {};
 const bell = new Bell();
@@ -18,20 +18,21 @@ const ago = (m) => (m < 1 ? 'هسه' : m === 1 ? 'قبل دقيقة' : m === 2 ?
 const clock = (o) => { const m = mins(o); return `<time data-id="${o.id}" class="${m >= LATE[o.status] ? 'late' : ''}">${ago(m)}</time>`; };
 const items = (o) => `<ul class="it">${o.lines.map((l) => `<li><b>${l.qty}</b><div><h4>${esc(l.ar)}</h4>${l.opts.length ? `<p>${l.opts.map(esc).join('، ')}</p>` : ''}${l.note ? `<p class="hot">${esc(l.note)}</p>` : ''}</div></li>`).join('')}</ul>${o.note ? `<p class="hot">ملاحظة الطلب: ${esc(o.note)}</p>` : ''}`;
 const place = (o) => (o.address ? `<p class="adr"><small>العنوان</small>${esc(o.address)}</p>` : '');
-const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'pay' ? 'يدفع عند الكاشير' : 'المجموع') : 'كاش عند الاستلام'}${o.fee?.amount ? `<br><small>وياه توصيل ${money(o.fee.amount)}</small>` : ''}</span><b>${iqd(F.total(o))}</b></p>`;
+const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'pay' ? 'يدفع عند الكاشير' : 'المجموع') : F.byTransfer(o) ? (o.at.paid ? 'واصل تحويل، لا تستلمون كاش' : 'تحويل على حساب المحل') : 'كاش عند الاستلام'}${o.fee?.amount ? `<br><small>وياه توصيل ${money(o.fee.amount)}</small>` : ''}</span><b>${iqd(F.total(o))}</b></p>`;
 
 function ship(o) {
   if (!o.fee || o.status === 'new') return '';
-  if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
+  if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' || o.at.paid ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
   return `<div class="box"><h4>أجرة التوصيل بعد ما تتأكدون من العنوان</h4><div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
     <form class="fee" data-fee-form="${o.id}"><input inputmode="numeric" id="fee-${o.id}" aria-label="أجرة ثانية بالدينار" placeholder="مبلغ ثاني" value="${esc(draft[o.id] ?? '')}"><button class="btn">ثبّت</button></form>
     ${B.mayGift ? `<button type="button" class="btn gift" data-gift="${o.id}">هدية: توصيل مجاني</button>` : '<p>هدية التوصيل يحددها صاحب المحل.</p>'}</div>`;
 }
 const eta = (o) => `<div class="box"><h4>يجهز خلال كم دقيقة؟</h4><div class="chips">${[5, 10, 15, 20].map((n) => `<button type="button" data-eta="${n}" data-id="${o.id}" aria-pressed="${o.eta === n}">${n}</button>`).join('')}</div></div>`;
-const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(F.replyLink(o))}" data-wa="${o.id}">${label}</a>` : '');
+const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(F.replyLink(o, B.settings.transfer))}" data-wa="${o.id}">${label}</a>` : '');
 const go = (o, a, label, how = '', cls = '') => `<button type="button" class="btn ${cls}" data-act="${a}" data-how="${how}" data-id="${o.id}">${label}</button>`;
 function acts(o) {
   if (o.status === 'new') return go(o, 'accept', 'أوافق على الطلب');
+  if (o.status === 'pay' && F.byTransfer(o)) return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : `${B.settings.transfer?.number ? '' : '<p class="hot">رقم حساب المحل مو مضاف. صاحب المحل يضيفه من زر اسمه فوق.</p>'}${wa(o, 'ارسل المبلغ ورقم الحساب بالواتساب')}${go(o, 'paid', `وصل التحويل ${iqd(F.total(o))}، ابدوا التحضير`)}`) + `<button type="button" class="lk" data-act="cash" data-how="" data-id="${o.id}">الزبون يدفع كاش بدل التحويل</button>`;
   if (o.status === 'pay') return go(o, 'paid', `استلمت ${iqd(F.total(o))}، ابدوا التحضير`);
   if (o.status === 'making') {
     if (o.type === 'delivery') return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : wa(o, 'أكد الحساب والعنوان بالواتساب') + go(o, 'ready', 'طلع للتوصيل'));
@@ -96,12 +97,14 @@ const sheet = $('#sheet');
 function openSheet(html) { sheet.innerHTML = `<div>${html}<button type="button" class="btn line" data-close>سد</button></div>`; if (!sheet.open) sheet.showModal(); $('h2', sheet).focus({ preventScroll: true }); }
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 const refuse = (id) => openSheet(`<h2 id="sheet-t" tabindex="-1">شنو السبب؟</h2><p>الزبون يشوفه بشاشته بكلام محترم.</p>${F.REASONS.map((r) => `<button type="button" class="btn line" data-why="${esc(r)}" data-id="${id}">${r}</button>`).join('')}`);
+/** حساب المحل للتحويل: صاحب المحل بس يكتبه، والزبون يشوفه بعد ما تتحدد الأجرة */
+const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل</h3><p>يطلع للزبون اللي يختار تحويل، بعد ما تتحدد أجرة التوصيل.</p>${[['label', 'نوع الحساب', 'مثلاً: زين كاش', ''], ['number', 'الرقم', 'رقم المحفظة أو الكارت', 'inputmode="numeric" dir="ltr"'], ['name', 'الاسم على الحساب', '', '']].map(([k, l, p, x]) => `<label for="bk-${k}">${l}</label><input id="bk-${k}" name="${k}" value="${esc(a?.[k])}" placeholder="${p}" maxlength="60" autocomplete="off" ${x}>`).join('')}<button class="btn">احفظ الحساب</button></form>`;
 async function openMe() {
   const boss = me.role !== 'cashier', S = B.settings, s = boss ? await shop.summary().catch(() => null) : null;
   openSheet(`<h2 id="sheet-t" tabindex="-1">${esc(me.name)}</h2>
     ${s ? `<div class="stat"><div><b>${s.orders}</b>طلب بآخر 24 ساعة</div><div><b>${money(s.sum)}</b>دينار</div><div><b>${s.gifts.length}</b>توصيل هدية</div></div>${s.gifts.length ? `<p>${s.gifts.map((g) => `${esc(g.ref)} إلى ${esc(g.name)}، من ${esc(g.by)}`).join('<br>')}</p>` : ''}` : ''}
     ${boss ? `<label class="set"><span>استقبال الطلبات من المنيو<small>إذا طفيته، المنيو يرسل بالواتساب بس.</small></span><input type="checkbox" id="s-open" ${S.open ? 'checked' : ''}></label>` : ''}
-    ${me.role === 'owner' ? `<div><p class="set"><span>منو يكدر يهدي توصيل مجاني؟</span></p><div class="chips">${[['cashier', 'كل الكادر'], ['manager', 'المسؤول وفوق'], ['owner', 'بس أنا']].map(([k, t]) => `<button type="button" data-giftby="${k}" aria-pressed="${S.giftBy === k}">${t}</button>`).join('')}</div></div>${demo ? '' : '<a class="btn line" href="tables.html" target="_blank">كروت QR للطاولات</a>'}` : ''}
+    ${me.role === 'owner' ? `<div><p class="set"><span>منو يكدر يهدي توصيل مجاني؟</span></p><div class="chips">${[['cashier', 'كل الكادر'], ['manager', 'المسؤول وفوق'], ['owner', 'بس أنا']].map(([k, t]) => `<button type="button" data-giftby="${k}" aria-pressed="${S.giftBy === k}">${t}</button>`).join('')}</div></div>${bank(S.transfer)}${demo ? '' : '<a class="btn line" href="tables.html" target="_blank">كروت QR للطاولات</a>'}` : ''}
     <button type="button" class="btn line" id="try">اسمع نغمة الطلب الجديد</button>${demo ? '' : '<button type="button" class="btn line" id="out">تبديل الموظف</button>'}`);
 }
 
@@ -116,7 +119,7 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-no]'))) refuse(b.dataset.no);
   else if ((b = x('[data-why]'))) { sheet.close(); act(+b.dataset.id, 'reject', { reason: b.dataset.why }); }
   else if ((b = x('[data-tab]'))) { tab = b.dataset.tab; draw(); scrollTo(0, 0); }
-  else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(F.reply(B.open.find((o) => o.id === +b.dataset.wa)))}</pre>`); }
+  else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(F.reply(B.open.find((o) => o.id === +b.dataset.wa), B.settings.transfer))}</pre>`); }
   else if ((b = x('[data-giftby]'))) shop.settings({ giftBy: b.dataset.giftby }).then(() => pull(true)).then(openMe, (er) => toast(er.message, true));
   else if (x('#stamps') && demo) { e.preventDefault(); toast('صفحة الأختام هي صفحة كارت الوفاء الموجودة، وما تنفتح بنسخة التجربة.'); }
   else if (x('#mini')) { small = true; ring.close(); }
@@ -127,6 +130,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => { if (e.target.id === 's-open') shop.settings({ open: e.target.checked }).then(() => { toast(e.target.checked ? 'المنيو يستقبل طلبات' : 'استقبال الطلبات متوقف'); pull(true).then(badge); }, (er) => { e.target.checked = !e.target.checked; toast(er.message, true); }); });
 document.addEventListener('input', (e) => { const m = /^fee-(\d+)$/.exec(e.target.id); if (m) draft[m[1]] = e.target.value; });
+document.addEventListener('submit', (e) => { if (e.target.id !== 'bank') return; e.preventDefault(); shop.settings({ transfer: Object.fromEntries(new FormData(e.target)) }).then((S) => { toast(S.transfer?.number ? 'انحفظ حساب التحويل' : 'انشال حساب التحويل'); pull(true); }, (er) => toast(er.message, true)); });
 document.addEventListener('submit', (e) => { const f = e.target.closest('[data-fee-form]'); if (!f) return; e.preventDefault(); act(+f.dataset.feeForm, 'fee', { amount: $('input', f).value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '') }); });
 
 /* ───── الدخول، وتشغيل الصوت (المتصفح يحتاج ضغطة) ───── */

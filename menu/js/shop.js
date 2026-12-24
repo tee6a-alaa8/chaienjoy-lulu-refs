@@ -39,12 +39,12 @@ const change = (find, fn) => { const d = read(), i = d.orders.findIndex(find); i
 const demo = {
   mode: 'demo', open: true, config: async () => ({ open: true }),
   async send(b) { const d = read(); let o; try { o = F.create(b, { token: random() }); } catch (e) { throw new ShopError(400, { error: e.code, message: e.message, fields: e.fields }); } o.id = Date.now(); d.orders = [...d.orders, o].slice(-20); write(d); return F.forCustomer(o); },
-  get: async (tk) => { const o = read().orders.find((x) => x.token === tk); if (!o) throw new ShopError(404, {}); return F.forCustomer(o); },
+  get: async (tk) => { const o = read().orders.find((x) => x.token === tk); if (!o) throw new ShopError(404, {}); return F.forCustomer(o, read().transfer); },
   cancel: async (tk) => F.forCustomer(change((o) => o.token === tk, (o) => F.act(o, 'cancel'))),
   notifyMe: async () => ({ ok: false, reason: 'demo' }), card: async () => null, me: async () => ({ role: 'owner', name: 'تجربة' }), login: async () => ({ role: 'owner' }), logout: async () => {}, notifyStaff: async () => ({ ok: false, reason: 'demo' }),
-  async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy }, mayGift: true }; },
+  async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy, transfer: d.transfer }, mayGift: true }; },
   act: async (id, action, data) => change((o) => o.id === id, (o) => F.act(o, action, data, { who: 'تجربة' })),
-  async settings(b) { const d = write({ ...read(), ...b }); return { open: d.open, giftBy: d.giftBy }; },
+  async settings(b) { const d = write({ ...read(), ...b }); return { open: d.open, giftBy: d.giftBy, transfer: d.transfer }; },
   async summary() { const L = read().orders, ok = L.filter((o) => !['rejected', 'cancelled'].includes(o.status)); return { orders: ok.length, sum: ok.reduce((s, o) => s + o.sum, 0), refused: L.length - ok.length, gifts: ok.filter((o) => o.fee?.mode === 'gift').map((o) => ({ ref: o.ref, name: o.name, by: o.fee.by })) }; },
 };
 /** null = ماكو سيرفر أو الاستقبال متوقف: الواتساب بس */

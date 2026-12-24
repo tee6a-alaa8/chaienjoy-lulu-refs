@@ -92,3 +92,4 @@ h1,h2,h3{font-family:var(--disp);line-height:1.25}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.call::before,.call::after{display:none}}
 
 dialog .toast{inset:calc(12px + env(safe-area-inset-top)) 14px auto}
+#bank{display:grid;gap:8px;text-align:start}#bank h3{font:800 18px/1.4 var(--disp)}#bank p{color:var(--dim)}#bank label{font-weight:700;margin-top:6px}#bank input{min-height:50px;border-radius:14px;padding:0 14px;font:600 17px var(--body,inherit);background:#fff6e3;color:#24150b;border:0;width:100%}#bank .btn{margin-top:10px}
