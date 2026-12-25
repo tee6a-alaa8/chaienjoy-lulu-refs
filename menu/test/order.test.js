@@ -25,7 +25,7 @@ const BOARD = {
 // الحلويات وأسعارها مثل منيو الحلويات الرسمي، والدامبلنغ مثل ما وصلنا من المحل
 const SWEETS = {
   cake: { london_cake: 5000, matilda_cake: 4000, chocolate_cake: 3000, blueberry_cake: 3500, lazy_cake: 3500, chinese_cake: 5000 },
-  cheesecake: { cheesecake_pistachio: 5000, cheesecake_chocolate: 5000, cheesecake_lotus: 5000 },
+  cheesecake: { san_sebastian: 5000, cheesecake_pistachio: 5000, cheesecake_chocolate: 5000, cheesecake_lotus: 5000 },
   layer: { layer_cake: 3000 },
   cookies: { pizza_cookie: 3500, butter_cookies: 3500 },
   dumplings: { dumpling_beef: 6000, dumpling_chicken: 5000 },
@@ -46,7 +46,7 @@ test('الأصناف والأسعار مطابقة لشاشات المحل', () 
 });
 
 test('الحلويات والدامبلنغ: الأصناف والأسعار والخيارات مطابقة لمنيو المحل', () => {
-  assert.deepEqual(CATS.map((c) => c.id), [...Object.keys(BOARD), ...Object.keys(SWEETS)]); assert.equal(FOOD.length, 14); assert.equal(ITEMS.length, 58);
+  assert.deepEqual(CATS.map((c) => c.id), [...Object.keys(BOARD), ...Object.keys(SWEETS)]); assert.equal(FOOD.length, 15); assert.equal(ITEMS.length, 59);
   for (const [c, items] of Object.entries(SWEETS)) { assert.deepEqual(inCat(c).map((d) => d.id), Object.keys(items), c); for (const [id, pr] of Object.entries(items)) { assert.equal(byId[id].price, pr, id); assert.equal(byId[id].food, deptOf(c)); } }
   assert.deepEqual(byId.chinese_cake.opts.list.map((o) => o.price), [5000, 7000, 20000]); assert.deepEqual(FOOD.filter(fromPrice).map((d) => d.id), ['chinese_cake']);
   assert.deepEqual(FOOD.filter((d) => d.opts?.id === 'sauce').map((d) => d.id), ['dumpling_beef', 'dumpling_chicken']); assert.equal(pickOf(byId.dumpling_beef).id, 'both');
@@ -325,7 +325,7 @@ test('قسم المشاريب رف واحد: الـ 44 كلهم ينوصلون �
 test('قسم الحلويات رف واحد: كل الأصناف وكل النكهات تطلع بالسحب، من أي قسم تفتحه', () => {
   const all = catsOf('sweets').flatMap((c) => inCat(c.id)).reduce((n, d) => n + (d.opts?.faces ? d.opts.list.length : 1), 0);
   for (const c of catsOf('sweets')) { const l = shelfOf(c.id); assert.equal(l.length, all, c.id); assert.ok(l.some((d) => d.cat === c.id)); assert.equal(new Set(l.map((d) => d.key ?? d.id)).size, all); }
-  assert.equal(all, 17);
+  assert.equal(all, 18);
 });
 
 test('مشاريب البوبل الحارة بالكوب الكبير، والحجم الكبير جداً يطلع بكوبه الخاص', async () => {

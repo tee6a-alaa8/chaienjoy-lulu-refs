@@ -11,7 +11,7 @@ export const MOODS = [
   { id: 'sweet', c: '#e2ae6c', d: ['caramel_bubble_milk', 'pistachio_milkshake', 'chocolate_smoothie', 'banana_dragonfruit_milkshake', 'bubble_milk_tea', 'hot_chocolate'] },
   { id: 'matcha', c: '#a9c65a', d: ['strawberry_matcha', 'matcha_latte', 'matcha_chocolate'] },
   { id: 'hungry', c: '#e39a5c', d: ['dumpling_beef', 'dumpling_chicken', 'pizza_cookie'] },
-  { id: 'dessert', c: '#d6a06e', d: ['london_cake', 'cheesecake_pistachio', 'butter_cookies:red', 'blueberry_cake', 'layer_cake:lotus', 'matilda_cake', 'chinese_cake', 'cheesecake_chocolate', 'lazy_cake'] },
+  { id: 'dessert', c: '#d6a06e', d: ['london_cake', 'san_sebastian', 'cheesecake_pistachio', 'butter_cookies:red', 'blueberry_cake', 'layer_cake:lotus', 'matilda_cake', 'chinese_cake', 'cheesecake_chocolate', 'lazy_cake'] },
   { id: 'warm', c: '#dca266', d: ['caramel_ginger_milk_tea', 'hot_chocolate', 'corn_milk', 'hot_caramel_bubble_milk', 'golden_flower_tea', 'hot_bubble_milk_tea'] },
 ];
 
@@ -34,11 +34,11 @@ export const PAIR = {
   banana_dragonfruit_milkshake: 'pizza_cookie', pistachio_milkshake: 'layer_cake:pistachio', strawberry_sago: 'blueberry_cake', mango_sago: 'dumpling_chicken',
   matcha_latte: 'cheesecake_pistachio', bubble_latte: 'cheesecake_lotus', spanish_latte: 'london_cake', americano: 'matilda_cake', chocolate_latte: 'pizza_cookie',
   caramel_bubble_milk: 'layer_cake:lotus', caramel_bubble_coffee: 'lazy_cake', bubble_milk_tea: 'chinese_cake', strawberry_protein: 'butter_cookies:red', oreo_protein: 'layer_cake:cloud',
-  hot_matcha_latte: 'layer_cake:cloud', hot_bubble_latte: 'cheesecake_lotus', hot_espresso: 'matilda_cake', hot_chocolate_latte: 'butter_cookies:ny', hot_spanish_latte: 'london_cake', hot_americano: 'chocolate_cake', hot_caramel_bubble_milk: 'layer_cake:lotus', hot_caramel_bubble_coffee: 'lazy_cake', hot_bubble_milk_tea: 'chinese_cake',
+  hot_matcha_latte: 'layer_cake:cloud', hot_bubble_latte: 'cheesecake_lotus', hot_espresso: 'san_sebastian', hot_chocolate_latte: 'butter_cookies:ny', hot_spanish_latte: 'london_cake', hot_americano: 'chocolate_cake', hot_caramel_bubble_milk: 'layer_cake:lotus', hot_caramel_bubble_coffee: 'lazy_cake', hot_bubble_milk_tea: 'chinese_cake',
   black_tea: 'chinese_cake', golden_flower_tea: 'dumpling_chicken', hot_chocolate: 'butter_cookies:double', corn_milk: 'pizza_cookie', caramel_ginger_milk_tea: 'dumpling_beef',
   // ومن الأكل للكوب
   london_cake: 'spanish_latte', matilda_cake: 'americano', chocolate_cake: 'americano', blueberry_cake: 'strawberry_matcha', lazy_cake: 'caramel_bubble_coffee', chinese_cake: 'black_tea',
-  cheesecake_pistachio: 'matcha_latte', cheesecake_chocolate: 'hot_espresso', cheesecake_lotus: 'bubble_latte', 'layer_cake:chocolate': 'chocolate_latte', 'layer_cake:cloud': 'matcha_latte', 'layer_cake:lotus': 'caramel_bubble_milk', 'layer_cake:pistachio': 'pistachio_milkshake',
+  san_sebastian: 'spanish_latte', cheesecake_pistachio: 'matcha_latte', cheesecake_chocolate: 'hot_espresso', cheesecake_lotus: 'bubble_latte', 'layer_cake:chocolate': 'chocolate_latte', 'layer_cake:cloud': 'matcha_latte', 'layer_cake:lotus': 'caramel_bubble_milk', 'layer_cake:pistachio': 'pistachio_milkshake',
   pizza_cookie: 'spanish_latte', 'butter_cookies:double': 'hot_chocolate', 'butter_cookies:red': 'spanish_latte', 'butter_cookies:ny': 'matcha_latte', dumpling_beef: 'mint_lemon_jasmine_tea', dumpling_chicken: 'mango_smoothie',
 };
 /** صحن ثاني بحشوة ثانية، حتى ما تصير حرب على آخر وحدة */

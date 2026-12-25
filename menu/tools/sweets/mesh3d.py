@@ -48,7 +48,7 @@ class Mesh:
         assert len(P)<65536 and uv.min()>-.35 and uv.max()<1.35,(n,uv.min(0),uv.max(0))
         v=np.zeros(len(P),dtype=[('p','<i2',3),('w','<u2'),('uv','<i2',2),('n','i1',3),('l','u1')]);v['p']=np.round(p/sc*32767);v['w']=np.round(w/wm*65535);v['uv']=np.round(np.clip(uv,-1,1)*32767)if False else np.round(uv/1.4*32767);v['n']=np.round(N*127);v['l']=np.round(L*255)
         head=np.array([len(P),len(F)*3,sc,cam.D,*c0,*cam.n,x0,x1,y0,y1,r,cam.h/cam.w],'<f4');open(out+n+'.bin','wb').write(head.tobytes()+v.tobytes()+F.astype('<u2').tobytes())
-        t=s.fine(n,1360)
+        t=s.fine(n,1600)
         if hasattr(s,'solid'): h,w=s.base.shape[:2];f=t.shape[1]/s.tex.shape[1];al=np.full(t.shape[:2],255,'u1');A0=FINE[n][...,3];A0=cv2.resize(A0,(round(w*f),round(h*f)),interpolation=cv2.INTER_AREA);al[:A0.shape[0],:A0.shape[1]]=A0;t=np.dstack([t,al])
         cv2.imwrite(out+n+'.webp',t,[cv2.IMWRITE_WEBP_QUALITY,88]);print(f'{n:22s} verts={len(P)} tris={len(F)} r={r:.2f} span x[{x0:.2f},{x1:.2f}] y[{y0:.2f},{y1:.2f}]')
 def samp(tex,q): return cv2.remap(tex,q[...,0].astype('f4'),q[...,1].astype('f4'),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE).astype(float)
@@ -72,10 +72,13 @@ def heights(cam,A,d,m,H,free):
         q=cam.proj(A[i]+np.outer(T,d[i]));v=cv2.remap(f,q[:,0].astype('f4')[None],q[:,1].astype('f4')[None],cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)[0]>.5;j=np.nonzero(v&(T>.25*H))[0]
         if len(j): h[i]=T[j[-1]]
     ok=~np.isnan(h);h=np.interp(np.arange(len(A)),np.nonzero(ok)[0],h[ok]) if ok.any() else np.full(len(A),H);md=np.median(h);return np.clip(gaussian_filter1d(median_filter(h,7,mode='nearest'),1.2,mode='nearest'),md*.86,md*1.12)
-def lathe(M,c3,ax,up,R,Z,src,size,lim=80,lean=0,direct=False,rows=40,see=(.1,.34)):
+def lathe(M,c3,ax,up,R,Z,src,size,lim=80,lean=0,direct=False,rows=40,see=(.1,.34),ruf=None):
     """قطعة مخروطة: گدامها من الصورة، وظهرها من گدامها. تنخبز بشريط جوّه الصورة"""
     W,h=size;y0=M.room(h);view=unit(-c3[None])[0];side=unit(np.cross(up,view)[None])[0];fr=np.cross(side,up);l=arc(np.c_[R,Z]);l/=l[-1]
-    def P(ph,t): r=np.interp(t,l,R);z=np.interp(t,l,Z);return c3+(np.sin(ph)*r)[...,None]*side+(np.cos(ph)*r)[...,None]*fr+z[...,None]*up+(z*lean)[...,None]*side
+    def P(ph,t):
+        r=np.interp(t,l,R);z=np.interp(t,l,Z)
+        if ruf: r=r*(1+ruf[1]*np.cos(ruf[0]*ph+5*t)*np.clip(1.15-t,0,1)*ss(0,.10,1-t))
+        return c3+(np.sin(ph)*r)[...,None]*side+(np.cos(ph)*r)[...,None]*fr+z[...,None]*up+(z*lean)[...,None]*side
     def Nn(ph,t): e=.012;dr=np.interp(t+e,l,R)-np.interp(t-e,l,R);dz=np.interp(t+e,l,Z)-np.interp(t-e,l,Z);return unit((np.sin(ph)*dz)[...,None]*side+(np.cos(ph)*dz)[...,None]*fr-dr[...,None]*up)
     pr=lambda X:M.cam.proj(X.reshape(-1,3)).reshape(X.shape[0],X.shape[1],2);ph,t=np.meshgrid(np.linspace(-np.pi,np.pi,W),np.linspace(1,0,h));d=P(ph,t);nv=(Nn(ph,t)*unit(-d)).sum(-1);w=ss(*see,nv)[...,None];wr=lambda q:(q+np.pi)%(2*np.pi)-np.pi;acc=0;ws=0
     for c_ in np.radians([0,120,-120]): q=wr(ph-c_);k=ss(np.radians(68),np.radians(52),np.abs(q))[...,None]+1e-4;acc=acc+samp(src,pr(P(np.clip(q,-1.2,1.2),t)))*k;ws=ws+k
@@ -104,16 +107,22 @@ def slab(n,o,out):
     T=np.r_[cr,bk[1:-1]];P=cam.plane(T,k);nc=len(cr);A=P[:nc];ctr=(P.max(0)+P.min(0))/2;F=ec.triangulate_float64(T.astype(float),np.array([len(T)],'u4')).reshape(-1,3);M.add(P,M.proj(P),np.tile(up,(len(P),1)),F)
     tan=lambda Q:unit(np.gradient(gaussian_filter1d(Q,4 if o['kind']=='wedge' else 6,axis=0,mode='nearest'),axis=0));inw=lambda Q,s:unit(np.cross(up,tan(Q)))*s
     s=1 if (inw(A,1)*(ctr-A)).sum()>0 else -1;tp=o.get('taper',0);IN=inw(A,s);dn=-up+IN*tp;face=(-IN*unit(-A)).sum(1);hh=heights(cam,A,dn,m,H,face>.3);Bt=A+dn*hh[:,None];
-    sc=arc(A);good=np.nonzero(face>(.24 if o['kind']=='box' else -9))[0];ga,gb=sc[good[0]],sc[good[-1]];ga,gb=(ga+.04*sc[-1],gb-.03*sc[-1]) if o['kind']=='box' else (ga,gb);fold=lambda t:gb-np.abs((np.asarray(t)-ga)%(2*(gb-ga))-(gb-ga)) if o['kind']=='box' else np.clip(t,0,sc[-1])
+    sc=arc(A);good=np.nonzero(face>(.34 if o['kind']=='box' else -9))[0];ga,gb=sc[good[0]],sc[good[-1]];ga,gb=(ga+.04*sc[-1],gb-.03*sc[-1]) if o['kind']=='box' else (ga,gb);fold=lambda t:gb-np.abs((np.asarray(t)-ga)%(2*(gb-ga))-(gb-ga)) if o['kind']=='box' else np.clip(t,0,sc[-1])
+    fh=fold
+    if 'hid' in o: h0,h1=[sc[int(np.argmin(np.linalg.norm(cr-np.array(q),axis=1)))] for q in o['hid']];fh=lambda t:walk(np.asarray(t)-sc[-1])
+    def walk(x):
+        # الجهة المخفية: تبدي من نهاية الواجهة وترجع لبدايتها، وتلتف على الركن مثل ما هو بالصورة، حتى ما يبين خط بين الفاتح والغامق
+        L=sg[-1];l1,l3=max(gb-h1,0),max(h0-ga,0);lm=max(L-l1-l3,1e-6);k=min((1,3,5),key=lambda q:abs(np.log(q*(h1-h0)/lm)));y=(x-l1)/lm*k;f=1-np.abs((y+1)%2-1) if False else np.where((np.floor(y)%2)==0,1-(y-np.floor(y)),y-np.floor(y))
+        return np.where(x<l1,gb-x,np.where(x>L-l3,h0-(x-(L-l3)),h0+(h1-h0)*f))
+    G=cam.plane(np.r_[T[nc-1:],T[:1]],k);sg=arc(G)
     if 'gold' in o: ga,gb=[sc[int(np.argmin(np.linalg.norm(cr-np.array(q),axis=1)))] for q in o['gold']];src_h=np.interp(fold(sc),sc,hh) # جانب العلبة مخفي بالصورة: ياخذ ذهب واجهتها
     ts=fold(sc);ga3=at(A,sc,ts);gd3=at(dn,sc,ts);M.strip(A,Bt,M.proj(ga3),M.proj(ga3+gd3*(src_h if 'gold' in o else hh)[:,None]),-IN,rest=at(-IN,sc,ts))
     # الجوانب المخفية: كل نقطة تاخذ صورتها من نفس المكان بالجهة الظاهرة
-    G=cam.plane(np.r_[T[nc-1:],T[:1]],k);sg=arc(G)
     def hidden(G,t,shade=1.):
         g=at(A,sc,t);hs=np.interp(t,sc,hh);dg=at(dn,sc,t);iG=inw(G,1);iG*=np.sign((iG*(ctr-G)).sum());L=G+(-up+iG*tp)*hs[:,None];M.strip(G,L,M.proj(g),M.proj(g+dg*(np.interp(t,sc,hh) if 'gold' not in o else hs)[:,None]),-iG,rest=at(-IN,sc,t));return hs
-    if o['kind']=='box': hidden(G,fold(sc[-1]+sg))
+    if o['kind']=='box': hidden(G,fh(sc[-1]+sg))
     else:
-        R=o['tip']=='R';iB=int(np.argmin(np.linalg.norm(cam.proj(G)-np.array(o['B']),axis=1)));cut,rim=(G[:iB+1],G[iB:]) if R else (G[iB:],G[:iB+1]);tc=arc(cut);tc/=tc[-1];hs=hidden(cut,(1-tc)*sc[-1] if R else (1-tc)*sc[-1]);tr=arc(rim);q=tr/tr[-1];wave=1-np.abs(2*q-1)
+        R=o['tip']=='R';iB=int(np.argmin(np.linalg.norm(cam.proj(G)-np.array(o['B']),axis=1)));cut,rim=(G[:iB+1],G[iB:]) if R else (G[iB:],G[:iB+1]);tc=arc(cut);tc=.02+.96*tc/tc[-1];hs=hidden(cut,(1-tc)*sc[-1] if R else (1-tc)*sc[-1]);tr=arc(rim);q=tr/tr[-1];wave=1-np.abs(2*q-1)
         if isinstance(o['crust'],str): b=o.get('skip',0)*sc[-1]+wave*min(tr[-1]/2,.42*sc[-1]);hidden(rim,b if R else sc[-1]-b)
         else:
             # كراست ملبّس كريمة: قطعة من السطح تنعاد مثل المرآة، وتنخبز على شريط
@@ -123,7 +132,7 @@ def slab(n,o,out):
         c3=cam.plane(dl['c'],k)[0];z1=None;ps=np.array(dl['poly'],float);tip=np.array(dl['tip'],float);px=w*D/-c3[2];g=lambda z:cam.proj((c3+up*z)[None])[0];zt=minimize(lambda z:(g(z[0])[1]-tip[1])**2,[.15],method='Nelder-Mead').x[0];Zs=np.linspace(0,zt,16);R=[]
         for z in Zs:
             y=g(z)[1];X=[p[0]+(q[0]-p[0])*(y-p[1])/(q[1]-p[1]) for p,q in zip(ps,np.roll(ps,-1,0)) if (p[1]-y)*(q[1]-y)<0];R.append((max(X)-min(X))/2/px if X else 0)
-        R=np.array(R);R[0]=max(R[0],R[1]);R[-1]=0;R=gaussian_filter1d(R,.8,mode='nearest');R[-1]=0;Rz=np.r_[R[0]*.9,R];Zz=np.r_[-.012,Zs];lathe(M,c3,None,up,Rz,Zz,src,(min(w,480),150),lean=(tip[0]-dl['c'][0])/px/zt,see=(.30,.55))
+        R=np.array(R);R[0]=max(R[0],R[1]);R[-1]=0;R=gaussian_filter1d(R,.8,mode='nearest');R[-1]=0;Rz=np.r_[R[0]*.9,R];Zz=np.r_[-.012,Zs];lathe(M,c3,None,up,Rz,Zz,src,(w,300),lean=(tip[0]-dl['c'][0])/px/zt,see=(.26,.50),rows=44,ruf=dl.get('ruf'))
     # محور الدوران: وسط القطعة
     if o['kind']=='wedge': t3=P[nc-1] if o['tip']=='R' else P[0];far=(A[0]+G[iB])/2 if o['tip']=='R' else (A[-1]+G[iB])/2;c0=t3+(far-t3)*.56-up*np.median(hh)/2
     else: c0=ctr-up*np.median(hh)/2

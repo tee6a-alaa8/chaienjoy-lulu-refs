@@ -7,11 +7,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 const TAU = Math.PI * 2, CE = Math.cos(0.2), SE = Math.sin(0.2);
 
 const RIB = { milk: 'milk', yogurt: 'milk', espresso: 'coffee', coffee: 'coffee', chocolate: 'choco', caramel: 'caramel', tea: 'tea', blackTea: 'tea', goldenFlower: 'jasmine', jasmine: 'jasmine',
-  saltedCaramel: 'caramel', hazelnutSauce: 'milk', belgian: 'choco', darkBelgian: 'choco', whiteBelgian: 'milk', belgianSauce: 'choco', nutella: 'choco', cream: 'milk', cloudCream: 'milk', dutchCheese: 'milk', darkSauce: 'choco', chocoSauce: 'choco', pistachioSauce: 'pistachio', lotusSauce: 'lotus', blueberry: 'berry', soySauce: 'soy', spicyMayo: 'spicy', water: 'water' };
+  saltedCaramel: 'caramel', hazelnutSauce: 'milk', belgian: 'choco', darkBelgian: 'choco', whiteBelgian: 'milk', belgianSauce: 'choco', nutella: 'choco', cream: 'milk', cloudCream: 'milk', dutchCheese: 'milk', creamCheese: 'milk', darkSauce: 'choco', chocoSauce: 'choco', pistachioSauce: 'pistachio', lotusSauce: 'lotus', blueberry: 'berry', soySauce: 'soy', spicyMayo: 'spicy', water: 'water' };
 const BALL = { bubble: [18, 0.2], bobo: [18, 0.18], sago: [46, 0.19] }; // الساغو 8 خانات: 4 حبات مفردة و4 متلاصقات
 // الأكل: فتات ناعم، وقطع حقيقية مقصوصة من صور أصنافكم (السطر بصورة bits)، والكوكيز، وصحون الصوص
 const DUST = { matcha: 'grain', chocoCake: 'cocoa', cocoaCake: 'cocoa', chocolateBits: 'cocoa', cocoaBiscuit: 'cocoa', biscuit: 'biscuit', protein: 'cream', biscuitBase: 'biscuit', cookie: 'biscuit', goldenTop: 'biscuit', cotton: 'cream', violetCream: 'violet' };
-const BITS = { pistachioNut: 0, lotusCrumbs: 1, hazelnut: 2, almond: 2, rose: 3, hazelnutSauce: 2, belgian: 4, darkBelgian: 4 };
+const BITS = { pistachioNut: 0, lotusCrumbs: 1, hazelnut: 2, almond: 2, rose: 3, hazelnutSauce: 2, belgian: 4, darkBelgian: 4, caramelTop: 5 };
 // الفواكه والمكسرات: صور حقيقية (i/f/<المكوّن>.webp). كل قطعة: [أي صورة، حجمها مقارنة بنص عرض الكوب، قرص مسطّح يتقلب؟]
 const FRUIT = {
   strawberry: [[0, 1.12], [1, 1.02], [2, 0.9], [1, 0.72], [0, 0.62]],

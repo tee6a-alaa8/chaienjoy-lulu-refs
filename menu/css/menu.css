@@ -63,7 +63,7 @@ h1,h2,h3,h4{font-family:var(--disp);line-height:1.3;text-wrap:balance}
 .steps{position:absolute;inset:0;list-style:none;padding:0}.steps li{position:absolute;left:0;height:0;width:44px}
 .steps button{position:absolute;top:-22px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;padding:0}
 .steps button::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#2c1d12;box-shadow:0 0 0 2px #ffffff80;transition:.25s}
-.steps img,.steps i{position:relative;width:26px;height:26px;object-fit:contain;opacity:.62;transition:.25s}.ing i,.steps i{background:url(../img/i/th.webp) var(--x) var(--y)/800% 900% no-repeat}
+.steps img,.steps i{position:relative;width:26px;height:26px;object-fit:contain;opacity:.62;transition:.25s}.ing i,.steps i{background:url(../img/i/th.webp) var(--x) var(--y)/800% 1000% no-repeat}
 .steps .done button::before,.steps [aria-current]::before{background:#5a3a22;box-shadow:0 0 0 2.5px var(--cream)}.steps .done img,.steps .done i,.steps [aria-current]>*{opacity:1}
 .steps [aria-current]::before{inset:0;background:var(--cream)}.steps [aria-current] img,.steps [aria-current] i{width:36px;height:36px}
 .steps span{position:absolute;inset-inline-start:50px;top:50%;margin-top:-16px;background:#150c06d9;color:var(--cream);border-radius:99px;padding:0 13px;font:700 14.5px/32px var(--disp);white-space:nowrap;opacity:0;visibility:hidden;transition:.3s}.end .steps li+li span{opacity:1;visibility:visible}

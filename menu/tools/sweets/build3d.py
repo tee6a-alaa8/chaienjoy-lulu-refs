@@ -6,8 +6,8 @@ from scipy.ndimage import distance_transform_edt,gaussian_filter1d,median_filter
 from scipy.spatial import Delaunay
 from spec import S
 import os
-C=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../img/c/')
-HI=os.environ.get('SWEETS_HI') # فولدر الصور العالية الدقة (نفس القص)، اختياري
+C=os.path.join(os.environ['SWEETS_WORK'],'hi','')  # صور القص الشفافة <الصنف>.png
+HI=C
 def rs(p,step,closed=False):
     p=np.array(p,float);d=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))];n=max(3,int(round(d[-1]/step))+1);t=np.linspace(0,d[-1],n);return np.c_[np.interp(t,d,p[:,0]),np.interp(t,d,p[:,1])]
 def smooth(p,s):
@@ -38,4 +38,4 @@ def fit(o,w,h):
     z=least_squares(res,[np.radians(47),0,np.log(2.4),.3]);return z.x,np.array(z.fun)
 if __name__=='__main__':
     for n,o in S.items():
-        a=cv2.imread(C+n+'.webp',-1);h,w=a.shape[:2];x,f=fit(o,w,h);print(f'{n:22s} e={np.degrees(x[0]):.0f} roll={np.degrees(x[1]):.1f} D={np.exp(x[2]):.2f} H={x[3]:.2f} err={np.abs(f[3:]).max():.2f}')
+        from spec import SIZE;w,h=SIZE[n];x,f=fit(o,w,h);print(f'{n:22s} e={np.degrees(x[0]):.0f} roll={np.degrees(x[1]):.1f} D={np.exp(x[2]):.2f} H={x[3]:.2f} err={np.abs(f[3:]).max():.2f}')

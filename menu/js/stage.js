@@ -29,7 +29,9 @@ const SWAY = new Set(['americano', 'bubble_latte', 'chocolate_latte', 'matcha_la
 // الحلويات مجسّمة من صورها (img/m)، فتدور دورة كاملة. الدامبلنغ صحنه يبقى قطعة وحدة
 const SOLID = (d) => d.food && d.cat !== 'dumplings';
 // هذني ظهرهم مو مبين بصورتهم، فيتمايلون يمين ويسار بدل اللفّة الكاملة ويبقى وجههم الحقيقي گدام الزبون
-const PEEK = new Set(['london_cake', 'blueberry_cake']);
+// الرقم أقصى لفّة لكل جهة. القالب المقصوص والبيتزا كوكيز تبقى قصتهم گدام الزبون
+const PEEK = { london_cake: 0.4, blueberry_cake: 0.34, chinese_cake: 0.46, pizza_cookie: 0.46, san_sebastian: 0.85, butter_cookies: 0.95 };
+const peekTurn = (d, v) => (PEEK[d.id] ? PEEK[d.id] * Math.tanh(v / PEEK[d.id]) : v);
 const COLD = (d) => !d.food && d.cat !== 'hot' && d.cat !== 'hot_milk_tea';
 
 export class Stage {
@@ -128,8 +130,8 @@ export class Stage {
       else { if (alt) this.flip = !this.flip; const p = this.fit(text, w, h * 0.62); cols.push([p.L, this.flip ? 1 : 0, Math.min(p.px, H * 0.24)]); }
       for (const c of cols) { const start = c[1] === 0, left = start === (this.rtl > 0); Object.assign(c, { css: `left:${left ? W / 2 - half - w : W / 2 + half}px;width:${w}px;top:${y}px;height:${h}px` }); }
     } else {
-      const room = near && !low ? H * 0.17 : deep ? word2 : word, ww = low ? W * 0.5 : near ? Math.min(W - 136, 900) : Math.min(W, 1240) * (deep ? 0.88 : 0.92), p = this.fit(text, ww, low ? room * 0.84 : room, near && !low ? 2 : 3), y = near && !low ? floor2 - room - 12 : deep ? head + 4 : top;
-      cols.push(Object.assign([p.L, 0, p.px * (low && p.L.length > 2 ? 0.86 : 1)], { css: low ? `left:${this.rtl > 0 ? W * 0.07 : W * 0.43}px;width:${W * 0.5}px;top:${y}px;height:${room}px` : `left:0;width:100%;top:${y}px;height:${room}px` }));
+      const room = near && !low ? H * 0.17 : deep ? word2 : F && !low ? clamp(floor - 10 - this.size(d) * 0.95 - top, word * 0.66, word) : word, ww = low ? W * 0.5 : near ? Math.min(W - 136, 900) : Math.min(W, 1240) * (deep ? 0.88 : 0.92), p = this.fit(text, ww, low ? room * 0.84 : room, near && !low ? 2 : 3), y = near && !low ? floor2 - room - 12 : deep ? head + 4 : top;
+      cols.push(Object.assign([p.L, 0, p.px * (!low ? 1 : p.L.length > 2 ? 0.86 : p.L.length > 1 ? 0.9 : 1)], { css: low ? `left:${this.rtl > 0 ? W * 0.07 : W * 0.43}px;width:${W * 0.5}px;top:${y}px;height:${room}px` : `left:0;width:100%;top:${y}px;height:${room}px` }));
     }
     n.innerHTML = cols.map(([L, , px], c) => `<p style="font-size:${px}px;--i:${c};${cols[c].css}">${L.map((x) => `<span>${x}</span>`).join('')}</p>`).join(''); const cls = near || wide || low ? ' front' : ''; n.className = cls;
     if (again || this.o.reduced) { this.wordEl.replaceChildren(n); return; }
@@ -187,7 +189,7 @@ export class Stage {
     if (shelf > 0) for (let i = Math.max(0, Math.ceil(this.pos - 2.6)); i <= Math.min(this.list.length - 1, this.pos + 2.6); i++) {
       if (i === this.i) continue; const e = this.item(i), o = (i - this.pos) * this.rtl, a = Math.abs(o), h = this.size(e) * (1 - Math.min(a, 2) * 0.25), x = cx + Math.sign(o) * gap * a ** 0.86 * (1 + (1 - ramp(u, 0.8, 1)) * 0.5), y = floor - a * a * 9 - 10 + (still ? 0 : Math.sin(time * 1.15 + i * 1.7) * 5) - h / 2, dim = mix(1, 0.44, Math.min(1, a)), al = low ? shelf * clamp(1 - a * 1.5) : shelf;
       const m = this.solid(e, dt);
-      if (m) gl.cake(pic(e), x, y, h * this.shape(e).q, o * 0.05, { turn: still ? 0 : (Math.sin(time * 0.5 + i * 1.7) * 0.2 - clamp(o * 0.75, -1.1, 1.1)) * m.v, dim, al }); else if (e.food) gl.food(pic(e), x, y, h * this.shape(e).q, o * 0.07, { a: clamp(o * 0.25, -0.2, 0.2), dim, al }); else gl.cup(this.id(e), x, y, h, o * 0.08, { a: clamp(-o * 0.6, -0.9, 0.9), dim, al });
+      if (m) gl.cake(pic(e), x, y, h * this.shape(e).q, o * 0.05, { turn: still ? 0 : peekTurn(e, Math.sin(time * 0.5 + i * 1.7) * 0.2 - clamp(o * 0.75, -1.1, 1.1)) * m.v, dim, al }); else if (e.food) gl.food(pic(e), x, y, h * this.shape(e).q, o * 0.07, { a: clamp(o * 0.25, -0.2, 0.2), dim, al }); else gl.cup(this.id(e), x, y, h, o * 0.08, { a: clamp(-o * 0.6, -0.9, 0.9), dim, al });
     }
     if (!ready && !T) { gl.end(); return; }
 
@@ -203,10 +205,10 @@ export class Stage {
     // اللف: يتمايل وهو جاي، يلف لفّة من شعار لشعار والكاميرا على جسمه، ويرجع يتمايل بهدوء ويا المكونات. كلها منحنى واحد بدون وگفات
     const lead = ramp(p, 0.1, 1.14), orbit = ramp(p, 1.14, HOLD), turn = still ? 0 : (SWAY.has(id) ? 0.5 * Math.sin(ease(ramp(p, 0.1, HOLD + 0.2)) * P * 2) : -0.4 * Math.sin(lead * lead * (2 - lead) * P) + P * orbit * (0.42 + orbit * (2.16 - 1.58 * orbit))) + 0.36 * Math.sin(q * 1.7) * ramp(p, HOLD, OPEN + 0.2) + Math.sin(time * 0.55) * 0.1 * (1 - near) - o * 0.6 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 0.8;
     // الأكل: يميل بدل ما يلف، والكيك الصيني يرجف مثل ما يرجف بالحقيقة
-    const jt = time % 3.4, jig = F && !still ? { chinese_cake: 0.085, cheesecake_pistachio: 0.012, cheesecake_chocolate: 0.012, cheesecake_lotus: 0.012 }[d.id] ?? 0 : 0, jelly = jig * Math.sin(jt * 15) * Math.exp(-jt * 2.1);
+    const jt = time % 3.4, jig = F && !still ? { chinese_cake: 0.06, san_sebastian: 0.03, cheesecake_pistachio: 0.012, cheesecake_chocolate: 0.012, cheesecake_lotus: 0.012 }[d.id] ?? 0 : 0, jelly = jig * Math.sin(jt * 15) * Math.exp(-jt * 2.1);
     const sw = p * 1.9, lean = still ? 0 : clamp(Math.sin(time * 0.6) * 0.05 * (1 - near) - Math.sin(sw) * 0.16 * ramp(p, 0, 0.4) + o * 0.25, -0.2, 0.2), nod = still ? 0 : Math.sin(time * 0.47) * 0.03 + near * 0.08 - Math.sin(sw * 0.8) * 0.05 * D;
     // الحلوى تدور على مهلها دورة وحدة كاملة وترجع لوجهها، وبعدها تتمايل ويا المكونات
-    const peek = PEEK.has(d.id), lim = (v) => (peek ? 0.5 * Math.tanh(v / 0.5) : v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * Math.sin(ease(way) * P * 2) : P * 2 * ease(way)) + Math.sin(time * 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
+    const peek = PEEK[d.id], lim = (v) => peekTurn(d, v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * Math.sin(ease(way) * P * 2) : P * 2 * ease(way)) + Math.sin(time * 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
     this.at = { x, y, w: h * g.q, h }; if ((p > 0.02 || this.idle > 0.7) && this.warmed !== d) { this.warmed = d; this.scene.warm(d.parts); if (d.twin) for (const k of ['c/', 'k/']) gl.tex(k + d.twin); } // والكوب الثاني جاهز قبل ما يبدّل
     const cold = COLD(d), hot = F ? d.hot : !cold, puff = still ? 0 : clamp(1 - off * 2.4) * ramp(u, 0.7, 1);
     // البارد ينزل منه هوا الثلج، والحار يطلع منه بخار

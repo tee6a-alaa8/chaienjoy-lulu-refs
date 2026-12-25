@@ -142,6 +142,8 @@ export const ING = {
   whiteBelgian: { ar: 'چوكليت أبيض بلجيكي', en: 'Belgian white chocolate', ku: 'چۆکلێتی سپی بەلجیکی', c: '#f3e6cc', a: 'milk' },
   darkBelgian: { ar: 'دارك چوكليت بلجيكي', en: 'Belgian dark chocolate', ku: 'دارک چۆکلێتی بەلجیکی', c: '#4a2a1a', a: 'milk' },
   water: { ar: 'ماء', en: 'Water', ku: 'ئاو', c: '#9fc3d6' },
+  creamCheese: { ar: 'جبن كريمي يذوب', en: 'Melting cream cheese', ku: 'پەنیری کرێمی', c: '#f3e2b8', a: ['milk', 'egg', 'wheat'] },
+  caramelTop: { ar: 'وجه مكرمل', en: 'Caramelised top', ku: 'سەری کاراملی', c: '#7a3b1a', how: true },
 };
 
 // parts: المكونات من فوك لجوه، وتطلع للزبون بنفس الترتيب.
@@ -263,6 +265,7 @@ export const FOOD = [
   f('lazy_cake', 'ليزي كيك', 'Lazy Cake', 'لەیزی کێک', 3500, 'cake', '#c69355', ['nutella', 'chocolateBits', 'biscuit'], ['نوتيلا وچوكليت مع قطع البسكت في قطعة واحدة كثيفة.', 'Nutella and chocolate with biscuit pieces in one dense slice.', 'نوتێلا و چۆکلێت لەگەڵ پارچە بسکیت لە یەک پارچەی چڕدا.']),
   f('chinese_cake', 'كيك صيني', 'Chinese Cake', 'کێکی چینی', 5000, 'cake', '#efb544', ['cotton', 'goldenTop'], ['كيكة هشّة بقوام فلفي خفيف كالقطن، ووجه ذهبي مخبوز.', 'A soft, fluffy cake as light as cotton, with a golden baked top.', 'کێکێکی نەرم و سووک وەک لۆکە، بە ڕوویەکی زێڕینی برژاو.'], { opts: CHINESE }),
 
+  f('san_sebastian', 'سان سبستيان', 'San Sebastian', 'سان سێباستیان', 5000, 'cheesecake', '#cf8a4a', ['creamCheese', 'caramelTop', 'chocoSauce'], ['تشيز كيك بوجه مكرمل غامق وقلب كريمي يذوب من أول لقمة، مع لمسة صوص چوكليت.', 'Cheesecake with a dark caramelised top and a creamy heart that melts from the first bite, with a touch of chocolate sauce.', 'چیزکێک بە سەرێکی کاراملی تۆخ و ناوێکی کرێمی کە لە یەکەم لقمەوە دەتوێتەوە، لەگەڵ کەمێک سۆسی چۆکلێت.']),
   f('cheesecake_pistachio', 'تشيز كيك بستاشيو', 'Pistachio Cheesecake', 'چیزکێکی فستق', 5000, 'cheesecake', '#aebf52', ['biscuitBase', 'dutchCheese', 'pistachioSauce', 'pistachioNut', 'rose'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص فستق ينساب على الأطراف، وفستق حلبي وورد مجفف.', 'High quality Dutch cheese on a biscuit base, with pistachio sauce running down the sides, pistachio nuts and dried rose.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی فستق، فستقی حەڵەبی و گوڵی وشککراوە.']),
   f('cheesecake_chocolate', 'تشيز كيك چوكليت', 'Chocolate Cheesecake', 'چیزکێکی چۆکلێت', 5000, 'cheesecake', '#b98257', ['biscuitBase', 'dutchCheese', 'darkSauce', 'hazelnut'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص چوكليت غامق ينساب على الأطراف وحبة بندق.', 'High quality Dutch cheese on a biscuit base, with dark chocolate sauce running down the sides and a hazelnut.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی چۆکلێتی تۆخ و دەنکە فندقێک.']),
   f('cheesecake_lotus', 'تشيز كيك لوتس', 'Lotus Cheesecake', 'چیزکێکی لۆتس', 5000, 'cheesecake', '#d8913f', ['biscuitBase', 'dutchCheese', 'lotusSauce', 'lotusCrumbs'], ['جبن هولندي عالي الجودة على قاعدة بسكت، مع صوص لوتس ينساب على الأطراف وفتات بسكت لوتس.', 'High quality Dutch cheese on a biscuit base, with Lotus sauce running down the sides and Lotus crumbs.', 'پەنیری هۆڵەندی کوالێتی بەرز لەسەر بنکەی بسکیت، لەگەڵ سۆسی لۆتس و وردەی بسکیتی لۆتس.']),

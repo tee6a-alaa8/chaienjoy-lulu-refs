@@ -60,6 +60,7 @@ export const SLOGAN = {
   lazy_cake: ['أسهل قرار بالمنيو', 'The easiest choice on the menu', 'ئاسانترین بڕیار لە مینیو'],
   chinese_cake: ['خفيفة مثل القطن، وتذوب بالفم', 'Light as cotton, melts in your mouth', 'سووک وەک لۆکە، لە دەم دەتوێتەوە'],
 
+  san_sebastian: ['وجهه مكرمل، وقلبه يذوب', 'Caramelised top, melting heart', 'سەری کاراملی، دڵی دەتوێتەوە'],
   cheesecake_pistachio: ['فستق ينساب على كل لقمة', 'Pistachio running over every bite', 'فستق بەسەر هەر لقمەیەکدا'],
   cheesecake_chocolate: ['كريمي من جوّه، وچوكليت غامق فوقه', 'Creamy inside, dark chocolate on top', 'ناوی کرێمی، سەری چۆکلێتی تۆخ'],
   cheesecake_lotus: ['لوتس يقرمش فوق جبن كريمي', 'Lotus crunch on creamy cheese', 'کرچەی لۆتس لەسەر پەنیری کرێمی'],
