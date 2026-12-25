@@ -26,7 +26,8 @@ export function ring(drink, f) {
 export const foot = (drink) => (drink.cup === 'hot' ? [CX, BASE, place(drink.style).rx * .74] : [CX, BASE, rad(drink.cup, .06)]);
 export const mouth = (drink) => (drink.cup === 'hot' ? place(drink.style).cy : BASE - G[drink.cup].H);
 const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); const css = (c, a = 1) => `rgba(${c.map((v) => Math.round(v)).join(',')},${a})`; const mixc = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
-export const tone = (k) => hex((INGREDIENTS[k]?.c || '#E9D2B0').slice(1));
+const MIXED = { cornmilk: '#F6E2A2' }; // الخليط بعد الخلاط
+export const tone = (k) => hex((INGREDIENTS[k]?.c || MIXED[k] || '#E9D2B0').slice(1));
 // لون وجه الشراب: من صورة المنيو نفسها
 export function shade(drink, ing, p = 1) {
   const s = TINT[drink.id]?.[0]; if (!s) return tone(ing); if (drink.cup === 'hot') return ing === 'mix' ? hex(s) : tone(ing);

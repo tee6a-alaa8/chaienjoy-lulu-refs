@@ -1,6 +1,6 @@
 // مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
-import { DRINKS, INGREDIENTS, CATEGORIES, MOVES, drinkById, stepsOf, amountSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, MOVES, drinkById, stepsOf, amountSteps, accuracy, scoreRound, ingName, callName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
 import { genderize } from '/shared/program.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup, art, HEARTS } from './cup.js';
@@ -73,12 +73,12 @@ function lobby(id = chosen || st.daily, vs = null) {
   run = null; duel = vs; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = !vs && id === st.daily; const guest = vs?.char || (isDay ? st.guest.key : guestFor(d));
   if (!vs && !left && !lobby.practice) return done();
   Object.assign(stage.s, { drink: null, mode: 'idle', heart: null }); const quest = (lobby.quest = questFor(d));
-  const line = vs ? (vs.score == null ? `تحدي ويا ${esc(vs.name)}! أحسن نتيجة تفوز.` : `${esc(vs.name)} ${vs.gender === 'f' ? 'جابت' : 'جاب'} ${vs.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
+  const line = vs ? (vs.score == null ? `تحدي ويا ${esc(vs.name)}! أحسن نتيجة تفوز.` : `${esc(vs.name)} ${vs.gender === 'f' ? 'جابت' : 'جاب'} ${vs.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', callName(d))) : `${g('سوّيلي', 'سوّيلي')} ${esc(callName(d))}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
   show(`<div class="khud"><button class="kic out" data-a="card" aria-label="${outText()}">${I.back}<span>${vs ? 'الشلّة' : 'الكارت'}</span></button>
     <div class="kpill">${vs ? `<span>${left ? 'التحدي ما ياخذ من محاولاتك' : 'التحدي ما يحتاج محاولة'}</span>`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : left > 10 ? `${left} محاولة` : `${left} محاولات`}`}</span>${st.tries.total > 5 ? '' : `<span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: st.tries.total }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>`}` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
     <div class="kbub" data-top>${line}</div>
-    <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="${vs ? esc(vs.name) : 'ضيف اليوم'}"></button></div>
-    <section class="ksheet"><div class="krow"><h1>${esc(d.name)} ${vs ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1>${vs ? `<span class="klink" style="cursor:default">باقي ${hoursN(vs.hours)}</span>` : `<button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button>`}</div>
+    <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(callName(d))}"><button class="who" data-a="tap" aria-label="${vs ? esc(vs.name) : 'ضيف اليوم'}"></button></div>
+    <section class="ksheet"><div class="krow"><h1>${esc(callName(d))} ${vs ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1>${vs ? `<span class="klink" style="cursor:default">باقي ${hoursN(vs.hours)}</span>` : `<button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button>`}</div>
       <ol class="krec">${recipe(d).map((x) => `<li${x.wide ? ' class="w"' : ''}><i style="background:${x.c}"></i>${esc(x.t)}</li>`).join('')}</ol>
       <p class="kquest">${MEDAL}<span><b>تحدي هالجولة</b>${esc(QUEST[quest].t(d))}</span><em dir="ltr">${medals()}</em></p>
       <button class="kbtn" data-a="start">${vs ? g('ابدأ التحدي', 'ابدي التحدي') : left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
@@ -89,12 +89,12 @@ function lobby(id = chosen || st.daily, vs = null) {
 const nextDrink = () => unlockOrder().map((id) => ({ id, need: starsNeeded(id) })).find((x) => x.need > st.stars && !st.drinks.find((y) => y.id === x.id)?.open) || null;
 function levelBar(L, from = st.stars) {
   const n = nextDrink(); const pct = (s) => (L.to == null ? 100 : Math.max(4, Math.min(100, ((s - L.from) / (L.to - L.from)) * 100)));
-  return `<div class="klv" role="img" aria-label="${esc(genderize(L.name, card.gender))}، ${starsN(st.stars)}"><img src="img/star.webp" alt="" width="26" height="26"><div><b>${esc(genderize(L.name, card.gender))}</b><span>${n ? `${starsN(n.need - st.stars)} وينفتح ${esc(drinkById(n.id).name)}` : L.to != null ? `${starsN(L.to - st.stars)} و${g('تصير', 'تصيرين')} ${esc(genderize(L.next, card.gender))}` : 'كل المشروبات مفتوحة'}</span><u><i style="width:${pct(from)}%" data-w="${pct(st.stars)}"></i></u></div></div>`;
+  return `<div class="klv" role="img" aria-label="${esc(genderize(L.name, card.gender))}، ${starsN(st.stars)}"><img src="img/star.webp" alt="" width="26" height="26"><div><b>${esc(genderize(L.name, card.gender))}</b><span>${n ? `${starsN(n.need - st.stars)} وينفتح ${esc(drinkById(n.id).name)}` : L.to != null ? `${starsN(L.to - st.stars)} و${g('تصير', 'تصيرين')} ${esc(genderize(L.next, card.gender))}` : 'كل المشروبات مفتوحة'}</span><u><i style="--w:${pct(from)}%" data-w="${pct(st.stars)}"></i></u></div></div>`;
 }
 const hoursN = (n) => (n === 1 ? 'ساعة' : n === 2 ? 'ساعتين' : n <= 10 ? `${n} ساعات` : `${n} ساعة`);
 const guestFor = (d) => GUESTS[hash(`${st.today}${d.key}`) % GUESTS.length];
 // الاسم بأل التعريف: «صبّي الحليب»
-const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', caramel: 'الكراميل', mix: 'خلطة التوبنك', blacktea: 'الشاي الأسود', pistacream: 'كريمة الفستق', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'جلي جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', pomegranate: 'حب الرمان', pistachio: 'الفستق', nuts: 'الجوز' };
+const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', caramel: 'الكراميل', mix: 'خلطة التوبنك', blacktea: 'الشاي الأسود', chinatea: 'الشاي الصيني', pistacream: 'كريمة الفستق', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'جلي جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', pomegranate: 'حب الرمان', pistachio: 'الفستق', nuts: 'الجوز' };
 const the = (k) => THE[k] || ingName(k);
 const DO = { ice: 'ثلج', mash: 'هرس', shake: 'رج', stir: 'تحريك', sprinkle: 'رشّة', art: 'صبّة الحليب', blend: 'خلط', steam: 'تبخير', dump: 'صب', seal: 'تغليف', serve: 'تسليم', lid: 'غطا' };
 const stepName = (s, d = run?.d) => (s.pick ? ingName(s.pick) : s.tool === 'sprinkle' ? `رشّة ${ingName(s.ing)}` : s.tool === 'art' && d?.key === 'hotamericano' ? 'صبّة الماء' : DO[s.tool]);
@@ -132,7 +132,7 @@ async function begin() {
   guard();
   Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', on: 'cup', items: [], vlay: [], mixed: 0, mash: 0, whole: d.steps.some((x) => x.tool === 'mash' && !x.into) ? 1 : 0, ice: 0, sauce: null, topped: null, dump: null, b: null, full: 0, opts: [], from: null, heart: null, closed: 0, lid: 0, close: 0, v: 0, active: false, cx: .5, rays: false, hand: { x: 0, y: 0, on: false }, win: run.rules.win });
   show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">${SEC} ثانية</span></div>${soundBtn()}</div>
-    <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(d.name)}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
+    <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(callName(d))}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
     <div class="kban" data-top role="status"><b></b><span></span></div><div class="kgap"></div><section class="ksheet"></section><div class="kpicks"></div><div class="kcombo" hidden></div>`, { scene: true });
   stage.fresh(); coachIn(); talk('start', 'wave'); next();
 }
@@ -175,7 +175,7 @@ function pickBan() {
 // لونا وبندق مكانهم الكاونتر بس: أول ما تنفتح خطوة بيها زر من تحت يروحون، وإذا ما لحگ الزبون عليهم يرجعون بالاختيار الجاي
 let pet = null;
 function petAway() { pet?.off(); pet = null; if (run && run.petAt > -1 && run.petAt <= run.i) run.petAt = run.steps.findIndex((x, i) => i > run.i && x.pick); }
-const TAG = { pistachio: 'فستق', cocojelly: 'جلي', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', dragonsyrup: 'شراب التنين', dragon: 'فاكهة التنين', mix: 'خلطة التوبنك', lemonjuice: 'عصير ليمون', blacktea: 'شاي أسود', caramel: 'كراميل', pomegranate: 'رمان' };
+const TAG = { pistachio: 'فستق', cocojelly: 'جلي', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', chinatea: 'شاي صيني', dragon: 'فاكهة التنين', mix: 'خلطة التوبنك', lemonjuice: 'عصير ليمون', blacktea: 'شاي أسود', caramel: 'كراميل', pomegranate: 'رمان' };
 // الأزرار الشفافة تنحط بالضبط فوك العلب المرسومة
 function placePicks() {
   if (!run?.opts) return; for (const o of stage.spots(run.opts)) { const b = $(`.kpicks [data-pick="${o.k}"]`, ui); if (!b) continue; const grow = Math.max(0, (48 - o.h) / 2); Object.assign(b.style, { left: `${o.x}px`, top: `${o.y - grow}px`, width: `${o.w}px`, height: `${o.h + grow * 2}px` }); }
@@ -214,7 +214,7 @@ const TOOL = {
   pour: { t: 1.55, snd: 'k-milk', say: (n) => [`${g('صب', 'صبّي')} ${n}`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط وصب', 'اضغطي وصبّي'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
   coffee: { t: 1.45, snd: 'k-coffee', say: () => [`${g('نزّل', 'نزّلي')} الإسبريسو`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط حتى تنزل القهوة', 'اضغطي حتى تنزل القهوة'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
   blend: { t: 1.7, snd: 'k-blender', say: () => [g('اخلط', 'اخلطي'), g('وقّف من يصير ناعم', 'وقّفي من يصير ناعم')], b: g => [g('اضغط حتى يشتغل', 'اضغطي حتى يشتغل'), g('شيل إصبعك من يصير ناعم', 'شيلي إصبعچ من يصير ناعم')], m: ['خشن', 'ناعم', 'سايح'] },
-  steam: { t: 1.75, snd: 'k-steam', say: () => [stage.s.items.at(-1) === 'water' ? g('بخّر الماء', 'بخّري الماء') : g('بخّر الحليب', 'بخّري الحليب'), g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط حتى يسخن', 'اضغطي حتى يسخن'), g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر')], m: ['بارد', 'حار ومضبوط', 'يفور'] },
+  steam: { t: 1.75, snd: 'k-steam', say: () => [stage.s.items.at(-1) === 'cornmilk' ? g('سخّن حليب الذرة', 'سخّني حليب الذرة') : stage.s.items.at(-1) === 'water' ? g('بخّر الماء', 'بخّري الماء') : g('بخّر الحليب', 'بخّري الحليب'), g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط حتى يسخن', 'اضغطي حتى يسخن'), g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر')], m: ['بارد', 'حار ومضبوط', 'يفور'] },
 };
 const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], pour: ['ناقص شوية', 'عبر الخط'], coffee: ['ناقص شوية', 'عبر الخط'], blend: ['بعده خشن', 'ساح زايد'], steam: ['بعده بارد', 'فار شوية'] };
 const TOP = 1.5;
@@ -289,7 +289,7 @@ function commit(s, v) {
   const word = good ? ['مضبوط!', 'بالضبط!', g('عاشت إيدك!', 'عاشت إيدچ!')][run.amounts.length % 3] : WHAT[s.tool][v < 1 ? 0 : 1]; pop(word, good ? 'good' : near ? 'mid' : ''); tell(word); if (good || !near) streak(good); blip(good ? 'star' : near ? 'ok' : 'bad', good ? Math.min(9, run.combo) : 0); buzz(good ? [14, 30, 14] : 20);
   const hits = run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length; if (good) stage.kick.good(gold || run.combo >= 3); else stage.kick.miss(v > 1); if (gold && good) { run.goldHit = true; after(320, () => { bonus(3000, 'الخطوة الذهبية'); snd('k-bell', { vol: .7 }); }); }
   if (good && hits === 2) { talk('ok', 'hop'); run.chat = performance.now() + 900; } else coach?.act(good ? ['hop', 'laugh', 'spin'][hits % 3] : near ? 'nod' : v > 1 ? 'wow' : 'sad');
-  const S = stage.s; if (s.tool === 'blend') { S.v = 0; return after(run.chat > performance.now() ? 900 : 380, () => pourOut(s, 'blender')); }
+  const S = stage.s; if (s.tool === 'blend' && !s.h) return after(run.chat > performance.now() ? 900 : 480, () => { S.items = [run.d.mixed]; go(); }); if (s.tool === 'blend') { S.v = 0; return after(run.chat > performance.now() ? 900 : 380, () => pourOut(s, 'blender')); }
   const h = S.target * Math.min(1.3, v); if (s.into === 'shaker') S.vlay = [...S.vlay, { ing: s.ing, h }]; else if (s.h) S.layers = [...S.layers, { ing: s.ing, h, b: s.b }];
   if (s.tool !== 'steam') S.shown = v; S.v = 0; S.target = 0; S.from = null; after(run.chat > performance.now() ? 900 : 380, go);
 }
@@ -358,7 +358,7 @@ function result(R) {
       <ul class="kbars">${[['الترتيب', R.order, 40], ['الكمية', R.amount, 40], ['السرعة', R.speed, 20]].map(([n, a, m]) => `<li>${n}<b><bdi dir="ltr">${a}/${m}</bdi></b><u><i style="width:${(a / m) * 100}%"></i></u></li>`).join('')}</ul>${medalRow()}${R.practice ? '' : nextCard()}${notes.join('')}
       ${R.unsaved && R.retry ? '<button class="kbtn" data-a="resend">نحفظها مرة ثانية</button>' : R.challenge ? `<button class="kbtn" data-a="card">${toCrew() ? g('شوف الشلّة', 'شوفي الشلّة') : 'رجوع للكارت'}</button>` : `<button class="kbtn" data-a="${left || R.practice ? 'again' : 'done'}">${left ? `${g('العب', 'العبي')} مرة ثانية (${left === 1 ? 'باقي محاولة' : `باقي ${left}`})` : R.practice ? `${g('تدرب', 'تدربي')} مرة ثانية` : 'شنو بعد؟'}</button>`}
       ${orderRow(d)}<div class="ktwo">${R.challenge ? `<button class="kbtn line" data-a="again">${left ? `${g('العب', 'العبي')} محاولاتك (${left})`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : g('تدرب', 'تدربي')}</button><button class="kbtn line" data-a="home">${I.exit} رجوع للكارت</button>` : `<button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">${I.exit} رجوع للكارت</button>`}</div></section>`, { scene: true });
-  after(900, () => { const i = $('.klv i, .knext i', ui); if (i) i.style.width = `${i.dataset.w}%`; }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
+  after(900, () => { const i = $('.klv i, .knext i', ui); if (i) i.style.setProperty('--w', `${i.dataset.w}%`); }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
   $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
   if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
   person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { if (!three) x?.act(R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x, { act: 'dance' }); else if (!R.stars) say('lulu', 'low'); }));
@@ -366,7 +366,7 @@ function result(R) {
 // ميدالية الجولة: انربحت لو باقي عليها
 function medalRow() { if (!run.over2) return ''; const n = medals(); return `<p class="kquest${run.medal ? ' won' : ''}">${MEDAL}<span><b>${run.medal ? `${g('ربحت', 'ربحتي')} ميدالية!` : 'الميدالية بالجولة الجاية'}</b>${run.medal && run.medalAt === GOLD_AT ? `انفتح القلب الذهبي ${g('لكوبك', 'لكوبچ')}` : run.medal && n < GOLD_AT ? `باقي ${GOLD_AT - n} وينفتح القلب الذهبي` : esc(QUEST[run.quest].t(run.d))}</span><em dir="ltr">${n}</em></p>`; }
 // أقرب جائزة: صورة المشروب الجاي وشكد باقي. إذا انفتح كلشي، المستوى الجاي
-function nextCard() { const n = nextDrink(); if (!n) return levelBar(levelOf(st.stars), run.before); const from = Math.max(0, n.need - 2); const pct = (x) => Math.max(6, Math.min(100, ((x - from) / (n.need - from)) * 100)); const d = drinkById(n.id); return `<div class="knext"><img src="${thumb(n.id)}" alt=""><div><b>${starsN(n.need - st.stars)} وينفتح</b><span>${esc(d.name)}</span><u><i style="width:${pct(run.before)}%" data-w="${pct(st.stars)}"></i></u></div></div>`; }
+function nextCard() { const n = nextDrink(); if (!n) return levelBar(levelOf(st.stars), run.before); const from = Math.max(0, n.need - 2); const pct = (x) => Math.max(6, Math.min(100, ((x - from) / (n.need - from)) * 100)); const d = drinkById(n.id); return `<div class="knext"><img src="${thumb(n.id)}" alt=""><div><b>${starsN(n.need - st.stars)} وينفتح</b><span>${esc(d.name)}</span><u><i style="--w:${pct(run.before)}%" data-w="${pct(st.stars)}"></i></u></div></div>`; }
 // بعد اللعب: نفس المشروب من المنيو، وباچر شنو ينتظره
 const orderRow = (d) => (brand.menuUrl ? `<a class="korder" href="${esc(brand.menuUrl)}" rel="noopener"><img src="${thumb(d.id)}" alt=""><span><b>${g('جرّبه', 'جرّبيه')} من إيدنا هالمرة</b>${esc(d.name)} · ${d.price.toLocaleString('en')} دينار</span><em>${g('اطلبه', 'اطلبيه')}</em></a>` : '');
 const tomorrow = () => { const d = st.next && drinkById(st.next.drink); return d ? `<div class="ktom"><img src="${thumb(d.id)}" alt=""><div><b>باچر صنف جديد وضيف جديد</b>${esc(genderize(st.next.hint, card.gender))}</div></div>` : ''; };

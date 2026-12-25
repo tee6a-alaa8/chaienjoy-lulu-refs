@@ -41,9 +41,9 @@ export function createGL(canvas) {
     tex = new Map(); rows = new Map(); dirty = []; snapTex = null; glyphs = null; cmds = []; n = 0; cur = null; lvl = 0;
   }
   const wrap = (min) => { for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
-  function texture(src) {
-    let t = tex.get(src); if (t) return t; if (lost) return null; t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); wrap(gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); tex.set(src, t); return t;
+  function texture(src, bmp) { // bmp: نفس الصورة مفكوكة بالخلفية، فالرفع ما يوگف اللمس
+    let t = tex.get(src); if (t) return t; if (lost) return null; t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !bmp); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp || src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); wrap(gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); tex.set(src, t); return t;
   }
   // تدرّج الألوان: صف واحد بصورة مشتركة لكل التدرجات
   function rowOf(g) {
@@ -129,7 +129,7 @@ export function createGL(canvas) {
     host(fn, x, y, w, h) { cur = null; const x0 = X(x, y), y0 = Y(x, y); cmds.push({ kind: 'host', fn, r: [x0, canvas.height - Y(x, y + h), X(x + w, y) - x0, Y(x, y + h) - y0], al: S.globalAlpha }); },
     // صورة من اللقطة السابقة، لحركة الانتقال بين المحطات
     snapshot() { if (lost) return { snap: true, width: 1, height: 1 }; snapTex ||= gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, snapTex); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, canvas.width, canvas.height, 0); wrap(gl.LINEAR); snapSize = [canvas.width, canvas.height]; return { snap: true, width: canvas.width, height: canvas.height }; },
-    prime(src) { texture(src); }, trim(keep) { for (const [k, t] of tex) if (!keep.has(k) && k.tagName === 'IMG') { gl.deleteTexture(t); tex.delete(k); } }, count: () => tex.size,
+    has: (src) => lost || tex.has(src), prime(src, bmp) { texture(src, bmp); }, trim(keep) { for (const [k, t] of tex) if (!keep.has(k) && k.tagName === 'IMG') { gl.deleteTexture(t); tex.delete(k); } }, count: () => tex.size,
     flush() {
       tick++; if (lost) { cmds = []; n = 0; cur = null; return; } const W = canvas.width, H = canvas.height;
       if (dirty.length) { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ramp); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); for (const [i, d] of dirty) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, i, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); dirty = []; }

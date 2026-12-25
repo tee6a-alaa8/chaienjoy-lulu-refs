@@ -16,7 +16,7 @@ export const INGREDIENTS = {
   mix: { name: 'خلطة التوبنك', how: 'pour', c: '#E9A93C' },
   blacktea: { name: 'الشاي الأسود', how: 'pour', c: '#A8431A' },
   lemonjuice: { name: 'عصير الليمون', how: 'add', c: '#F4E38C' },
-  dragonsyrup: { name: 'شراب فاكهة التنين', how: 'add', c: '#C2185B' },
+  chinatea: { name: 'الشاي الصيني', how: 'pour', c: '#CC4634' },
   pearl: { name: 'بوبل بالكراميل', how: 'scoop', c: '#4A2412' },
   corn: { name: 'ذرة', how: 'scoop', c: '#F2B632' },
   strawberry: { name: 'فراولة', how: 'scoop', c: '#C8202F' },
@@ -38,6 +38,8 @@ export const INGREDIENTS = {
   protstraw: { name: 'بروتين فراولة', how: 'add', c: '#F2A3B0' },
   protoreo: { name: 'بروتين اوريو', how: 'add', c: '#8D817A' },
 };
+// الجوز ينضاف بس للبروتين بلس، فالطلب باللعبة ينگال باسمه الكامل
+export const callName = (d) => d.call || d.name;
 export const ingName = (k) => INGREDIENTS[k]?.name || '';
 
 // ---------- الأصناف الـ 40 ----------
@@ -54,9 +56,10 @@ export const FILL = 0.94; // الكوب المضبوط يوصل لهذا الا�
 const VESSEL = [['~shake', 'shaker'], ['!dump', 'shaker'], ['!steam', 'pitcher'], ['!blend', 'blender']];
 const d = (id, key, art, name, price, cup, cat, make, extra = {}) => {
   const vessel = VESSEL.find(([t]) => make.includes(t))?.[1] || null; const steps = []; const lay = []; let at = 0;
-  for (const w of make.split(' ')) {
+  const words = make.split(' '), twice = vessel === 'pitcher' ? words.indexOf('!blend') : -1; // ينخلط بالخلاط أول، وبعدها يتسخن بالبتشر
+  for (const [i, w] of words.entries()) {
     const [, sign, ing, wavy, how, n] = w.match(/^([+~!]?)([a-z]+)(~?)(?:([:@])([.\d]+))?$/); const v = Number(n) || 0; const s = {};
-    if (sign === '+') Object.assign(s, { pick: ing, tool: 'add', into: vessel });
+    if (sign === '+') Object.assign(s, { pick: ing, tool: 'add', into: i < twice ? 'blender' : vessel });
     else if (sign) Object.assign(s, { tool: ing, auto: true }, ing === 'mash' && vessel === 'shaker' && { into: 'shaker' });
     else if (['seal', 'serve', 'lid'].includes(ing)) Object.assign(s, { tool: ing, auto: true });
     else Object.assign(s, { pick: ing, ing, tool: wavy ? 'drizzle' : INGREDIENTS[ing].how }, how === '@' && { into: 'shaker', to: v });
@@ -73,7 +76,7 @@ export const DRINKS = [
   d(4, 'chocolatte', 'chocolate_latte', 'لاتيه الشوكولاتة', 5500, 'coffee', 'coffee', 'choco~:.26 milk:.64 ~ice espresso:1 seal'),
   d(5, 'bubblelatte', 'bubble_latte', 'لاتيه ببل', 5500, 'coffee', 'coffee', 'pearl:.33 milk:.68 ~ice espresso:1 seal'),
   d(6, 'hotchoco', 'hot_chocolate', 'هوت چوكليت', 5000, 'hot', 'milk', 'choco:.4 +milk !steam ~art:1 ~sprinkle serve', { style: 'cocoa', top: 'choco' }),
-  d(7, 'cornmilk', 'corn_milk', 'حليب الذرة', 5000, 'hot', 'milk', 'corn:.4 +milk !steam ~art:1 serve', { style: 'corn' }),
+  d(7, 'cornmilk', 'corn_milk', 'حليب الذرة', 5000, 'hot', 'milk', '+corn +milk !blend !steam ~art:1 serve', { style: 'corn', mixed: 'cornmilk' }),
   d(8, 'caramelmilk', 'caramel_bubble_milk', 'بوبل كراميل بالحليب', 5500, 'cold', 'milk', 'pearl:.36 caramel~ milk:1 ~ice seal'),
   d(9, 'caramelcoffee', 'caramel_bubble_coffee', 'بوبل كراميل بالقهوة', 6500, 'cold', 'milk', 'pearl:.31 caramel~ milk:.74 ~ice espresso:1 seal'),
   d(10, 'matchastraw', 'strawberry_matcha', 'ماتشا الفراولة', 6500, 'cold', 'fresh', 'strawberry:.24 ~mash cocojelly:.34 ~ice milk:.62 matcha:1 seal'),
@@ -90,9 +93,9 @@ export const DRINKS = [
   d(21, 'smoothieapricot', 'apricot_smoothie', 'سموذي المشمش', 5500, 'cold', 'smoothie', 'cocojelly:.2 +apricot +mix +ice !blend:1 seal', { bits: [0] }),
   d(22, 'shakebanana', 'banana_dragonfruit_milkshake', 'ميلك شيك الموز', 5500, 'cold', 'shake', 'bobo:.28 +banana +dragon +milk +ice !blend:1 seal'),
   d(23, 'shakepistachio', 'pistachio_milkshake', 'ميلك شيك الفستق', 6500, 'cold', 'shake', 'pistacream~ +pistachio +pistacream +milk +ice !blend:1 ~sprinkle serve', { top: 'pistachio' }),
-  d(24, 'proteinstraw', 'strawberry_protein', 'طاقة بروتين فراولة', 6500, 'cold', 'protein', 'bobo:.19 +mango +milk +protstraw +ice !blend:1 ~sprinkle seal', { top: 'nuts' }),
+  d(24, 'proteinstraw', 'strawberry_protein', 'طاقة بروتين فراولة', 6500, 'cold', 'protein', 'bobo:.19 +mango +milk +protstraw +ice !blend:1 ~sprinkle seal', { top: 'nuts', call: 'طاقة بروتين فراولة بلس' }),
   d(25, 'proteinoreo', 'oreo_protein', 'طاقة بروتين اوريو', 6500, 'cold', 'protein', 'bobo:.27 +banana +milk +protoreo +ice !blend:1 seal'),
-  d(26, 'peachspring', 'yellow_peach_four_seasons', 'ربيع الخوخ', 5500, 'cold', 'tea', 'peach:.24 bobo:.43 +dragonsyrup mix@.62 ~shake:1 seal'),
+  d(26, 'peachspring', 'yellow_peach_four_seasons', 'ربيع الخوخ', 5500, 'cold', 'tea', 'peach:.24 bobo:.43 chinatea@.62 ~shake:1 seal'),
   d(27, 'lemonjasmine', 'lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 5000, 'cold', 'tea', '+lemon mix@.55 +lemonjuice ~shake:1 seal'),
   d(28, 'mintjasmine', 'mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 5000, 'cold', 'tea', '+mint +ice ~mash +lemon +lemonjuice mix@.62 !dump:1 seal'),
   d(29, 'pomegranatetea', 'pomegranate_lemon_tea', 'شاي الرمان والليمون', 5500, 'cold', 'tea', 'pomegranate:.23 +lemon mix@.6 ~shake:1 seal'),

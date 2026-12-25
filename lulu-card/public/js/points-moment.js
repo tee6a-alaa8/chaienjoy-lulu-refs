@@ -31,7 +31,7 @@ async function run() {
   busy = false; try { host?.hidePopover?.(); } catch { /* مو مفتوح */ }
 }
 async function one(g, more) {
-  const h = box(); const bar = g.per ? `<span class="pm-bar"><i style="width:${Math.min(100, ((g.stamp ? 0 : g.from ?? 0) / g.per) * 100)}%"></i></span>` : '';
+  const h = box(); const bar = g.per ? `<span class="pm-bar"><i style="--w:${Math.min(100, ((g.stamp ? 0 : g.from ?? 0) / g.per) * 100)}%"></i></span>` : '';
   h.innerHTML = `<button type="button" class="pm${g.stamp ? ' full' : ''}" aria-label="${esc(`${g.amount} ${ptsWord(g.amount)}: ${g.why}`)}">
     <span class="pm-star" aria-hidden="true"><i class="rays"></i><i class="spin"></i>${Array.from({ length: 10 }, (_, i) => `<s style="--a:${i * 36}deg;--d:${(i % 3) * 60}ms"></s>`).join('')}</span>
     <span class="pm-tx"><b><bdi dir="ltr">+<em>0</em></bdi> ${ptsWord(g.amount)}</b><span class="pm-why">${esc(g.why)}</span>${g.note ? `<small>${esc(g.note)}</small>` : ''}${bar}</span></button>`;
@@ -40,7 +40,7 @@ async function one(g, more) {
   blip('star'); try { navigator.vibrate?.([14, 40, 22]); } catch { /* ما مدعوم */ }
   const t0 = performance.now(); const dur = calm() ? 1 : 750;
   (function tick(now) { const q = Math.min(1, (now - t0) / dur); num.textContent = Math.round(g.amount * (1 - (1 - q) ** 3)); if (q < 1 && el.isConnected) requestAnimationFrame(tick); })(t0);
-  setTimeout(() => { const i = el.querySelector('.pm-bar i'); if (i) i.style.width = `${Math.min(100, ((g.to ?? 0) / g.per) * 100)}%`; }, 380);
+  setTimeout(() => { const i = el.querySelector('.pm-bar i'); if (i) i.style.setProperty('--w', `${Math.min(100, ((g.to ?? 0) / g.per) * 100)}%`); }, 380);
   setTimeout(() => { if (el.isConnected && !calm()) blip('star'); }, 420);
   await wait(more ? 2400 : g.note ? 4200 : 3600);
   el.classList.add('out'); await wait(calm() ? 60 : 420); h.innerHTML = '';

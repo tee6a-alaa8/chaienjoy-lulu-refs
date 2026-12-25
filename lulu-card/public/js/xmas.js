@@ -39,20 +39,21 @@ export function startSnow(host = document.body, { density = 1 } = {}) {
   if (reduce() || host.querySelector(':scope > canvas.snow')) return;
   const c = document.createElement('canvas'); c.className = 'snow'; c.setAttribute('aria-hidden', 'true'); host.append(c);
   const x = c.getContext('2d'); let w = 0; let h = 0; let flakes = [];
-  const size = () => {
-    const r = c.getBoundingClientRect(); const dpr = 1;
-    w = c.width = Math.max(1, Math.round(r.width * dpr)); h = c.height = Math.max(1, Math.round(r.height * dpr));
+  const size = (r) => {
+    const dpr = 1;
+    const W0 = w; w = c.width = Math.max(1, Math.round(r.width * dpr)); h = c.height = Math.max(1, Math.round(r.height * dpr));
+    if (W0 === w && flakes.length) return; // شريط المتصفح يصغر ويكبر بالتمرير: الثلج يكمل من مكانه
     const n = Math.round(Math.min(90, (r.width * r.height) / 14000) * density);
     flakes = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: (0.8 + Math.random() * 2.4) * dpr, v: 0.35 + Math.random() * 0.9, p: Math.random() * 6.28 }));
   };
-  size(); addEventListener('resize', size);
-  let t = 0;
-  const tick = () => {
-    if (!c.isConnected) return;
+  new ResizeObserver((l) => size(l.at(-1).contentRect)).observe(c); // المقاس يجينا جاهز بدون ما نوگف الصفحة نقيس
+  let t = 0, last = 0;
+  const tick = (now) => {
+    if (!c.isConnected) return; const k = Math.min(3, (now - last) / 16.7) || 1; last = now; // نفس السرعة بشاشة 60 و120
     if (!document.hidden) {
-      t += 0.012; x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.92)';
+      t += 0.012 * k; x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(255,255,255,.92)';
       for (const f of flakes) {
-        f.y += f.v * (h / 700); f.x += Math.sin(t + f.p) * 0.45;
+        f.y += f.v * (h / 700) * k; f.x += Math.sin(t + f.p) * 0.45 * k;
         if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
         x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.283); x.fill();
       }

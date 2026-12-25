@@ -1,6 +1,7 @@
 // لونا وبندق: حيوانات العائلة. واحد منهم يوگف يم الشخصية كل يوم، والاثنين بكارتهم الخاص ومسحة اليوم
 import { $, api, esc, gx, toast } from './common.js';
-import { createPuppet } from './puppet.js';
+import { createPuppet, stillPic } from './puppet.js';
+import { calmDown } from './pace.js';
 import { play, unlock, soundOn, preload } from './sound.js';
 
 const live = {}; // المكان ← { cv, puppet, id }. اللوحة تبقى نفسها حتى لو الصفحة انرسمت من جديد
@@ -18,14 +19,19 @@ export function hearts(box, n = 5) {
   for (let i = 0; i < n; i++) { const h = document.createElement('span'); h.className = 'hs-heart'; h.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 8.500 2.300c0 6.100-8.500 11.200-8.500 11.200z"/></svg>'; h.style.left = `${26 + Math.random() * 48}%`; h.style.animationDelay = `${i * 70}ms`; box.append(h); setTimeout(() => h.remove(), 1900); }
 }
 
+// صورتهم تطلع فوراً، والمجسّم الحي يتجهز لما يقرب منهم الزبون، مو كلهم وقت فتح الصفحة
+const wants = new Map(); const near = 'IntersectionObserver' in window ? new IntersectionObserver((l) => l.forEach((e) => { const f = e.isIntersecting && wants.get(e.target); if (f) { near.unobserve(e.target); wants.delete(e.target); f(); } }), { rootMargin: '500px 0px' }) : null;
+const reach = (box) => new Promise((ok) => { if (!near) return ok(); wants.set(box, ok); near.observe(box); });
 async function put(slot, p0) {
   const p = nowOf(p0);
   const box = $(`[data-pet="${slot}"]`); if (!box) return; const id = `${p.key}-${p.stage}`; const s = (live[slot] ||= {});
   box.dataset.key = p.key; box.dataset.stage = p.stage; box.setAttribute('aria-label', `${p.name}: ${gx(who)('العب', 'العبي')} ${p.key === 'luna' ? 'وياها' : 'وياه'}`);
   if (s.cv && s.puppet) { if (s.cv.parentNode !== box) box.replaceChildren(s.cv); if (s.id !== id) { s.id = id; await s.puppet.set({ key: p.key, stage: p.stage }).catch(() => flat(slot, p)); } return; }
-  if (s.busy) return; s.busy = true; const cv = document.createElement('canvas'); box.replaceChildren(cv);
-  try { s.puppet = await createPuppet(cv, { key: p.key, stage: p.stage }); s.cv = cv; s.id = id; cv.addEventListener('puppetlost', () => flat(slot, p)); if (cv.parentNode !== $(`[data-pet="${slot}"]`)) $(`[data-pet="${slot}"]`)?.replaceChildren(cv); } catch { flat(slot, p); }
-  s.busy = false;
+  if (!box.firstChild) box.innerHTML = stillPic(p.key, p.stage);
+  if (s.busy) { if (s.box !== box) { s.box = box; if (near) { near.observe(box); wants.set(box, s.go); } } s.next = p0; return; }
+  s.busy = true; s.box = box; await new Promise((ok) => { s.go = ok; reach(box).then(ok); }); await calmDown(); const cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;opacity:0'; (s.box.isConnected ? s.box : $(`[data-pet="${slot}"]`))?.append(cv);
+  try { s.puppet = await createPuppet(cv, { key: p.key, stage: p.stage }); s.cv = cv; s.id = id; cv.addEventListener('puppetlost', () => flat(slot, p)); cv.style.cssText = ''; $(`[data-pet="${slot}"]`)?.replaceChildren(cv); } catch { flat(slot, p); }
+  s.busy = false; if (s.next) { const q = s.next; s.next = null; if (live[slot] === s) put(slot, q); }
 }
 function flat(slot, p) { live[slot]?.puppet?.destroy(); live[slot] = {}; const box = $(`[data-pet="${slot}"]`); if (box) box.innerHTML = `<img src="${still(p)}" alt="">`; }
 

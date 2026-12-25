@@ -4,6 +4,7 @@ import { INGREDIENTS } from '/shared/kitchen.js';
 import { art, drawCup, drawShaker, drawBit, shakerRing, shade, ring, mouth, foot, crown, bitSize, cupArt, isSolid, HEARTS } from './cup.js';
 import { BITS } from './cup-art.js';
 import { createGL } from './gl2d.js';
+import { decoded, breathe } from './bitmap.js';
 const LIP = [.1035, .523]; const lerp = (a, b, t) => a + (b - a) * t; const clamp = (v, a, b) => Math.min(b, Math.max(a, v)); const ease = (t) => t * t * (3 - 2 * t);
 const spring = (x = 0) => ({ x, v: 0, to: x }); const spr = (o, dt, k, d) => { const n = Math.max(1, Math.ceil(dt / .012)), q = dt / n; for (let i = 0; i < n; i++) { o.v += ((o.to - o.x) * k - o.v * d) * q; o.x += o.v * q; } return o.x; };
 const back = (t) => { const c = 1.7; const u = t - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
@@ -251,7 +252,7 @@ export function createStage(canvas, { flat = false } = {}) {
   function keepUp(gap) {
     if (gap > 2 || pace.skip-- > 0) return; pace.n++; pace.sum += gap; if (pace.n < 45 && pace.sum < 1.4) return; const avg = pace.sum / pace.n; pace.fps = Math.round(1 / avg); pace.n = pace.sum = 0; if (pace.lock) return;
     if (pace.was) { if (avg > pace.was * .9) { pace.dpr = pace.prev; pace.lock = true; } pace.was = 0; return; }
-    const top = Math.min(pace.dpr, devicePixelRatio || 1); if (avg > .0225 && top > 1) { pace.prev = pace.dpr; pace.was = avg; pace.dpr = top > 1.5 ? 1.5 : top > 1.25 ? 1.25 : 1; pace.skip = 4; }
+    const top = Math.min(pace.dpr, devicePixelRatio || 1); if (avg > (top > 1.25 ? .0225 : .031) && top > 1) { pace.prev = pace.dpr; pace.was = avg; pace.dpr = top > 1.5 ? 1.5 : top > 1.25 ? 1.25 : 1; /* آخر درجة بس إذا الحركة صارت تتقطع فعلاً */ pace.skip = 4; }
   }
   function size() { dpr = Math.min(pace.dpr, devicePixelRatio || 1); if (!bw) measure(); const W = bw, H = bh; if (W !== w || H !== h || canvas.width !== Math.round(W * dpr)) { w = W; h = H; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); shown = ''; } c.setTransform(dpr, 0, 0, dpr, 0, 0); c.imageSmoothingQuality = 'high'; }
   function loop(now) { if (dead) return; const t = now / 1000; const gap = t - last; const dt = clamp(gap, .001, .1); if (slide < 1) slide = Math.min(1, slide + clamp(gap - dt, 0, .2) / .5); last = t; raf = requestAnimationFrame(loop); api.tick?.(dt, t); size();
@@ -267,6 +268,7 @@ export function createStage(canvas, { flat = false } = {}) {
     good(big) { if (still0) return; flash = 1; ringT = 0; glint = 0; M3.sq.v += 1.5; M3.zoom.v += .55; M3.hop.v += big ? 9 : 6.5; const n = big ? 34 : 20; for (let i = 0; i < n; i++) orbit.push({ a: i / n * 6.283 + Math.random() * .3, w: 3.4 + Math.random() * 1.6, y: Math.random() * 20, vy: 70 + Math.random() * (big ? 190 : 130), r: 4, z: 6 + Math.random() * 7, l: 1, L: .95 + Math.random() * .6, g: i % 3 === 0 }); },
     miss(over) { M3.tilt.v += over ? 1.3 : -.9; M3.wob.v += 1.4; }, close() { M3.sq.v -= 2.1; M3.zoom.v += .3; },
   };
+  let up = Promise.resolve(); // الصور تنرفع وحدة ورا وحدة
   const api = { s, kick, gl: () => (c.isGL && !c.lost ? c.gl : null), pace, onlost: null, onback: null, aim(x, y) { aim.x = clamp(x, -1, 1); aim.y = clamp(y, -1, 1); }, turn(d) { drag = true; M3.tilt.v += d * 1.6; M3.wob.v += d * 2; }, drop() { drag = false; }, glint() { glint = 0; }, fresh() { for (const q of ['hop', 'tilt', 'wob', 'sq', 'hx', 'hy']) M3[q].x = M3[q].v = M3[q].to = 0; parts.length = tosses.length = 0; was = s.on; swap01 = 1; orbit.length = drops.length = drips.length = rip.length = 0; spill = 0; }, tick: null, frame(top, bottom, now = false) { goal.top = top; goal.bottom = bottom; if (now) eased = false; }, shake: (n = 9) => { shake = n; }, start() { if (!raf && !dead) { last = performance.now() / 1000; raf = requestAnimationFrame(loop); } }, stop() { cancelAnimationFrame(raf); raf = 0; },
     toss(n, at) { tosses.push({ n, x: at.x, y: at.y, t: 0 }); }, moving: () => slide < 1,
     // أماكن الخيارات على الشاشة (للأزرار): العلب بمكانها بالبار، والسوائل صف واحد عالرف الفوقاني
@@ -276,6 +278,6 @@ export function createStage(canvas, { flat = false } = {}) {
     },
     still(t = 1, n = 12) { size(); k = s.active ? 1 : 0; for (let i = 0; i < n; i++) { size(); render(t + i * .05, .05); } },
     // الصور تنرفع لكرت الشاشة قبل ما يبدي الوقت، واللي ما نحتاجها تنمسح منه
-    async load(list) { await Promise.all(list.map((n) => art(n).then((i) => { im[n] = i; }).catch(() => { im[n] = null; }))); if (!c.isGL || c.lost) return; c.trim(new Set([...list, 'm-bar-closed'].map((n) => im[n]).filter(Boolean))); let n = 0; for (const k of list) { if (im[k]) c.prime(im[k]); if (++n % 6 === 0) await new Promise((r) => setTimeout(r)); } }, hit: (x, y) => slide >= 1 && Boolean(s.hit) && x > s.hit[0] - 14 && x < s.hit[2] + 14 && y > s.hit[1] - 14 && y < s.hit[3] + 14, destroy() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); } };
+    async load(list) { await Promise.all(list.map((n) => art(n).then((i) => { im[n] = i; }).catch(() => { im[n] = null; }))); if (!c.isGL || c.lost) return; c.trim(new Set([...list, 'm-bar-closed'].map((n) => im[n]).filter(Boolean))); await Promise.all(list.map(async (k) => { const i = im[k]; if (!i || c.has(i)) return; const b = await decoded(i.src, c.gl, 'premultiply'); await (up = up.then(async () => { await breathe(); if (!dead && c.isGL && !c.has(i)) c.prime(i, b); b?.close(); })); })); }, hit: (x, y) => slide >= 1 && Boolean(s.hit) && x > s.hit[0] - 14 && x < s.hit[2] + 14 && y > s.hit[1] - 14 && y < s.hit[3] + 14, destroy() { dead = true; cancelAnimationFrame(raf); watch.disconnect(); } };
   return api;
 }

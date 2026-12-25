@@ -330,7 +330,7 @@ window.fetch = async (input, init = {}) => {
   const url = typeof input === 'string' ? input : input.url;
   const path = new URL(url, location.href).pathname;
   const i = path.indexOf('/api/');
-  if (i < 0) return Object.hasOwn(__PACK__, url) ? new Response(await packed(url, 'audio/mpeg')) : realFetch(input, init);
+  if (i < 0) return Object.hasOwn(__PACK__, url) ? new Response(await packed(url, /\.mp3$/.test(url) ? 'audio/mpeg' : 'image/webp')) : realFetch(input, init);
   const apiPath = path.slice(i) + (new URL(url, location.href).search || '');
   const method = (init.method || 'GET').toUpperCase();
   const body = init.body ? JSON.parse(init.body) : undefined;

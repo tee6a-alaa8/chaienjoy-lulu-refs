@@ -1,7 +1,7 @@
 // واجهة الزبون: مشهد الشخصية الحية (تحچي، تجاوب، تلبس)، وكارت مطبخ لولو، وشريط التنقل
 import { $, api, esc, gx, toast, charImg, fullCharImg } from './common.js';
 import { logoLockup } from './art.js';
-import { createPuppet } from './puppet.js';
+import { createPuppet, stillPic, WEARABLE } from './puppet.js';
 import { lookOpts } from './look.js';
 import { isXmas, xmasCharSrc } from './xmas.js';
 import { unlock, say, blip, soundOn, setSound, warm } from './sound.js';
@@ -101,7 +101,7 @@ async function dress(over = trying || {}) {
   if (id === shown || building) return; building = true; shown = id; const box = $('#hsChar');
   try {
     if (puppet) await puppet.set(o); else {
-      const cv = document.createElement('canvas'); box.replaceChildren(cv); puppet = await createPuppet(cv, o);
+      const cv = document.createElement('canvas'); cv.style.opacity = 0; if (!o.dye && !WEARABLE.includes(o.prop)) box.innerHTML = stillPic(o.key, o.stage); else box.replaceChildren(); box.append(cv); puppet = await createPuppet(cv, o); cv.style.opacity = ''; box.replaceChildren(cv);
       cv.addEventListener('puppetlost', () => { puppet = null; shown = ''; flat(o); });
       idle = Date.now(); if (!launching()) setTimeout(() => puppet?.act('wave'), 700);
     }

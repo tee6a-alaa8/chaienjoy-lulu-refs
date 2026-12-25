@@ -224,6 +224,7 @@ export const EDITABLE = 'textarea, select, input:not([type=radio]):not([type=che
 export const typingIn = (root) => { const a = document.activeElement; return Boolean(a && root?.contains(a) && a.matches(EDITABLE)); };
 let pressing = false;
 document.addEventListener('pointerdown', () => { pressing = true; }, true);
+document.addEventListener('touchstart', () => { }, { passive: true }); // الآيفون ما يشغّل شكل «مضغوط» للأزرار بدونها
 for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { setTimeout(() => { pressing = false; }, 80); }, true);
 // soft(): يرسم هسه إذا محد يكتب، وإلا ينتظر لحد ما يخلص الكتابة (والضغطة، حتى الزر ما يختفي من تحت الإصبع)
 export function keepTyping(rootOf, draw) {

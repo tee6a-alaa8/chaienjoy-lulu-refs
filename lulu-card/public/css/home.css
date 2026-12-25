@@ -180,7 +180,7 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .pc-f{display:grid;gap:7px}.pc-f span{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;align-items:baseline}
 .pc-f small,.pc-n{font-size:14px;color:var(--soft)}
 .pc-f i{height:12px;border-radius:6px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
-.pc-f i::after{content:"";display:block;height:100%;width:var(--v);border-radius:6px;background:linear-gradient(90deg,#FFC46B,#E07A2E);transition:width .6s ease-out}
+.pc-f i::after{content:"";display:block;height:100%;transform:translateX(calc(100% - var(--v)));border-radius:6px;background:linear-gradient(90deg,#FFC46B,#E07A2E);transition:transform .6s ease-out}
 .pc-c{width:100%}.pc-c:disabled{background:var(--field);color:var(--soft);box-shadow:none;opacity:1;border:1px solid var(--line)}
 .pc :focus-visible,.hs-pet:focus-visible{outline:3px solid #B4541F;outline-offset:2px;border-radius:18px}.hs-pet:focus-visible{outline-color:#FFD98A}
 .wd-on .hs-pet{visibility:hidden}

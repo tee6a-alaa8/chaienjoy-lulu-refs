@@ -46,6 +46,15 @@ test('the game shows the order only: no real amount anywhere the customer can re
   assert.match(read('public/js/kitchen.js'), /fake: 45 \+ Math\.floor\(Math\.random\(\)/); assert.doesNotMatch(read('public/js/kitchen.js'), /grams/);
 });
 
+test('the shop\'s own answers: corn milk is blended then heated, spring peach has Chinese tea, walnuts mean Protein Plus', () => {
+  const seq = (id) => K.stepsOf(K.drinkById(id)).map((s) => s.pick || s.tool);
+  assert.deepEqual(seq(7), ['corn', 'milk', 'blend', 'steam', 'art', 'serve']);
+  assert.ok(K.stepsOf(K.drinkById(7)).filter((s) => s.pick).every((s) => s.into === 'blender'));
+  assert.deepEqual(seq(26), ['peach', 'bobo', 'chinatea', 'shake', 'seal']);
+  assert.ok(seq(22).includes('dragon')); assert.ok(seq(23).includes('milk')); assert.ok(seq(1).includes('water'));
+  assert.equal(K.drinkById(24).top, 'nuts'); assert.match(K.callName(K.drinkById(24)), /بلس$/); assert.equal(K.callName(K.drinkById(25)), K.drinkById(25).name);
+});
+
 test('score: 40 order, 40 amount, 20 speed, 5 off for a wrong ingredient', () => {
   const d = K.drinkById(12);
   assert.deepEqual(K.scoreRound(d, perfect(d), 9000), { order: 40, amount: 40, speed: 20, score: 100, complete: true, stars: 3 });
