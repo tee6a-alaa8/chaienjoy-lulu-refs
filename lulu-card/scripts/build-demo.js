@@ -192,6 +192,7 @@ shell(out, 'shell.html');
 const pubOut = path.join(root, 'dist-try');
 fs.rmSync(pubOut, { recursive: true, force: true });
 fs.cpSync(out, pubOut, { recursive: true });
+fs.rmSync(path.join(pubOut, 'img/poster'), { recursive: true, force: true }); // البوستر لصاحب المحل بس
 for (const n of ['staff', 'admin', 'poster', 'orders']) for (const f of [`${n}.html`, `js/${n}.js`]) fs.rmSync(path.join(pubOut, f), { force: true });
 fs.rmSync(path.join(pubOut, 'css/orders.css'));
 fs.writeFileSync(path.join(pubOut, 'menu.html'), swap(read(path.join(pubOut, 'menu.html')), '</head>', '<style>.crew{display:none!important}</style>\n</head>')); // ماكو شاشة كاشير هنا
