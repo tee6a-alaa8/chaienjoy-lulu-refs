@@ -551,15 +551,12 @@ dialog.walletsoon ol.steps{margin:6px 0 0;padding-inline-start:22px;line-height:
 #tab-wallet{display:grid;gap:16px}
 #tab-wallet[hidden]{display:none}
 
-/* ===== كمّل معلوماتك + رأيك بنا + شنو الجديد ===== */
+/* ===== كمّل معلوماتك + رأيك بنا ===== */
 .profbox,.svybox{border:1.5px dashed var(--gold,#d9a441);background:light-dark(#fffaf0,#2a2018)}
 .stars{display:flex;gap:6px;justify-content:center;direction:ltr}
 .star{border:0;background:none;font-size:40px;line-height:1;min-width:48px;min-height:48px;color:light-dark(#cfc3b3,#5b4d3f);cursor:pointer;transition:transform .15s,color .15s}
 .star.on{color:#f2a93b;text-shadow:0 2px 8px #f2a93b55}
 .star:active{transform:scale(1.25)}
-.newdlg h2{margin:0}
-.newdlg ul{margin:10px 0 0;padding-inline-start:20px;display:grid;gap:8px}
-.newdlg li{line-height:1.6}
 
 /* ===== المواسم: ثلج وكريسمس، كارت أختام ثلاثي الأبعاد ===== */
 canvas.snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}

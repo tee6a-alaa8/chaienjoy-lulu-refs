@@ -74,7 +74,7 @@ api.get('/brand', (req, res) => res.json({ ...brandFor(req), oldHome: oldHomeFor
 // الرابط القديم يسأل الدومين الجديد: إنت نفس السيرفر؟ (public/js/move.js)
 api.get('/site', (req, res) => res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).json({ id: siteId() }));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
-api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
+api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, since: WHATS_NEW.since, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {

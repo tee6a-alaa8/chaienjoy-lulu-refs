@@ -242,15 +242,16 @@ export function keepTyping(rootOf, draw) {
 // الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
 const typing = () => typingIn(document.body) || [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
   .some((e) => e.value && e.value !== e.defaultValue);
-// «شنو الجديد»: مرة وحدة لكل نسخة، للزبون اللي فات قبل. أول زيارة بس نسجل النسخة بدون ما نزعجه
-function showWhatsNew(v) {
-  const w = v.whatsNew; if (!w || !document.querySelector('#app') || document.querySelector('dialog.newdlg')) return;
-  let seen = null;
-  try { seen = localStorage.getItem('lulu_seen_news'); localStorage.setItem('lulu_seen_news', w.version); } catch { return; }
-  if (seen === null || seen === w.version) return;
-  const d = document.createElement('dialog'); d.className = 'newdlg';
-  d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(w.title)}</h2><ul>${w.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul><button class="btn block" value="ok">تمام، يلا 💛</button></form>`;
-  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+// «شنو الجديد»: مرة وحدة لكل نسخة. تطلع للي فات قبل، أو اللي كارته أقدم من النسخة (زبون انتقل للدومين الجديد).
+// الزبون الجديد ما نحتفل بيه بشي ما شاف غيره: بس نسجل النسخة
+const NEWS = 'lulu_seen_news'; let versionOnce = null;
+const versionNow = () => (versionOnce ??= fetchVersion());
+export const seenNews = (w) => { try { localStorage.setItem(NEWS, w.version); } catch { /* تصفح خاص */ } };
+export async function newsFor(card) {
+  const w = (await versionNow())?.whatsNew; if (!w) return null;
+  let seen = null; try { seen = localStorage.getItem(NEWS); } catch { return null; }
+  if (seen === w.version) return null; const old = Date.parse(card.createdAt) < Date.parse(w.since);
+  if (seen === null && !old) { seenNews(w); return null; } return w;
 }
 function showUpdateBar(v) {
   if (document.querySelector('.updbar')) return;
@@ -271,7 +272,7 @@ async function checkVersion(reloadIfIdle) {
 export function watchVersion() {
   if (watching) return;
   watching = true;
-  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); showWhatsNew(v); } });
+  versionNow().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); } });
   // رجع للصفحة (من الخلفية أو من تطبيق ثاني): إذا نزلت نسخة جديدة نحمّلها
   document.addEventListener('visibilitychange', () => checkVersion(true));
   // صفحات تبقى مفتوحة طويلاً (الكاشير وصاحب المحل): نفحص كل 10 دقايق ونطلع شريط "حدّث"

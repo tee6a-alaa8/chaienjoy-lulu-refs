@@ -13,6 +13,7 @@ import { unlockBox } from './unlock.js';
 import { iconOffer, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
 import { launching, runLaunch, cancelLaunch } from './launch.js';
+import { maybeParty } from './party.js';
 import { mountHome, updateHome, enter, kitchenCard, shillaCard, closeWardrobe, ICON } from './home.js';
 import { petsCard, updatePets, petsClicks } from './pets.js';
 import { showGains, holdPoints, pointsBusy } from './points-moment.js';
@@ -778,6 +779,12 @@ function draw({ pop = -1 } = {}) {
 let lastCard = null; // آخر حالة شافتها الشخصية، حتى تعرف شنو الجديد
 
 let opening = null; // الدخولية، إذا شغالة
+// بطاقات الاحتفال: كل وحدة تودّي لمكانها
+const partyGo = (to) => {
+  const tk = encodeURIComponent(token); const k = state.card.kitchen?.enabled; const sh = state.card.shilla?.enabled;
+  if ((to === 'play' || to === 'champ') && k) location.href = `/kitchen.html?t=${tk}`; else if (to === 'shilla' && sh) location.href = `/shilla.html?t=${tk}`;
+  else { setTab('home'); if (to === 'pets') setTimeout(() => $('.pc-sc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
+};
 initSeason();
 
 // ---------- التبويبات والكود ----------
@@ -912,7 +919,7 @@ async function load({ quiet = false } = {}) {
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet) render({ pop }); else if (changed) softRender({ pop });
     // النقاط الجديدة والرتبة تطلع ورا الدخولية مو فوكها
-    const news = () => { gains(); if (!document.querySelector('dialog.welcome')) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); if (!prev) walletOnOpen(); };
+    const news = async () => { if (!prev && !document.querySelector('dialog.welcome')) await maybeParty({ card: state.card, g, go: partyGo }); gains(); if (!document.querySelector('dialog.welcome')) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); if (!prev) walletOnOpen(); };
     if (!prev && launching()) opening = runLaunch({ name: c.name, gender: c.gender, force: params.get('scene'), onReveal: enter }).then(news); else if (!launching()) news();
   } catch (err) {
     cancelLaunch();
