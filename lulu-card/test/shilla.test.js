@@ -155,3 +155,10 @@ test('quick replies fit the last message, and the card shows the newest unread l
   S.post(b, { kind: 'sticker', key: 'bunduq-run' }); assert.equal(S.brief(a).last.text, 'ملصق «جاييكم!»'); S.post(b, { kind: 'meet', key: 'today8' }); assert.match(S.brief(a).last.text, /اليوم الساعة 8/);
   S.seen(a); assert.equal(S.brief(a).last, null);
 });
+
+test('السوالف ما ترمش: الرسالة الجديدة بس تدخل بحركة، والقديمة تبقى ثابتة من تتحدث القائمة', async () => {
+  const { readFileSync } = await import('node:fs'); const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const css = read('../public/css/shilla.css'), js = read('../public/js/shilla.js');
+  assert.doesNotMatch(/^\.ms\{[^}]*\}/m.exec(css)[0], /animation/); assert.match(css, /\.ms\.in\{animation:msin/);
+  assert.match(js, /x\.id > drawn \? ' in' : ''/);
+});

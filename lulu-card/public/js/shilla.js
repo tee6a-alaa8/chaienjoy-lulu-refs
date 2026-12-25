@@ -120,7 +120,7 @@ function bubble(x, prev) {
   if (x.kind === 'sticker') body = `<figure class="sk"><img src="${stickerImg(x.key)}" alt="" width="140" height="140"><figcaption>${esc(stickerByKey(x.key)?.t || '')}</figcaption></figure>`;
   if (x.kind === 'meet') { const m = x.meet; body = `<div class="mt"><p>${I.pin}<b>نتلاقى بـ CHA i ENJOY</b></p><strong>${esc(m.when)}</strong>${m.yes.length ? `<small>${m.yes.map(esc).join(' و')} ${m.yes.length > 1 ? 'جايين' : 'بالموعد'}</small>` : ''}${m.no.length ? `<small class="no">ما يگدر: ${m.no.map(esc).join(' و')}</small>` : ''}<div><button type="button" data-yes="${x.id}" aria-pressed="${m.my === 'yes'}">${g('جاي', 'جاية')}</button><button type="button" data-no="${x.id}" aria-pressed="${m.my === 'no'}">ما أگدر</button></div></div>`; }
   if (x.kind === 'duel') body = x.duel ? `<div class="vs"><p>${esc(x.duel.a.name)} ${x.duel.a.gender === 'f' ? 'تتحدى' : 'يتحدى'} ${esc(x.duel.b.name)}</p>${vs(x.duel)}${x.duel.turn ? `<a class="sb" href="${esc(playUrl(x.duel))}">${g('دورك، العب', 'دورچ، العبي')}</a>` : x.duel.done ? '' : x.duel.late ? '<small>انتهى وقت التحدي</small>' : `<small>باقي ${hoursN(x.duel.hours)}</small>`}</div>` : '';
-  return `${gap}<li class="ms${x.mine ? ' mine' : ''}${same ? ' same' : ''}" data-id="${x.id}">${x.mine ? '' : same ? '<span class="fc ph"></span>' : face(x.from)}<div>${x.mine || same ? '' : `<b class="nm">${esc(x.from?.name || '')}</b>`}${body}${sent}</div>${love}</li>`;
+  return `${gap}<li class="ms${x.mine ? ' mine' : ''}${same ? ' same' : ''}${x.id > drawn ? ' in' : ''}" data-id="${x.id}">${x.mine ? '' : same ? '<span class="fc ph"></span>' : face(x.from)}<div>${x.mine || same ? '' : `<b class="nm">${esc(x.from?.name || '')}</b>`}${body}${sent}</div>${love}</li>`;
 }
 const vs = (d) => { const s = (p) => `<span class="${p.win ? 'win' : ''}">${face(p)}<b>${esc(p.name)}</b><i>${p.score ?? '؟'}</i></span>`; return `<div class="vsr">${s(d.a)}<img src="img/kitchen/d-${d.drink}.webp" alt="${esc(d.drinkName)}" width="52" height="73">${s(d.b)}</div>`; };
 const who = () => V.members.find((m) => m.id === to) || null;
@@ -140,11 +140,12 @@ function quickHtml() {
   return `<span>${n ? `${g('رد', 'ردي')} على ${esc(n)}` : 'رد سريع'}</span>${q.map((x) => (x.sticker ? `<button type="button" class="qs1" data-sticker="${x.sticker}" aria-label="ملصق ${esc(x.text)}"><img src="${stickerImg(x.sticker)}" alt="" width="42" height="42"></button>` : `<button type="button" data-say="${x.say}" data-quick="${esc(x.to)}">${esc(x.text)}</button>`)).join('')}`;
 }
 let headNow = '';
+let drawn = 0; // آخر رسالة انرسمت: الجديدة بس تدخل بحركة، والقديمة تبقى ثابتة وما ترمش
 const requick = () => { const q = $('.qk'); if (!q) return; const h = quickHtml(); q.hidden = !h; if (q.dataset.h !== h) { q.dataset.h = h; q.innerHTML = h; q.scrollLeft = 0; } };
 function chat() {
   const old = $('.th'); const stick = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 90; const top = old?.scrollTop || 0; const list = V.msgs.map((x, i) => bubble(x, V.msgs[i - 1])).join('') + hint();
   if (old && root.dataset.view === 'chat') { old.innerHTML = list; $('.tabs').outerHTML = tabs(); const hd = title(); if (hd !== headNow) { headNow = hd; $('.sh').outerHTML = hd; } requick(); } else root.innerHTML = `${headNow = title()}${tabs()}<ul class="th" aria-label="سوالف الشلّة">${list}</ul><div class="tray"><div class="qk" role="group" aria-label="ردود سريعة" hidden></div><div class="trb">${trayHtml()}</div></div>`;
-  requick();
+  requick(); drawn = Math.max(drawn, ...V.msgs.map((x) => x.id));
   root.dataset.view = 'chat'; const th = $('.th'); if (stick) { th.scrollTop = th.scrollHeight; $$('img', th).slice(-4).forEach((i) => i.addEventListener('load', () => { th.scrollTop = th.scrollHeight; }, { once: true })); } else th.scrollTop = top; markSeen();
 }
 const retray = () => { const t = $('.trb'); if (t) t.innerHTML = trayHtml(); };
