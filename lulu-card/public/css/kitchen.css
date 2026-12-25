@@ -204,14 +204,17 @@ div.kd{cursor:default}
 @keyframes kbonus{0%{opacity:0;transform:translate(50%,16px) scale(.6)}14%{opacity:1;transform:translate(50%,0) scale(1.06)}22%,80%{opacity:1;transform:translate(50%,0)}100%{opacity:0;transform:translate(50%,-20px)}}
 /* ---- مفاجأة لونا وبندق ---- */
 .kpet{appearance:none;border:0;background:none;padding:0;position:absolute;pointer-events:auto;cursor:pointer;bottom:calc(8px + env(safe-area-inset-bottom));width:118px;height:122px;z-index:3;-webkit-tap-highlight-color:transparent}
-.kpet.luna{left:4px;animation:kpL .6s cubic-bezier(.2,1.25,.4,1) both}.kpet.bunduq{right:4px;animation:kpR .6s cubic-bezier(.2,1.25,.4,1) both}
+/* على اليمين حتى ما يغطون لولو المدربة على اليسار */
+.kpet{right:4px;animation:kpR .6s cubic-bezier(.2,1.25,.4,1) both}
 .kpet img{width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(0 10px 7px rgba(20,6,0,.45));animation:kpbob .72s ease-in-out infinite alternate;transform-origin:50% 100%}
 .kpet-b{position:absolute;bottom:100%;margin-bottom:-4px;width:132px;background:#FFFDF8;color:#4A2A17;font:800 13.5px/1.25 Tajawal,system-ui;border-radius:14px;padding:7px 9px;box-shadow:0 8px 16px -6px rgba(20,6,0,.6);z-index:1}
-.kpet.luna .kpet-b{left:4px}.kpet.bunduq .kpet-b{right:4px}
-.kpet.yay img{animation:kpyay 1.05s ease-out both}.kpet.yay .kpet-b{opacity:0}
+.kpet-b{right:4px;pointer-events:none;animation:kpSay 2.3s linear both}.kpet.luna:has(.film) .kpet-b{margin-bottom:12px}
+.kpet .kf{position:absolute;inset:0;transform-origin:50% 100%}.kpet .film{position:absolute;inset:auto auto -5% 50%;width:auto;height:139.5%;max-width:none;aspect-ratio:704/720;transform:translateX(-50%);pointer-events:none}
+.kpet.luna .film{transform:translateX(-50%) scale(.8);transform-origin:50% 95%}
+.kpet.yay img,.kpet.yay .kf{animation:kpyay 1.05s ease-out both}.kpet.yay .kpet-b{opacity:0}
 .kpet.bye{opacity:0;transform:translateY(40px);transition:opacity .5s,transform .5s;animation:none}
 .kpet.off{opacity:0;transform:translateY(40px);transition:opacity .16s,transform .16s;animation:none}.kpet:disabled{pointer-events:none}
-@keyframes kpL{0%{transform:translateX(-140%) rotate(-12deg)}100%{transform:none}}
+@keyframes kpSay{0%,82%{opacity:1}100%{opacity:0;visibility:hidden}}
 @keyframes kpR{0%{transform:translateX(140%) rotate(12deg)}100%{transform:none}}
 @keyframes kpbob{0%{transform:rotate(-3deg) scaleY(.985)}100%{transform:rotate(3deg) scaleY(1.02)}}
 @keyframes kpyay{0%{transform:none}25%{transform:translateY(-34px) rotate(-10deg)}45%{transform:scaleY(.9)}65%{transform:translateY(-26px) rotate(10deg)}100%{transform:translateY(120%)}}

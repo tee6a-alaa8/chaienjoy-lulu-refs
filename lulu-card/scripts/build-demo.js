@@ -76,7 +76,9 @@ pack('snd/all.mp3', inDir('snd', /\.mp3$/));
 // الشخصيات من رتبة 1 لـ 4 تنطلب من محرك الحركة بس، فصورتها تنزل ويا خرائطها بملف واحد (رتبة 0 والكريسمس يستعملها الـ HTML هم)
 for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.replace('.m.webp', '.webp')] : []), m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
 for (const [name, re] of [['bits', /^bit-/], ['pours', /^(pour|sauce)-/], ['top', /^(g|e|hc)-|^(lid|film|clid|cpaper|print)\.webp$/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re)); // الصحون والأباريق يطلبها الـ HTML، فتبقى ملفات
-const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 4) pack(`img/kitchen/fill-${i / 4}.webp`, fills.slice(i, i + 4));
+const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 5) pack(`img/kitchen/fill-${i / 5}.webp`, fills.slice(i, i + 5));
+// أفلام لونا وبندق: الحركة الهادية للاثنين بملف (تنزل أول شي)، وحركات كل واحد بملف
+for (const [name, re] of [['idle', /-idle\.mp4$/], ['luna-moves', /^luna-(?!idle|moves).*\.mp4$/], ['bunduq-moves', /^bunduq-(?!idle|moves).*\.mp4$/]]) pack(`clips/pets/${name}.mp4`, inDir('clips/pets', re));
 
 // صور المنيو: كل كوبين متجاورين ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
 const MENU_SKIP = /^(share\.jpg|b\/orders-)/;

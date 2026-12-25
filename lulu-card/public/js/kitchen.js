@@ -5,7 +5,7 @@ import { genderize } from '/shared/program.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup, art, HEARTS } from './cup.js';
 import { pointsMoment } from './points-moment.js';
-import { petInKitchen } from './pets.js';
+import { petInKitchen, readyPet } from './pets.js';
 import { createPuppet } from './puppet.js';
 import { unlock, play as snd, say, blip, preload, warm, soundOn, setSound } from './sound.js';
 
@@ -39,7 +39,7 @@ const head = (title, sub = '', act = 'lobby') => `<header class="khead"><button 
 
 // ---------- التنقل ----------
 function show(html, { scene = false, page = !scene } = {}) {
-  visit++; loop?.stop(); loop = null; coachOut(); puppet?.destroy(); puppet = null; ui.innerHTML = `<div class="kv${page ? ' page' : ''}">${html}</div>`;
+  visit++; loop?.stop(); loop = null; coachOut(); guest?.drop?.(); guest = null; puppet?.destroy(); puppet = null; ui.innerHTML = `<div class="kv${page ? ' page' : ''}">${html}</div>`;
   if (scene) stage.start(); else stage.stop(); fit(true);
 }
 // حدود المشهد: بين التعليمات والشريط السفلي
@@ -134,6 +134,7 @@ async function begin() {
   show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">${SEC} ثانية</span></div>${soundBtn()}</div>
     <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(callName(d))}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
     <div class="kban" data-top role="status"><b></b><span></span></div><div class="kgap"></div><section class="ksheet"></section><div class="kpicks"></div><div class="kcombo" hidden></div>`, { scene: true });
+  if (run.petAt > -1) guest = readyPet(Math.random() < .5 ? 'luna' : 'bunduq'); // بعد show لأنها تمسح ضيف الشاشة السابقة
   stage.fresh(); coachIn(); talk('start', 'wave'); next();
 }
 const banner = (a, b, kind = '', at = banner.at) => { const el = $('.kban', ui); if (!el) return; banner.at = at; el.className = `kban ${kind}`; el.dataset.at = at || ''; el.children[0].textContent = a; el.children[1].textContent = b; if (kind === 'bad') { void el.offsetWidth; el.classList.add('shake'); } fit(); };
@@ -163,7 +164,7 @@ function pickView(s) {
   $('.ksheet', ui).innerHTML = ''; $('.ksheet', ui).hidden = true; $('.kpicks', ui).innerHTML = opts.map((k) => `<button class="ktub${inTub(k) ? '' : ' jug'}" data-pick="${k}" aria-label="${esc(ingName(k))}">${inTub(k) ? '' : `<img src="img/kitchen/${PIC(k)}.webp" alt="">`}<span>${esc(TAG[k] || ingName(k))}</span></button>`).join(''); fit();
   if (document.documentElement.dataset.kb) $('[data-pick]', ui).focus();
   hintSoon(step);
-  if (run.petAt > -1 && run.petAt <= run.i && !pet) after(700, () => { const r = run; if (r && r.i === step && r.opts && !r.lock && !r.over && !pet) pet = petInKitchen($('.kpicks', ui), { g, key: Math.random() < .5 ? 'luna' : 'bunduq', onTap: (why) => bonus(2000, why), onGone: () => { r.petAt = -1; } }); });
+  if (run.petAt > -1 && run.petAt <= run.i && !pet) after(700, () => { const r = run; if (r && r.i === step && r.opts && !r.lock && !r.over && !pet) pet = petInKitchen($('.kpicks', ui), { g, key: guest?.key || 'luna', ready: guest, onTap: (why) => bonus(2000, why), onGone: () => { r.petAt = -1; } }); });
 }
 // أول المستويات: إذا احتار، العلبة الصح تلمع
 function hintSoon(step) { if (run.rules.level < 2) after(3600, () => { if (run && run.i === step && run.opts && !run.lock && !run.over) { const k = cur().pick; stage.s.hint = k; $(`[data-pick="${k}"]`, ui)?.classList.add('hint'); } }); }
@@ -173,7 +174,7 @@ function pickBan() {
   banner(peek ? `الخطوة ${run.i + 1}: شنو ${g('تحط', 'تحطين')}؟` : `هسه: ${ingName(s.pick)}`, peek ? g('تذكر الترتيب', 'تذكري الترتيب') : s.tool === 'add' || s.into ? `${g('خذه', 'خذيه')}، وينزل ${INTO[s.into]}` : inTub(s.pick) ? g('خذه من البار', 'خذيه من البار') : g('خذه من الرف الفوقاني', 'خذيه من الرف الفوقاني'), '', 'التوبنك');
 }
 // لونا وبندق مكانهم الكاونتر بس: أول ما تنفتح خطوة بيها زر من تحت يروحون، وإذا ما لحگ الزبون عليهم يرجعون بالاختيار الجاي
-let pet = null;
+let pet = null; let guest = null; // guest: الضيف المتجهز لهاي الجولة
 function petAway() { pet?.off(); pet = null; if (run && run.petAt > -1 && run.petAt <= run.i) run.petAt = run.steps.findIndex((x, i) => i > run.i && x.pick); }
 const TAG = { pistachio: 'فستق', cocojelly: 'جلي', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', chinatea: 'شاي صيني', dragon: 'فاكهة التنين', mix: 'خلطة التوبنك', lemonjuice: 'عصير ليمون', blacktea: 'شاي أسود', caramel: 'كراميل', pomegranate: 'رمان' };
 // الأزرار الشفافة تنحط بالضبط فوك العلب المرسومة
