@@ -2,6 +2,7 @@
    COLOUR: rust #A4471B, cream #FFF8EE, brown #4A2A17, gold #FFC46B
    TYPE: Tajawal (عربي) + Playfair Display (اسم البراند بالإنكليزي) */
 
+@font-face{font-family:'CHA Name';font-display:swap;src:url(../fonts/cha-name.woff2) format('woff2')} /* 茶乙己 بخط المحل */
 @font-face{font-family:Tajawal;font-weight:400;font-display:swap;src:url(../fonts/tajawal-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:Tajawal;font-weight:500;font-display:swap;src:url(../fonts/tajawal-arabic-500-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:Tajawal;font-weight:700;font-display:swap;src:url(../fonts/tajawal-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFF}
@@ -52,6 +53,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .brandline{display:flex;align-items:center;gap:8px;font-size:15px;opacity:.95}
 .brandline .latin{font-size:18px}
 .brandline .zh{color:var(--gold);font-size:13px}
+.zhn{font-family:'CHA Name','Noto Serif SC',serif;letter-spacing:.1em}
 h1{font-size:clamp(30px,8vw,44px);line-height:1.1;margin:0;font-weight:800;text-wrap:balance}
 h2{font-size:22px;line-height:1.25;margin:0 0 10px;font-weight:800}
 h3{font-size:17px;margin:0 0 6px;font-weight:700}
@@ -571,16 +573,15 @@ html.xmas .ccard{box-shadow:0 18px 40px -18px rgba(94,19,13,.75),inset 0 0 0 1px
 html.xmas .ccard .ctop::after{content:"🎄";font-size:18px;margin-inline-start:6px}
 html.xmas .chero{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
 /* كارت الأختام: إمالة ثلاثية الأبعاد + لمعة تتبع الإصبع */
-.ccard{--rx:0deg;--ry:0deg;--gx:50%;--gy:30%;transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .45s cubic-bezier(.2,.8,.2,1);touch-action:pan-y;will-change:transform}
-.ccard.tilting{transition:transform .08s linear}
-.ccard .glare{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;mix-blend-mode:soft-light;opacity:0;transition:opacity .3s;
-  background:radial-gradient(circle at var(--gx) var(--gy),rgba(255,255,255,.95),rgba(255,255,255,0) 55%)}
-.ccard.tilting .glare{opacity:.7}
-.ccard .seals{transform:translateZ(0)}
-.ccard.tilting .seals .cup svg{filter:drop-shadow(calc(var(--ry) * -.5) calc(var(--rx) * .5) 3px rgba(0,0,0,.45))}
-@media(prefers-reduced-motion:no-preference){.ccard:not(.tilting){animation:sway 7s ease-in-out infinite}}
+.ccard{transform:perspective(900px) rotateX(1.5deg) rotateY(-3deg);touch-action:pan-y;will-change:transform}
+.ccard .glare{position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:inherit;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.02) 32%,transparent 46%)}
+.ccard .glare i{position:absolute;inset:-35%;will-change:transform;background:radial-gradient(38% 34% at 50% 42%,rgba(255,238,200,.30),rgba(255,238,200,.08) 55%,transparent 72%)}
+.ccard .seals{will-change:transform}
+@media(prefers-reduced-motion:no-preference){.ccard:not(.tilting){animation:sway 7s cubic-bezier(.37,0,.63,1) infinite}.ccard:not(.tilting) .seals{animation:swSeals 7s cubic-bezier(.37,0,.63,1) infinite}.ccard:not(.tilting) .glare i{animation:swGlare 7s cubic-bezier(.37,0,.63,1) infinite}}
+@keyframes swSeals{0%,100%{transform:translate3d(-1.35px,-.68px,0)}50%{transform:translate3d(1.35px,.45px,0)}}
+@keyframes swGlare{0%,100%{transform:translate3d(-12.6%,-6.3%,0)}50%{transform:translate3d(12.6%,4.2%,0)}}
 @keyframes sway{0%,100%{transform:perspective(900px) rotateX(1.5deg) rotateY(-3deg)}50%{transform:perspective(900px) rotateX(-1deg) rotateY(3deg)}}
-@media(prefers-reduced-motion:reduce){.ccard{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.ccard{animation:none!important;transform:none}}
 
 .unlocked{display:grid;gap:8px}
 .hero-char .heart{position:absolute;bottom:55%;font-size:20px;pointer-events:none;animation:heartup 1.5s ease-out forwards;z-index:3}
@@ -615,7 +616,7 @@ html.xmas .chero{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
   --orb1:light-dark(rgba(255,196,107,.55),rgba(233,120,60,.30));
   --orb2:light-dark(rgba(232,120,92,.35),rgba(146,42,24,.45));
   --orb3:light-dark(rgba(255,225,190,.9),rgba(90,40,120,.28));
-  --glass:light-dark(rgba(255,255,255,.72),rgba(40,24,14,.72));
+  --glass:light-dark(rgba(255,255,255,.84),rgba(40,24,14,.84));
   --glass-line:light-dark(rgba(255,255,255,.9),rgba(255,217,138,.14));
   --depth:0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06)) inset,0 2px 6px -2px rgba(74,42,23,.18),0 22px 44px -22px rgba(74,42,23,.45);
 }
@@ -626,15 +627,15 @@ body::before{content:"";position:fixed;inset:-20vmax;z-index:-2;pointer-events:n
     radial-gradient(38vmax 38vmax at 18% 12%,var(--orb1),transparent 70%),
     radial-gradient(34vmax 34vmax at 88% 28%,var(--orb2),transparent 70%),
     radial-gradient(46vmax 30vmax at 50% 108%,var(--orb3),transparent 72%);
-  filter:blur(10px);animation:orbs 26s ease-in-out infinite alternate}
+  will-change:transform;animation:orbs 26s ease-in-out infinite alternate}
 body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
   background-image:var(--clouds);background-size:180px 140px;
   -webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
 @keyframes orbs{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(3vmax,-2vmax,0) scale(1.06)}100%{transform:translate3d(-2vmax,2vmax,0) scale(1.02)}}
 
 /* الكروت العادية: زجاج بعمق */
-.card{background:var(--glass);border:1px solid var(--glass-line);border-radius:22px;box-shadow:var(--depth);
-  -webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2)}
+/* بدون backdrop-filter: كل كارت چان ينعاد تضبيبه بكل إطار لأن الخلفية تتحرك، وهذا سبب التقطيع بالتمرير */
+.card{background:var(--glass);border:1px solid var(--glass-line);border-radius:22px;box-shadow:var(--depth)}
 .btn{box-shadow:0 1px 0 rgba(255,255,255,.25) inset,0 -2px 0 rgba(0,0,0,.18) inset,0 8px 18px -10px rgba(94,19,13,.6);transition:transform .15s,box-shadow .15s}
 .btn:active{transform:translateY(1px) scale(.99);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 4px 10px -8px rgba(94,19,13,.6)}
 
@@ -655,9 +656,6 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
   background:conic-gradient(from 210deg,#8a5a1c,#ffe3a1,#c68a2e,#fff3cf,#b07624,#ffe3a1,#8a5a1c);
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
   mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.85}
-/* لمعة زجاجية فوك */
-.ccard .glare{opacity:.35;background:linear-gradient(160deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.06) 32%,transparent 46%),radial-gradient(60% 50% at var(--gx) var(--gy),rgba(255,240,200,.55),transparent 60%)}
-.ccard.tilting .glare{opacity:.9}
 .chero{background:
     radial-gradient(80% 70% at 78% 30%,rgba(255,196,107,.35),transparent 60%),
     radial-gradient(140% 90% at 0% 0%,rgba(255,217,138,.18),transparent 45%),
@@ -673,7 +671,6 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .band,.topbar{box-shadow:0 1px 0 rgba(255,236,190,.25) inset,0 14px 30px -18px rgba(60,10,6,.8)}
 
 @media(prefers-reduced-motion:reduce){body::before{animation:none}}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card{background:var(--card)}}
 
 /* شخصية كاملة ثلاثية الأبعاد صغيرة (الكاشير ولوحة صاحب المحل) */
 .fig3d{display:inline-flex;align-items:flex-end;justify-content:center;flex:0 0 auto;position:relative;perspective:500px}

@@ -51,8 +51,8 @@ export function cheerDay(c, tok, g, cheer) {
 
 // ---------- شنو أشرب اليوم؟ ----------
 const MOOD = [
-  ['wake', 'أصحصح', [1, 2, 3, 4, 5, 9], cup(2)], ['warm', 'شي دافي', [6, 7], cup(6)], ['fresh', 'منعش وبارد', [13, 16, 19, 20, 21, 26], cup(20)],
-  ['fruit', 'فاكهة وحليب', [10, 12, 14, 15, 17], cup(14)], ['treat', 'حلو يدلّل', [8, 11, 18, 22, 23], cup(18)], ['power', 'طاقة للتمرين', [24, 25], cup(24)],
+  ['wake', 'أصحصح', [1, 2, 3, 4, 5, 9, 33, 34, 35, 36, 37], cup(2)], ['warm', 'شي دافي', [6, 7, 33, 34, 35, 36, 37, 38, 39, 40], cup(6)], ['fresh', 'منعش وبارد', [13, 16, 19, 20, 21, 26, 27, 28, 29, 30, 31], cup(20)],
+  ['fruit', 'فاكهة وحليب', [10, 12, 14, 15, 17], cup(14)], ['treat', 'حلو يدلّل', [8, 11, 18, 22, 23, 32, 38], cup(18)], ['power', 'طاقة للتمرين', [24, 25], cup(24)],
 ];
 export function openPicker(card, brand, tok) {
   const g = gx(card.gender); const d = document.createElement('dialog'); d.className = 'pk'; d.setAttribute('aria-labelledby', 'pkT'); let last = 0, timer = 0, mood = null;

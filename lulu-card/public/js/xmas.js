@@ -1,6 +1,7 @@
 // أجواء المواسم: ثلج وكريسمس لحد رأس السنة (الدخولية بـ launch.js)،
 // قبعة بابا نويل على الشخصيات، وإمالة ثلاثية الأبعاد لكارت الأختام.
 import { charImgPath } from '/shared/program.js';
+import { busy } from './pace.js';
 
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -39,7 +40,7 @@ export function startSnow(host = document.body, { density = 1 } = {}) {
   const c = document.createElement('canvas'); c.className = 'snow'; c.setAttribute('aria-hidden', 'true'); host.append(c);
   const x = c.getContext('2d'); let w = 0; let h = 0; let flakes = [];
   const size = () => {
-    const r = c.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1);
+    const r = c.getBoundingClientRect(); const dpr = 1;
     w = c.width = Math.max(1, Math.round(r.width * dpr)); h = c.height = Math.max(1, Math.round(r.height * dpr));
     const n = Math.round(Math.min(90, (r.width * r.height) / 14000) * density);
     flakes = Array.from({ length: n }, () => ({ x: Math.random() * w, y: Math.random() * h, r: (0.8 + Math.random() * 2.4) * dpr, v: 0.35 + Math.random() * 0.9, p: Math.random() * 6.28 }));
@@ -62,25 +63,45 @@ export function startSnow(host = document.body, { density = 1 } = {}) {
 }
 
 // ---------- كارت الأختام ثلاثي الأبعاد: يميل ويلمع وياك ----------
+// حتى يبقى سلس: نحرّك transform بس (كرت الشاشة يسويها، بدون إعادة رسم)، والميلان على نابض فما يطفر.
+// من ما أحد يلمسه تشتغل حركة CSS (sway)، وتبدي بالضبط من وين وگف النابض.
+const SWAY = 7000; const REST = [1.5, -3];
 export function enableTilt(sel = '.ccard') {
   if (reduce()) return;
-  let el = null; let raf = 0;
-  const apply = (rx, ry, gx, gy) => { el.style.setProperty('--rx', `${rx}deg`); el.style.setProperty('--ry', `${ry}deg`); el.style.setProperty('--gx', `${gx}%`); el.style.setProperty('--gy', `${gy}%`); };
-  const move = (cx, cy, node) => {
-    const r = node.getBoundingClientRect(); const px = Math.min(1, Math.max(0, (cx - r.left) / r.width)); const py = Math.min(1, Math.max(0, (cy - r.top) / r.height));
-    cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { el = node; node.classList.add('tilting'); apply((0.5 - py) * 16, (px - 0.5) * 20, px * 100, py * 100); });
+  let el = null, box = null, raf = 0, last = 0, held = false, tiltAt = 0; const q = { rx: 0, ry: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
+  const paint = () => {
+    el.style.transform = `perspective(900px) rotateX(${q.rx.toFixed(2)}deg) rotateY(${q.ry.toFixed(2)}deg)`;
+    const s = el.querySelector('.seals'); if (s) s.style.transform = `translate3d(${(q.ry * .45).toFixed(2)}px,${(-q.rx * .45).toFixed(2)}px,0)`;
+    const g = el.querySelector('.glare i'); if (g) g.style.transform = `translate3d(${(q.ry * 4.2).toFixed(1)}%,${(-q.rx * 4.2).toFixed(1)}%,0)`;
   };
-  const reset = () => { if (!el) return; el.classList.remove('tilting'); apply(0, 0, 50, 30); el = null; };
-  document.addEventListener('pointermove', (e) => { const n = e.target.closest?.(sel); if (n) move(e.clientX, e.clientY, n); else if (el) reset(); }, { passive: true });
-  document.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') setTimeout(reset, 900); });
-  document.addEventListener('pointerleave', reset);
-  // الأندرويد: إمالة الموبايل تحرّك الكارت (الآيفون يحتاج إذن، فنتركه للمس)
+  const rest = () => { cancelAnimationFrame(raf); raf = 0; if (!el) return; el.classList.remove('tilting'); for (const n of [el, el.querySelector('.seals'), el.querySelector('.glare i')]) if (n) n.style.transform = ''; el = box = null; };
+  const step = (now) => {
+    raf = 0; if (!el?.isConnected) { el = box = null; return; } busy(); const dt = Math.min(.034, (now - last) / 1000 || .016); last = now;
+    if (!held && now - tiltAt > 400) [q.tx, q.ty] = REST;
+    for (const [p, v, t] of [['rx', 'vx', 'tx'], ['ry', 'vy', 'ty']]) { q[v] += ((q[t] - q[p]) * 130 - q[v] * 17) * dt; q[p] += q[v] * dt; }
+    paint(); const still = Math.abs(q.tx - q.rx) + Math.abs(q.ty - q.ry) < .05 && Math.abs(q.vx) + Math.abs(q.vy) < .2;
+    if (still && !held && now - tiltAt > 400) return rest(); if (!still || held) raf = requestAnimationFrame(step);
+  };
+  const run = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
+  const take = (n) => {
+    if (el === n) return; if (el) rest(); el = n; const a = n.getAnimations?.().find((x) => x.animationName === 'sway'); const c = Math.cos((a?.currentTime || 0) / SWAY * 2 * Math.PI);
+    q.rx = .25 + 1.25 * c; q.ry = -3 * c; q.vx = q.vy = 0; n.classList.add('tilting'); paint();
+  };
+  const aim = (n, e) => {
+    take(n); if (!box) { let x = 0, y = 0; for (let o = n; o; o = o.offsetParent) { x += o.offsetLeft; y += o.offsetTop; } box = [x, y, n.offsetWidth, n.offsetHeight]; } // مكانه بدون الميلان، ومرة وحدة باللمسة
+    const px = Math.min(1, Math.max(0, (e.pageX - box[0]) / box[2])), py = Math.min(1, Math.max(0, (e.pageY - box[1]) / box[3])); q.tx = (.5 - py) * 16; q.ty = (px - .5) * 20; held = true; run();
+  };
+  const drop = () => { if (held) { held = false; box = null; run(); } };
+  document.addEventListener('pointermove', (e) => { const n = e.target.closest?.(sel); if (n) aim(n, e); else drop(); }, { passive: true });
+  document.addEventListener('pointerdown', (e) => { const n = e.target.closest?.(sel); if (n) aim(n, e); }, { passive: true });
+  for (const k of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(k, (e) => { if (e.pointerType !== 'mouse' || k === 'pointerleave') drop(); }, { passive: true });
+  // الأندرويد: إمالة الموبايل تحرّك الكارت (الآيفون يحتاج إذن، فنتركه للمس). بس وهو ظاهر، ومن الميلان يتغير فعلاً
   if ('DeviceOrientationEvent' in window && typeof DeviceOrientationEvent.requestPermission !== 'function') {
+    const seen = new Set(); const eye = 'IntersectionObserver' in window ? new IntersectionObserver((l) => l.forEach((x) => (x.isIntersecting ? seen.add(x.target) : seen.delete(x.target)))) : null; let known = null, b0 = null, g0 = 0;
     addEventListener('deviceorientation', (e) => {
-      const n = document.querySelector(sel); if (!n || el || e.gamma == null) return;
-      n.classList.add('tilting'); el = null;
-      n.style.setProperty('--rx', `${Math.max(-10, Math.min(10, ((e.beta || 45) - 45) / -4))}deg`); n.style.setProperty('--ry', `${Math.max(-12, Math.min(12, e.gamma / 3))}deg`);
-      n.style.setProperty('--gx', `${50 + e.gamma}%`); n.style.setProperty('--gy', '30%');
+      if (held || e.gamma == null || document.hidden) return; const n = document.querySelector(sel); if (!n) return; if (n !== known) { if (known) eye?.unobserve(known); known = n; eye?.observe(n); return; } if (eye && !seen.has(n)) return;
+      if (b0 == null) { b0 = e.beta; g0 = e.gamma; return; } const db = e.beta - b0, dg = e.gamma - g0; b0 += db * .02; g0 += dg * .02; if (Math.abs(db) + Math.abs(dg) < 3) return; // رجفة الإيد ما تنحسب
+      take(n); q.tx = Math.max(-9, Math.min(9, -db * .5)); q.ty = Math.max(-12, Math.min(12, dg * .6)); tiltAt = performance.now(); run();
     }, { passive: true });
   }
 }

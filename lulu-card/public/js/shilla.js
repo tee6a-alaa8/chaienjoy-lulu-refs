@@ -1,6 +1,6 @@
 // شلّة لولو: الكوب الكبير، الأصدقاء، السوالف بجمل وملصقات جاهزة، التحدي، ونتلاقى بالمحل
 import { $, $$, api, esc, gx, toast, confirmDialog, confetti, charImg, fullCharImg } from './common.js';
-import { drawCup, loadCup, art } from './cup.js';
+import { drawCup, loadCup, art, partLayers } from './cup.js';
 import { unlock, blip, play } from './sound.js';
 import { drinkById } from '/shared/kitchen.js';
 import { EMBLEMS, emblemOf, NAME_IDEAS, SAY, SAY_GROUPS, sayText, quickReplies, shortText, STICKERS, stickerByKey, stickerImg, MEET_TIMES, REPORT_REASONS, DROPS, dropsN, cleanInvite } from '/shared/shilla.js';
@@ -36,9 +36,8 @@ function paintCup(cv) {
     let from = calm() ? goal : cupNow, t0 = performance.now();
     const step = (t) => {
       if (!cv.isConnected) return; const k = calm() ? 1 : Math.min(1, (t - t0) / 1400); const e = 1 - (1 - k) ** 3; cupNow = from + (goal - from) * e; const wob = calm() ? 0 : Math.sin(t / 620) * .004 * (cupNow > .02 ? 1 : 0);
-      ctx.clearRect(0, 0, cv.width, cv.height); let f = Math.max(0, cupNow + wob) * .82; const layers = [];
-      for (const [ing, h] of d.lay) { const share = h * 1.025; const take = Math.min(f, share); layers.push({ ing, h: take }); f -= take; }
-      drawCup(ctx, { drink: d, layers, closed: V.cup.full && k === 1, heart: V.cup.full ? 'red' : null, heartY: V.cup.full ? -260 * (1 - e) : 0 }, 0, 40, 1);
+      ctx.clearRect(0, 0, cv.width, cv.height); const shut = V.cup.full && k === 1;
+      drawCup(ctx, { drink: d, layers: partLayers(d, Math.max(0, cupNow + wob)), full: V.cup.full ? e : 0, closed: shut ? 1 : 0, lid: shut ? 1 : 0, heart: shut ? 'red' : null }, 0, 40, 1);
       raf = !calm() || k < 1 ? requestAnimationFrame(step) : 0;
     }; raf = requestAnimationFrame(step);
   }).catch(() => {});

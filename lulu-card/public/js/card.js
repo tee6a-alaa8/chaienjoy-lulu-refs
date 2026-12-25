@@ -666,7 +666,7 @@ function draw({ pop = -1 } = {}) {
   app.innerHTML = `
     <div class="tab" data-tb="home">
     ${seasonBanner(card, g)}
-    <section class="ccard" aria-label="كارت الوفاء"><span class="glare" aria-hidden="true"></span>
+    <section class="ccard" aria-label="كارت الوفاء"><span class="glare" aria-hidden="true"><i></i></span>
       <div class="ctop">${logoLockup({ size: 0.82 })}<span class="tierbadge">${card.tier.emoji} ${esc(card.tier.name)} <span class="zh">${card.tier.zh}</span></span></div>
       <div class="cbody">
         <div>${moonHtml(avatarSrc(card.avatar, token), { size: 86, alt: g('صورة كارتك', 'صورة كارتچ') })}<div class="cname">${esc(first || '')}</div></div>

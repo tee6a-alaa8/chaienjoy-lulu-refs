@@ -117,9 +117,10 @@ test('demo parity: a game round, the pending points and the album sticker work t
   assert.equal(code, 201);
   engine.state?.play.rounds.forEach((x) => { x.started_at = new Date(Date.now() - 20000).toISOString(); });
   const d = K.drinkById(8);
-  const [, done] = await call('POST', `${api}/kitchen/finish`, { round: r.round, ms: 12000, log: { picks: 2, wrong: 0, amounts: [1, 1] } }, null);
+  const [, done] = await call('POST', `${api}/kitchen/finish`, { round: r.round, ms: 12000, log: { picks: K.pickSteps(d).length, wrong: 0, amounts: K.amountSteps(d).map(() => 1), moves: K.moveSteps(d).length } }, null);
   assert.equal(done.stars, 3); assert.equal(done.state.pending.points, had + 5); assert.equal(d.name, 'بوبل كراميل بالحليب');
-  const [, s] = await call('POST', `/api/staff/card/${c.code}/stamp`, { drink: 12, force: true }, 'cashier');
+  const got = new Set((engine.state?.play.stickers || []).map((x) => x.drink)); const fresh = K.DRINKS.find((x) => !got.has(x.id)).id; // ألبوم العرض بيه ملصقات من قبل
+  const [, s] = await call('POST', `/api/staff/card/${c.code}/stamp`, { drink: fresh, force: true }, 'cashier');
   assert.equal(s.points.find((p) => p.reason === 'play').points, had + 5);
   assert.equal(s.sticker.fresh, true);
   const [, look] = await call('PUT', `${api}/look`, { style: 'fun' }, null);

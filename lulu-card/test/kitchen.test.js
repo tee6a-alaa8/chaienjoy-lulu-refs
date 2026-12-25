@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { setup, person } from './helpers.js';
 
 const { getDb } = await setup(); const db = getDb();
@@ -12,7 +13,7 @@ const { localParts } = await import('../src/time.js');
 const { ymdPlus } = await import('../src/shared/program.js');
 
 const today = localParts().ymd;
-const perfect = (drink) => ({ picks: K.pickSteps(drink).length, wrong: 0, amounts: K.amountSteps(drink).map(() => 1) });
+const perfect = (drink) => ({ picks: K.pickSteps(drink).length, wrong: 0, amounts: K.amountSteps(drink).map(() => 1), moves: K.moveSteps(drink).length });
 const back = (round, secs) => db.prepare('UPDATE play_rounds SET started_at = ? WHERE id_pub = ?').run(new Date(Date.now() - secs * 1000).toISOString(), round);
 const play = (card, { drink, ms = 12000, log } = {}) => {
   const r = G.startRound(card, drink); back(r.round, ms / 1000 + 4);
@@ -20,22 +21,29 @@ const play = (card, { drink, ms = 12000, log } = {}) => {
 };
 const insert = (card, ymd, score, stars, drink = 8, at = `${ymd}T12:00:00.000Z`) => db.prepare("INSERT INTO play_rounds (id_pub, card_id, drink, ymd, started_at, done_at, score, stars, result) VALUES (?,?,?,?,?,?,?,?,'{}')").run(`x${Math.random()}`, card.id, drink, ymd, at, at, score, stars);
 
-test('the 26 recipes are the ones the shop wrote', () => {
-  assert.equal(K.DRINKS.length, 26);
+test('40 drinks, each one a sequence that can be played to the end', () => {
+  assert.equal(K.DRINKS.length, 40); assert.equal(new Set(K.DRINKS.map((d) => d.key)).size, 40);
   for (const d of K.DRINKS) {
-    assert.ok(Math.abs(d.lay.reduce((a, l) => a + l[1], 0) - 0.8) < 1e-9, d.key);
+    assert.deepEqual(d.lay.at(-1).slice(2), [1], d.key); d.lay.forEach((l, i) => { assert.ok(l[2] > l[1], d.key); if (i) assert.equal(l[1], d.lay[i - 1][2], d.key); });
     for (const s of K.pickSteps(d)) assert.ok(K.INGREDIENTS[s.pick], `${d.key} ${s.pick}`);
+    for (const s of d.steps) assert.ok(s.tool === 'add' || s.tool === 'dump' || [...K.AMOUNT, ...K.MOVES, 'seal', 'serve', 'lid'].includes(s.tool), `${d.key} ${s.tool}`);
+    assert.ok(['seal', 'serve', 'lid'].includes(d.close), d.key); assert.ok(K.CATEGORIES[d.cat], d.key);
+    assert.ok(d.steps.length >= 4 && d.steps.length <= 9, `${d.key} ${d.steps.length}`); // قصيرة وسلسة
+    assert.ok(K.amountSteps(d).length >= 1, d.key); assert.ok(K.parMs(d) < K.ROUND_MS && K.minMs(d) < K.parMs(d), d.key);
+    assert.ok(fs.existsSync(new URL(`../public/img/kitchen/d-${d.id}.webp`, import.meta.url)), `d-${d.id}`);
   }
   const of = (id) => K.pickSteps(K.drinkById(id)).map((s) => s.pick);
-  assert.deepEqual(of(1), ['espresso', 'water', 'ice']);
   assert.deepEqual(of(10), ['strawberry', 'cocojelly', 'milk', 'matcha']);
-  assert.deepEqual(of(14), ['strawmash', 'sago', 'milk', 'smstraw']);
-  assert.deepEqual(of(23), ['pistachio', 'pistacream', 'milk']); // المحل: بيه حليب
-  assert.deepEqual(of(24), ['bobo', 'nuts', 'protstraw', 'milk', 'mango']);
-  assert.deepEqual(of(25), ['bobo', 'banana', 'protoreo', 'milk']); // المحل: بيه بوبو بوبس
-  assert.deepEqual(of(26), ['peach', 'bobo', 'icedtea', 'dragonsyrup']);
-  // الثلج خطوة بس بالأميركانو والسبانيش
-  assert.deepEqual(K.DRINKS.filter((d) => K.pickSteps(d).some((s) => s.pick === 'ice')).map((d) => d.id), [1, 2]);
+  assert.deepEqual(of(14), ['strawberry', 'sago', 'milk', 'strawberry', 'ice']);
+  assert.deepEqual(K.moveSteps(K.drinkById(10)).map((s) => s.tool), ['mash', 'ice']);
+});
+
+test('the game shows the order only: no real amount anywhere the customer can read', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const files = ['src/shared/kitchen.js', 'src/shared/talk.js', 'public/js/kitchen.js', 'public/js/kitchen-stage.js', 'docs/kitchen-game.md', 'src/release.js'];
+  for (const f of files) assert.doesNotMatch(read(f), /[\d٠-٩][ \t]*(غرام|گرام|غم|مل|ملعقة|ملاعق|سكوب|شوت|درجة حرارة)(?![\u0600-\u06FF])|دبل شوت|\d+\s?(ml|gram|oz)\b/i, f);
+  // رقم الميزان عشوائي، وما ينحسب من الصنف
+  assert.match(read('public/js/kitchen.js'), /fake: 45 \+ Math\.floor\(Math\.random\(\)/); assert.doesNotMatch(read('public/js/kitchen.js'), /grams/);
 });
 
 test('score: 40 order, 40 amount, 20 speed, 5 off for a wrong ingredient', () => {
@@ -53,7 +61,7 @@ test('score: 40 order, 40 amount, 20 speed, 5 off for a wrong ingredient', () =>
 test('three tries a day, the best one counts, points stay pending', () => {
   const c = L.createCard(person());
   const start = c.points;
-  const a = play(c, { drink: 8, log: { picks: 2, wrong: 0, amounts: [1.5, 0.5] }, ms: 25000 });
+  const a = play(c, { drink: 8, log: { ...perfect(K.drinkById(8)), amounts: [1.5, 0.5] }, ms: 25000 });
   assert.equal(a.stars, 1); assert.equal(a.gained, 1);
   const b = play(c, { drink: 8 });
   assert.equal(b.stars, 3); assert.equal(b.gained, 4); // 5 باليوم مو 6

@@ -15,6 +15,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const pub = path.join(root, 'public');
 const out = path.join(root, 'dist-demo');
 const menuDir = path.resolve(root, '../menu');
+const menuVer = JSON.parse(fs.readFileSync(path.join(menuDir, 'package.json'), 'utf8')).version;
 const LIVE_MENU = 'https://chaienjoy-lulu-refs-production.up.railway.app/menu/'; // بالتجربة المنيو نسخة وياها، بس بطاقة الاتصال لازم بيها الرابط الحقيقي
 const read = (p) => fs.readFileSync(p, 'utf8');
 
@@ -74,7 +75,8 @@ const inDir = (dir, re) => fs.readdirSync(path.join(out, dir)).filter((f) => re.
 pack('snd/all.mp3', inDir('snd', /\.mp3$/));
 // الشخصيات من رتبة 1 لـ 4 تنطلب من محرك الحركة بس، فصورتها تنزل ويا خرائطها بملف واحد (رتبة 0 والكريسمس يستعملها الـ HTML هم)
 for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.replace('.m.webp', '.webp')] : []), m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
-for (const [name, re] of [['cold', /^(col|top)-/], ['coffee', /^(ccol|ctop)-/], ['hot', /^(hcol|htop)-/], ['bits', /^bit-/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re));
+for (const [name, re] of [['bits', /^bit-/], ['pours', /^(pour|sauce)-/], ['top', /^(g|e|hc)-|^(lid|film|clid|cpaper|print)\.webp$/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re)); // الصحون والأباريق يطلبها الـ HTML، فتبقى ملفات
+const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 4) pack(`img/kitchen/fill-${i / 4}.webp`, fills.slice(i, i + 4));
 
 // صور المنيو: كل كوبين متجاورين ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
 const MENU_SKIP = /^(share\.jpg|b\/orders-)/;
@@ -164,7 +166,7 @@ const menuPlugin = {
       return { contents: c, loader: 'js' };
     });
     // رقم نسخة الصور للموقع الحقيقي بس. بالتجربة الاسم لازم يبقى مثل ما هو حتى نلگاه بالملفات الملزوقة
-    build.onLoad({ filter: /menu\/js\/rev\.js$/ }, () => ({ contents: 'export const v = (u) => u; export const fresh = () => {};', loader: 'js' }));
+    build.onLoad({ filter: /menu\/js\/rev\.js$/ }, () => ({ contents: `export const v = (u) => u; export const fresh = () => {}; export const release = { ver: ${JSON.stringify(menuVer)}, at: new Date(${JSON.stringify(new Date().toISOString())}) };`, loader: 'js' }));
   },
 };
 const menuImg = (code) => code.replace(/(["'`])img\/([ct])\/\$\{/g, `$1${BLANK}menu/img/$2/\${`).replace(/(["'`(])(?:\.\.\/)?img\//g, '$1menu/img/');

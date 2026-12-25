@@ -107,7 +107,7 @@ test('challenge: opens the drink, both play once, winner is right', () => {
 // الغلط اللي طلع بتسجيل صاحب المحل: «دورك، العب» يفتح «خلصت محاولات اليوم»
 test('a challenge has its own turn: no tries needed, no try used, no points, and it survives leaving', () => {
   const { l } = group(3); const [a, b, c] = l; const pub = (x) => S.view(a).members.find((y) => y.name === x).id; const drink = S.view(a).drinks[0];
-  const perfect = (d) => ({ picks: K.pickSteps(d).length, wrong: 0, amounts: K.stepsOf(d).filter((s) => !['seal', 'lid'].includes(s.tool)).map(() => 1) });
+  const perfect = (d) => ({ picks: K.pickSteps(d).length, wrong: 0, amounts: K.amountSteps(d).map(() => 1), moves: K.moveSteps(d).length });
   const back = (id) => db.prepare('UPDATE play_rounds SET started_at = ? WHERE id_pub = ?').run(new Date(Date.now() - 40000).toISOString(), id);
   const end = (x, r) => { back(r.round); return G.finishRound(fresh(x), { round: r.round, ms: 14000, log: perfect(K.drinkById(r.drink)) }); };
   const d1 = S.duel(a, { to: pub('صديق1'), drink }).duelId; const d2 = S.duel(a, { to: pub('صديق2'), drink }).duelId; // تحديين بنفس المشروب

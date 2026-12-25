@@ -62,6 +62,7 @@ export function createKitchen(store) {
       month: { used: K.monthUsed([...points, ...more], day), cap: g.monthCap },
       pending: { points: pending.reduce((a, x) => a + x.points, 0), until: pending[0]?.until || null, items: pending.map((x) => ({ points: x.points, until: x.until })), lastDay: pending.filter((x) => x.until === day).reduce((a, x) => a + x.points, 0) },
       daily: daily.id, guest: { key: guest, line: lineOf },
+      next: { drink: K.drinkOfDay(ymdPlus(day, 1), g).id, hint: genderize(K.GUEST_HINT[K.guestOfDay(ymdPlus(day, 1), card.code, 0)] || '', card.gender) }, // شنو ينتظره باچر
       difficulty: K.difficulty(p.stars), stars: p.stars, streak: p.streakNow,
       drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
       album: { have: stickers.length, total: K.DRINKS.length },

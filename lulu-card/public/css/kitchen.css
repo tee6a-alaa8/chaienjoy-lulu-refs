@@ -40,7 +40,7 @@
 .ksteps>img{width:38px;height:54px;object-fit:contain;flex:none}
 .ksteps b{display:block;font-size:15px;line-height:1.2;color:var(--ink)}
 .kchips{display:flex;margin:5px 0 0;padding:0;list-style:none;justify-content:space-between;gap:2px}
-.kchips li{flex:1;text-align:center;font-size:12px;line-height:1.15;color:var(--soft);font-weight:700;overflow:hidden}
+.kchips li{flex:1;text-align:center;font-size:12px;line-height:1.15;color:var(--soft);font-weight:700;letter-spacing:-.02em}
 .kchips i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;margin:0 auto 2px;border-radius:50%;background:var(--sun);color:var(--ink);font-size:13px;font-weight:800;border:2px solid transparent}
 .kchips .now{color:light-dark(#A4471B,#FFC46B)}.kchips .now i{background:#A4471B;color:#fff;border-color:#FFC46B}
 .kchips .ok i{background:var(--good);color:#fff}.kchips .bad i{background:#B3261E;color:#fff}
@@ -100,9 +100,9 @@
 .krow h1,.krow h2{font-size:20px;margin:0}
 .krow>*{flex:none}.krow>h1{flex:1}
 .klink{white-space:nowrap;appearance:none;background:none;border:0;color:light-dark(#8E3B15,#FFC46B);font-weight:800;font-size:15px;min-height:44px;padding:0 6px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-decoration:none}
-.krec{list-style:none;margin:4px 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
-.krec li{display:flex;align-items:center;gap:8px;min-height:36px;border-bottom:1px solid var(--line);font-weight:700;font-size:15px;line-height:1.2}
-.krec i{width:20px;height:20px;border-radius:50%;flex:none;border:1.5px solid light-dark(rgba(74,42,23,.2),rgba(255,248,238,.35))}
+.krec{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:7px}
+.krec li{display:flex;align-items:center;gap:7px;min-height:34px;padding-block:4px;padding-inline:8px 11px;border-radius:12px;background:var(--tile);border:1px solid var(--line);font-weight:700;font-size:14.5px;line-height:1.2}
+.krec i{width:16px;height:16px;border-radius:50%;flex:none;border:1.5px solid light-dark(rgba(74,42,23,.2),rgba(255,248,238,.35))}
 .ktag{display:inline-block;border-radius:999px;background:#FFC46B;color:#4A2A17;font-size:13px;font-weight:800;padding:3px 10px;line-height:1.3}
 
 /* ---- النتيجة ---- */
@@ -222,13 +222,13 @@ div.kd{cursor:default}
 .klv u{grid-column:1/-1;height:8px;border-radius:8px;background:light-dark(#EBD9BC,#4a301c);overflow:hidden;text-decoration:none}
 .klv u i{display:block;height:100%;border-radius:8px;background:linear-gradient(270deg,#FFD57A,#E8901A);transition:width .9s cubic-bezier(.2,.8,.2,1)}
 .kstreak{text-align:center;margin:0 0 8px;font-size:14.5px;font-weight:700;color:var(--soft)}.kstreak b{color:light-dark(#B4541F,#FFC46B);font-size:17px}
-.khearts{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.khearts button{appearance:none;border:1.5px solid var(--line);background:var(--tile);border-radius:20px;height:104px;padding:10px 0 0;cursor:pointer;overflow:hidden;transition:transform .12s,border-color .12s}
-.khearts img{width:62px;height:193px;object-fit:cover;object-position:top}
+.khearts{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.khearts button{appearance:none;border:1.5px solid var(--line);background:var(--tile);border-radius:18px;height:96px;padding:0 2px;cursor:pointer;position:relative;display:grid;place-items:center;transition:transform .12s,border-color .12s}
+.khearts img{width:100%;max-width:62px;height:auto}.khearts .lock{cursor:default}.khearts .lock img{opacity:.5}.khearts .lock small{position:absolute;bottom:4px;font-size:13px;font-weight:800;color:var(--soft)}
 .khearts button:active{transform:scale(.94)}.khearts .on{border-color:#E8901A;background:var(--sun);transform:translateY(-4px)}
 .klink svg{width:18px;height:18px;flex:none}
 .kpause small{color:#F5D9B0;font-size:14px}.kpause .kbtn svg{width:21px;height:21px}
-@media (max-height:700px){.kpet{width:88px;height:92px}.kpet-b{width:118px;font-size:12.5px}.klv{margin-bottom:7px;padding:5px 9px}.kguest{width:40px;height:40px}.kcombo{top:calc(env(safe-area-inset-top) + 196px)}.khearts button{height:88px}}
+@media (max-height:700px){.kpet{width:88px;height:92px}.kpet-b{width:118px;font-size:12.5px}.klv{margin-bottom:7px;padding:5px 9px}.kguest{width:40px;height:40px}.kcombo{top:calc(env(safe-area-inset-top) + 196px)}.khearts button{height:82px}}
 .kpill{white-space:nowrap}
 @media (max-width:379px){.klink{font-size:13.5px!important;padding-inline:2px!important;gap:3px}.klink svg{width:16px;height:16px}.kpill{font-size:13.5px;gap:7px}}
 @media (max-height:700px){.kres .kstreak,.kres .klv{display:none}}
@@ -242,3 +242,34 @@ div.kd{cursor:default}
 .kic.out{width:auto;display:inline-flex;align-items:center;gap:4px;padding:0 13px 0 9px;font-weight:800;font-size:15px;font-family:inherit}.kic.out svg{width:19px;height:19px}
 .krow.kmore{margin-top:12px;justify-content:space-around}
 .kvs{width:100%;text-align:start;cursor:pointer;color:inherit;font:inherit;background:var(--sun);border-color:var(--sun-line);align-items:center}.kvs>div{flex:1;min-width:0}.kvs em{font-style:normal;font-weight:800;font-size:15px;color:#4A2A17;background:linear-gradient(180deg,#FFD88F,#FFC46B 60%);border-radius:13px;padding:9px 16px;flex:none}
+/* ---- حركات اليد: رج، هرس، ثلج، رش، ورسم الحليب ---- */
+.kges{appearance:none;position:relative;width:100%;min-height:92px;border:0;border-radius:22px;color:#4A2A17;font-weight:800;font-size:20px;display:grid;place-items:center;align-content:center;gap:2px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:hidden;
+  background:linear-gradient(180deg,#FFE3A6,#FFC46B 60%);box-shadow:0 5px 0 #c98a34,0 14px 22px -10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.6)}
+.kges:active{transform:translateY(3px);box-shadow:0 2px 0 #c98a34,0 8px 14px -8px rgba(0,0,0,.5)}
+.kgesb{position:absolute;inset:0}.kgesb i{display:block;height:100%;transform:scaleX(0);transform-origin:right;background:linear-gradient(270deg,#FF9D3C,#FFB547);will-change:transform}
+.kges em{position:relative;font-style:normal;width:40px;height:40px;will-change:transform}.kges em svg{width:40px;height:40px}.kges b{position:relative}
+.kges.tap em{animation:kgT .62s ease-in-out infinite}.kges.lr em{animation:kgL .9s ease-in-out infinite}.kges.round em{animation:kgR 1.5s linear infinite}
+@keyframes kgT{50%{transform:translateY(9px) scale(.9)}}@keyframes kgL{0%,100%{transform:translateX(-62px)}50%{transform:translateX(62px)}}
+@keyframes kgR{0%{transform:rotate(0) translateX(20px) rotate(0)}100%{transform:rotate(360deg) translateX(20px) rotate(-360deg)}}
+.kwait{min-height:92px;margin:0;display:flex;align-items:center;justify-content:center;gap:14px;font-weight:800;font-size:18px;line-height:1.35}.kwait img{height:78px;width:auto;filter:drop-shadow(0 6px 6px rgba(60,25,8,.3))}
+/* الخطوة الذهبية */
+.kban.gold{background:linear-gradient(160deg,#F7B733,#C9741B);color:#3a1a05}.kban.gold span{color:#4A2208;font-weight:700}
+.kchips .gold i{background:linear-gradient(180deg,#FFE08A,#F2B348);color:#4A2A17}.kchips .gold.now i{background:#C9741B;color:#fff}.kchips .gold.ok i{background:var(--good);color:#fff}.kchips .gold.bad i{background:#B3261E;color:#fff}
+.khold.gold small{color:#5a3a12}
+.ktub.used{pointer-events:none;opacity:0;transition:opacity .2s .1s}
+/* تحدي الجولة والميدالية */
+.kmedal{width:28px;height:35px;flex:none}
+.kquest{display:flex;align-items:center;gap:11px;margin:0 0 12px;padding:8px 13px;border-radius:16px;background:var(--sun);border:1px solid var(--sun-line);font-size:15.5px;font-weight:700;line-height:1.3;color:var(--ink)}
+.kquest span{flex:1;min-width:0}.kquest b{display:block;font-size:13px;color:var(--soft)}.kquest em{font-style:normal;font-weight:800;font-size:20px;color:light-dark(#8E3B15,#FFC46B)}
+.kres .kquest{margin-bottom:10px}.kres .kquest b{font-size:15.5px;color:var(--ink)}.kres .kquest span{font-size:13.5px;font-weight:600;color:var(--soft)}
+.kquest.won{border-color:#E9B44C;box-shadow:inset 0 0 0 1px #E9B44C}.kquest.won .kmedal{animation:kmed .7s .5s cubic-bezier(.2,1.7,.4,1) both}
+@keyframes kmed{0%{transform:scale(.2) rotate(-40deg);opacity:0}100%{transform:none;opacity:1}}
+/* أقرب جائزة، والطلب الحقيقي، وباچر */
+.knext,.korder,.ktom{display:flex;align-items:center;gap:12px;border-radius:16px;padding:8px 12px;margin:0 0 10px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.35}
+.knext img,.korder img,.ktom img{height:58px;width:40px;object-fit:contain;flex:none;filter:drop-shadow(0 5px 5px rgba(60,25,8,.3))}
+.knext>div,.korder>span,.ktom>div{flex:1;min-width:0}.knext b,.korder b,.ktom b{display:block;font-size:15.5px}
+.knext{background:var(--sun);border:1px solid var(--sun-line)}.knext span{color:var(--soft);font-weight:700}
+.knext u{display:block;height:8px;border-radius:8px;margin-top:5px;background:light-dark(#EBD9BC,#4a301c);overflow:hidden;text-decoration:none}.knext u i{display:block;height:100%;border-radius:8px;background:linear-gradient(270deg,#FFD57A,#E8901A);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.korder{background:var(--tile);border:1px solid var(--line);color:var(--soft);margin-top:14px}.korder b{color:var(--ink)}.korder em{font-style:normal;font-weight:800;font-size:15px;color:#fff;background:var(--good);border-radius:12px;padding:9px 15px;flex:none}
+.ktom{background:var(--lac);color:#FFE3BC;margin:0}.ktom b{color:#FFF8EE}
+@media (max-height:700px){.kges{min-height:76px;font-size:18px}.kges em,.kges em svg{width:30px;height:30px}.kquest{padding:5px 11px;margin-bottom:8px;font-size:14.5px}.knext,.korder{padding:5px 10px;margin-bottom:7px}.knext img,.korder img{height:46px;width:32px}}

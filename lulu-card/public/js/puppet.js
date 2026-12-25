@@ -1,5 +1,6 @@
 // الشخصية الحية: مجسّم بارز بالـ WebGL من رسمة الشخصية نفسها.
 // الراس يلتفت، والعين ترمش وتتابع، والفم يحچي، والايد تلوّح، ولون الملابس يتغير.
+import { pace, quality, hushed } from './pace.js';
 const DIR = 'img/live/';
 let rigs;
 export const loadRigs = () => (rigs ||= fetch(`${DIR}rig.json`).then((r) => { if (!r.ok) throw new Error('rig'); return r.json(); }).catch((e) => { rigs = null; throw e; }));
@@ -107,7 +108,7 @@ export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = 
   gl.useProgram(pr);
   const U = new Proxy({}, { get: (o, k) => (o[k] ??= gl.getUniformLocation(pr, k)) }); gl.uniform1f(U.op, 1);
   const tex = [gl.createTexture(), gl.createTexture(), gl.createTexture()]; const vb = gl.createBuffer(); const ib = gl.createBuffer();
-  let rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye, shades = false;
+  let drawn = 0, rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye, shades = false;
   const up = (i, im) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); };
   let ask = 0;
@@ -141,7 +142,7 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
   // الوضعية الحالية
   const P = { yaw: 0, pitch: 0, roll: 0, turn: 0, sway: 0, lean: 0, arm: 0, breath: 0, hop: 0, sx: 1, sy: 1, talk: 0, blink: 0, happy: 0, gx: 0, gy: 0, gray: 0, tail: 0 };
   function draw(o = P) {
-    if (!ready || dead || host) return; const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+    if (!ready || dead || host) return; const dpr = Math.min(still ? 2 : quality().dpr, devicePixelRatio || 1); const w = Math.max(1, Math.round(canvas.clientWidth * dpr)), h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); pose(o, w, h);
   }
@@ -174,7 +175,11 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     pounce: [.72, (t, o) => { const j = Math.sin(clamp((t - .12) / .6, 0, 1) * Math.PI), q = t < .12 ? Math.sin(t / .12 * Math.PI) : t > .72 ? Math.sin((t - .72) / .28 * Math.PI) : 0; o.hop += j * .13; o.sy *= 1 - q * .09 + j * .045; o.sx *= 1 + q * .07 - j * .03; o.arm += j * .6; o.roll += j * .07; o.talk = Math.max(o.talk, j * .55); }],
     sleepy: [3, (t, o) => { const e = Math.sin(t * Math.PI); o.pitch += .15 * e; o.blink = Math.max(o.blink, e); o.breath += e * .6; }],
   };
-  function step(now) { raf = 0; if (dead) return; draw(move(now)); if (seen && !document.hidden) raf = requestAnimationFrame(step); }
+  function step(now) {
+    raf = 0; if (dead) return; pace(now); const idle = !act && !meter && now / 1000 > talkEnd;
+    if (!(idle && hushed(now)) && now - drawn >= quality().gap * (idle ? 1 : .6) - 4) { drawn = now; draw(move(now)); }
+    if (seen && !document.hidden) raf = requestAnimationFrame(step);
+  }
   function move(now) {
     const t = now / 1000; const dt = clamp(t - last, .001, .05); last = t;
     if (t > wander) { wander = t + 2 + Math.random() * 3; wx = (Math.random() - .5) * .7; wy = (Math.random() - .5) * .35; }
@@ -198,7 +203,8 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
   }
   const P0 = { yaw: 0, pitch: 0, roll: 0, turn: 0 };
   const go = () => { if (!raf && !still && !dead && !host && !calm()) { last = performance.now() / 1000; raf = requestAnimationFrame(step); } };
-  const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) go(); }); const vis = () => { if (!document.hidden) go(); };
+  // باقي منها أقل من ثلثها فوك أو جوّه الشاشة = توگف (بس إذا داخلة من الجنب بالدخولية تكمل)
+  const io = new IntersectionObserver((l) => { const e = l.at(-1); seen = e.isIntersecting && (e.intersectionRatio > .3 || e.intersectionRect.width < e.boundingClientRect.width - 1); if (seen) go(); }, { threshold: [0, .3, .35] }); const vis = () => { if (!document.hidden) go(); };
   const lost = (e) => { e.preventDefault(); dead = true; cancelAnimationFrame(raf); canvas.dispatchEvent(new CustomEvent('puppetlost')); };
   const rs = new ResizeObserver(() => { if (!raf) draw(); });
   await set({}); if (!host) { if (!still) { io.observe(canvas); document.addEventListener('visibilitychange', vis); } canvas.addEventListener('webglcontextlost', lost); rs.observe(canvas); draw(); go(); }

@@ -1,9 +1,9 @@
 // مطبخ لولو: لعبة تحضير المشروب. القواعد بـ /shared/kitchen.js والنتيجة يحسبها السيرفر
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
-import { DRINKS, INGREDIENTS, CATEGORIES, drinkById, stepsOf, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
+import { DRINKS, INGREDIENTS, CATEGORIES, MOVES, drinkById, stepsOf, amountSteps, accuracy, scoreRound, ingName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
 import { genderize } from '/shared/program.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
-import { drawCup, fullLayers, loadCup, HEARTS } from './cup.js';
+import { drawCup, fullLayers, loadCup, art, HEARTS } from './cup.js';
 import { pointsMoment } from './points-moment.js';
 import { petInKitchen } from './pets.js';
 import { createPuppet } from './puppet.js';
@@ -72,14 +72,15 @@ const flat = (el, key, stg) => { el.innerHTML = `<img src="${esc(fullCharImg(key
 function lobby(id = chosen || st.daily, vs = null) {
   run = null; duel = vs; chosen = id; const d = drinkById(id); const left = st.tries.left; const isDay = !vs && id === st.daily; const guest = vs?.char || (isDay ? st.guest.key : guestFor(d));
   if (!vs && !left && !lobby.practice) return done();
-  Object.assign(stage.s, { drink: null, mode: 'idle', heart: null }); const steps = stepsOf(d); const L = levelOf(st.stars);
+  Object.assign(stage.s, { drink: null, mode: 'idle', heart: null }); const quest = (lobby.quest = questFor(d));
   const line = vs ? (vs.score == null ? `تحدي ويا ${esc(vs.name)}! أحسن نتيجة تفوز.` : `${esc(vs.name)} ${vs.gender === 'f' ? 'جابت' : 'جاب'} ${vs.score}! ${g('تكسرها؟', 'تكسريها؟')}`) : isDay ? esc(st.guest.line.replace('{drink}', d.name)) : `${g('سوّيلي', 'سوّيلي')} ${esc(d.name)}، ${g('أعرف إيدك', 'أعرف إيدچ')} حلوة!`;
   show(`<div class="khud"><button class="kic out" data-a="card" aria-label="${outText()}">${I.back}<span>${vs ? 'الشلّة' : 'الكارت'}</span></button>
-    <div class="kpill">${vs ? `<span>${left ? 'التحدي ما ياخذ من محاولاتك' : 'التحدي ما يحتاج محاولة'}</span>`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : `${left} محاولات`}`}</span><span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: Math.min(6, st.tries.total) }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
+    <div class="kpill">${vs ? `<span>${left ? 'التحدي ما ياخذ من محاولاتك' : 'التحدي ما يحتاج محاولة'}</span>`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : left ? `<span>${left === 1 ? 'آخر محاولة اليوم' : `${g('باقيلك', 'باقيلچ')} ${left === 2 ? 'محاولتين' : left > 10 ? `${left} محاولة` : `${left} محاولات`}`}</span>${st.tries.total > 5 ? '' : `<span class="kdots" style="margin-inline-start:auto" aria-hidden="true">${Array.from({ length: st.tries.total }, (_, i) => `<i class="${i < left ? '' : 'off'}"></i>`).join('')}</span>`}` : 'تدريب، بدون نقاط'}</div>${soundBtn()}</div>
     <div class="kbub" data-top>${line}</div>
     <div class="kduo"><img class="drk" src="${thumb(id)}" alt="${esc(d.name)}"><button class="who" data-a="tap" aria-label="${vs ? esc(vs.name) : 'ضيف اليوم'}"></button></div>
-    <section class="ksheet">${levelBar(L)}<div class="krow"><h1>${esc(d.name)} ${vs ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1>${vs ? `<span class="klink" style="cursor:default">باقي ${hoursN(vs.hours)}</span>` : `<button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button>`}</div>
-      <ol class="krec">${steps.map((s, i) => `<li><i style="background:${s.pick ? INGREDIENTS[s.pick].c : s.tool === 'steam' ? '#E9E1D6' : '#2F9E62'}"></i>${i + 1}. ${esc(stepName(s, d))}</li>`).join('')}</ol>
+    <section class="ksheet"><div class="krow"><h1>${esc(d.name)} ${vs ? '<span class="ktag">تحدي</span>' : isDay ? '<span class="ktag">صنف اليوم</span>' : ''}</h1>${vs ? `<span class="klink" style="cursor:default">باقي ${hoursN(vs.hours)}</span>` : `<button class="klink" data-a="drinks">${g('غيّر', 'غيّري')} المشروب ${I.next}</button>`}</div>
+      <ol class="krec">${recipe(d).map((x) => `<li${x.wide ? ' class="w"' : ''}><i style="background:${x.c}"></i>${esc(x.t)}</li>`).join('')}</ol>
+      <p class="kquest">${MEDAL}<span><b>تحدي هالجولة</b>${esc(QUEST[quest].t(d))}</span><em dir="ltr">${medals()}</em></p>
       <button class="kbtn" data-a="start">${vs ? g('ابدأ التحدي', 'ابدي التحدي') : left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
       <div class="krow kmore"><button class="klink" data-a="how">شلون ألعب؟</button><button class="klink" data-a="week">الترتيب</button><button class="klink" data-a="album">الألبوم</button></div></section>`, { scene: true });
   lobby.guest = guest; person($('.who', ui), guest, 2).then((p) => { if (p) after(500, () => p.act('wave')); });
@@ -93,23 +94,43 @@ function levelBar(L, from = st.stars) {
 const hoursN = (n) => (n === 1 ? 'ساعة' : n === 2 ? 'ساعتين' : n <= 10 ? `${n} ساعات` : `${n} ساعة`);
 const guestFor = (d) => GUESTS[hash(`${st.today}${d.key}`) % GUESTS.length];
 // الاسم بأل التعريف: «صبّي الحليب»
-const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', icedtea: 'الآيس تي', dragonsyrup: 'شراب فاكهة التنين', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', strawmash: 'الفراولة المهروسة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'قطع جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', lemon: 'الليمون', mint: 'النعناع' };
+const THE = { espresso: 'الإسبريسو', water: 'الماء', ice: 'الثلج', milk: 'الحليب', laban: 'اللبن', matcha: 'الماتشا', choco: 'الشوكولاتة', caramel: 'الكراميل', mix: 'خلطة التوبنك', blacktea: 'الشاي الأسود', pistacream: 'كريمة الفستق', pearl: 'البوبل بالكراميل', corn: 'الذرة', strawberry: 'الفراولة', mango: 'قطع المانجو', peach: 'قطع الخوخ', cocojelly: 'جلي جوز الهند', sago: 'الساغو', bobo: 'البوبو بوبس', pomegranate: 'حب الرمان', pistachio: 'الفستق', nuts: 'الجوز' };
 const the = (k) => THE[k] || ingName(k);
-const CLOSE = { seal: 'تغليف', lid: 'الغطا', steam: 'تسخين', blend: 'خلط' };
-const stepName = (s) => (s.pick ? ingName(s.pick) : CLOSE[s.tool]);
+const DO = { ice: 'ثلج', mash: 'هرس', shake: 'رج', stir: 'تحريك', sprinkle: 'رشّة', art: 'صبّة الحليب', blend: 'خلط', steam: 'تبخير', dump: 'صب', seal: 'تغليف', serve: 'تسليم', lid: 'غطا' };
+const stepName = (s, d = run?.d) => (s.pick ? ingName(s.pick) : s.tool === 'sprinkle' ? `رشّة ${ingName(s.ing)}` : s.tool === 'art' && d?.key === 'hotamericano' ? 'صبّة الماء' : DO[s.tool]);
+const INTO = { shaker: 'بالشيكر', blender: 'بالخلاط', pitcher: 'بالبتشر' };
+// وصفة مختصرة لشاشة الطلب: اللي ينزل بنفس الوعاء ينكتب بسطر واحد
+function recipe(d) {
+  const out = []; for (const x of d.steps) { if (x.tool === 'dump') continue; const last = out.at(-1); if (x.tool === 'add' && last?.into === x.into) { last.names.push(short(ingName(x.pick))); continue; } out.push(x.tool === 'add' ? { into: x.into, names: [short(ingName(x.pick))], c: INGREDIENTS[x.pick].c } : { names: [short(stepName(x, d))], c: x.pick ? INGREDIENTS[x.pick].c : x.tool === 'ice' ? '#DDEFF6' : MOVES.includes(x.tool) ? '#FFC46B' : ['seal', 'serve', 'lid'].includes(x.tool) ? '#2F9E62' : '#E9E1D6' }); }
+  return out.map((x) => ({ t: x.into ? `${INTO[x.into]}: ${x.names.join(' + ')}` : x.names[0], c: x.c, wide: x.into && x.names.length > 1 }));
+}
+
+// ---------- كل جولة تحدي صغير مختلف، وميدالية ----------
+// الميداليات تنحفظ على هذا الموبايل، وما إلها علاقة بالنقاط. كل 5 تفتح قلب ذهبي للكوب
+const QUEST = {
+  gold: { ok: () => true, t: () => g('اضبط الخطوة الذهبية', 'اضبطي الخطوة الذهبية'), won: (r) => r.goldHit },
+  clean: { ok: () => true, t: () => 'ولا غلطة وحدة بالاختيار', won: (r) => r.wrong === 0 },
+  run4: { ok: (d) => d.steps.length >= 6, t: () => '4 مضبوطات ورا بعض', won: (r) => r.top >= 4 },
+  fast: { ok: () => true, t: (d) => `${g('خلّص', 'خلّصي')} قبل ${fastFor(d)} ثانية`, won: (r) => r.ms <= fastFor(r.d) * 1000 },
+  exact: { ok: (d) => amountSteps(d).length >= 2, t: () => 'مرتين مضبوط بالكمية', won: (r) => r.amounts.filter((x) => accuracy(x, r.rules.win) === 1).length >= 2 },
+};
+const fastFor = (d) => Math.round(12 + d.steps.length * 1.9);
+const medals = () => Math.max(0, Math.trunc(Number(seen.get('lulu_medals'))) || 0); const GOLD_AT = 5;
+const questFor = (d) => { const keys = Object.keys(QUEST).filter((k) => QUEST[k].ok(d)); const n = Math.trunc(Number(seen.get('lulu_quest_n'))) || 0; return keys[(n + hash(`${st.today}${card.id || token}`)) % keys.length]; };
+const MEDAL = '<svg viewBox="0 0 32 40" class="kmedal" aria-hidden="true"><path d="M9 2h5l3 11h-6zM23 2h-5l-3 11h6z" fill="#C4402B"/><circle cx="16" cy="25" r="12" fill="#E8A02C"/><circle cx="16" cy="24" r="11" fill="#FFCB55"/><path d="M16 16.500l2.300 4.900 5.300.7-3.900 3.700 1 5.300-4.700-2.600-4.700 2.600 1-5.300-3.900-3.700 5.300-.7z" fill="#fff" opacity=".92"/></svg>';
 
 // ---------- الجولة ----------
 async function begin() {
   unlock(); const d = drinkById(chosen); const btn = $('[data-a=start]', ui); btn.disabled = true; btn.textContent = 'نجهّز المكونات…';
-  const steps = stepsOf(d); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal']); warm('lulu'); makeCoach();
+  const steps = stepsOf(d).slice(); const v = visit; preload(['k-milk', 'k-ice', 'k-blender', 'k-steam', 'k-coffee', 'k-seal', 'k-shake', 'k-mash', 'k-stir', 'k-bell']); warm('lulu'); makeCoach();
   try {
-    await Promise.all([stage.load(stageArt(d, steps)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
+    await Promise.all([stage.load(stageArt(d)), document.fonts?.load('700 20px Tajawal')]); if (v !== visit) return;
     const practice = !duel && !st.tries.left; const r = practice ? { round: null, difficulty: st.difficulty } : await api(`/card/${token}/kitchen/start`, { method: 'POST', body: { drink: d.id, ...(duel && { duel: duel.id }) } }); if (v !== visit) return;
-    pet = null; run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, duel, free: r.free, i: -1, ms: 0, picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
+    pet = null; run = { t0: performance.now(), d, steps, rules: r.difficulty, round: r.round, practice, duel, free: r.free, i: -1, ms: 0, moves: 0, quest: lobby.quest || questFor(d), gold: goldStep(steps), picks: 0, wrong: 0, amounts: [], over: false, paused: false, last: 99, bad: new Set(), combo: 0, top: 0, bonus: 0, before: st.stars };
     const at = steps.map((x, i) => (x.pick && i ? i : -1)).filter((i) => i > 0); run.petAt = st.stars && at.length ? at[Math.floor(Math.random() * at.length)] : -1; // مفاجأة لونا أو بندق: مرة بالجولة
   } catch (e) { return e.status === 0 ? offline() : e.body?.error === 'no_tries' ? refresh().then(done) : e.body?.error === 'duel_gone' ? refresh().then(gone) : fail(e); }
   guard();
-  Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', jar: [], opts: [], from: null, heart: null, closed: false, close: 0, v: 0, active: false, cx: .5, rays: false, win: run.rules.win });
+  Object.assign(stage.s, { drink: d, layers: [], mode: 'idle', on: 'cup', items: [], vlay: [], mixed: 0, mash: 0, whole: d.steps.some((x) => x.tool === 'mash' && !x.into) ? 1 : 0, ice: 0, sauce: null, topped: null, dump: null, b: null, full: 0, opts: [], from: null, heart: null, closed: 0, lid: 0, close: 0, v: 0, active: false, cx: .5, rays: false, hand: { x: 0, y: 0, on: false }, win: run.rules.win });
   show(`<div class="khud"><button class="kic" data-a="pause" aria-label="${g('وقّف', 'وقّفي')} شوية">${I.pause}</button><div class="kpill" role="timer" aria-label="الوقت الباقي">${I.clock.replace('<svg', '<svg width="20" height="20"')}<span class="ktime"><i></i></span><span class="ksec">${SEC} ثانية</span></div>${soundBtn()}</div>
     <div class="ksteps"><img src="${thumb(d.id)}" alt=""><div class="kmain"><b>${esc(d.name)}</b><ol class="kchips"></ol></div><span class="kguest"><img src="${esc(charImg(lobby.guest || 'lulu', 2))}" alt=""></span></div>
     <div class="kban" data-top role="status"><b></b><span></span></div><div class="kgap"></div><section class="ksheet"></section><div class="kpicks"></div><div class="kcombo" hidden></div>`, { scene: true });
@@ -117,33 +138,44 @@ async function begin() {
 }
 const banner = (a, b, kind = '', at = banner.at) => { const el = $('.kban', ui); if (!el) return; banner.at = at; el.className = `kban ${kind}`; el.dataset.at = at || ''; el.children[0].textContent = a; el.children[1].textContent = b; if (kind === 'bad') { void el.offsetWidth; el.classList.add('shake'); } fit(); };
 function chips() {
-  const el = $('.kchips', ui); const many = run.steps.length > 5; const peek = run.rules.recipe === 'peek';
-  el.innerHTML = run.steps.map((s, i) => { const ok = i < run.i, now = i === run.i; const hide = peek && s.pick && !ok; return `<li class="${ok ? (run.bad.has(i) ? 'bad' : 'ok') : now ? 'now' : ''}"><i>${ok ? (run.bad.has(i) ? I.x : I.check) : hide ? '؟' : i + 1}</i>${many ? '' : esc(hide ? '' : short(stepName(s)))}</li>`; }).join('');
+  const el = $('.kchips', ui); const many = run.steps.length > 5; const gold = (i) => (i === run.gold ? ' gold' : ''); const peek = run.rules.recipe === 'peek';
+  el.innerHTML = run.steps.map((s, i) => { const ok = i < run.i, now = i === run.i; const hide = peek && s.pick && !ok; return `<li class="${gold(i).trim()} ${ok ? (run.bad.has(i) ? 'bad' : 'ok') : now ? 'now' : ''}"><i>${ok ? (run.bad.has(i) ? I.x : I.check) : hide ? '؟' : i + 1}</i>${many ? '' : esc(hide ? '' : short(stepName(s)))}</li>`; }).join('');
 }
-const short = (n) => n.replace(/^قطع /, '').replace('فراولة مهروسة', 'فراولة').replace('بوبل بالكراميل', 'بوبل').replace('شراب فاكهة التنين', 'فاكهة التنين').replace(/^سموذي .*/, 'سموذي');
+function short(n) { return n.replace(/^قطع /, '').replace('بوبل بالكراميل', 'بوبل').replace('شراب فاكهة التنين', 'شراب التنين').replace('خلطة التوبنك', 'الخلطة').replace('عصير الليمون', 'عصير ليمون').replace('صوص الكراميل', 'كراميل').replace('جلي جوز الهند', 'جلي').replace('كريمة فستق', 'كريمة الفستق').replace(/^صبّة .*/, 'صبّة'); }
+// خطوة ذهبية وحدة بكل جولة: كمية إذا انضبطت تزيد الوقت
+const goldStep = (steps) => { const at = steps.map((x, i) => (AMOUNT.includes(x.tool) ? i : -1)).filter((i) => i >= 0); return at.length ? at[Math.floor(Math.random() * at.length)] : -1; };
+const AMOUNT = ['scoop', 'pour', 'coffee', 'blend', 'steam'];
 const cur = () => run.steps[run.i];
 function next() {
   if (run.over) return; run.i++; const s = cur(); stage.s.v = 0; stage.s.active = false; if (!s) return finish(true); chips();
-  if (s.pick) return pickView(s); return toolView(s);
+  if (s.tool === 'dump') return pourOut(s, run.d.vessel); if (s.pick) return pickView(s); return toolView(s);
 }
 // 1) اختيار المكوّن
-const PIC = (k) => (k === 'espresso' ? 'm-coffee' : INGREDIENTS[k].how === 'pour' || INGREDIENTS[k].how === 'blend' ? `jug-${k}` : `tub-${k}`);
+const PIC = (k) => (k === 'espresso' ? 'm-coffee' : inTub(k) ? `tub-${k}` : `jug-${k}`);
+// اللي ينزلون بنفس الوعاء ورا بعض ينفتحون سوية، وينختارون بأي ترتيب
+const chainAt = (i) => { let n = i; while (run.steps[n]?.tool === 'add' && run.steps[n].into === run.steps[i].into) n++; return n - i; };
 function pickView(s) {
-  const n = run.rules.options; const mine = [...new Set(run.steps.filter((x) => x.pick && x.pick !== s.pick).map((x) => x.pick))]; const rest = Object.keys(INGREDIENTS).filter((k) => k !== s.pick && !mine.includes(k)); const mix = (a) => a.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  const opts = mix([s.pick, ...mix(mine).slice(0, n - 2), ...mix(rest)].slice(0, n)); const peek = run.rules.recipe === 'peek';
-  Object.assign(stage.s, { mode: 'bar', jarPick: s.tool === 'jar', ing: s.pick, opts: opts.map((k) => ({ k, t: 0 })), hint: null, from: null, shown: null, active: false, v: 0 }); run.opts = opts; const step = run.i;
-  banner(peek ? `الخطوة ${run.i + 1}: شنو ${g('تحط', 'تحطين')}؟` : `هسه: ${ingName(s.pick)}`, peek ? g('تذكر الترتيب من الوصفة', 'تذكري الترتيب من الوصفة') : s.tool === 'jar' ? g('خذه من البار، وينزل بالخلاط', 'خذيه من البار، وينزل بالخلاط') : inTub(s.pick) ? g('خذه من البار', 'خذيه من البار') : g('خذه من الرف الفوقاني', 'خذيه من الرف الفوقاني'), '', 'التوبنك');
+  const many = s.tool === 'add' ? chainAt(run.i) : 1; const want = run.steps.slice(run.i, run.i + many).map((x) => x.pick); const n = Math.min(6, Math.max(run.rules.options, want.length + (run.rules.level < 2 ? 1 : 2))); const mine = [...new Set(run.steps.filter((x) => x.pick && !want.includes(x.pick)).map((x) => x.pick))]; const rest = Object.keys(INGREDIENTS).filter((k) => !want.includes(k) && !mine.includes(k)); const mix = (a) => a.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const opts = mix([...want, ...mix(mine).slice(0, Math.max(0, n - want.length - 1)), ...mix(rest)].slice(0, n)); const peek = run.rules.recipe === 'peek'; const where = s.tool === 'add' ? s.into : s.into || 'cup';
+  Object.assign(stage.s, { mode: 'bar', on: where === 'blender' ? 'cup' : where, jarPick: where === 'blender', ing: s.pick, opts: opts.map((k) => ({ k, t: 0 })), hint: null, from: null, shown: null, active: false, v: 0 }); run.opts = opts; run.many = many; const step = run.i;
+  pickBan(); 
   tell(peek ? `الخطوة ${run.i + 1}` : `الخطوة ${run.i + 1}: ${ingName(s.pick)}`);
   $('.ksheet', ui).innerHTML = ''; $('.ksheet', ui).hidden = true; $('.kpicks', ui).innerHTML = opts.map((k) => `<button class="ktub${inTub(k) ? '' : ' jug'}" data-pick="${k}" aria-label="${esc(ingName(k))}">${inTub(k) ? '' : `<img src="img/kitchen/${PIC(k)}.webp" alt="">`}<span>${esc(TAG[k] || ingName(k))}</span></button>`).join(''); fit();
   if (document.documentElement.dataset.kb) $('[data-pick]', ui).focus();
-  // أول المستويات: إذا احتار، العلبة الصح تلمع
-  if (run.rules.level < 2) after(3600, () => { if (run && run.i === step && !run.lock && !run.over) { stage.s.hint = s.pick; $(`[data-pick="${s.pick}"]`, ui)?.classList.add('hint'); } });
+  hintSoon(step);
   if (run.petAt > -1 && run.petAt <= run.i && !pet) after(700, () => { const r = run; if (r && r.i === step && r.opts && !r.lock && !r.over && !pet) pet = petInKitchen($('.kpicks', ui), { g, key: Math.random() < .5 ? 'luna' : 'bunduq', onTap: (why) => bonus(2000, why), onGone: () => { r.petAt = -1; } }); });
+}
+// أول المستويات: إذا احتار، العلبة الصح تلمع
+function hintSoon(step) { if (run.rules.level < 2) after(3600, () => { if (run && run.i === step && run.opts && !run.lock && !run.over) { const k = cur().pick; stage.s.hint = k; $(`[data-pick="${k}"]`, ui)?.classList.add('hint'); } }); }
+function pickBan() {
+  const s = cur(); const peek = run.rules.recipe === 'peek'; const left = run.many; const names = run.steps.slice(run.i, run.i + left).map((x) => short(ingName(x.pick)));
+  if (s.tool === 'add' && left > 1) return banner(peek ? `شنو ينزل ${INTO[s.into]}؟` : names.join(' + '), peek ? `باقي ${left === 2 ? 'اثنين' : left}، بأي ترتيب` : `كلهم ${INTO[s.into]}، بأي ترتيب`, '', 'التوبنك');
+  banner(peek ? `الخطوة ${run.i + 1}: شنو ${g('تحط', 'تحطين')}؟` : `هسه: ${ingName(s.pick)}`, peek ? g('تذكر الترتيب', 'تذكري الترتيب') : s.tool === 'add' || s.into ? `${g('خذه', 'خذيه')}، وينزل ${INTO[s.into]}` : inTub(s.pick) ? g('خذه من البار', 'خذيه من البار') : g('خذه من الرف الفوقاني', 'خذيه من الرف الفوقاني'), '', 'التوبنك');
 }
 // لونا وبندق مكانهم الكاونتر بس: أول ما تنفتح خطوة بيها زر من تحت يروحون، وإذا ما لحگ الزبون عليهم يرجعون بالاختيار الجاي
 let pet = null;
 function petAway() { pet?.off(); pet = null; if (run && run.petAt > -1 && run.petAt <= run.i) run.petAt = run.steps.findIndex((x, i) => i > run.i && x.pick); }
-const TAG = { pistachio: 'فستق', strawmash: 'مهروسة', cocojelly: 'جوز الهند', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', dragonsyrup: 'شراب التنين', dragon: 'فاكهة التنين' };
+const TAG = { pistachio: 'فستق', cocojelly: 'جلي', mango: 'مانجو', peach: 'خوخ', bobo: 'بوبو بوبس', pearl: 'بوبل', dragonsyrup: 'شراب التنين', dragon: 'فاكهة التنين', mix: 'خلطة التوبنك', lemonjuice: 'عصير ليمون', blacktea: 'شاي أسود', caramel: 'كراميل', pomegranate: 'رمان' };
 // الأزرار الشفافة تنحط بالضبط فوك العلب المرسومة
 function placePicks() {
   if (!run?.opts) return; for (const o of stage.spots(run.opts)) { const b = $(`.kpicks [data-pick="${o.k}"]`, ui); if (!b) continue; const grow = Math.max(0, (48 - o.h) / 2); Object.assign(b.style, { left: `${o.x}px`, top: `${o.y - grow}px`, width: `${o.w}px`, height: `${o.h + grow * 2}px` }); }
@@ -159,96 +191,156 @@ function streak(ok) {
 }
 function bonus(ms, why) {
   if (!run || run.over || run.bonus >= 8000) return; const n = Math.min(ms, run.ms); if (n < 300) return; run.bonus += n; run.ms -= n; blip('star', 4); buzz(14);
-  const el = document.createElement('div'); el.className = 'kbonus'; el.innerHTML = `<b>+${Math.round(ms / 1000)} ثانية</b><span>${esc(why)}</span>`.replace('+2 ثانية', '+ ثانيتين'); $('.kpill', ui)?.append(el); setTimeout(() => el.remove(), 1700);
+  const el = document.createElement('div'); el.className = 'kbonus'; el.innerHTML = `<b>${ms >= 3000 ? '+3 ثواني' : '+ ثانيتين'}</b><span>${esc(why)}</span>`; $('.kpill', ui)?.append(el); setTimeout(() => el.remove(), 1700);
 }
 function pick(k, el) {
-  const s = cur(); if (!run || run.over || run.lock || run.paused || !s?.pick) return;
-  if (k !== s.pick) { run.wrong++; run.bad.add(run.i); streak(false); const o = stage.s.opts.find((x) => x.k === k); if (o) o.out = true; el.classList.add('no'); el.disabled = true; stage.shake(); blip('bad'); buzz([30, 40, 30]); if (run.wrong === 1) talk('wrong', 'sad'); else coach?.act('sad'); banner(`مو ${ingName(k)}!`, `${run.rules.recipe === 'peek' ? `${g('جرّب', 'جرّبي')} غيره` : `نريد ${ingName(s.pick)}`} · ناقص 5 درجات`, 'bad'); tell(`غلط، مو ${ingName(k)}`); return; }
-  run.lock = true; run.picks++; el.classList.add('yes'); if (!run.bad.has(run.i)) streak(true); blip('ok', Math.min(8, run.combo)); buzz(12); stage.s.hint = null; stage.kick.pick(); coach?.act('nod');
+  const s = cur(); if (!run || run.over || run.lock || run.paused || !s?.pick || !run.opts) return;
+  const at0 = run.steps.slice(run.i, run.i + run.many).findIndex((x) => x.pick === k);
+  if (at0 < 0) { if (el.classList.contains('used')) return; run.wrong++; run.bad.add(run.i); streak(false); const o = stage.s.opts.find((x) => x.k === k); if (o) o.out = true; el.classList.add('no'); el.disabled = true; stage.shake(); blip('bad'); buzz([30, 40, 30]); if (run.wrong === 1) talk('wrong', 'sad'); else coach?.act('sad'); banner(`مو ${ingName(k)}!`, `${run.rules.recipe === 'peek' ? `${g('جرّب', 'جرّبي')} غيره` : `نريد ${ingName(s.pick)}`} · ناقص 5 درجات`, 'bad'); tell(`غلط، مو ${ingName(k)}`); return; }
+  if (at0) { const [x] = run.steps.splice(run.i + at0, 1); run.steps.splice(run.i, 0, x); } const now = cur(); // بأي ترتيب: اللي انضغط يصير هو الخطوة
+  run.picks++; el.classList.add('yes'); if (!run.bad.has(run.i)) streak(true); blip('ok', Math.min(8, run.combo)); buzz(12); stage.s.hint = null; stage.kick.pick(); coach?.act('nod');
   const r = el.getBoundingClientRect(), q = root.getBoundingClientRect(); const at = { x: r.left - q.left + r.width / 2, y: r.top - q.top + r.height / 2 };
-  if (s.tool === 'jar') { clearPicksOnly(); stage.toss(k, at); after(330, () => { stage.s.jar = [...stage.s.jar, k]; }); after(560, () => { run.lock = false; next(); }); } else after(150, () => { run.lock = false; stage.s.from = at; clearPicks(); toolView(s); });
+  if (now.tool !== 'add') { run.lock = true; return after(150, () => { run.lock = false; stage.s.from = at; clearPicks(); toolView(now); }); }
+  const mine = run; stage.toss(k, at); after(330, () => { if (run !== mine) return; const S = stage.s; S.items = [...S.items, k]; if (now.into === 'shaker' && !SOLIDS.has(k)) S.vlay = [...S.vlay, { ing: k, h: .1 }]; });
+  if (run.many > 1) { run.many--; el.disabled = true; el.classList.add('used'); const o = stage.s.opts.find((x) => x.k === k); if (o) o.out = true; run.i++; chips(); pickBan(); hintSoon(run.i); return; }
+  run.lock = true; clearPicksOnly(); after(560, () => { run.lock = false; next(); });
 }
+const SOLIDS = new Set(['ice', 'lemon', 'mint', 'passion', 'pomegranate']);
 function clearPicksOnly() { run.opts = null; $('.kpicks', ui).querySelectorAll('.ktub').forEach((b) => b.remove()); }
 // 2) الكمية: ضغطة مطوّلة
-const AT = { scoop: 'الميزان', ice: 'الثلج', pour: 'الصب', coffee: 'القهوة', blend: 'الخلاط', steam: 'البخار' };
+const AT = { scoop: 'الميزان', pour: 'الصب', coffee: 'القهوة', blend: 'الخلاط', steam: 'البخار', ice: 'الثلج', mash: 'الهرس', shake: 'الشيكر', drizzle: 'الصوص', stir: 'التحريك', sprinkle: 'اللمسة الحلوة', art: 'صبّة الباريستا' };
 const TOOL = {
   scoop: { t: 1.3, say: (n) => [`${g('حط', 'حطي')} ${n}`, g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), g('شيله بالأخضر', 'شيليه بالأخضر')], m: ['ناقص', 'مضبوط', 'هواي'] },
-  ice: { t: 1.15, snd: 'k-ice', say: () => [`${g('حط', 'حطي')} الثلج`, g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), g('شيله بالأخضر', 'شيليه بالأخضر')], m: ['ناقص', 'مضبوط', 'هواي'] },
   pour: { t: 1.55, snd: 'k-milk', say: (n) => [`${g('صب', 'صبّي')} ${n}`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط وصب', 'اضغطي وصبّي'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
   coffee: { t: 1.45, snd: 'k-coffee', say: () => [`${g('نزّل', 'نزّلي')} الإسبريسو`, g('وقّف عند الخط', 'وقّفي عند الخط')], b: g => [g('اضغط حتى تنزل القهوة', 'اضغطي حتى تنزل القهوة'), g('شيل إصبعك عند الخط', 'شيلي إصبعچ عند الخط')], m: ['ناقص', 'على الخط', 'يفيض'] },
   blend: { t: 1.7, snd: 'k-blender', say: () => [g('اخلط', 'اخلطي'), g('وقّف من يصير ناعم', 'وقّفي من يصير ناعم')], b: g => [g('اضغط حتى يشتغل', 'اضغطي حتى يشتغل'), g('شيل إصبعك من يصير ناعم', 'شيلي إصبعچ من يصير ناعم')], m: ['خشن', 'ناعم', 'سايح'] },
-  steam: { t: 1.75, snd: 'k-steam', say: () => [g('سخّن الكوب', 'سخّني الكوب'), g('وقّف على 65 درجة', 'وقّفي على 65 درجة')], b: g => [g('اضغط حتى يسخن', 'اضغطي حتى يسخن'), g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر')], m: ['بارد', 'حار ومضبوط', 'يفور'] },
+  steam: { t: 1.75, snd: 'k-steam', say: () => [stage.s.items.at(-1) === 'water' ? g('بخّر الماء', 'بخّري الماء') : g('بخّر الحليب', 'بخّري الحليب'), g('وقّف من الرقم يصير أخضر', 'وقّفي من الرقم يصير أخضر')], b: g => [g('اضغط حتى يسخن', 'اضغطي حتى يسخن'), g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر')], m: ['بارد', 'حار ومضبوط', 'يفور'] },
 };
-const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], ice: ['ناقص شوية', 'زايد شوية'], pour: ['ناقص شوية', 'عبر الخط'], coffee: ['ناقص شوية', 'عبر الخط'], blend: ['بعده خشن', 'ساح زايد'], steam: ['بعده بارد', 'فار شوية'] };
+const WHAT = { scoop: ['ناقص شوية', 'زايد شوية'], pour: ['ناقص شوية', 'عبر الخط'], coffee: ['ناقص شوية', 'عبر الخط'], blend: ['بعده خشن', 'ساح زايد'], steam: ['بعده بارد', 'فار شوية'] };
 const TOP = 1.5;
+// الخطوة تنفتح على المحطة مالتها. s.into = 'shaker': الكمية تنزل بالشيكر بدل الكوب
+const vfill = () => stage.s.vlay.reduce((a, l) => a + l.h, 0);
 function toolView(s) {
-  if (run.over) return; petAway(); if (s.tool === 'seal' || s.tool === 'lid') return closeView(s);
-  $('.ksayb', root)?.remove(); const T = TOOL[s.tool]; const w = run.rules.win; const [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g);
-  Object.assign(stage.s, { mode: s.tool, ing: s.ing || null, shown: null, v: 0, target: s.h || .2, win: w, active: false, grams: Math.round((s.h || .2) * 300 / 5) * 5 }); $('.ksheet', ui).hidden = false; banner(a, b, '', AT[s.tool]); tell(`${a}. ${b}`); const tight = ((1 - w) / TOP) * 100;
+  if (run.over) return; petAway(); if (['seal', 'serve', 'lid'].includes(s.tool)) return closeView(s); if (MOVES.includes(s.tool)) return moveView(s);
+  $('.ksayb', root)?.remove(); const T = TOOL[s.tool]; const w = run.rules.win; let [a, b] = T.say(the(s.ing)); const [c, e] = T.b(g); const gold = run.i === run.gold; const target = s.into === 'shaker' ? Math.max(.12, s.to - vfill()) : s.h || .2;
+  Object.assign(stage.s, { mode: s.tool, on: s.into === 'shaker' ? 'shaker' : 'cup', ing: s.ing || null, b: s.b ?? null, shown: null, v: 0, target, win: w, active: false, fake: 45 + Math.floor(Math.random() * 11) * 5 }); $('.ksheet', ui).hidden = false; if (gold) { b = 'مضبوطة = 3 ثواني زيادة'; blip('star', 7); } banner(a, b, gold ? 'gold' : '', gold ? 'الخطوة الذهبية' : AT[s.tool]); tell(`${a}. ${b}`); const tight = ((1 - w) / TOP) * 100;
   $('.ksheet', ui).innerHTML = `<div class="kgauge" aria-hidden="true"><div class="kbar" style="--v:0"><span class="fill"></span><span class="zone" style="inset-inline-start:${tight}%;width:${(2 * w / TOP) * 100}%"></span><span class="pin"></span></div><div class="kmarks"><span class="a">${T.m[0]}</span><span class="m" style="inset-inline-start:${100 / TOP}%">${T.m[1]}</span><span class="z">${T.m[2]}</span></div></div>
-    <button class="kbtn khold" data-hold>${I.hand}<span>${c}<small>${e}</small></span></button>`; fit(); if (document.documentElement.dataset.kb) $('[data-hold]', ui).focus();
+    <button class="kbtn khold${gold ? ' gold' : ''}" data-hold>${I.hand}<span>${c}<small>${e}</small></span></button>`; fit(); if (document.documentElement.dataset.kb) $('[data-hold]', ui).focus();
 }
+// ---------- الحركات باليد: ما بيها غلط، بس متعة ----------
+// tap: كم ضغطة. drag: كم بكسل يتحرك الإصبع (والضغطة هم تنفع، حتى اللي ما يكدر يسحب)
+const MOVE = {
+  ice: { tap: 3, snd: 'k-ice', t: () => [g('حط الثلج', 'حطي الثلج'), g('اضغط لحد ما يمتلي الشريط', 'اضغطي لحد ما يمتلي الشريط')], b: () => g('اضغط', 'اضغطي') },
+  mash: { tap: 5, snd: 'k-mash', t: (s) => [s.into ? g('اهرس النعناع والثلج', 'اهرسي النعناع والثلج') : g('اهرس الفراولة', 'اهرسي الفراولة'), g('اضغط بسرعة!', 'اضغطي بسرعة!')], b: () => g('اهرس', 'اهرسي') },
+  sprinkle: { tap: 4, snd: 'k-stir', t: (s) => [`${g('رش', 'رشّي')} ${the(s.ing)}`, g('اضغط وخليه ينزل', 'اضغطي وخليه ينزل')], b: () => g('رش', 'رشّي') },
+  shake: { drag: 1150, snd: 'k-shake', t: () => [g('رج الشيكر!', 'رجّي الشيكر!'), g('اسحب إصبعك يمين ويسار', 'اسحبي إصبعچ يمين ويسار')], b: () => g('رج', 'رجّي'), hint: 'lr' },
+  drizzle: { drag: 900, t: (s) => [`${g('لف', 'لفّي')} ${the(s.ing)} على الكوب`, g('حرّك إصبعك بدائرة', 'حرّكي إصبعچ بدائرة')], b: () => g('لف', 'لفّي'), hint: 'round' },
+  stir: { drag: 900, snd: 'k-stir', t: () => [g('حرّك القهوة ويا الشوكولاتة', 'حرّكي القهوة ويا الشوكولاتة'), g('لف إصبعك بدائرة', 'لفّي إصبعچ بدائرة')], b: () => g('حرّك', 'حرّكي'), hint: 'round' },
+  art: { drag: 820, snd: 'k-milk', t: () => [stage.s.items.at(-1) === 'water' ? g('صب الماء الحار', 'صبّي الماء الحار') : g('ارسم بالحليب', 'ارسمي بالحليب'), g('اسحب يمين ويسار على مهلك', 'اسحبي يمين ويسار على مهلچ')], b: () => g('صب', 'صبّي'), hint: 'lr' },
+};
+function moveView(s) {
+  const M = MOVE[s.tool]; $('.ksayb', root)?.remove(); const [a, b] = M.t(s); const inShaker = s.into === 'shaker' || s.tool === 'shake';
+  Object.assign(stage.s, { mode: s.tool, on: inShaker ? 'shaker' : 'cup', ing: s.pick || s.ing || null, b: s.b ?? null, target: s.h || 0, shown: null, v: 0, active: false, hand: { x: 0, y: 0, on: false } }); run.move = { s, M, last: null, at: 0, n: 0 }; $('.ksheet', ui).hidden = false; banner(a, b, '', AT[s.tool]); tell(`${a}. ${b}`);
+  $('.ksheet', ui).innerHTML = `<button class="kges ${M.hint || 'tap'}" data-ges aria-label="${esc(a)}"><span class="kgesb"><i></i></span><em aria-hidden="true">${I.hand}</em><b>${M.b()}</b></button>`; fit(); if (document.documentElement.dataset.kb) $('[data-ges]', ui).focus();
+}
+const moving = () => run && !run.over && !run.paused && !run.lock && !stage.moving() && run.move && cur() === run.move.s ? run.move : null;
+function advance(m, d) {
+  const S = stage.s; if (S.v >= 1) return; S.v = Math.min(1, S.v + d); const k = S.v; $('.kgesb i', ui)?.style.setProperty('transform', `scaleX(${k})`); if (m.s.tool === 'mash') { if (m.s.into) S.mash = k; else S.whole = 1 - k; }
+  if (k >= 1) moveDone(m);
+}
+function gesture(kind, x, y) {
+  const m = moving(); const S = stage.s; const w = root.clientWidth, h = root.clientHeight; const hand = (on) => { S.hand = { x: Math.max(-1, Math.min(1, x / w * 2 - 1)), y: Math.max(-1, Math.min(1, y / h * 2 - 1)), on }; };
+  if (kind === 'up') { S.hand = { ...S.hand, on: false }; if (run?.move) run.move.last = null; hush(); return; } if (!m) return;
+  if (kind === 'down') { if (m.s.pick || !m.M.tap) hand(true); m.last = [x, y]; if (m.M.tap) beat(m); else { advance(m, .06); noise(m); } return; }
+  if (!m.last || m.M.tap) return; const d = Math.hypot(x - m.last[0], y - m.last[1]); m.last = [x, y]; hand(true); advance(m, d / m.M.drag);
+}
+// ضغطة وحدة من حركات الضغط
+function beat(m) {
+  const now = performance.now(); if (now - m.at < 85) return; m.at = now; m.n++; stage.kick.tap(m.s.tool === 'ice' ? 2 : m.s.tool === 'sprinkle' ? 6 : 1); buzz(9); if (m.M.snd) snd(m.M.snd, { vol: .75, rate: .94 + m.n * .05 }); else blip('tap');
+  if (m.s.tool === 'ice') after(230, () => { stage.s.ice = Math.min(5, stage.s.ice + 2); stage.kick.land(.6); }); if (m.s.tool === 'sprinkle') after(300, () => { stage.s.topped = { key: m.s.ing, n: Math.min(24, (stage.s.topped?.n || 0) + 7) }; });
+  advance(m, 1 / m.M.tap + .001);
+}
+let purr = null; const hush = () => { purr?.stop?.(); purr = null; noise.tag = null; };
+async function noise(m) { if (!m.M.snd || purr) return; const tag = (noise.tag = {}); const h = await snd(m.M.snd, { loop: true, vol: .8 }); if (noise.tag !== tag || !stage.s.hand.on) h?.stop(); else purr = h; }
+function moveDone(m) {
+  const { s } = m; const S = stage.s; run.lock = true; run.move = null; run.moves++; hush(); streak(true); blip('star', Math.min(9, run.combo)); buzz([12, 26, 12]); pop([g('عاشت إيدك!', 'عاشت إيدچ!'), 'حلو!', 'يخبّل!', 'تمام!'][run.moves % 4], 'good'); tell('تمام'); coach?.act(['hop', 'laugh', 'nod'][run.moves % 3]); stage.glint();
+  if (s.tool === 'shake') { S.mixed = 1; return after(420, () => pourOut(s, 'shaker')); }
+  if (s.tool === 'mash') { if (s.into) S.mash = 1; else S.whole = 0; }
+  if (s.h && s.tool !== 'shake') { S.layers = [...S.layers, { ing: s.tool === 'art' ? 'mix' : s.ing, h: s.h, b: s.b }]; if (s.tool === 'art') S.items = []; } if (s.tool === 'drizzle') S.sauce = { key: s.ing, v: 1 };
+  S.v = 0; S.target = 0; after(s.tool === 'ice' || s.tool === 'sprinkle' ? 430 : 300, go);
+}
+const go = () => { if (!run) return; run.lock = false; next(); };
+const WAIT = ['الترتيب عليكم، والمقادير سر المحل', 'السر بالمقدار، وهذا عدنا بس', 'الطعم الحقيقي ينتظركم بالمحل'];
+// الشيكر أو جرة الخلاط ينصبون بالكوب: لحظة نتفرج عليها، ووقتها ما ينحسب
+function pourOut(s, from) { run.lock = true; run.dump = s; $('.ksheet', ui).innerHTML = `<p class="kwait"><img src="${thumb(run.d.id)}" alt=""><span>${WAIT[(run.i + run.moves) % WAIT.length]}</span></p>`; Object.assign(stage.s, { mode: 'dump', on: 'cup', dump: from, ing: 'mix', b: s.b, target: s.h, v: 0, shown: null, active: false }); banner(g('شوف الطبقات!', 'شوفي الطبقات!'), 'ينصب بالكوب', '', 'الصبّة'); snd('k-milk', { vol: .8 }).then((h) => after(900, () => h?.stop())); }
+
 async function hold(on) {
   if (run) run.press = on && stage.moving(); // ضغط والكاميرا بعدها تمشي: يبدي أول ما توصل
   const s = run && cur(); if (!s || run.over || run.paused || run.lock || (on && stage.moving()) || !TOOL[s.tool] || !$('[data-hold]', ui)) return; if (on === stage.s.active) return;
   stage.s.active = on; $('[data-hold]', ui).classList.toggle('on', on);
   if (on) { buzz(8); const n = TOOL[s.tool].snd; const tag = {}; hold.tag = tag; if (n) { const h = await snd(n, { loop: true, vol: .8 }); if (hold.tag !== tag || !stage.s.active) h?.stop(); else loop = h; } return; }
   hold.tag = null; loop?.stop(); loop = null; const v = stage.s.v;
-  if (v < .5) { banner('بعده قليل', g('كمّل، ارجع اضغط', 'كمّلي، ارجعي اضغطي')); return; }
+  if (v < .5) { run.short = true; banner('بعده قليل', g('كمّل، ارجع اضغط', 'كمّلي، ارجعي اضغطي')); return; }
   commit(s, v);
 }
 function commit(s, v) {
+  const gold = run.i === run.gold;
   run.lock = true; stage.s.active = false; hold.tag = null; loop?.stop(); loop = null; run.amounts.push(Math.round(v * 1000) / 1000); const acc = accuracy(v, run.rules.win); const good = acc === 1; const near = acc >= .6;
   const word = good ? ['مضبوط!', 'بالضبط!', g('عاشت إيدك!', 'عاشت إيدچ!')][run.amounts.length % 3] : WHAT[s.tool][v < 1 ? 0 : 1]; pop(word, good ? 'good' : near ? 'mid' : ''); tell(word); if (good || !near) streak(good); blip(good ? 'star' : near ? 'ok' : 'bad', good ? Math.min(9, run.combo) : 0); buzz(good ? [14, 30, 14] : 20);
-  const hits = run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length; if (good) stage.kick.good(run.combo >= 3); else stage.kick.miss(v > 1);
+  const hits = run.amounts.filter((x) => accuracy(x, run.rules.win) === 1).length; if (good) stage.kick.good(gold || run.combo >= 3); else stage.kick.miss(v > 1); if (gold && good) { run.goldHit = true; after(320, () => { bonus(3000, 'الخطوة الذهبية'); snd('k-bell', { vol: .7 }); }); }
   if (good && hits === 2) { talk('ok', 'hop'); run.chat = performance.now() + 900; } else coach?.act(good ? ['hop', 'laugh', 'spin'][hits % 3] : near ? 'nod' : v > 1 ? 'wow' : 'sad');
-  if (s.tool === 'blend') { after(260, () => { const l = { ing: s.ing, h: 0 }; Object.assign(stage.s, { mode: 'idle', v: 0 }); stage.s.layers = [...stage.s.layers, l]; run.grow = { l, to: s.h }; after(480, go); }); } else { if (s.h) stage.s.layers = [...stage.s.layers, { ing: s.ing, h: s.h * Math.min(1.3, v) }]; if (s.tool !== 'steam') stage.s.shown = Math.round(stage.s.grams * v); stage.s.v = 0; stage.s.from = null; after(run.chat > performance.now() ? 900 : 380, go); }
-  function go() { run.lock = false; next(); }
+  const S = stage.s; if (s.tool === 'blend') { S.v = 0; return after(run.chat > performance.now() ? 900 : 380, () => pourOut(s, 'blender')); }
+  const h = S.target * Math.min(1.3, v); if (s.into === 'shaker') S.vlay = [...S.vlay, { ing: s.ing, h }]; else if (s.h) S.layers = [...S.layers, { ing: s.ing, h, b: s.b }];
+  if (s.tool !== 'steam') S.shown = v; S.v = 0; S.target = 0; S.from = null; after(run.chat > performance.now() ? 900 : 380, go);
 }
 function pop(t, kind) { const el = document.createElement('div'); el.className = `kpop ${kind}`; el.textContent = t; $('.kgap', ui)?.append(el); setTimeout(() => el.remove(), 850); }
 // 3) التغليف أو الغطا
 function closeView(s) {
-  Object.assign(stage.s, { mode: s.tool, close: 0, ing: null }); $('.ksheet', ui).hidden = false; const seal = s.tool === 'seal'; banner.at = seal ? 'التغليف' : 'الغطا'; banner(seal ? `آخر خطوة، ${g('غلّف', 'غلّفي')} الكوب` : `آخر خطوة، ${g('حط', 'حطي')} الغطا`, seal ? g('اضغط الزر الأخضر مرة وحدة', 'اضغطي الزر الأخضر مرة وحدة') : g('اضغط مرة وحدة', 'اضغطي مرة وحدة')); tell('آخر خطوة، التغليف');
-  $('.ksheet', ui).innerHTML = `<button class="kgo" data-a="close" aria-label="${seal ? `${g('غلّف', 'غلّفي')} الكوب` : `${g('حط', 'حطي')} الغطا`}">${I.check}</button><p>${g('سلّم', 'سلّمي')} الطلب</p>`; fit(); if (document.documentElement.dataset.kb) $('[data-a=close]', ui).focus();
+  const seal = s.tool === 'seal', lid = s.tool === 'lid'; const T = seal ? `${g('غلّف', 'غلّفي')} الكوب` : lid ? `${g('حط', 'حطي')} الغطا` : `${g('قدّم', 'قدّمي')} الطلب`;
+  Object.assign(stage.s, { mode: s.tool, on: 'cup', close: 0, ing: null, v: 0, target: 0 }); $('.ksheet', ui).hidden = false; banner(`آخر خطوة، ${T}`, seal ? g('اضغط الزر الأخضر مرة وحدة', 'اضغطي الزر الأخضر مرة وحدة') : g('اضغط مرة وحدة', 'اضغطي مرة وحدة'), '', seal ? 'التغليف' : lid ? 'الغطا' : 'التسليم'); tell(`آخر خطوة، ${T}`);
+  $('.ksheet', ui).innerHTML = `<button class="kgo" data-a="close" aria-label="${T}">${I.check}</button><p>${seal ? T : `${g('سلّم', 'سلّمي')} الطلب`}</p>`; fit(); if (document.documentElement.dataset.kb) $('[data-a=close]', ui).focus();
 }
-function closeCup() { const s = run && cur(); if (!s || run.over || run.lock || stage.moving() || !['seal', 'lid'].includes(s.tool)) return; run.lock = true; run.over = true; coach?.act('wow'); after(run.d.cup === 'cold' ? 820 : 420, () => stage.kick.close()); blip('ok'); buzz(25); snd(s.tool === 'seal' ? 'k-seal' : 'k-ice', { vol: s.tool === 'seal' ? 1 : 0 }); run.closing = s.tool === 'seal' ? 1.15 : .55; $('.kgo', ui).disabled = true; }
-
+function closeCup() { const s = run && cur(); if (!s || run.over || run.lock || stage.moving() || !['seal', 'serve', 'lid'].includes(s.tool)) return; const seal = s.tool === 'seal'; run.lock = true; run.over = true; coach?.act('wow'); after(seal ? 820 : 420, () => stage.kick.close()); blip('ok'); buzz(25); snd(seal ? 'k-seal' : 'k-bell', { vol: seal ? 1 : .8 }); run.closing = seal ? 1.15 : .6; $('.kgo', ui).disabled = true; }
 // 4) اللمسة الأخيرة: قلب الكوب على ذوق الزبون، بدون وقت ولا درجات
-const HEART = { red: ['أحمر', '#D92B2B'], pink: ['وردي', '#F487A8'], yellow: ['أصفر', '#F7C43B'], green: ['أخضر', '#3FA96B'] };
+const HEART = { gold: ['ذهبي', '#F2B53A'], red: ['أحمر', '#D92B2B'], pink: ['وردي', '#F487A8'], yellow: ['أصفر', '#F7C43B'], green: ['أخضر', '#3FA96B'] };
+// غطا القهوة ينزل وحده: لحظة نتفرج عليها
+function capView() { Object.assign(stage.s, { mode: 'top', ing: null, heart: null }); run.capping = true; banner('الغطا وصار جاهز!', 'نفس غطا قهوتنا بالمحل', '', 'اللمسة الأخيرة'); tell('آخر لمسة: الغطا'); $('.ksheet', ui).innerHTML = `<p class="kwait"><img src="${thumb(run.d.id)}" alt=""><span>${WAIT[2]}</span></p>`; fit(); }
 function heartView() {
-  Object.assign(stage.s, { mode: 'top', ing: null, heart: null }); banner(g('اختار قلب كوبك', 'اختاري قلب كوبچ'), 'الوقت وگف، وهاي على ذوقك'.replace('ذوقك', g('ذوقك', 'ذوقچ')), '', 'اللمسة الأخيرة'); tell('آخر لمسة: لون القلب');
-  $('.ksheet', ui).innerHTML = `<div class="khearts">${HEARTS.map((k) => `<button data-heart="${k}" aria-label="قلب ${HEART[k][0]}"><img src="img/kitchen/heart-${k}.webp" alt=""></button>`).join('')}</div>`; fit(); $('.khud', ui).classList.remove('low');
-  if (document.documentElement.dataset.kb) $('[data-heart]', ui).focus(); const r = run; after(9000, () => { if (run === r && !r.heart) heart(seen.get('lulu_heart') || 'red'); });
+  Object.assign(stage.s, { mode: 'top', ing: null, heart: null }); run.capping = true; const m = medals(); banner(g('اختار قلب كوبك', 'اختاري قلب كوبچ'), 'الوقت وگف، وهاي على ذوقك'.replace('ذوقك', g('ذوقك', 'ذوقچ')), '', 'اللمسة الأخيرة'); tell('آخر لمسة: لون القلب');
+  $('.ksheet', ui).innerHTML = `<div class="khearts">${HEARTS.map((k) => `<button data-heart="${k}" aria-label="قلب ${HEART[k][0]}"><img src="img/kitchen/heart-${k}.webp" alt=""></button>`).join('')}<button data-heart="gold" ${m >= GOLD_AT ? '' : 'class="lock" disabled'} aria-label="القلب الذهبي${m >= GOLD_AT ? '' : `، ينفتح بـ ${GOLD_AT} ميداليات`}"><img src="img/kitchen/heart-gold.webp" alt="">${m >= GOLD_AT ? '' : `<small dir="ltr">${m}/${GOLD_AT}</small>`}</button></div>`; fit(); $('.khud', ui).classList.remove('low');
+  if (document.documentElement.dataset.kb) $('[data-heart]', ui).focus(); const r = run; after(9000, () => { if (run === r && !r.heart) heart(HEART[seen.get('lulu_heart')] && (seen.get('lulu_heart') !== 'gold' || medals() >= GOLD_AT) ? seen.get('lulu_heart') : 'red'); });
 }
 function heart(k) { if (!run || run.heart || !HEART[k]) return; run.heart = k; seen.set('lulu_heart', k); Object.assign(stage.s, { heart: k, heartT: 0 }); $(`[data-heart="${k}"]`, ui)?.classList.add('on'); after(270, () => { blip('star', 5); buzz([10, 30, 16]); }); after(900, () => finish(true)); }
 
 stage.tick = (dt) => {
   if (!run || run.paused) return; const S = stage.s;
-  if (run.closing) { S.close = Math.min(1, S.close + dt / run.closing); if (S.close >= 1) { run.closing = 0; S.closed = true; run.i++; chips(); after(260, () => (run.d.cup === 'cold' ? heartView() : finish(true))); } }
-  if (run.grow) { const q = run.grow; q.l.h = Math.min(q.to, q.l.h + dt * q.to / .42); if (q.l.h >= q.to) run.grow = null; }
-  if (run.over || stage.moving() || run.chat > performance.now()) return; if (run.press) hold(true); run.ms += dt * 1000; // التنقل بين المحطات ما ينحسب من الوقت
+  if (run.capping) { S.lid = Math.min(1, S.lid + dt / .42); if (S.lid >= 1) { run.capping = false; stage.kick.close(); blip('tap'); if (run.d.cup === 'coffee') { stage.kick.good(true); after(720, () => finish(true)); } } }
+  if (run.closing) { S.close = Math.min(1, S.close + dt / run.closing); if (S.close >= 1) { run.closing = 0; S.full = 1; S.closed = run.d.close === 'serve' ? 0 : 1; run.i++; chips(); if (run.d.close !== 'seal') stage.kick.good(true); after(run.d.close === 'seal' ? 260 : 700, () => (run.d.close !== 'seal' ? finish(true) : run.d.cup === 'cold' ? heartView() : capView())); } }
+  if (run.dump && !stage.moving()) { S.v = Math.min(1, S.v + dt / 1.25); if (S.v >= 1) { const x = run.dump; run.dump = null; Object.assign(S, { layers: [...S.layers, { ing: 'mix', h: x.h, b: x.b }], items: [], vlay: [], mixed: 0, mash: 0, dump: null, v: 0, target: 0, mode: 'idle' }); stage.kick.land(1); after(120, go); } return; }
+  if (S.hand.on && run.move && !run.move.M.tap && moving()) advance(run.move, dt * .16);
+  if (run.over || stage.moving() || run.lock || run.chat > performance.now()) return; if (run.press) hold(true); run.ms += dt * 1000; // التنقل بين المحطات ما ينحسب من الوقت
   if (S.active) { S.v += dt / TOOL[S.mode].t * run.rules.speed; $('.kbar', ui)?.style.setProperty('--v', Math.min(1, S.v / TOP)); if (S.v >= TOP) { $('[data-hold]', ui)?.classList.remove('on'); commit(cur(), TOP); } }
   const left = Math.max(0, ROUND_MS - run.ms); if (Math.abs(left - (run.shown ?? 1e9)) > 90) { run.shown = left; const bar = $('.ktime i', ui); if (bar) bar.style.transform = `scaleX(${left / ROUND_MS})`; } const sec = Math.ceil(left / 1000);
   if (sec !== run.last) { run.last = sec; const el = $('.ksec', ui); if (el) el.textContent = `${sec} ثانية`; if (sec <= 8) { $('.khud', ui).classList.add('low'); if (sec === 8) talk('hurry', 'wow'); else blip('tick'); } }
   if (left <= 0) { run.over = true; run.ms = ROUND_MS; S.active = false; hold.tag = null; loop?.stop(); loop = null; finish(false); }
 };
-function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button>${run.amounts.length ? `<button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button>` : ''}<button class="kbtn line" data-a="card">${I.exit} ${outText()}</button><small>${run.practice ? `هذا تدريب، ما يروح ${g('عليك', 'عليچ')} شي.` : run.duel ? `إذا ${g('طلعت', 'طلعتي')}، التحدي يبقى ${g('ينتظرك', 'ينتظرچ')}.` : run.free ? `إذا ${g('طلعت', 'طلعتي')} هسه، ما تنحسب ${g('عليك', 'عليچ')} محاولة.` : `إذا ${g('طلعت', 'طلعتي')}، تنحسب محاولة من محاولات اليوم.`}</small>${window.LULU_API_IMG && stage.pace.fps ? `<small>سرعة الرسم على هذا الجهاز: ${stage.pace.fps} لقطة بالثانية</small>` : ''}`; // السرعة تبين بالنسخة التجريبية بس
+function pause(on = true) { if (!run || run.over || run.paused === on) return; if (on && stage.s.active) hold(false); if (on) gesture('up'); run.paused = on; $('.kpause', ui)?.remove(); if (!on) return; const el = document.createElement('div'); el.className = 'kpause'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'اللعبة واقفة'); el.innerHTML = `<h2>${g('ارتاح', 'ارتاحي')} شوية</h2><p>الوقت واقف</p><button class="kbtn gold" data-a="resume">${g('كمّل', 'كمّلي')} التحضير</button>${run.amounts.length && !run.dump ? `<button class="kbtn line" data-a="quit">${g('سلّم', 'سلّمي')} النتيجة هسه</button>` : ''}<button class="kbtn line" data-a="card">${I.exit} ${outText()}</button><small>${run.practice ? `هذا تدريب، ما يروح ${g('عليك', 'عليچ')} شي.` : run.duel ? `إذا ${g('طلعت', 'طلعتي')}، التحدي يبقى ${g('ينتظرك', 'ينتظرچ')}.` : run.free ? `إذا ${g('طلعت', 'طلعتي')} هسه، ما تنحسب ${g('عليك', 'عليچ')} محاولة.` : `إذا ${g('طلعت', 'طلعتي')}، تنحسب محاولة من محاولات اليوم.`}</small>${window.LULU_API_IMG && stage.pace.fps ? `<small>سرعة الرسم على هذا الجهاز: ${stage.pace.fps} لقطة بالثانية</small>` : ''}`; // السرعة تبين بالنسخة التجريبية بس
   ui.firstElementChild.append(el); $('[data-a=resume]', el).focus(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- النتيجة ----------
 async function finish(full) {
-  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts }; const slow = performance.now() - r.t0 > minMs(r.d) ? minMs(r.d) : 0; const ms = Math.round(Math.min(Math.max(r.ms, slow), ROUND_MS)); // الجهاز البطيء عدّاده يتأخر، فما نظلم اللي لعب صدگ
+  const r = run; r.over = true; const log = { picks: r.picks, wrong: r.wrong, amounts: r.amounts, moves: r.moves }; if (full && !r.over2) { r.over2 = true; r.medal = QUEST[r.quest].won(r); seen.set('lulu_quest_n', (Math.trunc(Number(seen.get('lulu_quest_n'))) || 0) + 1); if (r.medal) { r.medalAt = medals() + 1; seen.set('lulu_medals', r.medalAt); } } const slow = performance.now() - r.t0 > minMs(r.d) ? minMs(r.d) : 0; const ms = Math.round(Math.min(Math.max(r.ms, slow), ROUND_MS)); // الجهاز البطيء عدّاده يتأخر، فما نظلم اللي لعب صدگ
   const local = scoreRound(r.d, log, ms, r.rules.win); if (!full) local.complete = false;
   if (r.practice) return result({ ...local, practice: true }); tell('نحسب النتيجة');
   const v = visit; let res; try { res = await api(`/card/${token}/kitchen/finish`, { method: 'POST', body: { round: r.round, log, ms } }); } catch (e) { if (v !== visit) return; r.over = true; return result({ ...local, unsaved: true, msg: e.message, retry: e.status === 0 || e.status >= 500 }); }
   st = res.state; if (r.duel) duel = null; if (v === visit) result(res);
 }
 function result(R) {
-  const d = run.d; const three = R.stars === 3; clearPicksOnly(); Object.assign(stage.s, { mode: 'done', closed: R.complete, rays: R.stars > 0, cx: .3, v: 0, active: false }); if (!R.complete && !stage.s.layers.length) stage.s.closed = false; result.last = R;
+  const d = run.d; const three = R.stars === 3; clearPicksOnly(); Object.assign(stage.s, { mode: 'done', on: 'cup', ice: R.complete ? 0 : stage.s.ice, whole: R.complete ? 0 : stage.s.whole, rays: R.stars > 0, cx: .3, v: 0, active: false }); result.last = R;
   const title = !R.complete ? (run.quit ? 'الكوب بعده ناقص' : 'خلص الوقت!') : three ? g('شغل شيفات!', 'شغل شيفات!') : R.stars === 2 ? 'حلو هواي!' : R.stars === 1 ? 'بداية حلوة!' : g('جرّب مرة ثانية', 'جرّبي مرة ثانية');
   const weak = [['order', 40, `${g('ركز', 'ركزي')} على ترتيب المكونات`], ['amount', 40, `${g('شيل إصبعك', 'شيلي إصبعچ')} أول ما يوصل الأخضر`], ['speed', 20, 'أسرع شوية وتوصل للنجمة الجاية']].sort((a, b) => R[a[0]] / a[1] - R[b[0]] / b[1])[0]; const left = st.tries.left;
-  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : `${esc(d.name)} مثل المحل بالضبط`) : !R.complete ? `${g('كمّل', 'كمّلي')} كل الخطوات${run.quit ? ' حتى تزيد الدرجة' : ' قبل ما يخلص الوقت'}` : weak[2]; const p = st.pending;
+  const tip = three ? (R.newRecord ? `أول مرة ${g('تاخذ', 'تاخذين')} 3 نجوم بهذا المشروب` : 'ترتيب وشغل شيفات') : !R.complete ? `${g('كمّل', 'كمّلي')} كل الخطوات${run.quit ? ' حتى تزيد الدرجة' : ' قبل ما يخلص الوقت'}` : weak[2]; const p = st.pending;
   const notes = [];
   if (R.unsaved) notes.push(`<div class="knote" role="alert">${I.clock}<div><b>النتيجة ما انحفظت</b>${esc(R.msg || '')}</div></div>`);
   else if (R.practice) notes.push(`<div class="knote">${I.gift}<div><b>هذا تدريب، بدون نقاط</b>محاولات النقاط ترجع الساعة 12 بالليل.</div></div>`);
@@ -263,19 +355,26 @@ function result(R) {
     <div class="kduo res"><span style="width:44%"></span><button class="who" data-a="tap" aria-label="الضيف"></button></div>
     <section class="ksheet kres"><div class="kstars" role="img" aria-label="${R.stars ? starsN(R.stars) : 'بدون نجوم'}">${[0, 1, 2].map((i) => star(i < R.stars)).join('')}</div>
       <h1 tabindex="-1">${title}</h1><p class="sub">${tip} · <b>${R.score}</b> من 100</p>
-      <ul class="kbars">${[['الترتيب', R.order, 40], ['الكمية', R.amount, 40], ['السرعة', R.speed, 20]].map(([n, a, m]) => `<li>${n}<b><bdi dir="ltr">${a}/${m}</bdi></b><u><i style="width:${(a / m) * 100}%"></i></u></li>`).join('')}</ul>${run.top >= 3 ? `<p class="kstreak"><b dir="ltr">×${run.top}</b> أطول سلسلة مضبوطات ${g('إلك', 'إلچ')} بهاي الجولة</p>` : ''}${R.practice ? '' : levelBar(levelOf(st.stars), run.before)}${notes.join('')}
+      <ul class="kbars">${[['الترتيب', R.order, 40], ['الكمية', R.amount, 40], ['السرعة', R.speed, 20]].map(([n, a, m]) => `<li>${n}<b><bdi dir="ltr">${a}/${m}</bdi></b><u><i style="width:${(a / m) * 100}%"></i></u></li>`).join('')}</ul>${medalRow()}${R.practice ? '' : nextCard()}${notes.join('')}
       ${R.unsaved && R.retry ? '<button class="kbtn" data-a="resend">نحفظها مرة ثانية</button>' : R.challenge ? `<button class="kbtn" data-a="card">${toCrew() ? g('شوف الشلّة', 'شوفي الشلّة') : 'رجوع للكارت'}</button>` : `<button class="kbtn" data-a="${left || R.practice ? 'again' : 'done'}">${left ? `${g('العب', 'العبي')} مرة ثانية (${left === 1 ? 'باقي محاولة' : `باقي ${left}`})` : R.practice ? `${g('تدرب', 'تدربي')} مرة ثانية` : 'شنو بعد؟'}</button>`}
-      <div class="ktwo">${R.challenge ? `<button class="kbtn line" data-a="again">${left ? `${g('العب', 'العبي')} محاولاتك (${left})`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : g('تدرب', 'تدربي')}</button><button class="kbtn line" data-a="home">${I.exit} رجوع للكارت</button>` : `<button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">${I.exit} رجوع للكارت</button>`}</div></section>`, { scene: true });
-  after(900, () => { const i = $('.klv i', ui); if (i) i.style.width = `${i.dataset.w}%`; }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
+      ${orderRow(d)}<div class="ktwo">${R.challenge ? `<button class="kbtn line" data-a="again">${left ? `${g('العب', 'العبي')} محاولاتك (${left})`.replace('محاولاتك', g('محاولاتك', 'محاولاتچ')) : g('تدرب', 'تدربي')}</button><button class="kbtn line" data-a="home">${I.exit} رجوع للكارت</button>` : `<button class="kbtn line" data-a="drinks">مشروب ثاني</button><button class="kbtn line" data-a="card">${I.exit} رجوع للكارت</button>`}</div></section>`, { scene: true });
+  after(900, () => { const i = $('.klv i, .knext i', ui); if (i) i.style.width = `${i.dataset.w}%`; }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
   $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
   if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
   person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { if (!three) x?.act(R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x, { act: 'dance' }); else if (!R.stars) say('lulu', 'low'); }));
 }
+// ميدالية الجولة: انربحت لو باقي عليها
+function medalRow() { if (!run.over2) return ''; const n = medals(); return `<p class="kquest${run.medal ? ' won' : ''}">${MEDAL}<span><b>${run.medal ? `${g('ربحت', 'ربحتي')} ميدالية!` : 'الميدالية بالجولة الجاية'}</b>${run.medal && run.medalAt === GOLD_AT ? `انفتح القلب الذهبي ${g('لكوبك', 'لكوبچ')}` : run.medal && n < GOLD_AT ? `باقي ${GOLD_AT - n} وينفتح القلب الذهبي` : esc(QUEST[run.quest].t(run.d))}</span><em dir="ltr">${n}</em></p>`; }
+// أقرب جائزة: صورة المشروب الجاي وشكد باقي. إذا انفتح كلشي، المستوى الجاي
+function nextCard() { const n = nextDrink(); if (!n) return levelBar(levelOf(st.stars), run.before); const from = Math.max(0, n.need - 2); const pct = (x) => Math.max(6, Math.min(100, ((x - from) / (n.need - from)) * 100)); const d = drinkById(n.id); return `<div class="knext"><img src="${thumb(n.id)}" alt=""><div><b>${starsN(n.need - st.stars)} وينفتح</b><span>${esc(d.name)}</span><u><i style="width:${pct(run.before)}%" data-w="${pct(st.stars)}"></i></u></div></div>`; }
+// بعد اللعب: نفس المشروب من المنيو، وباچر شنو ينتظره
+const orderRow = (d) => (brand.menuUrl ? `<a class="korder" href="${esc(brand.menuUrl)}" rel="noopener"><img src="${thumb(d.id)}" alt=""><span><b>${g('جرّبه', 'جرّبيه')} من إيدنا هالمرة</b>${esc(d.name)} · ${d.price.toLocaleString('en')} دينار</span><em>${g('اطلبه', 'اطلبيه')}</em></a>` : '');
+const tomorrow = () => { const d = st.next && drinkById(st.next.drink); return d ? `<div class="ktom"><img src="${thumb(d.id)}" alt=""><div><b>باچر صنف جديد وضيف جديد</b>${esc(genderize(st.next.hint, card.gender))}</div></div>` : ''; };
 // صورة ستوري جاهزة للمشاركة: الكوب والنجوم واسم المحل
 async function share() {
-  const R = result.last; const d = run.d; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); const wall = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/kitchen/m-bar-blur.webp'; }); await loadCup(d); await Promise.all([document.fonts?.load('800 80px Tajawal'), document.fonts?.load('700 64px Quicksand')]);
+  const R = result.last; const d = run.d; const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d'); const wall = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = 'img/kitchen/m-bar-blur.webp'; }); await loadCup(d); if (run.heart) await art(`heart-${run.heart}`); await Promise.all([document.fonts?.load('800 80px Tajawal'), document.fonts?.load('700 64px Quicksand')]);
   const q = Math.max(1080 / wall.width, 1920 / wall.height); x.drawImage(wall, (1080 - wall.width * q) / 2, 1920 - wall.height * q, wall.width * q, wall.height * q); const sh = x.createLinearGradient(0, 0, 0, 1920); sh.addColorStop(0, 'rgba(50,10,5,.75)'); sh.addColorStop(.4, 'rgba(50,10,5,0)'); sh.addColorStop(1, 'rgba(30,8,3,.55)'); x.fillStyle = sh; x.fillRect(0, 0, 1080, 1920);
-  drawCup(x, { drink: d, layers: fullLayers(d), closed: d.cup !== 'hot', heart: run.heart || null }, 540 - 280 * 1.32, 1640 - 746 * 1.32, 1.32); x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = '#FFE3BC'; x.font = '700 54px Tajawal'; x.fillText(g('سويته بنفسي بمطبخ لولو', 'سويته بنفسي بمطبخ لولو'), 540, 290); x.fillStyle = '#FFF8EE'; x.font = '800 96px Tajawal'; x.fillText(d.name, 540, 400, 960);
+  drawCup(x, { drink: d, layers: fullLayers(d), full: 1, closed: d.close === 'serve' ? 0 : 1, lid: 1, heart: run.heart || null, top: d.top ? stage.s.topped : null }, 540 - 280 * 1.32, 1640 - 746 * 1.32, 1.32); x.textAlign = 'center'; x.direction = 'rtl'; x.fillStyle = '#FFE3BC'; x.font = '700 54px Tajawal'; x.fillText(g('سويته بنفسي بمطبخ لولو', 'سويته بنفسي بمطبخ لولو'), 540, 290); x.fillStyle = '#FFF8EE'; x.font = '800 96px Tajawal'; x.fillText(d.name, 540, 400, 960);
   for (let i = 0; i < 3; i++) { x.save(); x.translate(540 + (i - 1) * 150, 505 - (i === 1 ? 16 : 0)); x.scale(2.7, 2.7); x.translate(-24, -24); const p = new Path2D('M24 4.5l5.9 12.3 13.5 1.8-9.9 9.3 2.5 13.400L24 34.8 12 41.300l2.5-13.4-9.9-9.3 13.5-1.800z'); x.fillStyle = i < R.stars ? '#FFC246' : 'rgba(255,240,220,.25)'; x.fill(p); x.restore(); }
   x.fillStyle = '#FFF8EE'; x.font = '700 64px Quicksand'; x.direction = 'ltr'; x.fillText('CHA i ENJOY', 540, 1770); const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .92)); const file = new File([blob], 'lulu-kitchen.jpg', { type: 'image/jpeg' });
   try { if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; } const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -284,13 +383,13 @@ async function share() {
 // ---------- الصفحات ----------
 function howto() {
   const row = (img, n, t, p) => `<div class="kbox khow"><span>${img ? `<img src="img/kitchen/${img}.webp" alt="">` : '<div class="kbar" style="--v:.67;width:78px" aria-hidden="true"><i class="fill"></i><i class="zone" style="inset-inline-start:52%;width:30%"></i><i class="pin"></i></div>'}</span><div><b>${n}. ${t}</b><p>${p}</p></div></div>`;
-  show(`${head(`شلون ${g('تلعب', 'تلعبين')}؟`, `مشروب كامل بـ ${SEC} ثانية`)}<div class="kbody2">${row('tub-mango', 1, `${g('اختار', 'اختاري')} المكوّن`, `اسمه مكتوب فوق. ${g('خذه', 'خذيه')} من بار التوبنك.`)}${row('jug-milk', 2, g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), `الكمية تزيد طول ما ${g('إنت ضاغط', 'إنتِ ضاغطة')}.`)}${row('', 3, g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر'), 'من المؤشر يوصل الأخضر، الكمية مضبوطة.')}${row('m-blender', 4, g('تنقّل بين المحطات', 'تنقّلي بين المحطات'), 'التوبنك، القهوة، الخلاط، البخار، والتغليف. وقت التنقل ما ينحسب، وكل 3 مضبوطات ورا بعض تزيد ثانيتين.')}
+  show(`${head(`شلون ${g('تلعب', 'تلعبين')}؟`, `مشروب كامل بـ ${SEC} ثانية`)}<div class="kbody2">${row('tub-mango', 1, `${g('اختار', 'اختاري')} المكوّن`, `اسمه مكتوب فوق. ${g('خذه', 'خذيه')} من بار التوبنك.`)}${row('jug-milk', 2, g('اضغط وخلّ إصبعك', 'اضغطي وخلّي إصبعچ'), `الكمية تزيد طول ما ${g('إنت ضاغط', 'إنتِ ضاغطة')}.`)}${row('', 3, g('شيل إصبعك بالأخضر', 'شيلي إصبعچ بالأخضر'), 'من المؤشر يوصل الأخضر، الكمية مضبوطة.')}${row('m-shaker', 4, g('رج، اهرس، ورش', 'رجّي، اهرسي، ورشّي'), `حركات بإصبعك مثل شيفات المحل. ما بيها غلط، بس متعة.`.replace('إصبعك', g('إصبعك', 'إصبعچ')))}${row('heart-gold', 5, g('اربح ميدالية', 'اربحي ميدالية'), `بكل جولة تحدي صغير. كل ${GOLD_AT} ميداليات تفتح القلب الذهبي ${g('لكوبك', 'لكوبچ')}.`)}
     <button class="kbtn" data-a="howok">فهمت، نبدي</button><button class="kbtn line" data-a="rules">النقاط والقوانين</button></div>`);
 }
 function rules() {
   const [a, b, c] = st.pointsFor; show(`${head('النقاط والقوانين')}<div class="kbody2"><div class="kbox"><h2>النقاط</h2><ul class="krules"><li>نجمة = ${pts(a)}، نجمتين = ${pts(b)}، 3 نجوم = ${pts(c)}.</li><li>${st.tries.total} محاولات باليوم، وتنحسب أحسن وحدة.</li><li>إذا انقطعت الجولة قبل ما تكمل، ما تنحسب محاولة (لحد مرتين باليوم).</li><li>تحدي الشلّة إله دوره، وما ياخذ من المحاولات ولا ينطي نقاط.</li><li>النقاط تنتظر ${st.pendingDays} أيام، وتنضاف من ${g('تشتري', 'تشترين')} والكاشير يحط الختم.</li><li>الحد ${st.month.cap} نقطة بالشهر، و100 نقطة = ختم.</li></ul></div>
     <div class="kbox"><h2>الدرجة من 100</h2><ul class="krules"><li>40 للترتيب، وكل غلطة تنقص 5.</li><li>40 للكمية المضبوطة.</li><li>20 للسرعة.</li><li>من 40 نجمة، من 65 نجمتين، ومن 85 ثلاث نجوم.</li></ul></div>
-    ${st.week.on ? '<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم.</li><li>الأول ياخذ كوب مجاني. إذا تعادلوا، يفوز اللي وصل أول.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>' : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو، والكميات بيها للعب مو وصفة المحل.</p></div>`);
+    ${st.week.on ? '<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم.</li><li>الأول ياخذ كوب مجاني. إذا تعادلوا، يفوز اللي وصل أول.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>' : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو وترتيب تحضيرها بس. أرقام الميزان للعب وتتغير كل مرة، والمقادير الحقيقية سر المحل.</p></div>`);
 }
 function drinks(cat = 'all') {
   const list = DRINKS.filter((d) => cat === 'all' || d.cat === cat); const map = new Map(st.drinks.map((x) => [x.id, x])); const day = drinkById(st.daily);
@@ -316,6 +415,7 @@ function week() {
 function done() {
   run = null; const p = st.pending; const b = st.best;
   show(`${head('خلصت محاولات اليوم', 'ترجع الساعة 12 بالليل', 'card')}<div class="kbody2">${duelRows()}
+    ${tomorrow()}
     ${b ? `<div class="kbox khow"><span><img src="${thumb(chosen || st.daily)}" alt=""></span><div><p style="margin:0">أحسن محاولة اليوم</p><b style="font-size:24px">${b.score} من 100</b><span class="kd" style="display:inline-flex;border:0;padding:0;background:none">${starRow(b.stars)}</span></div></div>` : ''}
     ${p.points ? `<div class="kbox"><h2>${pts(p.points)} تنتظر ${g('زيارتك', 'زيارتچ')}</h2><ul class="klist">${p.items.map((x) => `<li><span class="ktag">+${x.points}</span><span>${g('اشترِ', 'اشتري')} لحد ${dayName(x.until)}</span></li>`).join('')}</ul><p style="margin:8px 0 0">أول ما الكاشير يحط ختم الشراء، تنضاف كلها ${g('لكارتك', 'لكارتچ')}.</p></div>
     <a class="kbtn" href="${esc(brand.mapsUrl)}" target="_blank" rel="noopener">${I.pin} ${g('شوف', 'شوفي')} الطريق للمحل</a>` : ''}
@@ -343,17 +443,18 @@ ui.addEventListener('click', (e) => {
   if (t.dataset.pick) return pick(t.dataset.pick, t); if (t.dataset.drink) { blip('tap'); return lobby(Number(t.dataset.drink)); } if (t.dataset.cat) { const y = ui.firstElementChild.scrollTop; drinks(t.dataset.cat); ui.firstElementChild.scrollTop = y; return; }
   if (t.dataset.lock) { blip('bad'); tell(`ينفتح بـ ${starsN(Number(t.dataset.lock))}`); t.animate?.([{ transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); return; } ACT[t.dataset.a]?.(t);
 });
-ui.addEventListener('pointerdown', (e) => { document.documentElement.removeAttribute('data-kb'); const h = e.target.closest('[data-hold]'); if (!h || e.button) return; e.preventDefault(); unlock(); try { h.setPointerCapture(e.pointerId); } catch { /* مؤشر انتهى */ } hold(true); });
+const spot = (e) => { const q = root.getBoundingClientRect(); return [e.clientX - q.left, e.clientY - q.top]; }; let finger = null;
+ui.addEventListener('pointerdown', (e) => { document.documentElement.removeAttribute('data-kb'); if (e.target.closest('[data-ges]') && !e.button) { e.preventDefault(); unlock(); finger = e.pointerId; gesture('down', ...spot(e)); return; } const h = e.target.closest('[data-hold]'); if (!h || e.button) return; e.preventDefault(); unlock(); try { h.setPointerCapture(e.pointerId); } catch { /* مؤشر انتهى */ } hold(true); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) ui.addEventListener(ev, (e) => { if (e.target.closest?.('[data-hold]')) hold(false); });
-ui.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold]')) e.preventDefault(); });
+ui.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-hold],[data-ges]')) e.preventDefault(); });
 // الكيبورد: المسافة ضغطة مطوّلة، وEnter يشغّل ويوقّف
-addEventListener('keydown', (e) => { document.documentElement.dataset.kb = '1'; if (e.key === 'Escape' && run && !run.over) return pause(!run.paused); if (!e.target.closest?.('[data-hold]') || e.repeat) { if (e.repeat && e.target.closest?.('[data-hold]')) e.preventDefault(); return; } if (e.key === ' ') { e.preventDefault(); unlock(); holdKey = true; hold(true); } else if (e.key === 'Enter') { e.preventDefault(); unlock(); hold(!stage.s.active); } });
+addEventListener('keydown', (e) => { document.documentElement.dataset.kb = '1'; if (e.key === 'Escape' && run && !run.over) return pause(!run.paused); if (e.target.closest?.('[data-ges]')) { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); unlock(); const m = moving(); if (m) { if (m.M.tap) { if (!e.repeat) beat(m); } else advance(m, .09); } return; } if (!e.target.closest?.('[data-hold]') || e.repeat) { if (e.repeat && e.target.closest?.('[data-hold]')) e.preventDefault(); return; } if (e.key === ' ') { e.preventDefault(); unlock(); holdKey = true; hold(true); } else if (e.key === 'Enter') { e.preventDefault(); unlock(); hold(!stage.s.active); } });
 addEventListener('keyup', (e) => { if (e.key === ' ' && holdKey) { holdKey = false; hold(false); } });
 // يضغط عالمشهد نفسه حتى يصب، ويدوّر الكوب بإصبعه بشاشة النتيجة. وميلان الموبايل يحرك الكاميرا
 let grip = null; const onUi = (t) => t.closest?.('button,a,.ksheet,.kres,.kbody2,.khud,.kpause,.kpicks,.who');
-root.addEventListener('pointerdown', (e) => { if (e.button || onUi(e.target)) return; unlock(); if (stage.s.mode === 'done') { grip = { x: e.clientX, id: e.pointerId, turn: true }; return; } if (run && !run.over && $('[data-hold]', ui)) { e.preventDefault(); grip = { id: e.pointerId }; hold(true); } });
-addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || grip) { const r = root.getBoundingClientRect(); stage.aim((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } if (grip?.turn && e.pointerId === grip.id) { stage.turn((e.clientX - grip.x) * .012); grip.x = e.clientX; } });
-for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (!grip || e.pointerId !== grip.id) return; if (grip.turn) stage.drop(); else hold(false); grip = null; });
+root.addEventListener('pointerdown', (e) => { if (e.button || onUi(e.target)) return; unlock(); if (run?.move) { e.preventDefault(); finger = e.pointerId; gesture('down', ...spot(e)); return; } if (stage.s.mode === 'done') { grip = { x: e.clientX, id: e.pointerId, turn: true }; return; } if (run && !run.over && $('[data-hold]', ui)) { e.preventDefault(); grip = { id: e.pointerId }; hold(true); } });
+addEventListener('pointermove', (e) => { if (finger === e.pointerId) { gesture('move', ...spot(e)); return; } if (e.pointerType === 'mouse' || grip) { const r = root.getBoundingClientRect(); stage.aim((e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1); } if (grip?.turn && e.pointerId === grip.id) { stage.turn((e.clientX - grip.x) * .012); grip.x = e.clientX; } });
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => { if (finger === e.pointerId) { finger = null; gesture('up'); return; } if (!grip || e.pointerId !== grip.id) return; if (grip.turn) stage.drop(); else hold(false); grip = null; });
 let lean = null; addEventListener('deviceorientation', (e) => { if (e.gamma == null || grip) return; lean ||= { g: e.gamma, b: e.beta }; lean.g += (e.gamma - lean.g) * .01; lean.b += (e.beta - lean.b) * .01; stage.aim((e.gamma - lean.g) / 18, (e.beta - lean.b) / 22); });
 root.addEventListener('pointerup', (e) => { if (stage.s.mode !== 'seal' || !run || run.over) return; const r = root.getBoundingClientRect(); if (stage.hit(e.clientX - r.left, e.clientY - r.top)) { unlock(); closeCup(); } });
 
