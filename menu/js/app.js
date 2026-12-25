@@ -1,4 +1,4 @@
-import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, keyOf, pic, sized, face, facesOf, inCat, secOf, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
+import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, sizeOf, keyOf, pic, sized, face, facesOf, inCat, secOf, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
 import { SLOGAN } from './slogans.js';
@@ -28,7 +28,7 @@ if (tableHash && O.tableNo(tableHash[1])) { form.type = 'table'; form.table = ta
 let t = TXT[lang];
 const nm = (x) => x[lang] ?? x.ar;
 /** السعة: «350 مل»، والمشروب بحجمين «520 / 650 مل» بالقائمة */
-const vol = (d, size) => (d.food ? '' : `${mlOf(d, size)}${d.xl && !size ? ` / ${mlOf(d, 'xl')}` : ''} ${t.ml}`);
+const vol = (d, size) => (d.food ? '' : `${!d.xl && sizeOf(d) ? `${nm(sizeOf(d)).replace(' ', '\u00a0')}\u00a0· ` : ''}${mlOf(d, size)}${d.xl && !size ? ` / ${mlOf(d, 'xl')}` : ''}\u00a0${t.ml}`);
 const slogan = (d) => SLOGAN[pic(d)][{ ar: 0, en: 1, ku: 2 }[lang]];
 const price = (d) => `${fromPrice(d) ? `<small>${t.from}</small> ` : ''}${O.money(d.price)} <small>${t.cur}${d.unit ? ' ' + t.per[d.unit] : ''}</small>`;
 const sep = () => (lang === 'en' ? ', ' : '، ');
@@ -199,7 +199,7 @@ const saveForm = () => db.set('form', { ...form, table: '', type: form.type === 
 const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); } });
 let step = 1; let ref = ''; // السلة خطوتين: 1 الطلب، 2 المعلومات والإرسال
 function openCart(k = 1) { errs = []; sent = null; step = cart.length ? k : 1; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
-const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [tempOf(d) === 'cold' ? nm(TEMPS.cold) : '', d.xl ? nm(SIZES.find((s) => s.id === l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
+const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [tempOf(d) === 'cold' ? nm(TEMPS.cold) : '', sizeOf(d, l.size) ? nm(sizeOf(d, l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
 function lineView(l, i) {
   const d = byId[l.id], o = optsOf(l);
   return `<article class="line${d.food ? ' fd' : ''}" style="${tone(face(d, l.pick))}"><div class="pic"><img src="${thumb(shown(l))}" alt=""></div><div class="li"><div class="lh"><h3>${nm(d)}</h3><b>${O.money(O.lineTotal(l))} <small>${t.cur}</small></b></div>${o.length ? `<p>${o.join(sep())}</p>` : ''}${l.note ? `<p>${esc(l.note)}</p>` : ''}

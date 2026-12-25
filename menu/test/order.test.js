@@ -152,9 +152,11 @@ test('المشروبات الساخنة تبدي بالثلاثة الجديدة
   assert.deepEqual(inCat('hot').slice(0, 3).map((d) => d.id), ['caramel_ginger_milk_tea', 'corn_milk', 'hot_chocolate']); assert.equal(HOT_GROUPS[0].id, byId.corn_milk.g); assert.deepEqual(inCat('hot').filter((d) => d.g === HOT_GROUPS[0].id).length, 3);
   assert.deepEqual(ML, { espresso: 100, coffee: 350, big: 520, xl: 650 });
   const at = (ml, size) => DRINKS.filter((d) => mlOf(d, size) === ml).map((d) => d.id).sort();
-  assert.deepEqual(at(100), ['hot_espresso']); assert.deepEqual(at(650, 'xl'), DRINKS.filter((d) => d.xl).map((d) => d.id).sort()); assert.equal(at(650, 'xl').length, 4);
+  assert.deepEqual(at(100), ['hot_espresso']); const only = ['lemon_black_tea', 'lemon_jasmine_green_tea', 'mint_lemon_jasmine_tea', 'passion_fruit_jasmine_tea']; // هذني يتقدمون «كبير جداً» بس
+  assert.deepEqual(at(650), only); assert.deepEqual(at(650, 'xl'), [...DRINKS.filter((d) => d.xl).map((d) => d.id), ...only].sort()); assert.equal(at(650, 'xl').length, 8);
+  for (const id of only) { assert.ok(!byId[id].xl, id); const l = line({ id, size: 'xl' }); assert.equal(O.unitPrice(l), byId[id].price, id); assert.ok(O.waText([l], { type: 'pickup' }, { ref: 'A' }).includes(`*1 × ${byId[id].ar}* (كبير جداً)`), id); }
   for (const d of DRINKS.filter((x) => x.cat === 'coffee')) assert.equal(mlOf(d), 350, d.id); for (const d of DRINKS.filter((x) => x.cat === 'hot')) if (d.id !== 'hot_espresso') assert.equal(mlOf(d), /^hot_(caramel_)?bubble_(milk|coffee)/.test(d.id) ? 520 : 350, d.id);
-  for (const d of DRINKS) { if (!['coffee', 'hot'].includes(d.cat)) assert.equal(mlOf(d, 'big'), 520, d.id); if (d.twin) assert.equal(mlOf(d), mlOf(byId[d.twin]), d.id); } for (const d of FOOD) assert.equal(mlOf(d), 0);
+  for (const d of DRINKS) { if (!['coffee', 'hot'].includes(d.cat) && !only.includes(d.id)) assert.equal(mlOf(d, 'big'), 520, d.id); if (d.twin) assert.equal(mlOf(d), mlOf(byId[d.twin]), d.id); } for (const d of FOOD) assert.equal(mlOf(d), 0);
 });
 
 test('بارد وساخن بنفس المشروب', () => {
