@@ -21,7 +21,7 @@ const KEYS = Object.keys(ING);
 export const ingPic = (p) => { const i = KEYS.indexOf(p); return `--x:${(((i % 8) / 7) * 100).toFixed(2)}%;--y:${((((i / 8) | 0) / (Math.ceil(KEYS.length / 8) - 1)) * 100).toFixed(2)}%`; };
 // الأكواب القصيرة تنرسم أقصر حتى تبقى الأحجام منطقية جنب بعضها
 // الأصغر سعة أصغر على الشاشة: إسبريسو 100، قهوة 350، كبير 520. والإسبريسو بنسبته الحقيقية من كوب القهوة
-const tall = (d) => (d.cat === 'coffee' ? 0.76 : d.cat === 'hot' ? (d.cup === 'big' ? 0.94 : 0.8) * (d.mini ? 0.614 : 1) : 1);
+const tall = (d) => (d.cat === 'coffee' ? 0.76 : d.cat === 'hot' ? (d.cup === 'big' ? 0.94 : 0.8) * (d.mini ? 0.614 : 1) : d.cup === 'xl' ? 1.1 : 1);
 // القصة بالشاشات: يوصل الكوب گريب، يخلص اللف، تبدي المكونات، وكل مكوّن شگد ياخذ
 const NEAR = 1, HOLD = 2.2, OPEN = 2.75, STEP = 0.74, TAIL = 0.8;
 // فم الكوب بالصورة ثابت، فاللفّة الكاملة تصير والكاميرا نازلة على جسمه. هذني فمهم يبقى بالشاشة (أقصر، أو بيهم قطع واگفة فوگ)، فيتمايلون بدل ما يلفون
@@ -92,7 +92,7 @@ export class Stage {
   /** نسب الصنف: q العرض÷الارتفاع، r نص عرض الجسم÷الارتفاع */
   shape(d) { if (!d.food) { const m = meta(this.id(d)); return { q: m.q, r: m.hw }; } const t = this.gl.T['c/' + pic(d)], q = t?.w ? t.w / t.h : 1.15; return { q, r: q / 2 }; }
   /** ارتفاع الصنف على الرف: الأكواب حسب قياسها، والأكل حسب عرضه حتى يبقى كله بالشاشة */
-  size(d) { const { cup, W, H, wide, low } = this.box; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : cup * tall(d); }
+  size(d) { const { cup, W, H, wide, low } = this.box; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : (cup * tall(d)) / (low ? 1.1 : 1); } // بالعرض المكان ضيّق: أكبر كوب (650 مل) هو القياس، حتى ما يغطي أسماء الأقسام
   /** مجسّم الحلوى إذا وصل. v من 0 لـ 1 حتى تبدي حركته بهدوء من نفس وگفة الصورة */
   solid(d, dt) { const m = SOLID(d) ? this.gl.mesh(pic(d)) : null; if (m) m.v = Math.min(1, (m.v ?? 0) + dt / 0.9); return m; }
   /** خط السكرول: الكوب أول، وبعده كل مكوّن بصورته */

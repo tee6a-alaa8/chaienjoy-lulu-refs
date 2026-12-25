@@ -1,5 +1,5 @@
 // منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
-import { byId, WAS, DEPTS, EXTRAS, SUGARS, SIZES, SHOP, TEMPS, tempOf, extraName, extraPrice, extrasOf, pickOf } from './data.js';
+import { byId, WAS, DEPTS, EXTRAS, SUGARS, SHOP, TEMPS, tempOf, sizeOf, extraName, extraPrice, extrasOf, pickOf } from './data.js';
 import { hello, bye } from './voice.js';
 
 export const money = (n) => new Intl.NumberFormat('en-US').format(n);
@@ -99,7 +99,7 @@ export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Da
   const [title, line] = hello(ref, now), del = form.type === 'delivery', tab = form.type === 'table', rule = '────────────';
   const out = ['*CHA i ENJOY 茶乙己*', `✨ *${title}*`, line, '', `🧾 *طلب جديد رقم ${ref}*`, rule];
   cart.forEach((l, i) => {
-    const d = byId[l.id], pick = pickOf(d, l.pick), more = [tempOf(d) === 'cold' ? TEMPS.cold.ar : '', d.xl ? SIZES.find((s) => s.id === l.size).ar : d.unit ? UNIT_AR[d.unit] : pick?.price ? pick.ar : ''].filter(Boolean), size = more.length ? ` (${more.join('، ')})` : ''; // الساخن مكتوب باسمه
+    const d = byId[l.id], pick = pickOf(d, l.pick), more = [tempOf(d) === 'cold' ? TEMPS.cold.ar : '', sizeOf(d, l.size) ? sizeOf(d, l.size).ar : d.unit ? UNIT_AR[d.unit] : pick?.price ? pick.ar : ''].filter(Boolean), size = more.length ? ` (${more.join('، ')})` : ''; // الساخن مكتوب باسمه
     if (i) out.push(''); out.push(`${ICON[d.food ?? 'drinks']} *${l.qty} × ${d.ar}*${size}`);
     if (pick && !pick.price) out.push(`▫️ ${(pick.full ?? pick).ar}`);
     if (!d.food) out.push(`▫️ ${SUGARS.find((s) => s.id === l.sugar).ar}`, ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => `▫️ إضافة ${extraName(e, d, 'ar')}`));
