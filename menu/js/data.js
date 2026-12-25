@@ -154,7 +154,7 @@ const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku
 
 export const DRINKS = [
   p('passion_fruit_jasmine_tea', 'شاي الباشن فروت والياسمين', 'Passion Fruit Jasmine Tea', 'چایی پاشن فروت و یاسەمین', 6000, 'fruit_tea', '#f0a92e', ['ice', 'passion', 'lemon', 'jasmine'], { cup: 'xl' }),
-  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate'], { cup: 'xl' }),
+  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate'], { cup: 'big' }),
   p('mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 'Mint Lemon Jasmine Tea', 'چایی یاسەمین و لیمۆ و نەعنا', 5000, 'fruit_tea', '#c3d32f', ['ice', 'mint', 'lemon', 'jasmine'], { best: true, cup: 'xl' }),
   p('lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 'Lemon Jasmine Green Tea', 'چایی سەوزی یاسەمین و لیمۆ', 5000, 'fruit_tea', '#eac433', ['ice', 'lemon', 'jasmine'], { best: true, cup: 'xl' }),
   p('lemon_black_tea', 'شاي أسود بالليمون', 'Lemon Black Tea', 'چایی ڕەش بە لیمۆ', 5500, 'fruit_tea', '#c9713c', ['ice', 'lemon', 'blackTea'], { cup: 'xl' }),
@@ -215,8 +215,8 @@ for (const h of DRINKS) { const c = DRINKS.find((d) => h.id === 'hot_' + d.id); 
 // سعة الأكواب بالمللتر مثل ما گالها المحل: كوب الإسبريسو، كوب القهوة (الورقي الأبيض والشفاف القصير)، الكبير، والكبير جداً
 export const ML = { espresso: 100, coffee: 350, big: 520, xl: 650 };
 export const mlOf = (d, size) => (d.food ? 0 : ML[d.xl && size === 'xl' ? 'xl' : d.mini ? 'espresso' : d.cup ?? (d.cat === 'coffee' || d.cat === 'hot' ? 'coffee' : 'big')]);
-/** حجم الكوب بالاسم: للمشروب بحجمين، وللي يتقدم «كبير جداً» بس (cup: 'xl'). غيرهم حجم واحد وما ينكتب */
-export const sizeOf = (d, size) => (d.xl ? SIZES.find((s) => s.id === size) : d.cup === 'xl' ? SIZES[1] : null);
+/** حجم الكوب بالاسم: للمشروب بحجمين، وللبارد اللي محدد حجمه الوحيد (cup: 'xl' كبير جداً، cup: 'big' كبير). غيرهم ما ينكتب */
+export const sizeOf = (d, size) => (d.xl ? SIZES.find((s) => s.id === size) : d.cat !== 'hot' ? SIZES.find((s) => s.id === d.cup) ?? null : null);
 /** بارد لو ساخن؟ فارغ إذا المشروب شكل واحد */
 export const tempOf = (d) => (d.twin ? (d.cat === 'hot' ? 'hot' : 'cold') : '');
 
