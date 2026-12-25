@@ -154,7 +154,7 @@ const p = (id, ar, en, ku, price, cat, tint, parts, o = {}) => ({ id, ar, en, ku
 
 export const DRINKS = [
   p('passion_fruit_jasmine_tea', 'شاي الباشن فروت والياسمين', 'Passion Fruit Jasmine Tea', 'چایی پاشن فروت و یاسەمین', 6000, 'fruit_tea', '#f0a92e', ['ice', 'passion', 'lemon', 'jasmine'], { cup: 'xl' }),
-  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate']),
+  p('pomegranate_lemon_tea', 'شاي الرمان والليمون', 'Pomegranate Lemon Tea', 'چایی هەنار و لیمۆ', 5500, 'fruit_tea', '#d32f3f', ['ice', 'lemon', 'tea', 'pomegranate'], { cup: 'xl' }),
   p('mint_lemon_jasmine_tea', 'شاي الياسمين والليمون بالنعناع', 'Mint Lemon Jasmine Tea', 'چایی یاسەمین و لیمۆ و نەعنا', 5000, 'fruit_tea', '#c3d32f', ['ice', 'mint', 'lemon', 'jasmine'], { best: true, cup: 'xl' }),
   p('lemon_jasmine_green_tea', 'شاي الياسمين والليمون', 'Lemon Jasmine Green Tea', 'چایی سەوزی یاسەمین و لیمۆ', 5000, 'fruit_tea', '#eac433', ['ice', 'lemon', 'jasmine'], { best: true, cup: 'xl' }),
   p('lemon_black_tea', 'شاي أسود بالليمون', 'Lemon Black Tea', 'چایی ڕەش بە لیمۆ', 5500, 'fruit_tea', '#c9713c', ['ice', 'lemon', 'blackTea'], { cup: 'xl' }),

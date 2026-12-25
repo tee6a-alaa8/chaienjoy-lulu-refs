@@ -92,7 +92,7 @@ export class Stage {
   /** نسب الصنف: q العرض÷الارتفاع، r نص عرض الجسم÷الارتفاع */
   shape(d) { if (!d.food) { const m = meta(this.id(d)); return { q: m.q, r: m.hw }; } const t = this.gl.T['c/' + pic(d)], q = t?.w ? t.w / t.h : 1.15; return { q, r: q / 2 }; }
   /** ارتفاع الصنف على الرف: الأكواب حسب قياسها، والأكل حسب عرضه حتى يبقى كله بالشاشة */
-  size(d) { const { cup, W, H, wide, low } = this.box; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : cup * tall(d); }
+  size(d) { const { cup, W, H, wide, low } = this.box; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : (cup * tall(d)) / (low ? 1.1 : 1); } // بالعرض المكان ضيّق: أكبر كوب (650 مل) هو القياس، حتى ما يغطي أسماء الأقسام
   /** مجسّم الحلوى إذا وصل. v من 0 لـ 1 حتى تبدي حركته بهدوء من نفس وگفة الصورة */
   solid(d, dt) { const m = SOLID(d) ? this.gl.mesh(pic(d)) : null; if (m) m.v = Math.min(1, (m.v ?? 0) + dt / 0.9); return m; }
   /** خط السكرول: الكوب أول، وبعده كل مكوّن بصورته */
