@@ -45,8 +45,10 @@ export function addLine(cart, line) {
   if (i < 0) return [...cart, l];
   return cart.map((x, j) => (j === i ? { ...x, qty: Math.min(MAX_QTY, x.qty + l.qty) } : x));
 }
+/** الصنف المعدّل يبقى بمكانه بالقائمة. وإذا صار نفس صنف ثاني بالضبط، ينجمعون */
 export function replaceLine(cart, index, line) {
-  return addLine(cart.filter((_, j) => j !== index), line);
+  const rest = cart.filter((_, j) => j !== index), l = cleanLine(line);
+  return !l || rest.some((x) => lineKey(x) === lineKey(l)) ? addLine(rest, line) : [...rest.slice(0, index), l, ...rest.slice(index)];
 }
 export function setQty(cart, index, qty) {
   return qty < 1 ? cart.filter((_, j) => j !== index) : cart.map((x, j) => (j === index ? { ...x, qty: Math.min(MAX_QTY, qty) } : x));

@@ -43,7 +43,7 @@ const settle = (o) => { const d = o.at.paid ? F.owed(o) : 0; return d ? `<div cl
 const tools = (o) => (F.EDITABLE.includes(o.status) ? `<div class="two tool">${o.lines.some((l) => !l.ask) ? `<button type="button" class="btn line" data-miss="${o.id}">صنف غير متوفر</button>` : ''}<button type="button" class="btn line" data-edit="${o.id}">عدّل الطلب</button></div>` : '');
 function acts(o) {
   if (F.asking(o)) return '';
-  if (o.status === 'new') return go(o, 'accept', 'أوافق على الطلب');
+  if (o.status === 'new') return go(o, 'accept', 'أوافق على الطلب') + (o.hush ? '<p class="hushed">تنبيه هذا الطلب موقوف. إذا محد رد عليه، يرجع يذكّركم بعد 5 دقايق.</p>' : `<button type="button" class="btn line" data-hush="${o.id}">وقّف تنبيه هذا الطلب</button>`);
   if (o.status === 'pay' && F.byTransfer(o)) return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : `${B.settings.transfer?.number ? '' : '<p class="hot">رقم حساب المحل مو مضاف. صاحب المحل يضيفه من زر اسمه فوق.</p>'}${wa(o, 'ارسل المبلغ ورقم الحساب بالواتساب')}${go(o, 'paid', `وصل التحويل ${iqd(F.total(o))}، ابدوا التحضير`)}`) + `<button type="button" class="lk" data-act="cash" data-how="" data-id="${o.id}">الزبون يدفع كاش بدل التحويل</button>`;
   if (o.status === 'pay') return go(o, 'paid', `استلمت ${iqd(F.total(o))}، ابدوا التحضير`);
   if (o.status === 'making') {
@@ -62,7 +62,7 @@ function draw() {
   $('#tabs').innerHTML = LANES.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="--k:var(--${k})"><b>${by[k].length}</b>${t}</button>`).join('');
   const off = Object.keys(B.stock ?? {}).length; $('#n-off').hidden = !off; $('#n-off').textContent = off; $('#n-off').setAttribute('aria-label', `${off} غير متوفر`); if (view === 'stock') desk.drawStock($('#stock'));
   const was = $('#past')?.open;
-  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${k === 'new' && n ? (loud().length ? '<button type="button" class="btn line hushb" data-hush>وقّف الرنين هالمرة</button>' : '<p class="hushed">الرنين موقوف. إذا محد رد على الطلب، يرجع يذكّركم بعد 5 دقايق.</p>') : ''}${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
+  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
     + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}${o.at.paid && F.owed(o) ? ` <button type="button" class="lk" data-act="settle" data-id="${o.id}">${F.owed(o) > 0 ? `استلمنا ${iqd(F.owed(o))}` : `رجّعنا للزبون ${iqd(-F.owed(o))}`}</button>` : ''}</span></li>`).join('')}</ul></details>` : '');
   seen = Object.fromEntries(B.open.map((o) => [o.id, o.status]));
   if (focus) { const f = document.getElementById(focus); f?.focus({ preventScroll: true }); if (pos != null) try { f?.setSelectionRange(pos, pos); } catch { /* مو حقل كتابة */ } }
@@ -76,10 +76,10 @@ function drawRing() {
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.img ?? l.id))].slice(0, 3), more = L.length - 1;
-  ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
+  const had = ring.contains(document.activeElement); ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
     <div class="mid">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${items(o)}${sum(o)}</div>
-    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" data-miss="${o.id}">صنف غير متوفر</button></div><div class="two"><button type="button" class="btn line" data-hush>وقّف الرنين</button><button type="button" class="btn line" id="mini">باقي الطلبات</button></div></footer></div>`;
-  if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }
+    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" data-miss="${o.id}">صنف غير متوفر</button></div><div class="two"><button type="button" class="btn line" data-hush="${o.id}">وقّف التنبيه</button><button type="button" class="btn line" id="mini">باقي الطلبات</button></div></footer></div>`;
+  if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; } else if (had) $('#ring-t').focus({ preventScroll: true });
 }
 ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
 bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; mode = ''; drawRing(); } }));
@@ -138,8 +138,8 @@ async function openMe() {
 /* ───── المنبّه: يرن حتى لو الموبايل بالصامت وهالصفحة مسدودة ───── */
 const android = /Android/i.test(navigator.userAgent); let watch, mode = 'ok';
 const linked = (n) => (n ? `متصل هسه: ${n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : `${n} موبايلات`}` : 'ماكو موبايل متصل بعد');
-/** زر «وقّف الرنين»: يسكت على كل الأجهزة، والطلب يبقى ينتظر */
-async function hush(b) { b.disabled = true; try { await shop.hush(); bell.stop(); await pull(true); still(); toast('وقف الرنين. الطلب بعده ينتظر جوابكم'); } catch (e) { b.disabled = false; toast(e.message, true); } }
+/** زر «وقّف التنبيه»: يسكّت هذا الطلب بس على كل الأجهزة، ويبقى ينتظر. إذا أكو غيره بعده ما انشاف، يطلع هو ويكمل الرنين */
+async function hush(b) { b.disabled = true; try { await shop.hush(+b.dataset.hush || undefined); bell.stop(); await pull(true); still(); toast(loud().length ? 'وقف تنبيه هذا الطلب. وأكو غيره ينتظر' : 'وقف التنبيه. الطلب بعده ينتظر جوابكم'); } catch (e) { b.disabled = false; toast(e.message, true); } }
 /** نسخة ntfy القديمة ما تسكت وحدها: ننطيهم زر يفتح صفحتها ويسكت الصوت بنفس اللحظة */
 let silence = '', stuck = 0;
 function still() { if (B.alarm?.old) { stuck = Date.now() + 60000; mode = ''; health(B.alarm); } }
@@ -147,7 +147,7 @@ async function openAlarm() {
   let A; try { A = await shop.alarm(); } catch (e) { toast(e.message, true); return; }
   openSheet(`<h2 id="sheet-t" tabindex="-1">المنبّه، حتى بالصامت</h2>
     <p>وضع السكون يكتم إشعارات المتصفح. هذا المنبّه يطلع بصوت «المنبّه» مال الموبايل نفسه، حتى والشاشة مقفولة، ويوقف أول ما أحد يوافق على الطلب أو يعتذر عنه.</p>
-    <button type="button" class="btn" data-hush>وقّف الرنين هسه</button>
+    <button type="button" class="btn" data-hush>وقّف كل التنبيهات هسه</button>
     ${A.old ? `<div class="old"><b>تطبيق ntfy بالموبايل نسخته قديمة</b><p>من توافقون على الطلب يختفي الإشعار بس الصوت يبقى يرن. هذا عطل بالتطبيق، وانحل بالنسخة 1.26.0.</p><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">حدّثوه من Google Play</a>${android ? `<a class="btn line" href="${esc(A.silence)}">بعده يرن؟ سكّتوه من هنا</a>` : ''}<p>إذا بعده ما طلع التحديث: افتحوا ntfy واضغطوا على «طلبات CHA i ENJOY»، ويسكت فوراً.</p></div>` : ''}
     <p class="link${A.on ? ' on' : ''}" id="al-on" role="status">${linked(A.on)}</p>
     <ol class="steps">

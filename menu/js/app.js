@@ -176,10 +176,11 @@ function openDrink(k, idx = -1) {
   };
   f.oninput = upd; f.onsubmit = (e) => { e.preventDefault(); $('#dadd').click(); };
   $$('[data-q]', dd).forEach((b) => { b.onclick = () => { l.qty = clamp(l.qty + +b.dataset.q, 1, O.MAX_QTY); upd(); }; });
-  $('#dadd').onclick = () => { const img = $('.hd img', dd); const box = { getBoundingClientRect: () => r }; const r = img.getBoundingClientRect(); dd.close(); put(l, idx, box, also); if (idx >= 0) openCart(); };
+  $('#dadd').onclick = () => { const img = $('.hd img', dd); const box = { getBoundingClientRect: () => r }; const r = img.getBoundingClientRect(); dd.close(); put(l, idx, box, also); };
   upd(); dd.scrollTop = 0; dd.showModal(); $('#dname').focus({ preventScroll: true });
 }
-dd.addEventListener('close', () => { if (!dd.open) dd.innerHTML = ''; }); // إذا انفتح مشروب ثاني بنفس اللحظة، لا تفرّغه
+let from = -1; // رقم الصنف اللي انفتح من السلة: من يحفظ أو يسد، يرجع لنفس مكانه بالسلة
+dd.addEventListener('close', () => { if (dd.open) return; dd.innerHTML = ''; const i = from; from = -1; if (i >= 0 && !$('dialog[open]')) { openCart(step); const e = $(`[data-edit="${Math.min(i, cart.length - 1)}"]`, cd); e?.scrollIntoView({ block: 'center' }); e?.focus({ preventScroll: true }); } }); // إذا انفتح مشروب ثاني بنفس اللحظة، لا تفرّغه
 
 /* ───── محتار؟ ───── */
 const md = $('#mood');
@@ -199,8 +200,8 @@ function seen() { try { const s = sessionStorage.getItem('chai.seen'); sessionSt
 const cd = $('#cart-dlg'); let sent = null; let errs = []; let busy = false;
 const saveForm = () => db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type });
 const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); } });
-let step = 1; let ref = ''; // السلة خطوتين: 1 الطلب، 2 المعلومات والإرسال
-function openCart(k = 1) { errs = []; sent = null; step = cart.length ? k : 1; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
+let step = 1; let ref = ''; let resume = 1; // السلة ثلاث خطوات: 1 الطلب، 2 المعلومات، 3 المراجعة والإرسال. resume: ضغط «ضيف بعد» من المراجعة، فالسلة ترجعه إلها
+function openCart(k = resume) { errs = []; sent = null; step = !cart.length || cart.some(O.isOut) ? 1 : k === 3 && O.checkForm(form).length ? 2 : k; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
 const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [tempOf(d) === 'cold' ? nm(TEMPS.cold) : '', sizeOf(d, l.size) ? nm(sizeOf(d, l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
 function lineView(l, i) {
   const d = byId[l.id], o = optsOf(l), F = face(d, l.pick);
@@ -221,6 +222,12 @@ function tableView(sum) {
 function payView() {
   const now = O.payOf(form); return `<fieldset class="how two"><legend>${t.payHow}</legend><div class="opts">${[['cash', t.cashT, t.cashS], ['transfer', t.trT, t.trS]].map(([k, a, b]) => `<label class="opt"><input type="radio" name="pay" value="${k}" ${now === k ? 'checked' : ''} ${k === 'transfer' ? 'aria-describedby="tr-n"' : ''}><span>${ICO[k]}<b>${a}</b><small>${b}</small></span></label>`).join('')}</div><p class="small" id="tr-n" ${now === 'transfer' ? '' : 'hidden'}>${t.trNote}</p></fieldset>`;
 }
+/** المراجعة قبل الإرسال: كل صنف يتغير عدده وخياراته أو ينحذف من مكانه، ويضيف بعد، ويصحح معلوماته */
+function reviewView(del) {
+  const h = (k, a) => `<div class="rh"><h3>${k}</h3>${a}</div>`, tab = form.type === 'table', tr = O.payOf(form) === 'transfer', note = String(form.note ?? '').trim();
+  return `${sent ? '' : `<p class="small">${t.revB}</p>`}<section class="rev">${h(t.yours, `<span class="small">${t.items(O.cartCount(cart), cart.some((l) => byId[l.id].food))}</span>`)}<div class="lines">${cart.map(lineView).join('')}</div><button type="button" class="btn ghost wide" id="addm">${t.more2}</button>${del && !O.freeDelivery(cart) ? `<p class="small near">${t.toFree(O.toFree(cart))}</p>` : ''}</section>
+    <section class="recap">${h(t.infoS, `<button type="button" class="lk" data-step="2">${t.edit}</button>`)}<div class="who"><p><b>${acc.t.type[form.type]}${tab ? ` ${num(O.tableNo(form.table))}` : ''}</b></p>${del ? `<p>${esc(form.address)}</p>` : ''}<p>${esc(form.name)}${tab ? '' : ` · <bdi dir="ltr">${esc(form.phone)}</bdi>`}</p>${del ? `<p>${(tr ? [t.trT, t.trS] : [t.cashT, t.cashS]).join(sep())}</p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>${bill(del)}</section>`;
+}
 /** الرسالة الجاهزة داخل الزر نفسه، حتى الواتساب ينفتح بأول ضغطة وين ما كان المنيو مفتوح */
 function sync() { const a = $('#send'); if (a) a.href = O.waLink(O.waText(cart, form, { lang, ref })); }
 const money = () => `${O.money(O.cartTotal(cart))} <small>${t.cur}</small>`;
@@ -229,53 +236,60 @@ function bill(del) {
 }
 function renderCart() {
   const n = O.cartCount(cart), x = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
-  if (!n) { cd.innerHTML = `${x}<div class="body"><h2 id="cname">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p><div class="trio3">${forMood('best', new Date().getDate()).map((d) => `<button type="button" data-more="${d.id}" style="${tone(d)}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button>`).join('')}</div>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
+  if (!n) { step = resume = 1; cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p><div class="trio3">${forMood('best', new Date().getDate()).map((d) => `<button type="button" data-more="${d.id}" style="${tone(d)}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button>`).join('')}</div>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
   const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`, wa = !(tab && acc.shop); ref ||= O.orderRef();
-  const at = sent ? 3 : step, prog = `<ol class="prog">${t.prog.map((p, i) => `<li class="${i + 1 < at ? 'done' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}><i>${num(i + 1)}</i>${p}</li>`).join('')}</ol>`;
+  const at = step, prog = `<ol class="prog">${t.prog.map((p, i) => `<li class="${i + 1 < at ? 'done' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1 < at ? `<button type="button" data-step="${i + 1}"><i>${num(i + 1)}</i>${p}</button>` : `<i>${num(i + 1)}</i>${p}`}</li>`).join('')}</ol>`;
   if (step === 1) {
-    cd.innerHTML = `${x}<div class="body"><h2 id="cname">${t.cart} <small>${t.items(n, cart.some((l) => byId[l.id].food))}</small></h2>${prog}
+    cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart} <small>${t.items(n, cart.some((l) => byId[l.id].food))}</small></h2>${prog}
     ${cart.some(O.isOut) ? `<div class="goneT" role="alert"><b>${t.goneT}</b>${t.goneB}</div>` : ''}<div class="lines">${cart.map(lineView).join('')}</div>
     ${del ? `<div class="ship">${O.freeDelivery(cart) ? `<b>${t.free}</b>` : `${t.toFree(O.toFree(cart))}<progress max="${SHOP.freeFrom}" value="${O.freeCups(cart)}" aria-hidden="true"></progress><small>${t.freeNote}</small>`}</div>` : ''}
     <section class="with"><h3>${t.withCart}</h3><ul>${forCart(cart).map((d) => `<li style="${tone(d)}"><button type="button" data-more="${keyOf(d)}" aria-label="${esc(t.quick(full(d)))}"><img src="${thumb(d)}" alt=""><span>${full(d)}</span><b>+ ${O.money(d.price)}</b></button></li>`).join('')}</ul></section></div>
     <div class="buy"><button type="button" class="btn ghost" data-close>${t.more2}</button><button type="button" class="btn main" id="go"><span>${t.go}</span><b>${money()}</b></button></div>`;
-    $('#go').onclick = () => { look(); if (cart.some(O.isOut)) { const g = $('.gone', cd); g.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); $('button', g).focus({ preventScroll: true }); return; } step = 2; renderCart(); cd.scrollTop = 0; $('#cname').focus({ preventScroll: true }); }; return;
+    $('#go').onclick = () => { look(); if (cart.some(O.isOut)) { const g = $('.gone', cd); g.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); $('button', g).focus({ preventScroll: true }); return; } to(2); }; return;
   }
-  cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${tab ? t.infoS : t.infoS}</h2>${prog}
-    ${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${sent.fail ? acc.t.fail : tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}
+  if (step === 2) {
+    cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.infoS}</h2>${prog}
     <form id="cf" novalidate><fieldset class="how"><legend>${t.how}</legend><div class="opts">${['delivery', 'pickup', 'table'].map((k) => `<label class="opt"><input type="radio" name="type" value="${k}" ${form.type === k ? 'checked' : ''}><span>${ICO[k]}<b>${t[k]}</b><small>${t.howS[k]}</small></span></label>`).join('')}</div>${form.type === 'delivery' ? '' : `<p class="small">${t.stampY}</p>`}</fieldset>
-      ${fld('name', t.name, 'text', 'autocomplete="name" maxlength="60"')}${tab ? tableView(sum) : fld('phone', t.phone, 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr" placeholder="0770 123 4567"')}${del ? fld('address', t.address, 'text', `autocomplete="street-address" maxlength="200" placeholder="${esc(t.addressPh)}"`) : ''}${fld('note', t.orderNote, 'text', 'maxlength="200"')}${del ? payView() : ''}</form>
-    <section class="recap"><div class="rh"><h3>${t.yours}</h3><button type="button" class="lk" id="back">${t.edit}</button></div><ul>${cart.map((l) => `<li><b>${l.qty} ×</b><span>${nm(byId[l.id])}<small>${optsOf(l).join(sep())}</small></span><em>${O.money(O.lineTotal(l))}</em></li>`).join('')}</ul>${bill(del)}</section></div>
+      ${fld('name', t.name, 'text', 'autocomplete="name" maxlength="60"')}${tab ? tableView(sum) : fld('phone', t.phone, 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr" placeholder="0770 123 4567"')}${del ? fld('address', t.address, 'text', `autocomplete="street-address" maxlength="200" placeholder="${esc(t.addressPh)}"`) : ''}${fld('note', t.orderNote, 'text', 'maxlength="200"')}${del ? payView() : ''}</form></div>
+    <div class="buy"><button type="button" class="btn ghost" data-step="1">${t.backS}</button><button type="submit" form="cf" class="btn main" id="go"><span>${t.rev}</span><b>${money()}</b></button></div>`;
+    const f = $('#cf'); f.onsubmit = (e) => { e.preventDefault(); errs = O.checkForm(form); if (errs.length) { renderCart(); $('#f-' + errs[0])?.focus(); return; } to(3); };
+    f.oninput = (e) => { const k = e.target.name; form[k] = e.target.value; saveForm(); if (k !== 'table' && errs.includes(k) && !O.checkForm(form).includes(k)) { errs = errs.filter((q) => q !== k); const w = e.target.closest('.fld'); w.classList.remove('bad'); $('.er', w)?.remove(); e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); } if (e.target.name === 'table' && errs.includes('table')) { errs = errs.filter((q) => q !== 'table'); keep(renderCart, '[name=table]:checked'); }
+      if (e.target.name === 'pay') $('#tr-n').hidden = O.payOf(form) !== 'transfer';
+      if (e.target.name === 'type') { errs = []; keep(() => renderCart(), `[name=type][value=${form.type}]`); } };
+    return;
+  }
+  cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.revT}</h2>${prog}
+    ${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${sent.fail ? acc.t.fail : tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}${reviewView(del)}</div>
     <div class="buy col"><a class="btn main ${wa ? 'green' : ''}" id="send" target="_blank" rel="noopener" href="#" ${busy ? 'aria-busy="true"' : ''}>${wa ? ICO.wa : ''}<span>${busy ? acc.t.sending : wa ? t.send : t.sendIn}</span><b>${money()}</b></a><p class="small">${!acc.shop ? t.sendHint : acc.demo ? acc.t.hintDemo : tab ? acc.t.hintIn : acc.t.hintWa}</p></div>`;
-  sync(); $('#back').onclick = () => { step = 1; sent = null; renderCart(); cd.scrollTop = 0; };
-  const f = $('#cf'); f.onsubmit = (e) => { e.preventDefault(); $('#send').click(); };
-  f.oninput = (e) => { const k = e.target.name; form[k] = e.target.value; saveForm(); sync(); if (k !== 'table' && errs.includes(k) && !O.checkForm(form).includes(k)) { errs = errs.filter((q) => q !== k); const w = e.target.closest('.fld'); w.classList.remove('bad'); $('.er', w)?.remove(); e.target.removeAttribute('aria-invalid'); e.target.removeAttribute('aria-describedby'); } if (e.target.name === 'table' && errs.includes('table')) { errs = errs.filter((q) => q !== 'table'); keep(renderCart, '[name=table]:checked'); }
-    if (e.target.name === 'pay') $('#tr-n').hidden = O.payOf(form) !== 'transfer';
-    if (e.target.name === 'type') { errs = []; keep(() => renderCart(), `[name=type][value=${form.type}]`); } };
+  sync(); $('#addm').onclick = () => { resume = 3; cd.close(); toast(t.addMore, null, true); };
   $('#send').onclick = async (e) => {
     if (busy) { e.preventDefault(); return; }
-    errs = O.checkForm(form); if (errs.length) { e.preventDefault(); renderCart(); $('#f-' + errs[0])?.focus(); return; }
+    if (O.checkForm(form).length) { e.preventDefault(); to(2); $('#go').click(); return; }
     const no = ref, text = O.waText(cart, form, { lang, ref: no }), href = O.waLink(text), a = e.currentTarget; last = cart; db.set('last', last);
     if (!acc.shop) { sent = { ref: no, href }; setTimeout(() => { renderCart(); cd.scrollTop = 0; renderBar(); }, 400); return; }
     if (!wa) e.preventDefault(); // داخل المحل يكفي الكاشير. بالتوصيل والاستلام ينفتح الواتساب من الرابط نفسه، والطلب يوصل للكاشير بنفس اللحظة
     busy = true; $('span', a).textContent = acc.t.sending; a.setAttribute('aria-busy', 'true');
-    try { await acc.place({ cart, form, ref: no, text }); cart = []; sent = null; ref = ''; step = 1; saveCart(); } catch (er) {
-      if (er.body?.fields?.length) errs = er.body.fields; else if (er.body?.error === 'sold_out') { step = 1; stock(er.body.off ?? []); } else sent = { ref: no, href, fail: true };
+    try { await acc.place({ cart, form, ref: no, text }); cart = []; sent = null; ref = ''; step = resume = 1; saveCart(); } catch (er) {
+      if (er.body?.fields?.length) { errs = er.body.fields; step = 2; } else if (er.body?.error === 'sold_out') { step = 1; stock(er.body.off ?? []); } else sent = { ref: no, href, fail: true };
       if (er.body?.error === 'closed') { acc.shop = null; sent.fail = false; }
     } finally { busy = false; if (cd.open) { renderCart(); cd.scrollTop = 0; } }
   };
   $('#cdone')?.addEventListener('click', () => { cart = []; sent = null; ref = ''; saveCart(); cd.close(); });
 }
+/** خطوة ثانية بالسلة. من يرجع للأولى، السلة تبدي من الأول */
+function to(k) { step = k; if (k === 1) resume = 1; sent = null; errs = []; renderCart(); cd.scrollTop = 0; $('#cname').focus({ preventScroll: true }); }
 /** «غير متوفر مؤقتاً» يوصل من شاشة الكاشير: المسرح والقائمة والسلة يتبدلون بدون تحديث الصفحة */
 function stock(keys) { if (!setOff(keys)) return; renderList(); renderBar(); if (stage.d) deck(stage.d, stage.cat); if (cd.open && !busy && !sent) { if (cart.some(O.isOut)) step = 1; keep(renderCart); } }
 const look = () => document.visibilityState === 'visible' && acc.shop?.config().then(() => stock(acc.shop.off ?? []), () => {});
-function keep(fn, focusSel) { const y = cd.scrollTop; fn(); cd.scrollTop = y; if (focusSel) $(focusSel, cd)?.focus({ preventScroll: true }); }
+function keep(fn, focusSel) { const y = cd.scrollTop; fn(); cd.scrollTop = y; if (focusSel) ($(focusSel, cd) ?? $('#cname'))?.focus({ preventScroll: true }); }
 cd.addEventListener('click', (e) => {
-  const q = e.target.closest('[data-cq]'), ed = e.target.closest('[data-edit]'), rm = e.target.closest('[data-del]'), sw = e.target.closest('[data-swap]');
+  const q = e.target.closest('[data-cq]'), ed = e.target.closest('[data-edit]'), st = e.target.closest('[data-step]'), rm = e.target.closest('[data-del]'), sw = e.target.closest('[data-swap]');
   if (sw) { const [i, k] = sw.dataset.swap.split(','), l = cart[+i]; cart = O.replaceLine(cart, +i, { ...l, ...lineOf(k), qty: l.qty, size: 'big', pick: byKey[k].pick }); saveCart(); keep(renderCart, '#go'); return; }
   if (q) { const [i, k] = q.dataset.cq.split(',').map(Number); cart = O.setQty(cart, i, cart[i].qty + k); sent = null; saveCart(); keep(renderCart, `[data-cq="${i},${k}"]`); }
+  if (st && !busy) { to(+st.dataset.step); return; }
   if (rm) { cart = O.setQty(cart, +rm.dataset.del, 0); sent = null; saveCart(); keep(renderCart, '.lk,.x'); }
   const mo = e.target.closest('[data-more]'); if (mo) { const d = byKey[mo.dataset.more]; if (d.opts?.must && !d.key) { cd.close(); openDrink(d.id); return; } cart = O.addLine(cart, lineOf(mo.dataset.more)); saveCart(); keep(renderCart, '[data-more],#go'); }
-  if (ed) { cd.close(); openDrink(cart[+ed.dataset.edit].id, +ed.dataset.edit); }
+  if (ed) { from = +ed.dataset.edit; cd.close(); openDrink(cart[from].id, from); }
 });
 
 /* ───── اللغة والبداية ───── */

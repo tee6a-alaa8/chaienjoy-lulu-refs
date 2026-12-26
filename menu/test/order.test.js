@@ -204,6 +204,8 @@ test('السلة: دمج المتشابه وفصل المختلف والتعدي
   assert.equal(c.length, 2); assert.equal(O.cartCount(c), 4); assert.equal(O.toFree(c), 1); assert.ok(!O.freeDelivery(c));
   c = O.replaceLine(c, 1, { id: 'strawberry_matcha', extras: ['bubble', 'sago'], qty: 1 });
   assert.equal(c.length, 1); assert.ok(!O.freeDelivery(c));
+  const three = ['strawberry_matcha', 'london_cake', 'americano'].reduce((a, id) => O.addLine(a, { id }), []); // التعديل ما يغير مكان الصنف
+  assert.deepEqual(O.replaceLine(three, 0, { id: 'strawberry_matcha', sugar: 'none', qty: 2 }).map((l) => `${l.id} ${l.qty}`), ['strawberry_matcha 2', 'london_cake 1', 'americano 1']);
   c = O.setQty(c, 0, 5); assert.ok(O.freeDelivery(c)); assert.equal(O.cartTotal(c), 5 * 8500);
   assert.equal(O.setQty(c, 0, 0).length, 0);
   assert.equal(O.cleanLine({ id: 'x' }), null); assert.equal(O.cleanLine(null), null);

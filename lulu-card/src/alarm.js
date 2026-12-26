@@ -22,25 +22,25 @@ const since = (s) => { const m = /^([0-9a-z]{7,10})_/.exec(String(s ?? '')); ret
 function ringMsg({ seq, ms, title, message }) {
   const url = `${config.baseUrl}/orders`;
   return { id: mid(ms, seq, 'r'), sequence_id: seq, time: sec(ms), event: EVENTS.ring, topic: topic(), priority: 5, title, message: `${message} وافقوا من شاشة الطلبات حتى يوقف.`, click: url, icon: `${config.baseUrl}/menu/img/b/orders-192.png`,
-    actions: [{ id: 'open', action: 'view', label: 'افتح الطلبات', clear: true, url }, { id: 'hush', action: 'http', label: 'وقّف الرنين', clear: true, method: 'POST', url: `${config.baseUrl}/${topic()}/hush` }] };
+    actions: [{ id: 'open', action: 'view', label: 'افتح الطلبات', clear: true, url }, { id: 'hush', action: 'http', label: 'وقّف التنبيه', clear: true, method: 'POST', url: `${config.baseUrl}/${topic()}/hush?s=${seq}` }] };
 }
 const stopMsg = (seq, ms) => ({ id: mid(ms, seq, 's'), sequence_id: seq, time: sec(ms), event: EVENTS.stop, topic: topic() });
 /** نفس الرسالة للنسخة القديمة: الضغطة تفتح صفحة ntfy وتسكّته، وبعد الموافقة يبقى إشعار واحد هادي بداله حتى يلگون شي يضغطونه */
 function forOld(m, host) {
-  const ms = since(m.id), silence = { id: 'hush', action: 'view', label: 'وقّف الرنين', clear: true, url: `ntfy://${host}/${topic()}${config.baseUrl.startsWith('http://') ? '?secure=false' : ''}` };
+  const ms = since(m.id), silence = { id: 'hush', action: 'view', label: 'وقّف التنبيه', clear: true, url: `ntfy://${host}/${topic()}${config.baseUrl.startsWith('http://') ? '?secure=false' : ''}` };
   if (m.event === EVENTS.ring) { const { click, ...r } = m; return [{ ...stopMsg('quiet', ms), id: mid(ms, m.sequence_id, 'q') }, { ...r, message: m.message.replace(/وافقوا من شاشة الطلبات حتى يوقف\.$/, 'اضغطوا هنا حتى يسكت، ووافقوا من شاشة الطلبات.'), actions: [silence, { ...m.actions[0], clear: false }] }]; }
   return [m, { id: mid(ms, m.sequence_id, 'n'), sequence_id: 'quiet', time: m.time, event: EVENTS.ring, topic: m.topic, priority: 2, title: 'الموبايل بعده يرن؟ اضغطوا هنا', message: 'هاي نسخة ntfy قديمة وما تسكت وحدها. حدّثوها من Google Play.', actions: [silence] }];
 }
 const send = (m) => { for (const c of [...live]) c.put(m); return live.size; };
 
 let words = null, quiet = null;
-/** orders.js يگول شلون ينكتب الطلب، وشنو يصير من ينضغط «وقّف الرنين» */
+/** orders.js يگول شلون ينكتب الطلب، وشنو يصير من ينضغط «وقّف التنبيه» */
 export const describe = (fn) => { words = fn; };
 export const onHush = (fn) => { quiet = fn; };
 const seqOf = (row) => `order-${row.id}`;
 export const ring = (row, ms = Date.now()) => send(ringMsg({ seq: seqOf(row), ms, ...words(row) }));
 export const stop = (row, ms = Date.now()) => send(stopMsg(seqOf(row), ms));
-/** يسكّت كل الموبايلات هسه، حتى لو ماكو طلب ينتظر */
+/** يسكّت هذني الطلبات على كل الموبايلات. بدون طلبات: يسكّت أي صوت باقي */
 export const hushAll = (rows = [], ms = Date.now()) => { for (const m of rows.length ? rows.map((r) => stopMsg(seqOf(r), ms)) : [stopMsg('all', ms)]) send(m); return alarmState(); };
 /** شوكت انردّ على الطلب: أول شي صار بعد وصوله. تحديثاته اللي بعدها ما ترجع تدز أمر وقف */
 const answered = (r) => Math.min(r.updated_ms, ...Object.entries(JSON.parse(r.json).at ?? {}).filter(([k]) => k !== 'new').map(([, v]) => v));
@@ -71,7 +71,10 @@ const who = (req) => ({ old: isOld(req.headers['user-agent']), host: /^[\w.-]+(:
 export function alarmHttp(req, res, next) {
   const m = /^\/(cha_[\w-]{16,60})\/(json|auth|hush)$/.exec(req.path); if (!m || req.method !== (m[2] === 'hush' ? 'POST' : 'GET')) return next();
   if (!isTopic(m[1])) return res.sendStatus(403);
-  if (m[2] === 'hush') { quiet ? quiet() : hushAll(); return res.json({ success: true }); }
+  if (m[2] === 'hush') { // s = رقم التنبيه المضغوط: هو بس يوقف. رنة التجربة ما تأثر على الطلبات
+    const s = String(req.query.s ?? ''), id = /^order-(\d+)$/.exec(s)?.[1];
+    if (/^test-[0-9a-z]+$/.test(s)) send(stopMsg(s, Date.now())); else quiet ? quiet(id) : hushAll(); return res.json({ success: true });
+  }
   if (m[2] === 'auth') return res.json({ success: true });
   const from = since(req.query.since); res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
   if (req.query.poll === '1') { const w = who(req); return res.send(missed(from).flatMap((x) => (w.old ? forOld(x, w.host) : [x])).map((x) => `${JSON.stringify(x)}\n`).join('')); }

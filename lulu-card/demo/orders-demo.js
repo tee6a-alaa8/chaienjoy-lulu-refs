@@ -85,7 +85,7 @@ export function createOrders({ S, settings, byToken, byId, perOf, random, tell, 
       if (seg[2] === 'summary') { need('owner'); return [200, summary()]; }
       if (seg[2] === 'settings' && M === 'PUT') { need('owner'); return [200, { settings: setSettings(body, role) }]; }
       if (seg[2] === 'stock' && M === 'PUT') return [200, { stock: setStock(body, who) }];
-      if (seg[2] === 'hush' && M === 'POST') { const L = S.orders.filter((r) => waiting(r) && !(r.hush > Date.now())); for (const r of L) r.hush = Date.now() + 5 * 60000; return [200, { hushed: L.length }]; }
+      if (seg[2] === 'hush' && M === 'POST') { const L = S.orders.filter((r) => waiting(r) && !(r.hush > Date.now()) && (!body?.id || r.id === Number(body.id))); for (const r of L) r.hush = Date.now() + 5 * 60000; return [200, { hushed: L.length }]; }
       if (seg.length === 2) return [200, board(role)];
       return [200, { order: act(find((x) => x.id === Number(seg[2])), String(body?.action || ''), body?.data, role, who) }];
     } catch (e) {

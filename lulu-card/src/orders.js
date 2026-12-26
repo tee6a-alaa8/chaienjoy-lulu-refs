@@ -16,7 +16,7 @@ export const ordersReady = Boolean(F);
 export const TABLES = F?.shopTables ?? 0;
 
 const RANK = { cashier: 1, manager: 2, owner: 3 };
-const RING_EVERY = 30000, RING_MAX = 20, HUSH = 5 * 60000; // يرن الموبايل المقفول كل نص دقيقة، لحد 10 دقايق. «وقّف الرنين» يسكّته 5 دقايق
+const RING_EVERY = 30000, RING_MAX = 20, HUSH = 5 * 60000; // يرن الموبايل المقفول كل نص دقيقة، لحد 10 دقايق. «وقّف التنبيه» يسكّت هذا الطلب 5 دقايق
 const DAY = 86400000;
 
 export class OrderError extends Error { constructor(code, message, status = 400, extra = {}) { super(message); this.code = code; this.status = status; this.extra = extra; } }
@@ -53,7 +53,7 @@ export function setOrderSettings(b = {}, user = {}) {
 const where = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام من المحل');
 // المنبّه يگول النوع والعدد والمبلغ بس: شاشة الموبايل المقفول ما يطلع عليها اسم الزبون ولا رقمه
 if (F) alarm.describe((row) => { const o = parse(row), n = o.lines.reduce((s, l) => s + l.qty, 0); return { title: `🔔 ${o.said ? 'الزبون جاوب' : 'طلب جديد'}: ${where(o)}`, message: `${o.ref} · ${n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : `${n} ${n < 11 ? 'أصناف' : 'صنف'}`} · ${F.total(o).toLocaleString('en-US')} د.ع.` }; });
-if (F) alarm.onHush(() => hush());
+if (F) alarm.onHush((id) => hush(id));
 const ring = (row, o) => {
   const at = Date.now(); getDb().prepare('UPDATE orders SET rings = rings + 1, rung_ms = ? WHERE id = ?').run(at, row.id); alarm.ring(row, at);
   return notifyStaff(['cashier', 'manager', 'owner'], {
@@ -82,7 +82,7 @@ function save(row, o) {
   const { id, token, card, ...rest } = o;
   const at = Date.now(); getDb().prepare('UPDATE orders SET status = ?, json = ?, updated_ms = ? WHERE id = ?').run(o.status, JSON.stringify(rest), at, row.id);
   const rang = row.status === 'new' && !F.asking(JSON.parse(row.json)), rings = o.status === 'new' && !F.asking(o);
-  if (rang && !rings) { if (o.status === 'new') getDb().prepare('UPDATE orders SET rung_ms = 0 WHERE id = ?').run(row.id); alarm.stop(row, at); for (const r of waiting().filter((x) => x.rung_ms <= at)) alarm.ring(r, at + 1); } // انقبل واحد، أو ننتظر جواب زبونه: يسكت، وإذا أكو غيره ينتظر يرجع يرن
+  if (rang && !rings) { if (o.status === 'new') getDb().prepare('UPDATE orders SET rung_ms = 0 WHERE id = ?').run(row.id); alarm.stop(row, at); ringRest(); } // انقبل واحد، أو ننتظر جواب زبونه: يسكت، وإذا أكو غيره ينتظر يرجع يرن
   return { ...o, id: row.id, token: row.token };
 }
 
@@ -137,11 +137,19 @@ export function board(user, now = Date.now()) {
   const closed = db.prepare(`SELECT * FROM orders WHERE status NOT IN (${F.OPEN.map(() => '?').join(',')}) AND updated_ms > ? ORDER BY updated_ms DESC LIMIT 40`).all(...F.OPEN, now - DAY / 2);
   return { now, open: open.map(staffView), closed: closed.map(staffView), settings: settings(), stock: stock(), mayGift: mayGift(user.role), alarm: alarm.alarmState() };
 }
-/** «وقّف الرنين هالمرة»: يسكت على كل الأجهزة. الطلب يبقى ينتظر، وإذا محد رد عليه يذكّرهم بعد 5 دقايق */
-export function hush(now = Date.now()) {
-  const db = getDb(), L = waiting().filter((r) => r.rung_ms <= now);
+/** «وقّف التنبيه»: يسكّت هذا الطلب بس، على كل الأجهزة. يبقى ينتظر، وإذا محد رد عليه يذكّرهم بعد 5 دقايق. غيره اللي ينتظر يبقى يرن، والجديد يرن عادي.
+    بدون id: كل اللي يرن هسه */
+export function hush(id, now = Date.now()) {
+  const db = getDb(), loud = waiting().filter((r) => r.rung_ms <= now), L = id ? loud.filter((r) => r.id === Number(id)) : loud;
   for (const r of L) db.prepare('UPDATE orders SET rung_ms = ?, rings = MIN(rings, ?) WHERE id = ?').run(now + HUSH - RING_EVERY, RING_MAX - 6, r.id);
-  return { hushed: L.length, alarm: alarm.hushAll(L, now) };
+  ringRest(loud.filter((r) => !L.includes(r)));
+  return { hushed: L.length, alarm: alarm.hushAll(id && !L.length ? [{ id: Number(id) }] : L, now) };
+}
+/** من يسكت واحد، الموبايل يوقف الصوت كله، فالباقي اللي ينتظر نرجع نرنه. بعد لحظة، لأن التطبيق ما يضمن ترتيب رسالتين ورا بعض */
+const REST = 2500;
+function ringRest(L = waiting().filter((r) => r.rung_ms && r.rung_ms <= Date.now())) {
+  const ids = new Set(L.map((r) => r.id)); if (!ids.size) return;
+  setTimeout(() => { try { const now = Date.now(); for (const r of waiting().filter((x) => ids.has(x.id) && x.rung_ms && x.rung_ms <= now)) alarm.ring(r, now); } catch (e) { console.warn('[orders] ring', e.message); } }, REST).unref();
 }
 export const newCount = () => waiting().length;
 
