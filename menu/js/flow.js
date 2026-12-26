@@ -115,15 +115,15 @@ function offer(n, data, who, now) {
 /** جواب الزبون: رقم البديل، أو drop يعني كمّل بدونه. الكاشير يكدر يجاوب بداله إذا حچوا بالتلفون */
 function answer(n, data, who, now, to) {
   need(n, EDITABLE); const l = lineAt(n, data.u), i = n.lines.indexOf(l), k = l.ask; if (!k || (data.at && +data.at !== k.at)) throw new FlowError('state', 'الاقتراح تغيّر، شوف الجديد');
-  const name = label(l); let said;
+  const name = label(l), was = n.lines.map((x) => ({ ...x })); let said;
   if (data.pick === 'drop') {
-    said = `كمّل بدون ${l.ar}`; if (n.lines.length === 1) { n.reason = ''; to('cancelled'); return; }
+    said = `ما وافق على البديل، انحذف «${name}»، وباقي الطلب مثل ما هو`; if (n.lines.length === 1) { n.reason = ''; to('cancelled'); return; }
     n.lines.splice(i, 1); n.items.splice(i, 1);
   } else {
     const p = k.opts[data.pick]; if (!p || !Number.isInteger(data.pick)) throw new FlowError('pick', 'اختار واحد من البدائل', 400); if (O.isOut(p.item)) off(p.item);
-    const { item, ...line } = p; n.items[i] = { ...item, qty: l.qty }; n.lines[i] = { ...line, u: l.u, qty: l.qty }; said = `اختار ${label(p)} بدل ${name}`;
+    const { item, ...line } = p; n.items[i] = { ...item, qty: l.qty }; n.lines[i] = { ...line, u: l.u, qty: l.qty }; said = `وافق على ${label(p)} بدل ${name}`;
   }
-  tally(n); if (!who) n.said = { at: now, ar: said };
+  n.edit = { at: now, diff: [...(n.edit?.ans ? n.edit.diff : []), ...changes(was, n.lines)], ans: true, ...(who && { by: who }) }; tally(n); if (!who) n.said = { at: now, ar: said }; // الزبون يشوف شنو تغيّر، سواء هو جاوب أو الكاشير سجّل جوابه
 }
 /** الكاشير يحفظ الطلب بعد التعديل: القائمة كاملة. السطر اللي ما تغيّر يبقى بسعره الأصلي */
 function edit(n, data, who, now) {
@@ -164,7 +164,7 @@ export function reply(o, acct, link) {
   if (asking(o)) {
     let i = 0; const L = [hi, `بخصوص ${ref}:`]; for (const l of o.lines.filter((x) => x.ask)) L.push('', `*${label(l)}* غير متوفر هسه: ${l.ask.why}.`, 'نقترح عليك بداله:', ...l.ask.opts.map((p) => `${++i}. *${label(p)}*، ${m(p.unit * l.qty)} (${gapAr(gap(l, p))})`));
     if (o.lines.some((l) => l.ask && losesFree(o, l) !== null)) L.push('', `التوصيل المجاني من ${SHOP.freeFrom} مشاريب. إذا نقص العدد، تنضاف أجرة التوصيل حسب منطقتك.`);
-    return [...L, '', ...(link ? ['اختار بضغطة وحدة من هنا:', link, ''] : []), `${link ? 'أو رد' : 'رد'} علينا برقم البديل اللي يعجبك. وإذا تريد نكمل بدونه، اكتب *بدونه*.`].join('\n');
+    return [...L, '', ...(link ? ['اختار بضغطة وحدة من هنا:', link, ''] : []), `${link ? 'أو رد' : 'رد'} علينا برقم البديل اللي يعجبك. ${o.lines.length > 1 ? 'وإذا ما يعجبك أي بديل، اكتب *بدونه*، نحذفه ونكمل باقي طلبك.' : 'وإذا ما يعجبك أي بديل، اكتب *الغيه*.'}`].join('\n');
   }
   const due = o.at.paid ? owed(o) : 0;
   if (o.status === 'ready') return `${hi}\n${o.how === 'road' ? `${ref} طلع من عدنا وجاي عليك.` : `${ref} جاهز، ينتظرك على الكاونتر.`}\n${due ? dueAr(due) : byTransfer(o) ? 'المبلغ واصلنا بالتحويل، ما عليك شي عند الاستلام.' : `المبلغ: *${m(total(o))}* كاش`}\nبالعافية مقدماً.`;

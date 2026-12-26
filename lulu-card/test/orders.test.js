@@ -108,10 +108,18 @@ test('a missing item: the ring stops, the customer gets the suggestion, answers,
   sent.length = 0; assert.equal(await Q.ringAgain(Date.now() + 31000), 0); assert.equal((await call('GET', '/staff/orders/count', null, cashier)).body.count, 0); assert.equal((await act(id, 'accept')).body.error, 'asking');
   const l = (await me()).lines[1]; assert.equal(l.ask.by, undefined); assert.equal(l.ask.opts.length, 2); assert.equal((await answer({ u: 2, at: l.ask.at, pick: 9 })).status, 400); assert.equal((await answer({ u: 2, at: 1, pick: 0 })).status, 409); assert.equal((await answer({ u: 2, pick: 0 }, 'nope')).status, 404);
   const a = (await answer({ u: 2, at: l.ask.at, pick: 0 })).body.order; await tick(); assert.equal(a.sum, 13000 + 4000); assert.equal(a.said, undefined);
-  assert.ok(sent.length >= 1); assert.match(sent[0].title, /الزبون جاوب: استلام/); assert.match(sent[0].body, /اختار ماتيلدا كيك بدل لندن كيك/); assert.equal(sent[0].sound, true); sent.length = 0; assert.equal(await Q.ringAgain(Date.now() + 31000), 1);
-  const f = await find('W1001'); assert.match(f.said.ar, /اختار ماتيلدا/); assert.equal((await act(id, 'accept')).body.order.said, undefined);
+  assert.ok(sent.length >= 1); assert.match(sent[0].title, /الزبون جاوب: استلام/); assert.match(sent[0].body, /وافق على ماتيلدا كيك بدل لندن كيك/); assert.equal(sent[0].sound, true); sent.length = 0; assert.equal(await Q.ringAgain(Date.now() + 31000), 1);
+  const f = await find('W1001'); assert.match(f.said.ar, /وافق على ماتيلدا/); assert.equal((await act(id, 'accept')).body.order.said, undefined);
   // بعد ما بدا التحضير: السؤال نفسه، والجواب يوصل إشعار مرة وحدة وما يرن
   await act(id, 'offer', { u: 1, why: 'خلص', to: [{ id: 'spanish_latte' }] }); await tick(); sent.length = 0; await answer({ u: 1, pick: 'drop' }); await tick(); assert.ok(sent.length >= 1); assert.match(sent[0].title, /الزبون جاوب · W1001/); assert.equal(await Q.ringAgain(Date.now() + 90000), 0); assert.equal((await me()).sum, 4000);
+});
+
+test('the customer says no by phone: the cashier removes only that item, the customer is told, and the order is finished', async () => {
+  const { token } = (await place({ type: 'pickup' }, { ref: 'W1002' })).body.order, o = await find('W1002'), was = o.sum; await call('POST', `/orders/${token}/push`, { subscription: sub('declined') });
+  const ask = (await act(o.id, 'offer', { u: 2, why: 'خلص', to: [{ id: 'matilda_cake' }] })).body.order; await tick(); sent.length = 0;
+  const r = await act(o.id, 'answer', { u: 2, at: ask.lines[1].ask.at, pick: 'drop' }); await tick(); assert.equal(r.status, 200); assert.equal(r.body.order.status, 'new'); assert.equal(r.body.order.lines.length, 1); assert.equal(r.body.order.sum, was - 5000);
+  assert.equal(sent.length, 1); assert.match(sent[0].to, /declined/); assert.match(sent[0].title, /عدّلنا طلبك · W1002/); assert.match(L.auditList(1)[0].detail, /^W1002 · /);
+  const c = (await call('GET', `/orders/${token}`)).body.order; assert.deepEqual(c.edit.diff.map((d) => [d.k, d.id]), [['out', 'london_cake']]); for (const a of ['accept', 'ready', 'done']) assert.equal((await act(o.id, a)).status, 200);
 });
 
 test('the cashier edits an order, the customer is told once with the new total, and it is logged', async () => {

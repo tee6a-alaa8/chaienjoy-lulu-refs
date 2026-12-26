@@ -379,10 +379,19 @@ test('offer: the customer gets the reason and up to three swaps, picks one, and 
   assert.deepEqual([a.lines[0].ask.opts[0].item.sugar, a.lines[0].ask.opts[0].item.note, a.lines[0].ask.opts[0].qty], ['less', 'ثلج قليل', 2]);
   for (const x of ['accept', 'ready', 'paid']) assert.equal(code(() => F.act({ ...a, status: { accept: 'new', ready: 'making', paid: 'pay' }[x] }, x, {}, K)), 'asking');
   const c = F.forCustomer(a); assert.equal(c.lines[0].ask.by, undefined); assert.equal(V.stateOf(c), 'ask'); for (const l of ['ar', 'en']) assert.equal(V.say(c, l).length, 2);
-  const b = F.act(a, 'answer', { u: 1, at: 2000, pick: 1 }, { now: 3000 }); assert.equal(b.lines[0].id, 'mango_smoothie'); assert.equal(b.items[0].id, 'mango_smoothie'); assert.equal(b.sum, 2 * 6500 + 5000); assert.ok(!F.asking(b)); assert.match(b.said.ar, /اختار سموذي المانجو.* بدل لاتيه ماتشا/); assert.equal(F.forCustomer(b).said, undefined);
+  const b = F.act(a, 'answer', { u: 1, at: 2000, pick: 1 }, { now: 3000 }); assert.equal(b.lines[0].id, 'mango_smoothie'); assert.equal(b.items[0].id, 'mango_smoothie'); assert.equal(b.sum, 2 * 6500 + 5000); assert.ok(!F.asking(b)); assert.match(b.said.ar, /^وافق على سموذي المانجو.* بدل لاتيه ماتشا/); assert.equal(F.forCustomer(b).said, undefined);
   assert.equal(F.act(b, 'accept', {}, K).said, undefined); assert.equal(code(() => F.act(a, 'answer', { u: 1, at: 5, pick: 0 })), 'state'); for (const p of [7, -1, 'x', undefined]) assert.equal(code(() => F.act(a, 'answer', { u: 1, at: 2000, pick: p })), 'pick');
   const d = F.act(a, 'answer', { u: 1, at: 2000, pick: 'drop' }); assert.deepEqual(d.lines.map((l) => l.id), ['london_cake']); assert.equal(d.items.length, 1); assert.equal(d.sum, 5000); assert.equal(d.status, 'new');
   assert.equal(withOff(['mango_smoothie'], () => code(() => F.act(a, 'answer', { u: 1, at: 2000, pick: 1 }))), 'sold_out'); assert.ok(!F.asking(F.act(a, 'unoffer', { u: 1 }, K)));
+});
+
+test('the customer does not agree to a swap: only that item goes, the rest of the order carries on to the end', () => {
+  const o = F.act(order([{ id: 'matcha_latte', qty: 2 }, { id: 'mango_sago', qty: 1 }, { id: 'london_cake', qty: 1 }], { type: 'pickup' }), 'offer', { u: 2, why: 'خلص', to: [{ id: 'strawberry_sago' }] }, K); assert.match(F.reply(o), /اكتب \*بدونه\*، نحذفه ونكمل باقي طلبك/); assert.equal(code(() => F.act(o, 'accept', {}, K)), 'asking');
+  const mine = F.act(o, 'answer', { u: 2, pick: 'drop' }), staff = F.act(o, 'answer', { u: 2, pick: 'drop' }, K); // من موبايل الزبون، أو الكاشير يسجّل جوابه
+  for (const x of [mine, staff]) { assert.deepEqual(x.lines.map((l) => [l.id, l.qty]), [['matcha_latte', 2], ['london_cake', 1]]); assert.equal(x.items.length, 2); assert.equal(x.sum, o.sum - o.lines[1].unit); assert.equal(x.status, 'new'); assert.deepEqual(F.forCustomer(x).edit.diff.map((d) => [d.k, d.id]), [['out', 'mango_sago']]); assert.equal(F.forCustomer(x).edit.by, undefined); }
+  assert.match(mine.said.ar, /^ما وافق على البديل، انحذف «ساغو المانجو.*»، وباقي الطلب مثل ما هو$/); assert.equal(staff.said, undefined);
+  let n = F.act(staff, 'accept', {}, K); n = F.act(n, 'ready', {}, K); assert.equal(F.act(n, 'done', {}, K).status, 'done');
+  const two = F.act(mine, 'offer', { u: 3, why: 'خلص', to: [{ id: 'matilda_cake' }] }, K), yes = F.act(two, 'answer', { u: 3, pick: 0 }); assert.deepEqual(yes.edit.diff.map((d) => d.k), ['out', 'swap']); // صنفين ناقصين: الزبون يشوف التغييرين
 });
 
 test('offer on the only item: going without it cancels the order, and the customer may cancel while we wait', () => {

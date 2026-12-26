@@ -43,7 +43,7 @@ export const bye = (ref, now = new Date()) => turn(BYE, ref + '!', now);
 /** جملة حالة الطلب بشاشة الزبون: [عنوان، شرح]. المفتاح: الحالة، ومرات وياها نوع الطلب */
 const SAY = {
   ar: {
-    ask: [['نحتاج رأيك بصنف', 'باقي طلبك محفوظ مثل ما هو. اختار البديل اللي يعجبك، ونكمل على طول.']],
+    ask: [['نحتاج رأيك بصنف', 'اختار البديل اللي يعجبك. وإذا ما يعجبك، نحذف هذا الصنف ونكمل باقي طلبك مثل ما هو.']],
     new: [['وصلنا طلبك', 'رن عند الكاشير هسه، وراح نأكده.'], ['طلبك صار عدنا', 'الكاشير دا يشوفه، ثواني ونرد.']],
     pay: [['وافقنا على طلبك', 'مر على الكاشير وادفع، ونبدي نحضّره بنفس اللحظة.'], ['كلشي جاهز نبدي', 'باقي الدفع عند الكاشير، والباقي علينا.']],
     'pay.fee': [['وافقنا على طلبك', 'نحسب سعر التوصيل لمنطقتك، وبعدها يطلعلك المبلغ الكامل ورقم الحساب.']],
@@ -57,7 +57,7 @@ const SAY = {
     cancelled: [['انلغى الطلب', 'ولا يهمك، المنيو موجود بأي وقت.']],
   },
   en: {
-    ask: [['We need your pick', 'The rest of your order is safe. Choose the swap you like and we carry on right away.']],
+    ask: [['We need your pick', 'Choose the swap you like. If none suits you, we remove this item and make the rest of your order as it is.']],
     new: [['We got your order', 'It just rang at the counter. We will confirm it shortly.']],
     pay: [['Order accepted', 'Please pay at the cashier and we start making it right away.']],
     'pay.fee': [['Order accepted', 'We are working out delivery for your area. Then you will see the full amount and the account number.']],

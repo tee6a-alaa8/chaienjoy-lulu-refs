@@ -102,9 +102,9 @@ export function staffAct(id, action, data, user) {
   if (gift && !mayGift(user.role)) throw new OrderError('gift_role', 'هدية التوصيل يحددها صاحب المحل. اطلبوها منه', 403);
   D.setOff(offKeys()); const was = parse(row), o = save(row, guard(() => F.act(was, action, data, { who: user.name })));
   if (gift) audit(user.name, 'delivery_gift', row.card_id ? getCardById(row.card_id) : null, `${o.ref} · ${o.name} · ${o.address}`);
-  if (action === 'edit') audit(user.name, 'order_edit', null, `${o.ref} · ${was.sum.toLocaleString('en-US')} ← ${o.sum.toLocaleString('en-US')} د.ع`);
+  if (['edit', 'answer'].includes(action)) audit(user.name, 'order_edit', null, `${o.ref} · ${was.sum.toLocaleString('en-US')} ← ${o.sum.toLocaleString('en-US')} د.ع`);
   if (o.status !== was.status || action === 'offer') tellCustomer(row, o);
-  else if (action === 'edit') Promise.resolve(pushOrder(row.id, { title: `عدّلنا طلبك · ${o.ref}`, body: `شوف التعديل. الكلي هسه ${F.total(o).toLocaleString('en-US')} د.ع`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
+  else if (['edit', 'answer'].includes(action)) Promise.resolve(pushOrder(row.id, { title: `عدّلنا طلبك · ${o.ref}`, body: `شوف التعديل. الكلي هسه ${F.total(o).toLocaleString('en-US')} د.ع`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
   else if (action === 'fee' && o.status !== 'new') {
     const n = o.fee.amount; Promise.resolve(pushOrder(row.id, { title: n ? `أجرة التوصيل ${n.toLocaleString('en-US')} د.ع · ${o.ref}` : `التوصيل هدية منا إلك · ${o.ref}`, body: `الكلي ${F.total(o).toLocaleString('en-US')} د.ع، ${F.byTransfer(o) ? 'افتح الطلب وشوف رقم الحساب' : 'كاش عند الاستلام'}`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
   }

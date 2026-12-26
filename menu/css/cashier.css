@@ -105,7 +105,7 @@ button.link{width:100%;min-height:64px;text-align:start;color:inherit;font:700 1
 .red{color:#a3230b!important;font-weight:800!important}
 .said{background:#d9efc0;color:#1c3310;border-radius:12px;padding:9px 13px;font-weight:800}
 .ask{background:#ffe08a}.ask p{font-weight:600;font-size:15px}.due{background:#ffd9c7}.due .btn{min-height:48px}
-.ans{display:grid;gap:7px}.ans button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:56px;padding:6px 12px;border-radius:14px;background:#fff8;box-shadow:inset 0 0 0 1.5px #24150b66;font:800 15.5px/1.35 var(--disp);text-align:start}.ans button:last-child{display:block;min-height:48px;text-align:center;background:none}.ans img{width:38px;height:44px;object-fit:contain}.ans small{display:block;font-weight:600;font-size:13.5px;white-space:nowrap}
+.ans{display:grid;gap:7px}.ans button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;min-height:56px;padding:6px 12px;border-radius:14px;background:#fff8;box-shadow:inset 0 0 0 1.5px #24150b66;font:800 15.5px/1.35 var(--disp);text-align:start}.ans.no button{display:block;min-height:52px;text-align:center;background:#fff8ee;color:#8f1d10;box-shadow:inset 0 0 0 2px #8f1d10}.ans img{width:38px;height:44px;object-fit:contain}.ans small{display:block;font-weight:600;font-size:13.5px;white-space:nowrap}
 .tool .btn{min-height:48px;font-size:15.5px;padding-inline:6px}.tool .btn:only-child{grid-column:1/-1}
 .ring footer .two .btn{min-height:48px;font-size:15.5px}
 
