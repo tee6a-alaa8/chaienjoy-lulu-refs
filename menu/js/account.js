@@ -1,5 +1,5 @@
 // حساب الزبون ومتابعة الطلب. الحساب نفسه حساب كارت الوفاء إذا موجود على هذا الموبايل، والبيانات تبقى عند الزبون.
-import { connect, random } from './shop.js';
+import { connect, mayRetry, random, staffShop } from './shop.js';
 import { ding } from './bell.js';
 import { v } from './rev.js';
 import { money, waLink, countFree } from './order.js';
@@ -19,8 +19,8 @@ const TXT = {
     type: { delivery: 'توصيل', pickup: 'استلام من المحل', table: 'طاولة' }, no: 'رقم الطلب', cashier: (m) => `ادفع ${m} عند الكاشير`, tell: (r) => `اذكر رقم طلبك ${r}، ونبدي التحضير على طول.`, trSum: (m) => `حوّل ${m}`, trTo: 'على حساب المحل', trName: 'باسم', trNo: 'رقم الحساب يوصلك بالواتساب من المحل.', copy: 'انسخ الرقم', copied: 'انّسخ الرقم', slip: 'دز صورة الوصل بالواتساب', slipMsg: (r, m) => `هلا، حوّلت ${m} عن طلب ${r}. هذا الوصل:`, how: 'الدفع', cash: 'كاش عند الاستلام', transfer: 'تحويل', paid: 'واصل، شكراً إلك', eta: (n) => `يجهز تقريباً خلال ${n} دقيقة`,
     items: 'اختياراتك', sum: 'مجموع الطلب', ship: 'التوصيل', gift: 'هدية منا إلك', free0: 'مجاني', ask: 'ننتظر تأكيد العنوان', lost: (n, k) => `التوصيل المجاني من ${k} مشاريب، وطلبك صار بيه ${n}. نبلغك بالأجرة حسب منطقتك.`, total: 'الكلي', address2: 'العنوان',
     notify: 'خبّرني بإشعار أول ما يجهز', notified: 'تمام، يوصلك إشعار بكل خطوة', ios: 'بالآيفون: مشاركة، ثم إضافة إلى الشاشة الرئيسية، وافتح المنيو من هناك.', denied: 'الإشعارات مقفولة بهذا المتصفح. خلّي هذي الصفحة مفتوحة، وتشوف الحالة هنا.',
-    wa: 'ارسل نسخة بالواتساب', waSee: 'شوف نص رسالة الواتساب', call: 'اتصل بالمحل', cancel: 'ألغي الطلب', sure: 'متأكد؟ اضغط مرة ثانية حتى ينلغي', back: 'ارجع للمنيو', off: 'انقطع الاتصال، ونحاول نحدّث الحالة.',
-    send: 'ارسل الطلب', sending: 'دا نرسل طلبك', hintWa: 'يوصل للكاشير مباشرة، وينفتح الواتساب بنسخة مرتبة منه، وبس اضغط إرسال.', hintIn: 'يوصل للكاشير مباشرة، وتتابعه من موبايلك.', hintDemo: 'نسخة تجربة: ينفتح الواتساب والطلب مكتوب جاهز، ويطلع هم بشاشة الكاشير التجريبية. ما يوصل للمحل إلا إذا ضغطت إرسال داخل الواتساب.', fail: 'ما وصل الطلب للكاشير. ارسله بالواتساب، أو جرّب مرة ثانية.', demo: 'تجربة: شوف شاشة الكاشير', crew: 'دخول الكادر', close: 'إغلاق', cur: 'د.ع',
+    wa: 'ارسل نسخة بالواتساب', waLoc: 'ارسل موقعك بالواتساب', failT: 'طلبك بعده ما وصل', failWa: 'ارسله بالواتساب', landed: 'وصل طلبك للكاشير', waSee: 'شوف نص رسالة الواتساب', call: 'اتصل بالمحل', cancel: 'ألغي الطلب', sure: 'متأكد؟ اضغط مرة ثانية حتى ينلغي', back: 'ارجع للمنيو', off: 'انقطع الاتصال، ونحاول نحدّث الحالة.',
+    send: 'ارسل الطلب', sending: 'دا نرسل طلبك', hintWa: 'يوصل للكاشير أول، وبعدها ينفتح الواتساب بنسخة مرتبة منه، وبس اضغط إرسال.', hintIn: 'يوصل للكاشير مباشرة، وتتابعه من موبايلك.', hintDemo: 'نسخة تجربة: ينفتح الواتساب والطلب مكتوب جاهز، ويطلع هم بشاشة الكاشير التجريبية. ما يوصل للمحل إلا إذا ضغطت إرسال داخل الواتساب.', fail: 'النت ضعيف وما تأكدنا إنه وصل للكاشير. نبقى نحاول وحدنا، وارسله هم بالواتساب حتى نشوفه على طول.', demo: 'تجربة: شوف شاشة الكاشير', crew: 'دخول الكادر', close: 'إغلاق', cur: 'د.ع',
   },
   en: {
     me: 'My account', hi: (n) => (n ? `Hello ${n}` : 'Hello'), sub: 'Your details stay on this phone and fill in your next order.', name: 'Name', phone: 'Mobile number', address: 'Delivery address', save: 'Save my details', saved: 'Your details are saved', bad: 'Use an Iraqi mobile number, like 07701234567.',
@@ -33,8 +33,8 @@ const TXT = {
     type: { delivery: 'Delivery', pickup: 'Pickup', table: 'Table' }, no: 'Order', cashier: (m) => `Pay ${m} at the cashier`, tell: (r) => `Give your order number, ${r}, and we start right away.`, trSum: (m) => `Transfer ${m}`, trTo: 'to the shop’s account', trName: 'Name', trNo: 'The shop will send you the account number on WhatsApp.', copy: 'Copy the number', copied: 'Number copied', slip: 'Send the receipt on WhatsApp', slipMsg: (r, m) => `هلا، حوّلت ${m} عن طلب ${r}. هذا الوصل:`, how: 'Payment', cash: 'Cash on delivery', transfer: 'Transfer', paid: 'Received, thank you', eta: (n) => `Ready in about ${n} minutes`,
     items: 'Your choices', sum: 'Order total', ship: 'Delivery', gift: 'Our gift to you', free0: 'Free', ask: 'Waiting to confirm the address', lost: (n, k) => `Delivery is free from ${k} drinks and your order now has ${n}. We will tell you the fee for your area.`, total: 'Total', address2: 'Address',
     notify: 'Notify me when it’s ready', notified: 'Done. You’ll be notified at each step', ios: 'On iPhone: Share, then Add to Home Screen, and open the menu from there.', denied: 'Notifications are blocked in this browser. Keep this page open to see the status.',
-    wa: 'Send a copy on WhatsApp', waSee: 'See the WhatsApp message', call: 'Call the shop', cancel: 'Cancel order', sure: 'Sure? Press again to cancel', back: 'Back to the menu', off: 'Connection lost. We keep trying to update the status.',
-    send: 'Send order', sending: 'Sending your order', hintWa: 'It goes straight to the cashier, and WhatsApp opens with a neat copy for you to send.', hintIn: 'It goes straight to the cashier, and you follow it on your phone.', hintDemo: 'Trial version: WhatsApp opens with the order written, and it also shows on the trial cashier screen. The shop only gets it if you press send in WhatsApp.', fail: 'The order did not reach the cashier. Send it on WhatsApp, or try again.', demo: 'Trial: open the cashier screen', crew: 'Staff sign-in', close: 'Close', cur: 'IQD',
+    wa: 'Send a copy on WhatsApp', waLoc: 'Send your location on WhatsApp', failT: 'Your order has not arrived yet', failWa: 'Send it on WhatsApp', landed: 'Your order reached the cashier', waSee: 'See the WhatsApp message', call: 'Call the shop', cancel: 'Cancel order', sure: 'Sure? Press again to cancel', back: 'Back to the menu', off: 'Connection lost. We keep trying to update the status.',
+    send: 'Send order', sending: 'Sending your order', hintWa: 'It reaches the cashier first, then WhatsApp opens with a neat copy for you to send.', hintIn: 'It goes straight to the cashier, and you follow it on your phone.', hintDemo: 'Trial version: WhatsApp opens with the order written, and it also shows on the trial cashier screen. The shop only gets it if you press send in WhatsApp.', fail: 'The connection is weak and we could not confirm it reached the cashier. We keep trying, and you can also send it on WhatsApp so we see it right away.', demo: 'Trial: open the cashier screen', crew: 'Staff sign-in', close: 'Close', cur: 'IQD',
   },
 };
 const $ = (s, r = document) => r.querySelector(s), esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -43,9 +43,9 @@ const sk = stateOf;
 export class Account {
   /** c: { db, form, lang(), toast(msg), reorder(items), nm(item) } */
   constructor(c) {
-    this.c = c; this.shop = null; this.list = c.db.get('orders', []); this.list = Array.isArray(this.list) ? this.list : []; this.track = $('#track'); this.acct = $('#acct'); this.live = null; this.lost = 0;
-    this.ready = connect().then((s) => { this.shop = s; const q = new URLSearchParams(location.search).get('order'); if (q && s) { history.replaceState(null, '', location.pathname + location.hash); this.follow(q); } this.tick(); setInterval(() => document.visibilityState === 'visible' && this.tick(), 5000); return s; });
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && this.tick());
+    this.c = c; this.shop = staffShop; this.out = c.db.get('outbox', null); this.list = c.db.get('orders', []); this.list = Array.isArray(this.list) ? this.list : []; this.track = $('#track'); this.acct = $('#acct'); this.live = null; this.lost = 0;
+    this.ready = connect().then((s) => { this.shop = s; const q = new URLSearchParams(location.search).get('order'); if (q && s) { history.replaceState(null, '', location.pathname + location.hash); this.follow(q); } this.tick(); this.flush(); setInterval(() => document.visibilityState === 'visible' && this.tick(), 5000); return s; });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { this.tick(); this.flush(); } }); addEventListener('online', () => this.flush()); addEventListener('pageshow', () => this.flush());
     $('#mebtn').onclick = () => this.openMe(); $('#isle').onclick = () => this.open(this.active());
     for (const d of [this.track, this.acct]) d.addEventListener('click', (e) => this.click(e));
     this.track.addEventListener('close', () => { const o = this.list.find((x) => x.token === this.now); if (o && !F.isOpen(o)) { o.seen = true; this.keep(); } this.now = null; this.label(); });
@@ -62,11 +62,25 @@ export class Account {
   }
   merge(o) { const i = this.list.findIndex((x) => x.token === o.token), was = this.list[i]; const n = { ...was, ...o }; if (i < 0) this.list.unshift(n); else this.list[i] = n; this.keep(); return was; }
 
-  /** يرسل السلة للكاشير. يرمي خطأ إذا ما وصلت */
+  /** يرسل السلة للكاشير وينتظر جواب السيرفر. إذا النت ضعيف يعيدها 3 مرات بنفس المفتاح، فما تنسجل مرتين. يرمي خطأ إذا ما وصلت، ويبقى يحاول وحده (flush) */
   async place({ cart, form, ref, text }) {
-    this.bell ??= ding(); this.bell.unlock(); let card; try { card = localStorage.getItem('lulu_card') || undefined; } catch { /* تصفح خاص */ }
-    const o = await this.shop.send({ key: random(24), ref, lang: this.c.lang(), items: cart, form, card }); this.merge({ ...o, text }); this.open(o);
+    try { this.bell ??= ding(); this.bell.unlock(); } catch { /* الصوت ما يوقف طلب */ } let card; try { card = localStorage.getItem('lulu_card') || undefined; } catch { /* تصفح خاص */ }
+    const body = { ref, lang: this.c.lang(), items: cart, form: { ...form }, card }, was = this.out, same = was && JSON.stringify(was.body) === JSON.stringify(body);
+    const out = this.out = { key: same ? was.key : random(24), at: same ? was.at : Date.now(), body, text }; this.c.db.set('outbox', out); this.flying = true; const t0 = Date.now(); let o, er;
+    for (const gap of [0, 600, 1500]) { if (Date.now() - t0 > 8000) break; if (gap) await new Promise((r) => setTimeout(r, gap)); try { o = await this.shop.send(this.parcel(out)); break; } catch (e) { er = e; if (!mayRetry(e)) break; } }
+    this.flying = false; if (!o) { if (mayRetry(er)) this.later(); else this.sentOut(out); throw er; }
+    this.sentOut(out); this.merge({ ...o, text }); this.open(o);
     if (this.shop.mode === 'server' && 'Notification' in window && Notification.permission === 'granted') this.shop.notifyMe(o.token).catch(() => {});
+  }
+  /** الطلب اللي بعده ما وصل ينحفظ بالموبايل. late = كم صارله ينتظر، حتى الكاشير يشوف وقته الصحيح */
+  parcel(out) { return { ...out.body, key: out.key, late: Date.now() - out.at }; }
+  sentOut(out) { if (this.out === out) { this.out = null; this.c.db.set('outbox', null); } }
+  later() { clearTimeout(this.wait); this.wait = setTimeout(() => this.flush(), 5000); }
+  /** نعيد إرسال الطلب المعلّق: كل 5 ثواني، ومن يرجع النت، ومن يرجع الزبون للصفحة أو يفتحها من جديد. بعد 45 دقيقة نتركه */
+  async flush() {
+    const out = this.out; if (!out || this.flying || !this.shop) return; if (!(Date.now() - out.at < 45 * 60000)) { this.sentOut(out); return; }
+    this.flying = true; let o, er; try { o = await this.shop.send(this.parcel(out)); } catch (e) { er = e; } this.flying = false;
+    if (o) { this.sentOut(out); this.merge({ ...o, text: out.text }); this.c.landed(o, out); this.label(); } else if (mayRetry(er)) this.later(); else { this.sentOut(out); this.c.refused(er); }
   }
   async tick() {
     if (!this.shop) return; this.label(); const L = this.list.filter(F.isOpen); if (!L.length) return;
@@ -89,13 +103,13 @@ export class Account {
       <div class="scene${open ? ' live' : ''}" style="--tint:${byId[(kept[0] ?? o.lines[0])?.id]?.tint ?? '#c9a26a'}">${pics.map((id, i) => `<img src="${v(`img/c/${id}.webp`)}" alt="" style="--i:${i}">`).join('')}</div>
       <div class="body"><p class="tno">${o.type === 'table' ? `${t.type.table} ${o.table}` : t.type[o.type]}<span>${o.ref}</span></p><h2 id="tr-h" tabindex="-1" aria-live="polite">${h}</h2><p class="lead">${o.status === 'rejected' && o.reason ? `${esc(o.reason)}. ` : ''}${p}</p>${this.lost > 2 ? `<p class="er">${t.off}</p>` : ''}
       ${dead ? '' : `<ol class="way">${S.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}><i></i>${s}</li>`).join('')}</ol>`}
-      ${this.er ? `<p class="er" role="alert">${esc(this.er)}</p>` : ''}${F.asking(o) ? this.ask(o) : ''}${o.edit && open ? this.changed(o) : ''}
+      ${o.status === 'new' && o.type !== 'table' && o.text && !F.asking(o) ? `<a class="btn wide green" target="_blank" rel="noopener" href="${esc(waLink(o.text))}">${o.type === 'delivery' ? t.waLoc : t.wa}</a>` : ''}${this.er ? `<p class="er" role="alert">${esc(this.er)}</p>` : ''}${F.asking(o) ? this.ask(o) : ''}${o.edit && open ? this.changed(o) : ''}
       ${F.asking(o) ? '' : o.status === 'pay' && tr ? this.transfer(o) : o.status === 'pay' ? `<div class="payup"><b>${t.cashier(this.iqd(F.total(o)))}</b><p>${t.tell(o.ref)}</p></div>` : ''}${o.eta && ['pay', 'making'].includes(o.status) ? `<p class="eta">${t.eta(o.eta)}</p>` : ''}
       ${o.status === 'new' && this.shop.mode === 'server' && !(window.Notification?.permission === 'granted') ? `<button type="button" class="btn wide" data-a="notify">${t.notify}</button>` : ''}
       ${this.demo && open ? `<a class="btn wide" href="cashier.html">${t.demo}</a>` : ''}
       <section class="bill"><h3>${t.items}</h3><ul>${o.lines.map((l) => `<li${l.ask ? ' class="gone"' : ''}><b>${l.qty}</b><span>${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}${l.opts.length && this.c.lang() === 'ar' ? `<small>${l.opts.map(esc).join('، ')}</small>` : ''}</span><em>${money(l.unit * l.qty)}</em></li>`).join('')}</ul>
         <p><span>${t.sum}</span><b>${this.iqd(o.sum)}</b></p>${fee ? `<p class="${fee.mode}"><span>${t.ship}</span><b>${fee.mode === 'gift' ? t.gift : fee.mode === 'free' ? t.free0 : fee.mode === 'fee' ? this.iqd(fee.amount) : t.ask}</b></p>${fee.lost ? `<small class="lost">${t.lost(countFree(o.lines), SHOP.freeFrom)}</small>` : ''}${fee.mode === 'ask' ? '' : `<p class="all"><span>${t.total}</span><b>${this.iqd(F.total(o))}</b></p>`}<p><span>${t.how}</span><b>${tr ? (o.at.paid ? t.paid : t.transfer) : t.cash}</b></p><p class="ad"><span>${t.address2}</span><span>${esc(o.address)}</span></p>` : ''}${o.at.paid && F.owed(o) ? `<p class="all"><span>${F.owed(o) > 0 ? t.dueMore : t.dueBack}</span><b>${this.iqd(Math.abs(F.owed(o)))}</b></p>` : ''}</section>
-      <div class="more">${o.text ? `<a class="btn ghost wide" target="_blank" rel="noopener" href="${esc(waLink(o.text))}">${t.wa}</a>${this.demo ? `<details><summary>${t.waSee}</summary><pre>${esc(o.text)}</pre></details>` : ''}` : ''}
+      <div class="more">${o.text ? `${o.status === 'new' && o.type !== 'table' && !F.asking(o) ? '' : `<a class="btn ghost wide" target="_blank" rel="noopener" href="${esc(waLink(o.text))}">${t.wa}</a>`}${this.demo ? `<details><summary>${t.waSee}</summary><pre>${esc(o.text)}</pre></details>` : ''}` : ''}
         <a class="btn ghost wide" href="tel:+${SHOP.wa}">${t.call}</a>${open ? '' : `<button type="button" class="btn wide" data-a="again" data-tk="${o.token}">${t.again}</button>`}${F.mayCancel(o) && !(F.asking(o) && o.lines.length === 1) ? `<button type="button" class="lk" data-a="cancel">${this.sure ? t.sure : t.cancel}</button>` : ''}</div></div>`;
     this.track.scrollTop = y;
   }

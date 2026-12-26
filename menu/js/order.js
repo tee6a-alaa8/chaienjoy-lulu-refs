@@ -102,10 +102,10 @@ const cups = (n) => (n === 1 ? 'كوب واحد' : n === 2 ? 'كوبين' : n < 
 const COUNT = { drinks: cups, sweets: (n) => (n === 1 ? 'صنف حلويات واحد' : `${n} حلويات`), dumplings: (n) => (n === 1 ? 'علبة دامبلنغ' : n === 2 ? 'علبتين دامبلنغ' : `${n} علب دامبلنغ`) };
 
 /** بطاقة الطلب اللي توصل للواتساب. دائماً بالعربي حتى الكادر يقراها، والعنوان والخاتمة يتبدلون (voice.js) */
-export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Date() } = {}) {
+export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Date(), trial = false, lost = false } = {}) {
   const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim(), iqd = (n) => `${money(n)} د.ع`;
   const [title, line] = hello(ref, now), del = form.type === 'delivery', tab = form.type === 'table', rule = '────────────';
-  const out = ['*CHA i ENJOY 茶乙己*', `✨ *${title}*`, line, '', `🧾 *طلب جديد رقم ${ref}*`, rule];
+  const out = [...(trial ? ['🧪 *تجربة، مو طلب حقيقي*', ''] : lost ? ['📌 *للكاشير:* هذا الطلب ممكن ما طلع بصفحة الطلبات. تأكدوا من رقمه هناك.', ''] : []), '*CHA i ENJOY 茶乙己*', `✨ *${title}*`, line, '', `🧾 *طلب جديد رقم ${ref}*`, rule];
   cart.forEach((l, i) => {
     const d = byId[l.id], pick = pickOf(d, l.pick), more = [tempOf(d) === 'cold' ? TEMPS.cold.ar : '', sizeOf(d, l.size) ? sizeOf(d, l.size).ar : d.unit ? UNIT_AR[d.unit] : pick?.price ? pick.ar : ''].filter(Boolean), size = more.length ? ` (${more.join('، ')})` : ''; // الساخن مكتوب باسمه
     if (i) out.push(''); out.push(`${ICON[d.food ?? 'drinks']} *${l.qty} × ${d.ar}*${size}`);

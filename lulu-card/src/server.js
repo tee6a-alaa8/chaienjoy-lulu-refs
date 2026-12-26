@@ -93,6 +93,7 @@ export function createApp() {
     }
     app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(woff2)$/.test(file) ? 'public, max-age=604800' : /[?&]v=/.test(res.req.originalUrl) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
   }
+  app.get('/favicon.ico', (req, res) => res.redirect(302, '/icons/favicon-32.png'));
   app.get('/admin', (req, res) => res.redirect(302, '/admin.html'));
   app.get('/vendor/jsQR.js', (req, res) => res.sendFile(path.join(ROOT, 'node_modules/jsqr/dist/jsQR.js')));
   // منطق البرنامج المشترك (الرتب والنصوص) للمتصفح

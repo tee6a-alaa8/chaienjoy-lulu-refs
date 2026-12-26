@@ -140,15 +140,15 @@ const android = /Android/i.test(navigator.userAgent); let watch, mode = 'ok';
 const linked = (n) => (n ? `متصل هسه: ${n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : `${n} موبايلات`}` : 'ماكو موبايل متصل بعد');
 /** زر «وقّف التنبيه»: يسكّت هذا الطلب بس على كل الأجهزة، ويبقى ينتظر. إذا أكو غيره بعده ما انشاف، يطلع هو ويكمل الرنين */
 async function hush(b) { b.disabled = true; try { await shop.hush(+b.dataset.hush || undefined); bell.stop(); await pull(true); still(); toast(loud().length ? 'وقف تنبيه هذا الطلب. وأكو غيره ينتظر' : 'وقف التنبيه. الطلب بعده ينتظر جوابكم'); } catch (e) { b.disabled = false; toast(e.message, true); } }
-/** نسخة ntfy القديمة ما تسكت وحدها: ننطيهم زر يفتح صفحتها ويسكت الصوت بنفس اللحظة */
+/** نسخة ntfy القديمة ما تسكت وحدها: ننطيهم زر يفتح صفحتها ويسكت الصوت بنفس اللحظة. من ينضغط مرة، نعرف إن هذا الموبايل هو اللي يرن، وبعدها تنفتح وحدها ويا كل موافقة أو وقف */
 let silence = '', stuck = 0;
-function still() { if (B.alarm?.old) { stuck = Date.now() + 60000; mode = ''; health(B.alarm); } }
+function still() { if (B.alarm?.old && android && silence && localStorage.getItem('chai.rings')) { location.href = silence; return; } if (B.alarm?.old) { stuck = Date.now() + 60000; mode = ''; health(B.alarm); } }
 async function openAlarm() {
   let A; try { A = await shop.alarm(); } catch (e) { toast(e.message, true); return; }
   openSheet(`<h2 id="sheet-t" tabindex="-1">المنبّه، حتى بالصامت</h2>
     <p>وضع السكون يكتم إشعارات المتصفح. هذا المنبّه يطلع بصوت «المنبّه» مال الموبايل نفسه، حتى والشاشة مقفولة، ويوقف أول ما أحد يوافق على الطلب أو يعتذر عنه.</p>
     <button type="button" class="btn" data-hush>وقّف كل التنبيهات هسه</button>
-    ${A.old ? `<div class="old"><b>تطبيق ntfy بالموبايل نسخته قديمة</b><p>من توافقون على الطلب يختفي الإشعار بس الصوت يبقى يرن. هذا عطل بالتطبيق، وانحل بالنسخة 1.26.0.</p><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">حدّثوه من Google Play</a>${android ? `<a class="btn line" href="${esc(A.silence)}">بعده يرن؟ سكّتوه من هنا</a>` : ''}<p>إذا بعده ما طلع التحديث: افتحوا ntfy واضغطوا على «طلبات CHA i ENJOY»، ويسكت فوراً.</p></div>` : ''}
+    ${A.old ? `<div class="old"><b>تطبيق ntfy بالموبايل نسخته قديمة</b><p>من توافقون على الطلب يختفي الإشعار بس الصوت يبقى يرن. هذا عطل بالتطبيق، وانحل بالنسخة 1.26.0.</p><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">حدّثوه من Google Play</a>${android ? `<a class="btn line" href="${esc(A.silence)}">بعده يرن؟ سكّتوه من هنا</a>` : ''}<p>1.26.0 بعدها جديدة، ويمكن تتأخر بـ Google Play. لحد ما توصل: من توافقون من نفس الموبايل اللي يرن واضغطتوا «سكّته» مرة، تنفتح صفحة ntfy وحدها ويسكت، وترجعون بزر الرجوع. ومن غير موبايل: افتحوا ntfy واضغطوا على «طلبات CHA i ENJOY».</p></div>` : ''}
     <p class="link${A.on ? ' on' : ''}" id="al-on" role="status">${linked(A.on)}</p>
     <ol class="steps">
       <li><b>نزّلوا تطبيق ntfy</b><span>مجاني من Google Play، وما يحتاج حساب.</span><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">افتح Google Play</a></li>
@@ -165,7 +165,7 @@ function health(a) {
   if (!a || lost || !bell.ok) return; const now = !a.old ? (a.used && !a.on && a.off > 180000 ? 'bad' : android && !a.used && !localStorage.getItem('chai.alarm') ? 'ask' : 'ok') : stuck > Date.now() ? 'stuck' : 'old';
   if (a.old && android && !silence) shop.alarm().then((x) => { silence = x.silence; }, () => {});
   if (now === mode) return; mode = now;
-  if (now === 'stuck') warn(android ? 'الموبايل بعده يرن؟' : 'الموبايل بعده يرن؟ افتحوا ntfy بيه واضغطوا على «طلبات CHA i ENJOY».', android ? 'سكّته' : 'ليش؟', () => { if (android && silence) location.href = silence; else openAlarm(); });
+  if (now === 'stuck') warn(android ? 'الموبايل بعده يرن؟' : 'الموبايل بعده يرن؟ افتحوا ntfy بيه واضغطوا على «طلبات CHA i ENJOY».', android ? 'سكّته' : 'ليش؟', () => { if (android && silence) { localStorage.setItem('chai.rings', '1'); location.href = silence; } else openAlarm(); });
   else if (now === 'old') warn('تطبيق ntfy بالموبايل قديم، فما يسكت وحده بعد الموافقة.', 'الحل', openAlarm);
   else if (now === 'bad') warn('منبّه الموبايل مو متصل. افتحوا تطبيق ntfy وتأكدوا من النت.', 'شوف', openAlarm);
   else if (now === 'ask') warn('إذا الموبايل بالصامت، ما تنسمع الطلبات. فعّلوا المنبّه.', 'فعّله', () => { localStorage.setItem('chai.alarm', '1'); warn(''); openAlarm(); });

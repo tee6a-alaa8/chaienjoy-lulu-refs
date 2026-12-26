@@ -5,8 +5,9 @@ import { DEMO } from './site.js';
 
 const API = new URL('../../api', import.meta.url).href;
 export class ShopError extends Error { constructor(status, body) { super(body?.message || 'صار خطأ، جرّبوا مرة ثانية'); this.status = status; this.body = body ?? {}; } }
-async function call(path, method = 'GET', body) {
-  let r; try { r = await fetch(API + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', keepalive: method === 'POST' }); } catch { throw new ShopError(0, { error: 'offline', message: 'انقطع الاتصال' }); }
+async function call(path, method = 'GET', body, ms = 0) {
+  const cut = ms ? new AbortController() : null, tm = cut && setTimeout(() => cut.abort(), ms);
+  let r; try { r = await fetch(API + path, { method, signal: cut?.signal, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin', keepalive: method === 'POST' }); } catch { throw new ShopError(0, { error: 'offline', message: 'انقطع الاتصال' }); } finally { clearTimeout(tm); }
   if (!r.headers.get('content-type')?.includes('json')) throw new ShopError(r.status || 404, { error: 'no_server' });
   const d = await r.json(); if (!r.ok) throw new ShopError(r.status, d); return d;
 }
@@ -25,7 +26,7 @@ async function subscribe(vapid) {
 const server = {
   mode: 'server', vapid: null, open: true,
   async config() { const c = await call('/orders/config'); this.vapid = c.vapid; this.open = c.open; this.off = c.off ?? []; return c; },
-  send: (b) => call('/orders', 'POST', b).then((r) => r.order), get: (tk) => call(`/orders/${tk}`).then((r) => r.order), cancel: (tk) => call(`/orders/${tk}/cancel`, 'POST', {}).then((r) => r.order),
+  send: (b) => call('/orders', 'POST', b, 6000).then((r) => r.order), get: (tk) => call(`/orders/${tk}`).then((r) => r.order), cancel: (tk) => call(`/orders/${tk}/cancel`, 'POST', {}).then((r) => r.order),
   answer: (tk, data) => call(`/orders/${tk}/answer`, 'POST', data).then((r) => r.order),
   async notifyMe(tk) { const r = await subscribe(this.vapid); if (r.ok) await call(`/orders/${tk}/push`, 'POST', { subscription: r.sub }); return r; },
   card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
@@ -54,6 +55,8 @@ const demo = {
   async settings(b) { const d = write({ ...read(), ...b }); return { open: d.open, giftBy: d.giftBy, transfer: d.transfer }; },
   async summary() { const L = read().orders, ok = L.filter((o) => !['rejected', 'cancelled'].includes(o.status)); return { orders: ok.length, sum: ok.reduce((s, o) => s + o.sum, 0), refused: L.length - ok.length, gifts: ok.filter((o) => o.fee?.mode === 'gift').map((o) => ({ ref: o.ref, name: o.name, by: o.fee.by })) }; },
 };
-/** null = ماكو سيرفر أو الاستقبال متوقف: الواتساب بس */
-export async function connect() { if (DEMO) { await demo.config(); return demo; } try { await server.config(); return server; } catch { return null; } }
 export const staffShop = DEMO ? demo : server;
+/** null = الصفحة على استضافة بدون سيرفر أصلاً: الواتساب بس. انقطاع النت أو إعادة تشغيل السيرفر مو سبب: يبقى الطلب يروح للكاشير ونعيد المحاولة */
+export async function connect() { try { await staffShop.config(); } catch (e) { if (e.body?.error === 'no_server' && e.status < 500) return null; } return staffShop; }
+/** غلط بالاتصال ينفع نعيد وياه، مو غلط بالطلب نفسه */
+export const mayRetry = (e) => !e.status || e.status === 429 || (e.status >= 500 && e.body?.error !== 'closed');

@@ -35,6 +35,7 @@ export function create(input, { now = Date.now(), token } = {}) {
   if (cart.length !== input.items.length) throw new FlowError('stale', 'المنيو تحدّث. حدّث الصفحة وراجع سلتك', 409);
   const bad = O.checkForm(form); if (bad.length) throw Object.assign(new FlowError('bad_form', 'أكو معلومة ناقصة بالطلب', 400), { fields: bad });
   const gone = cart.filter(O.isOut); if (gone.length) throw new FlowError('sold_out', `${gone.map((l) => byId[l.id].ar).join(' و')} صار غير متوفر هسه. بدّله من سلتك وارسل الطلب`);
+  const late = Math.min(45 * 60000, Math.max(0, Math.round(Number(input.late)) || 0)); // انقطع نت الزبون ووصل الطلب متأخر: وقته من أول ما ضغط إرسال
   const ref = /^[A-Z]\d{4}$/.test(input.ref) ? input.ref : O.orderRef(new Date(now));
   return {
     token, ref, type, status: 'new', lang: input.lang === 'en' ? 'en' : 'ar',
@@ -42,7 +43,7 @@ export function create(input, { now = Date.now(), token } = {}) {
     items: cart, lines: cart.map(show),
     cups: O.deptCount(cart, 'drinks'), sum: O.cartTotal(cart), pay: O.payOf(form),
     fee: type !== 'delivery' ? null : O.freeDelivery(cart) ? { mode: 'free', amount: 0 } : { mode: 'ask', amount: 0 },
-    at: { new: now },
+    at: { new: now - late },
   };
 }
 export const total = (o) => o.sum + (o.fee?.amount ?? 0);

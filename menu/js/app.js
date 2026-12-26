@@ -6,6 +6,7 @@ import { Stage, cupImg, thumb, ingPic } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart, swapsFor } from './taste.js';
 import { Account } from './account.js';
+import { mayRetry } from './shop.js';
 import { v, fresh, release } from './rev.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -199,7 +200,7 @@ function seen() { try { const s = sessionStorage.getItem('chai.seen'); sessionSt
 /* ───── السلة والطلب ───── */
 const cd = $('#cart-dlg'); let sent = null; let errs = []; let busy = false;
 const saveForm = () => db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type });
-const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); } });
+const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); }, landed, refused });
 let step = 1; let ref = ''; let resume = 1; // السلة ثلاث خطوات: 1 الطلب، 2 المعلومات، 3 المراجعة والإرسال. resume: ضغط «ضيف بعد» من المراجعة، فالسلة ترجعه إلها
 function openCart(k = resume) { errs = []; sent = null; step = !cart.length || cart.some(O.isOut) ? 1 : k === 3 && O.checkForm(form).length ? 2 : k; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
 const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [tempOf(d) === 'cold' ? nm(TEMPS.cold) : '', sizeOf(d, l.size) ? nm(sizeOf(d, l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
@@ -228,8 +229,18 @@ function reviewView(del) {
   return `${sent ? '' : `<p class="small">${t.revB}</p>`}<section class="rev">${h(t.yours, `<span class="small">${t.items(O.cartCount(cart), cart.some((l) => byId[l.id].food))}</span>`)}<div class="lines">${cart.map(lineView).join('')}</div><button type="button" class="btn ghost wide" id="addm">${t.more2}</button>${del && !O.freeDelivery(cart) ? `<p class="small near">${t.toFree(O.toFree(cart))}</p>` : ''}</section>
     <section class="recap">${h(t.infoS, `<button type="button" class="lk" data-step="2">${t.edit}</button>`)}<div class="who"><p><b>${acc.t.type[form.type]}${tab ? ` ${num(O.tableNo(form.table))}` : ''}</b></p>${del ? `<p>${esc(form.address)}</p>` : ''}<p>${esc(form.name)}${tab ? '' : ` · <bdi dir="ltr">${esc(form.phone)}</bdi>`}</p>${del ? `<p>${(tr ? [t.trT, t.trS] : [t.cashT, t.cashS]).join(sep())}</p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>${bill(del)}</section>`;
 }
+/** الطلب يروح لشاشة الكاشير. لا = الواتساب بس: صاحب المحل طفّى الاستقبال، أو ماكو سيرفر */
+const direct = () => !!acc.shop && acc.shop.open !== false;
 /** الرسالة الجاهزة داخل الزر نفسه، حتى الواتساب ينفتح بأول ضغطة وين ما كان المنيو مفتوح */
-function sync() { const a = $('#send'); if (a) a.href = O.waLink(O.waText(cart, form, { lang, ref })); }
+const waMsg = (x) => O.waText(cart, form, { lang, ref, trial: acc.demo, ...x });
+function sync() { const a = $('#send'); if (a) a.href = O.waLink(waMsg()); }
+/** طلب كان معلّق ووصل بعدين: السلة تفرغ إذا بعدها نفس الطلب، والزبون يشوف طلبه */
+function landed(o, out) {
+  const mine = JSON.stringify(cart) === JSON.stringify(out.body.items); if (mine) { cart = []; sent = null; ref = ''; step = resume = 1; saveCart(); }
+  if ((cd.open && mine) || !$('dialog[open]')) acc.open(o); else toast(acc.t.landed);
+}
+/** الطلب المعلّق رفضه السيرفر (مثلاً صنف خلص): نقول السبب بدل ما يبقى ينتظر */
+function refused(er) { if (sent?.fail) { sent.why = er.message; renderCart(); } look(); }
 const money = () => `${O.money(O.cartTotal(cart))} <small>${t.cur}</small>`;
 function bill(del) {
   return `<dl class="sums"><div><dt>${t.sumT}</dt><dd>${money()}</dd></div>${del ? `<div class="${O.freeDelivery(cart) ? 'gift' : 'later'}"><dt>${t.ship}</dt><dd>${O.freeDelivery(cart) ? t.shipFree : t.shipLater}</dd></div>` : ''}</dl>${del && !O.freeDelivery(cart) ? `<p class="small">${t.byArea}</p>` : ''}`;
@@ -237,7 +248,7 @@ function bill(del) {
 function renderCart() {
   const n = O.cartCount(cart), x = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
   if (!n) { step = resume = 1; cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p><div class="trio3">${forMood('best', new Date().getDate()).map((d) => `<button type="button" data-more="${d.id}" style="${tone(d)}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button>`).join('')}</div>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
-  const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`, wa = !(tab && acc.shop); ref ||= O.orderRef();
+  const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`, wa = !(tab && direct()); ref ||= O.orderRef();
   const at = step, prog = `<ol class="prog">${t.prog.map((p, i) => `<li class="${i + 1 < at ? 'done' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1 < at ? `<button type="button" data-step="${i + 1}"><i>${num(i + 1)}</i>${p}</button>` : `<i>${num(i + 1)}</i>${p}`}</li>`).join('')}</ol>`;
   if (step === 1) {
     cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart} <small>${t.items(n, cart.some((l) => byId[l.id].food))}</small></h2>${prog}
@@ -259,19 +270,19 @@ function renderCart() {
     return;
   }
   cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.revT}</h2>${prog}
-    ${sent ? `<div class="sent" role="status"><h3>${t.sentT}</h3><p>${sent.fail ? acc.t.fail : tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}${reviewView(del)}</div>
-    <div class="buy col"><a class="btn main ${wa ? 'green' : ''}" id="send" target="_blank" rel="noopener" href="#" ${busy ? 'aria-busy="true"' : ''}>${wa ? ICO.wa : ''}<span>${busy ? acc.t.sending : wa ? t.send : t.sendIn}</span><b>${money()}</b></a><p class="small">${!acc.shop ? t.sendHint : acc.demo ? acc.t.hintDemo : tab ? acc.t.hintIn : acc.t.hintWa}</p></div>`;
+    ${sent ? `<div class="sent" role="status"><h3>${sent.fail ? acc.t.failT : t.sentT}</h3><p>${sent.fail ? esc(sent.why) || acc.t.fail : tab ? t.payS(sent.ref, sum) : t.sentB(sent.ref)}</p><a class="btn wide" target="_blank" rel="noopener" href="${esc(sent.href)}">${sent.fail ? acc.t.failWa : t.again}</a><button type="button" class="btn ghost wide" id="cdone">${t.done}</button></div>` : ''}${reviewView(del)}</div>
+    <div class="buy col"><a class="btn main ${wa ? 'green' : ''}" id="send" target="_blank" rel="noopener" href="#" ${busy ? 'aria-busy="true"' : ''}>${wa ? ICO.wa : ''}<span>${busy ? acc.t.sending : wa ? t.send : t.sendIn}</span><b>${money()}</b></a><p class="small">${!direct() ? t.sendHint : acc.demo ? acc.t.hintDemo : tab ? acc.t.hintIn : acc.t.hintWa}</p></div>`;
   sync(); $('#addm').onclick = () => { resume = 3; cd.close(); toast(t.addMore, null, true); };
   $('#send').onclick = async (e) => {
     if (busy) { e.preventDefault(); return; }
     if (O.checkForm(form).length) { e.preventDefault(); to(2); $('#go').click(); return; }
-    const no = ref, text = O.waText(cart, form, { lang, ref: no }), href = O.waLink(text), a = e.currentTarget; last = cart; db.set('last', last);
-    if (!acc.shop) { sent = { ref: no, href }; setTimeout(() => { renderCart(); cd.scrollTop = 0; renderBar(); }, 400); return; }
-    if (!wa) e.preventDefault(); // داخل المحل يكفي الكاشير. بالتوصيل والاستلام ينفتح الواتساب من الرابط نفسه، والطلب يوصل للكاشير بنفس اللحظة
+    const no = ref, text = waMsg(), href = O.waLink(text), a = e.currentTarget; last = cart; db.set('last', last);
+    if (!direct()) { sent = { ref: no, href }; setTimeout(() => { renderCart(); cd.scrollTop = 0; renderBar(); }, 400); return; }
+    // السيرفر أول، وبعدها الواتساب. إذا انفتحوا سوا، الآيفون يوقف الصفحة والطلب ينقطع قبل ما يوصل للكاشير (صارت من داخل الانستا). داخل المحل يكفي الكاشير
+    if (!wa || !acc.demo) e.preventDefault();
     busy = true; $('span', a).textContent = acc.t.sending; a.setAttribute('aria-busy', 'true');
-    try { await acc.place({ cart, form, ref: no, text }); cart = []; sent = null; ref = ''; step = resume = 1; saveCart(); } catch (er) {
-      if (er.body?.fields?.length) { errs = er.body.fields; step = 2; } else if (er.body?.error === 'sold_out') { step = 1; stock(er.body.off ?? []); } else sent = { ref: no, href, fail: true };
-      if (er.body?.error === 'closed') { acc.shop = null; sent.fail = false; }
+    try { await acc.place({ cart, form, ref: no, text }); cart = []; sent = null; ref = ''; step = resume = 1; saveCart(); if (wa && !acc.demo) { const w = window.open(href, '_blank'); try { if (w) w.opener = null; } catch { /* نافذة ثانية */ } } } catch (er) { // إذا المتصفح منع النافذة، زر الواتساب الأخضر بصفحة الطلب
+      if (er.body?.fields?.length) { errs = er.body.fields; step = 2; } else if (er.body?.error === 'sold_out') { step = 1; stock(er.body.off ?? []); } else if (er.body?.error === 'closed') { acc.shop.open = false; sent = { ref: no, href }; } else sent = { ref: no, href: O.waLink(waMsg({ lost: true })), fail: true, why: mayRetry(er) ? '' : er.message };
     } finally { busy = false; if (cd.open) { renderCart(); cd.scrollTop = 0; } }
   };
   $('#cdone')?.addEventListener('click', () => { cart = []; sent = null; ref = ''; saveCart(); cd.close(); });
