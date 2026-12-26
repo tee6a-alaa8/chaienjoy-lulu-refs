@@ -1,4 +1,4 @@
-// دخول الكاشير وصاحب المحل: شاشة وحدة ويا الطلبات (menu/js/enter.js)، بالرمز أو الوجه أو البصمة.
+// دخول الكاشير وصاحب المحل: شاشة وحدة ويا الطلبات (menu/js/enter.js)، بالرمز أو بصمة الوجه.
 // إذا المنيو مو على هذا السيرفر، تشتغل لوحة الرمز البسيطة اللي هنا
 import { $, api, toast } from './common.js';
 
@@ -46,7 +46,7 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
   });
 }
 
-/** حسابي: ربط الوجه أو البصمة، والأجهزة المربوطة */
+/** حسابي: بصمة وجهي، وموبايلات المحل */
 export async function myAccount() { const a = await access(); if (a) await a.account(); else toast('ما متوفرة هنا', 'err'); }
 
 export async function logout() {

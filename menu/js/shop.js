@@ -37,18 +37,24 @@ const server = {
   board: () => call('/staff/orders'), act: (id, action, data) => call(`/staff/orders/${id}`, 'POST', { action, data }).then((r) => r.order), settings: (b) => call('/staff/orders/settings', 'PUT', b).then((r) => r.settings), summary: () => call('/staff/orders/summary'),
 };
 
-/** الدخول بنسخة التجربة: أي 4 أرقام، والوجه أو البصمة تمثيل. الموبايل ما يطلبهم إلا من الموقع الرسمي */
-const who = { role: 'owner', id: 0, name: 'تجربة', bio: true }, soon = (v, ms = 900) => new Promise((r) => setTimeout(() => r(v), ms));
-const tried = { get: () => { try { return JSON.parse(localStorage.getItem('chai.demo.bio')) ?? []; } catch { return []; } }, set: (l) => { try { localStorage.setItem('chai.demo.bio', JSON.stringify(l)); } catch { /* بدون تخزين */ } return { devices: l, can: true, fresh: true }; } };
-let inside = false; try { inside = sessionStorage.getItem('chai.demo.in') === '1'; } catch { /* بدون تخزين */ }
-const go = (v) => { inside = v; try { sessionStorage.setItem('chai.demo.in', v ? '1' : ''); } catch { /* بدون تخزين */ } return who; };
+/** الدخول بنسخة التجربة: أي 4 أرقام، وبصمة الوجه تمثيل بدون كاميرا (التعرّف الحقيقي يصير بسيرفر المحل) */
+const who = { role: 'owner', id: 0, name: 'تجربة' }, soon = (v, ms = 700) => new Promise((r) => setTimeout(() => r(v), ms));
+const kept = (k, s) => ({ get: () => { try { return JSON.parse(globalThis[s].getItem(k)); } catch { return null; } }, set: (v) => { try { globalThis[s].setItem(k, JSON.stringify(v)); } catch { /* بدون تخزين */ } } });
+const inside = kept('chai.demo.in', 'sessionStorage'), faceAt = kept('chai.demo.face', 'localStorage'); // ما نلمس التخزين وقت الاستيراد: ببعض المتصفحات ممنوع ويوقف المنيو
+const go = (v) => { inside.set(v); return who; }, mine = () => ({ can: true, fresh: true, here: true, face: faceAt.get() ? { at: faceAt.get(), usedAt: null } : null, phones: [] });
 const access = {
-  device: { api: () => true, ready: async () => true, get: () => soon({ id: 'demo' }), create: () => soon({ id: 'demo' }), forget() {} },
-  me: async () => (inside ? who : { role: null, bio: true }), pin: async () => go(true), out: async () => { go(false); },
-  start: async () => ({ options: {} }), finish: async () => go(true), mine: async () => ({ devices: tried.get(), can: true, fresh: true }), confirm: async () => ({ ok: true }),
-  newStart: async () => ({ options: {} }), newFinish: async () => tried.set([{ id: 'demo', device: 'جهاز التجربة', at: new Date().toISOString() }]), drop: async () => tried.set([]),
+  me: async () => ({ ...(inside.get() ? who : { role: null }), face: { here: true, any: !!faceAt.get() } }), pin: async () => go(1), out: async () => { go(0); },
+  start: async () => ({ steps: [Math.random() < .5 ? 'right' : 'left'] }), finish: () => soon().then(() => go(1)),
+  mine: async () => mine(), confirm: async () => ({ ok: true }), phone: async () => mine(), dropPhone: async () => mine(),
+  newStart: async () => ({ steps: ['right', 'left', 'up', 'down'] }), newFinish: () => soon().then(() => { faceAt.set(new Date().toISOString()); return mine(); }), drop: async () => { faceAt.set(null); return mine(); },
+  eye: {
+    supported: () => true, load: async () => {}, open: async () => () => {},
+    async scan(video, steps, { on, signal }) {
+      const all = ['front', ...steps]; for (let i = 0; i < all.length; i++) for (let k = 0; k <= 8; k++) { if (signal.aborted) throw Object.assign(new Error('abort'), { code: 'abort' }); on({ step: all[i], hint: i ? null : k < 3 ? 'none' : 'hold', p: (i + k / 8) / all.length }); await soon(0, i ? 170 : 130); }
+      on({ step: 'sent', hint: null, p: 1 }); return new Uint8Array(1);
+    },
+  },
 };
-
 const KEY = 'chai.demo';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? { orders: [], open: true, giftBy: 'cashier' }; } catch { return demo.mem ??= { orders: [], open: true, giftBy: 'cashier' }; } };
 const write = (d) => { demo.mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* بدون تخزين: تبقى بهذي الصفحة */ } return d; };

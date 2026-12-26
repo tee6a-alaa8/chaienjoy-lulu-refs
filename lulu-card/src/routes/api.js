@@ -17,7 +17,7 @@ import { appleSaved } from '../wallet/apns.js';
 import { heroPng } from '../wallet/face.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
-import { siteFor, deviceCount } from '../passkeys.js';
+import * as FC from '../faces.js';
 import { drinkByKey } from '../shared/kitchen.js';
 import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
@@ -27,7 +27,7 @@ import * as SE from '../occasions.js';
 import { SeasonError } from '../shared/occasions.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
-  requireRole, loginWithPin, reservedPins, setSession, setFresh, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
+  requireRole, loginWithPin, reservedPins, setSession, setFresh, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures, accountOf,
 } from '../auth.js';
 
 export const api = express.Router();
@@ -325,7 +325,7 @@ api.post('/staff/login', small, (req, res) => {
   if (loginBlocked(req.ip)) return res.status(429).json({ error: 'too_many', message: 'محاولات غلط كثيرة، جرّب بعد ربع ساعة' });
   const who = loginWithPin(String(req.body?.pin || '').trim());
   if (!who) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
-  clearLoginFailures(req.ip);
+  clearLoginFailures(req.ip); FC.rested(req);
   setSession(res, who); setFresh(res, who);
   res.json({ role: who.role, id: who.id, name: who.name });
 });
@@ -339,7 +339,7 @@ api.get('/staff/me', (req, res) => {
     orderRequired: settings.require_order_no !== false,
     team: u ? ST.teamNames() : [],
     vapidPublicKey: u ? vapidKeys().publicKey : null,
-    bio: siteFor(req) ? true : config.baseUrl, // الوجه والبصمة على الدومين الرسمي بس
+    face: FC.status(req), // بصمة الوجه على موبايلات المحل المسموحة
     version: VERSION.version,
   });
 });
@@ -350,7 +350,7 @@ api.post('/staff/switch', small, (req, res) => {
   const m = ST.verifyStaffPinFor(req.body?.id, String(req.body?.pin || '').trim());
   if (!m) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
   clearLoginFailures(req.ip);
-  ST.touchLogin(m.id);
+  ST.touchLogin(m.id); FC.rested(req);
   setSession(res, { role: m.role, id: m.id }); setFresh(res, m);
   res.json({ role: m.role, id: m.id, name: m.name });
 });
@@ -601,13 +601,17 @@ function validTiers(v) {
 
 // ---- حسابات الموظفين (مسؤول المحل + حتى 7 أشخاص، لكل واحد رمز خاص) ----
 const staffErr = (res, e) => (e instanceof ST.StaffError ? res.status(e.status || 400).json({ error: e.code, message: e.message }) : null);
-const team = () => ST.listStaff().map((m) => ({ ...m, devices: deviceCount(m.id) }));
-api.get('/admin/staff', owner, (req, res) => res.json({ staff: team(), max: ST.MAX_STAFF, legacyCashier: getSettings().legacy_cashier_enabled !== false }));
+const team = () => ST.listStaff().map((m) => ({ ...m, face: FC.hasFace(m.id) }));
+api.get('/admin/staff', owner, (req, res) => res.json({ staff: team(), phones: FC.phones(FC.phoneOf(req)?.id), max: ST.MAX_STAFF, legacyCashier: getSettings().legacy_cashier_enabled !== false }));
 api.post('/admin/staff', owner, small, (req, res) => {
   try { res.status(201).json({ member: ST.createStaff({ name: req.body?.name, role: req.body?.role }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
 });
 api.patch('/admin/staff/:id', owner, small, (req, res) => {
-  try { res.json({ member: ST.updateStaff(req.params.id, { name: req.body?.name, role: req.body?.role, active: req.body?.active }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
+  try {
+    const member = ST.updateStaff(req.params.id, { name: req.body?.name, role: req.body?.role, active: req.body?.active });
+    if (!member.active) FC.forget(accountOf(member.role, member.id)); // انوقف الحساب: ما نحتفظ بقياسات وجهه
+    res.json({ member, staff: ST.listStaff() });
+  } catch (e) { if (!staffErr(res, e)) throw e; }
 });
 // الرمز ينعرض مرة وحدة بس (بعدها نخزن بصمته)
 api.post('/admin/staff/:id/pin', owner, small, (req, res) => {

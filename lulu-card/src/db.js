@@ -334,19 +334,20 @@ CREATE TABLE IF NOT EXISTS staff (
   created_at TEXT NOT NULL,
   last_login_at TEXT
 );
-CREATE TABLE IF NOT EXISTS staff_passkeys (
-  id TEXT PRIMARY KEY,              -- الدخول بالوجه أو البصمة: مفتاح عام لكل جهاز (ماكو أي صورة وجه أو بصمة هنا)
-  staff_id INTEGER NOT NULL,        -- صاحب المفتاح (0 = المالك)
-  public_key TEXT NOT NULL,
-  counter INTEGER NOT NULL DEFAULT 0,
-  transports TEXT,
-  device TEXT NOT NULL,             -- آيفون، موبايل أندرويد...
-  synced INTEGER NOT NULL DEFAULT 0,
-  stamp TEXT NOT NULL,              -- ختم الرمز وقت الربط: إذا تغيّر الرمز المفتاح ينلغي
+CREATE TABLE IF NOT EXISTS staff_faces (
+  account TEXT PRIMARY KEY,         -- بصمة الوجه لكل حساب: s3 = موظف رقم 3، و owner = المالك
+  data BLOB NOT NULL,               -- قياسات الوجه (أرقام) مشفّرة. ماكو أي صورة هنا
+  stamp TEXT NOT NULL,              -- ختم الرمز وقت التسجيل: إذا تغيّر الرمز تنلغي البصمة
   created_at TEXT NOT NULL,
   last_used_at TEXT
 );
-CREATE INDEX IF NOT EXISTS staff_passkeys_owner ON staff_passkeys(staff_id);
+CREATE TABLE IF NOT EXISTS shop_phones (
+  id TEXT PRIMARY KEY,              -- موبايلات المحل المسموح بيها الدخول ببصمة الوجه
+  name TEXT NOT NULL,
+  added_by TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  last_used_at TEXT
+);
 CREATE TABLE IF NOT EXISTS staff_push (
   endpoint TEXT PRIMARY KEY,        -- أجهزة الكاشير وصاحب المحل اللي توصلها إشعارات الرسائل
   role TEXT NOT NULL,               -- cashier | manager | owner

@@ -41,7 +41,7 @@ export function loginWithPin(pin) {
 // رموز محجوزة (حتى ما يختار موظف رمز يساوي رمز صاحب المحل أو الرمز المشترك)
 export const reservedPins = () => { const p = pins(); return [p.owner, p.cashier]; };
 
-// الحساب، وختم رمزه الحالي: إذا تغيّر الرمز يتغير الختم، فتنتهي كل جلساته وبصماته القديمة بنفس اللحظة
+// الحساب، وختم رمزه الحالي: إذا تغيّر الرمز يتغير الختم، فتنتهي كل جلساته وبصمة وجهه بنفس اللحظة
 export const accountOf = (role, id) => (role === 'owner' ? 'owner' : Number(id) ? `s${Number(id)}` : 'shared');
 export function pinStamp(role, id) {
   const p = pins(); return sign(`pin:${accountOf(role, id)}:${role === 'owner' ? p.owner : Number(id) ? getStaff(id)?.pin_hash || '' : p.cashier}`).slice(0, 16);
@@ -51,7 +51,7 @@ export function pinMatches(user, pin) {
   return user.role === 'owner' ? safeEqual(pin, pins().owner) : user.id ? Boolean(verifyStaffPinFor(user.id, pin)) : safeEqual(pin, pins().cashier);
 }
 export const cookieOpts = (ms, sameSite = 'lax') => ({ httpOnly: true, sameSite, secure: config.baseUrl.startsWith('https://'), path: '/', expires: new Date(Date.now() + ms) });
-// «كتب رمزه هسه»: 5 دقايق يقدر يربط بيها وجهه أو بصمته بدون ما يعيد الرمز
+// «كتب رمزه هسه»: 5 دقايق يقدر يسجّل بيها وجهه بدون ما يعيد الرمز
 const FRESH = 'lc_fresh', FRESH_MS = 5 * 60000;
 export function setFresh(res, user) { const v = `${accountOf(user.role, user.id)}.${Date.now() + FRESH_MS}`; res.cookie(FRESH, `${v}.${sign(`fresh:${v}`)}`, cookieOpts(FRESH_MS, 'strict')); }
 export function isFresh(req, user) {

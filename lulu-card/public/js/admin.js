@@ -1155,7 +1155,7 @@ await loadStats();
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
-const AUDIT_NAME = { passkey_on: '🔐 ربط الوجه أو البصمة', passkey_off: '🔐 شال جهاز مربوط', rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب' };
+const AUDIT_NAME = { face_on: '🙂 سجّل بصمة وجهه', face_off: '🙂 انحذفت بصمة وجه', phone_on: '📱 سمح لموبايل محل', phone_off: '📱 شال موبايل محل', rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب' };
 let teamBusy = false;
 async function loadTeam() {
   const el = $('#tab-team');
@@ -1170,17 +1170,17 @@ async function loadTeam() {
     el.innerHTML = `
       <div class="card stack">
         <div class="between"><h3>👥 فريق الكاشير</h3><span class="muted">${st.staff.length} من ${st.max}</span></div>
-        <p class="muted" style="margin:0">لكل شخص رمز سري خاص. الموظف يفتح الكاشير برمزه، وكل ختم ينسجل باسمه ورقم الطلب ووقته. الرمز ينعرض مرة وحدة بس، فانسخوه وسلّموه للشخص.</p>
+        <p class="muted" style="margin:0">لكل شخص رمز سري خاص. الموظف يفتح الكاشير برمزه، وكل ختم ينسجل باسمه ورقم الطلب ووقته. وبعد ما يدخل برمزه يقدر يسجّل بصمة وجهه على موبايل المحل. الرمز ينعرض مرة وحدة بس، فانسخوه وسلّموه للشخص.</p>
         <div class="tablewrap"><table><thead><tr><th>الاسم</th><th>الدور</th><th>الرمز</th><th>آخر دخول</th><th></th></tr></thead><tbody>
           ${st.staff.map((m) => `<tr${m.active ? '' : ' style="opacity:.5"'}>
             <td><b>${esc(m.name)}</b>${m.active ? '' : ' <small class="muted">(موقوف)</small>'}</td>
             <td>${ROLE_NAME[m.role] || m.role}</td>
-            <td>${m.hasPin ? '✅ محدد' : '<span class="muted">ماكو رمز</span>'}${m.devices ? `<br><small class="muted">وجه أو بصمة: ${m.devices === 1 ? 'جهاز واحد' : m.devices === 2 ? 'جهازين' : `${m.devices} أجهزة`}</small>` : ''}</td>
+            <td>${m.hasPin ? '✅ محدد' : '<span class="muted">ماكو رمز</span>'}${m.face ? '<br><small class="muted">🙂 وجهه مسجّل</small>' : ''}</td>
             <td>${m.lastLoginAt ? esc(relTime(m.lastLoginAt)) : '<span class="muted">—</span>'}</td>
             <td><div class="row" style="gap:6px;flex-wrap:wrap">
               <button class="btn small ghost" data-spin="${m.id}" data-n="${esc(m.name)}">🔑 رمز</button>
               <button class="btn small ghost" data-sren="${m.id}" data-n="${esc(m.name)}">✏️ الاسم</button>
-              ${m.devices ? `<button class="btn small ghost" data-sbio="${m.id}" data-n="${esc(m.name)}">شيل البصمات</button>` : ''}
+              ${m.face ? `<button class="btn small ghost" data-sface="${m.id}" data-n="${esc(m.name)}">🙂 احذف بصمة الوجه</button>` : ''}
               <button class="btn small ghost" data-sact="${m.id}" data-on="${m.active ? 1 : 0}">${m.active ? '⏸ إيقاف' : '▶️ تشغيل'}</button>
             </div></td></tr>`).join('')}
         </tbody></table></div>
@@ -1189,6 +1189,9 @@ async function loadTeam() {
           ${st.staff.length < st.max ? '<button class="btn ghost" id="sAdd">➕ إضافة موظف</button>' : ''}
         </div>
         <div id="sPins" class="stack"></div>
+        <h3 style="margin-top:6px">📱 موبايلات المحل</h3>
+        <p class="muted" style="margin:0">بصمة الوجه تشتغل على هذي الموبايلات بس. حتى تسمحون لموبايل: ادخلوا منه برمزكم، واضغطوا «شغّل بصمة الوجه هنا».</p>
+        ${st.phones.length ? `<div class="tablewrap"><table><tbody>${st.phones.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.here ? ' <small class="muted">(هذا الموبايل)</small>' : ''}</td><td><small class="muted">سمح له ${esc(p.by)}، ${esc(relTime(p.at))}</small></td><td><button class="btn small ghost" data-sphone="${esc(p.id)}" data-n="${esc(p.name)}">شيله</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">ماكو موبايل بعد.</p>'}
         ${st.legacyCashier ? '<p class="muted" style="margin:0">⚠️ رمز الكاشير المشترك القديم بعده شغال. بعد ما تسلّمون كل واحد رمزه، اطفوه من «الإعدادات ← الكاشير والموظفين».</p>' : ''}
       </div>
 
@@ -1265,10 +1268,14 @@ $('#tab-team').addEventListener('click', async (e) => {
       const f = await formDialog(`✏️ اسم ${b.dataset.n}`, `<div class="field"><label for="srN">الاسم</label><input class="input" id="srN" name="name" maxlength="30" value="${esc(b.dataset.n)}" required></div>`, 'احفظ');
       if (!f) return;
       await api(`/admin/staff/${b.dataset.sren}`, { method: 'PATCH', body: { name: f.name } }); toast('تغيّر الاسم', 'ok'); loadTeam();
-    } else if (b.dataset.sbio) {
-      const ok = await confirmDialog(`شيل بصمات ${b.dataset.n}`, 'كل موبايل مربوط بحسابه ما يدخل بعد بالوجه أو البصمة. يدخل برمزه، ويقدر يفعّلها من جديد. إذا ضاع موبايله، غيّروا رمزه هم.', { ok: 'شيلها', cancel: 'لا' });
+    } else if (b.dataset.sface) {
+      const ok = await confirmDialog(`بصمة وجه ${b.dataset.n}`, 'نحذف قياسات وجهه من السيرفر، ويرجع يدخل برمزه. يقدر يسجّل وجهه من جديد بأي وقت.', { ok: 'احذفها', cancel: 'لا' });
       if (!ok) return;
-      await api(`/admin/staff/${b.dataset.sbio}/passkeys`, { method: 'DELETE' }); toast('انشالت', 'ok'); loadTeam();
+      await api(`/admin/staff/${b.dataset.sface}/face`, { method: 'DELETE' }); toast('انحذفت', 'ok'); loadTeam();
+    } else if (b.dataset.sphone) {
+      const ok = await confirmDialog(`شيل ${b.dataset.n}`, 'بصمة الوجه ما تشتغل بعد على هذا الموبايل، والدخول منه يصير بالرمز. تقدرون تسمحون له مرة ثانية.', { ok: 'شيله', cancel: 'لا' });
+      if (!ok) return;
+      await api(`/staff/face/phones/${b.dataset.sphone}`, { method: 'DELETE' }); toast('انشال', 'ok'); loadTeam();
     } else if (b.dataset.sact) {
       const on = b.dataset.on === '1';
       await api(`/admin/staff/${b.dataset.sact}`, { method: 'PATCH', body: { active: !on } }); toast(on ? 'انوقف حسابه' : 'رجع شغّال', 'ok'); loadTeam();

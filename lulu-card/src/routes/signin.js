@@ -1,51 +1,65 @@
-// ربط الوجه أو البصمة بحساب الموظف أو المالك، والدخول بيهم. مركّبة على /api
+// بصمة الوجه لحسابات الكادر: الدخول، والتسجيل، وموبايلات المحل المسموحة. مركّبة على /api
 import express from 'express';
-import * as PK from '../passkeys.js';
+import * as FC from '../faces.js';
+import { SHOT } from '../face-engine.js';
 import { audit } from '../loyalty.js';
-import { requireRole, setSession, isFresh, setFresh, pinMatches, readCookie, cookieOpts, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures } from '../auth.js';
+import { requireRole, setSession, isFresh, setFresh, pinMatches, loginWithPin, accountOf, readCookie, cookieOpts, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures } from '../auth.js';
 import { getStaff } from '../staff.js';
 
 export const signin = express.Router();
-const small = express.json({ limit: '20kb' });
+const small = express.json({ limit: '4kb' });
+const shots = express.raw({ type: 'application/octet-stream', limit: SHOT * 12 });
 const often = rateLimit({ windowMs: 600000, max: 120 }); // كل أجهزة المحل على نفس الشبكة
-const FLOW = { login: 'lc_pk_in', enroll: 'lc_pk_new' };
+const FLOW = { enter: 'lc_face_in', enroll: 'lc_face_new' };
 const run = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
-  try { res.json(await fn(req, res)); } catch (e) { if (e instanceof PK.PasskeyError) res.status(e.status).json({ error: e.code, message: e.message }); else next(e); }
+  try { res.json(await fn(req, res)); } catch (e) { if (e instanceof FC.FaceError) res.status(e.status).json({ error: e.code, message: e.message }); else next(e); }
 };
-const start = (res, kind, { options, flow }) => { res.cookie(FLOW[kind], flow, cookieOpts(5 * 60000, 'strict')); return { options }; };
+const begin = (res, kind, { flow, steps }) => { res.cookie(FLOW[kind], flow, cookieOpts(120000, 'strict')); return { steps }; };
 const take = (req, res, kind) => { const f = readCookie(req, FLOW[kind]); res.clearCookie(FLOW[kind], { path: '/' }); return f || ''; };
-const staff = requireRole('cashier');
+const staff = requireRole('cashier'), boss = requireRole('manager'), owner = requireRole('owner');
+function checkPin(req, pin, right) {
+  if (loginBlocked(req.ip)) throw new FC.FaceError('too_many', 'محاولات غلط كثيرة، جرّب بعد ربع ساعة', 429);
+  const who = right(String(pin ?? '').trim()); if (!who) { recordLoginFailure(req.ip); throw new FC.FaceError('bad_pin', 'الرمز غلط', 403); }
+  clearLoginFailures(req.ip); return who;
+}
 
-// ---------- الدخول ----------
-signin.post('/staff/passkey/start', often, run(async (req, res) => start(res, 'login', await PK.loginOptions(req))));
-signin.post('/staff/passkey', often, small, run(async (req, res) => {
-  const who = await PK.login(req, take(req, res, 'login'), req.body?.response);
+// ---------- الدخول ببصمة الوجه ----------
+signin.post('/staff/face/start', often, run((req, res) => begin(res, 'enter', FC.startEnter(req))));
+signin.post('/staff/face', often, shots, run(async (req, res) => {
+  const who = await FC.finishEnter(req, res, take(req, res, 'enter'), req.body);
   setSession(res, who); return { role: who.role, id: who.id, name: who.name };
 }));
 
-// ---------- أجهزتي: كل شخص يشوف ويغيّر أجهزته هو بس ----------
-const mine = (req) => ({ devices: PK.devicesOf(req.user), can: PK.canEnroll(req.user), fresh: isFresh(req, req.user), max: PK.MAX_DEVICES });
-signin.get('/staff/passkeys', staff, run((req) => mine(req)));
-// قبل ما ينربط جهاز جديد لازم رمز نفس الشخص (حتى محد يربط بصمته بحساب غيره إذا لقى الشاشة مفتوحة)
-signin.post('/staff/passkeys/confirm', staff, small, run((req, res) => {
-  if (loginBlocked(req.ip)) throw new PK.PasskeyError('too_many', 'محاولات غلط كثيرة، جرّب بعد ربع ساعة', 429);
-  if (!pinMatches(req.user, String(req.body?.pin || '').trim())) { recordLoginFailure(req.ip); throw new PK.PasskeyError('bad_pin', 'الرمز غلط', 403); }
-  clearLoginFailures(req.ip); setFresh(res, req.user); return { ok: true };
+// ---------- حسابي ----------
+const mine = (req, phone = FC.phoneOf(req)) => ({
+  can: FC.canEnroll(req.user), fresh: isFresh(req, req.user), face: FC.faceOf(req.user), here: Boolean(phone),
+  phones: req.user.role === 'cashier' ? null : FC.phones(phone?.id),
+});
+signin.get('/staff/face/mine', staff, run((req) => mine(req)));
+// قبل التسجيل لازم رمز نفس الشخص، حتى محد يسجّل وجهه بحساب غيره إذا لقى الشاشة مفتوحة
+signin.post('/staff/face/confirm', staff, small, run((req, res) => { checkPin(req, req.body?.pin, (p) => pinMatches(req.user, p)); setFresh(res, req.user); return { ok: true }; }));
+signin.post('/staff/face/new/start', staff, often, run((req, res) => {
+  if (!isFresh(req, req.user)) throw new FC.FaceError('need_pin', 'اكتب رمزك أول', 403);
+  return begin(res, 'enroll', FC.startEnroll(req, req.user));
 }));
-const fresh = (req) => { if (!isFresh(req, req.user)) throw new PK.PasskeyError('need_pin', 'اكتب رمزك أول', 403); };
-signin.post('/staff/passkeys/start', staff, often, run(async (req, res) => { fresh(req); return start(res, 'enroll', await PK.enrollOptions(req, req.user)); }));
-signin.post('/staff/passkeys', staff, small, run(async (req, res) => {
-  fresh(req); const device = await PK.enroll(req, req.user, take(req, res, 'enroll'), req.body || {});
-  audit(req.user.name, 'passkey_on', null, device.device); res.status(201); return { device, ...mine(req) };
+signin.post('/staff/face/new', staff, often, shots, run(async (req, res) => {
+  if (!isFresh(req, req.user)) throw new FC.FaceError('need_pin', 'اكتب رمزك أول', 403);
+  await FC.finishEnroll(req, req.user, take(req, res, 'enroll'), req.body);
+  audit(req.user.name, 'face_on', null, ''); res.status(201); return mine(req);
 }));
-signin.delete('/staff/passkeys/:id', staff, run((req) => {
-  if (PK.removeDevice(req.user, req.params.id)) audit(req.user.name, 'passkey_off', null, '');
-  return mine(req);
-}));
+signin.delete('/staff/face/mine', staff, run((req) => { if (FC.forget(accountOf(req.user.role, req.user.id))) audit(req.user.name, 'face_off', null, ''); return mine(req); }));
 
-// ---------- المالك: يشيل كل أجهزة موظف (ضاع موبايله مثلاً) ----------
-signin.delete('/admin/staff/:id/passkeys', requireRole('owner'), run((req) => {
-  const m = getStaff(req.params.id); if (!m) throw new PK.PasskeyError('not_found', 'الموظف مو موجود', 404);
-  const n = PK.removeAll(m.id); if (n) audit(req.user.name, 'passkey_off', null, m.name); return { removed: n };
+// ---------- موبايلات المحل: يسمح لها المالك أو المسؤول برمزه، مرة وحدة لكل موبايل ----------
+signin.post('/staff/face/phone', staff, small, run((req, res) => {
+  const me = req.user, by = me.role !== 'cashier' && isFresh(req, me) ? me
+    : checkPin(req, req.body?.pin, (p) => { const who = loginWithPin(p); return who && who.role !== 'cashier' ? who : null; });
+  const phone = FC.allowPhone(req, res, by.name); audit(by.name, 'phone_on', null, phone.name); return mine(req, phone);
+}));
+signin.delete('/staff/face/phones/:id', boss, run((req) => { if (FC.dropPhone(req.params.id)) audit(req.user.name, 'phone_off', null, ''); return mine(req); }));
+
+// ---------- المالك: يحذف بصمة موظف ----------
+signin.delete('/admin/staff/:id/face', owner, run((req) => {
+  const m = getStaff(req.params.id); if (!m) throw new FC.FaceError('not_found', 'الموظف مو موجود', 404);
+  const removed = FC.forget(accountOf(m.role, m.id)); if (removed) audit(req.user.name, 'face_off', null, m.name); return { removed };
 }));

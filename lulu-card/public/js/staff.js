@@ -373,13 +373,14 @@ function switchStaff() {
   d.innerHTML = `<h2>تبديل الموظف</h2><p class="muted">اختار اسمك واكتب رمزك الخاص. كل ختم ينسجل باسم اللي سواه.</p>
     <div class="team">${me.team.map((m) => `<button type="button" class="btn ghost small" data-id="${m.id}">${esc(m.name)}</button>`).join('')}</div>
     <input class="input num" id="swPin" type="password" inputmode="numeric" maxlength="8" placeholder="رمزك" aria-label="رمز الموظف" style="text-align:center;font-size:22px">
-    <div class="row" style="margin-top:14px"><button class="btn" id="swOk" type="button">تأكيد</button><button class="btn ghost" value="no" type="button" id="swNo">إلغاء</button></div>`;
+    <div class="row" style="margin-top:14px"><button class="btn" id="swOk" type="button">تأكيد</button>${me.face?.any ? '<button class="btn ghost" type="button" id="swFace">🙂 ببصمة الوجه</button>' : ''}<button class="btn ghost" value="no" type="button" id="swNo">إلغاء</button></div>`;
   document.body.append(d);
   const done = () => { d.close(); d.remove(); };
   d.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.id) { pick = Number(t.dataset.id); d.querySelectorAll('.team .btn').forEach((b) => b.classList.toggle('on', b === t)); $('#swPin', d).focus(); }
     if (t.id === 'swNo') done();
+    if (t.id === 'swFace') logout();
     if (t.id === 'swOk') {
       if (!pick) { toast('اختار اسمك أول', 'err'); return; }
       try {

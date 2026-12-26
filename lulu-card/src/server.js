@@ -61,7 +61,7 @@ export function createApp() {
   });
 
   app.use(alarmHttp); // منبّه الطلبات للموبايل الصامت
-  app.use('/api', signin); // الدخول بالوجه أو البصمة
+  app.use('/api', signin); // بصمة الوجه للكادر
   app.use('/api', orders); // طلبات المنيو
   app.use('/api', api);
   app.use('/wallet', walletRouter);
@@ -93,6 +93,8 @@ export function createApp() {
     for (const [urls, type, text] of [[['/menu/', '/menu/index.html'], 'html', menuHtml], [['/menu/cashier.html'], 'html', read('cashier.html')], [['/menu/css/menu.css'], 'css', read('css/menu.css')], [['/menu/css/cashier.css'], 'css', read('css/cashier.css')]]) {
       const body = stamp(text); app.get(urls, (req, res, next) => (req.path === '/menu' ? next() : res.set('Cache-Control', 'no-cache').type(type).send(body)));
     }
+    // محرّك الكاميرا لبصمة الوجه: محفوظ مضغوط (2.7 ميغا بدل 13.8)، وينزل مرة وحدة على موبايل المحل
+    app.get('/menu/vendor/face/vision_wasm_internal.wasm', (req, res) => res.set({ 'Content-Type': 'application/wasm', 'Content-Encoding': 'br', 'Cache-Control': req.query.v ? 'public, max-age=31536000, immutable' : 'no-cache' }).sendFile(path.join(MENU_DIR, 'vendor/face/vision_wasm_internal.wasm.br'), { cacheControl: false }));
     app.use('/menu', express.static(MENU_DIR, { setHeaders: (res, file) => res.set('Cache-Control', /\.(woff2)$/.test(file) ? 'public, max-age=604800' : /[?&]v=/.test(res.req.originalUrl) ? 'public, max-age=31536000, immutable' : 'no-cache') }));
   }
   app.get('/favicon.ico', (req, res) => res.redirect(302, '/icons/favicon-32.png'));

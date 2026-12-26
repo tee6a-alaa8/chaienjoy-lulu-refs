@@ -129,7 +129,7 @@ const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل
 async function openMe() {
   const boss = me.role !== 'cashier', S = B.settings, s = boss ? await shop.summary().catch(() => null) : null;
   openSheet(`<h2 id="sheet-t" tabindex="-1">${esc(me.name)}</h2>
-    <button type="button" class="link" id="mine"><span>الدخول بالوجه أو البصمة<small>حسابك، والأجهزة المربوطة بيه</small></span></button>
+    <button type="button" class="link" id="mine"><span>بصمة الوجه<small>سجّل وجهك، وادخل بيه بدل الرمز</small></span></button>
     ${demo ? '' : `<button type="button" class="link${B.alarm?.on ? ' on' : ''}" id="alarm"><span>المنبّه، يرن حتى بالصامت<small>${B.alarm?.on ? linked(B.alarm.on) : 'مو مربوط بعد. اضغطوا وفعّلوه.'}</small></span></button>`}
     ${s ? `<div class="stat"><div><b>${s.orders}</b>طلب بآخر 24 ساعة</div><div><b>${money(s.sum)}</b>دينار</div><div><b>${s.gifts.length}</b>توصيل هدية</div></div>${s.gifts.length ? `<p>${s.gifts.map((g) => `${esc(g.ref)} إلى ${esc(g.name)}، من ${esc(g.by)}`).join('<br>')}</p>` : ''}` : ''}
     ${boss ? `<label class="set"><span>استقبال الطلبات من المنيو<small>إذا طفيته، المنيو يرسل بالواتساب بس.</small></span><input type="checkbox" id="s-open" ${S.open ? 'checked' : ''}></label>` : ''}
