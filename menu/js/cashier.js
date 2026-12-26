@@ -2,10 +2,10 @@
 import { staffShop as shop } from './shop.js';
 import { Bell, ding } from './bell.js';
 import { Desk } from './desk.js';
-import { setOff, unitOf } from './data.js';
+import { setOff, unitOf, SHOP } from './data.js';
 import { v } from './rev.js';
 import * as F from './flow.js';
-import { money } from './order.js';
+import { money, countFree } from './order.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), iqd = (n) => `${money(n)} د.ع`;
@@ -25,8 +25,8 @@ const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'p
 
 function ship(o) {
   if (!o.fee || o.status === 'new') return '';
-  if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' || o.at.paid ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
-  return `<div class="box"><h4>أجرة التوصيل بعد ما تتأكدون من العنوان</h4><div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
+  if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' || (o.at.paid && !o.fee.late) ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
+  return `<div class="box"><h4>أجرة التوصيل بعد ما تتأكدون من العنوان</h4>${o.fee.lost ? `<p>الطلب صار بيه ${countFree(o.lines)} من ${SHOP.freeFrom} مشاريب، فالتوصيل مو مجاني.${o.at.paid ? ' الفرق ويا الزبون يطلع بعد ما تحددون الأجرة.' : ''}</p>` : ''}<div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
     <form class="fee" data-fee-form="${o.id}"><input inputmode="numeric" id="fee-${o.id}" aria-label="أجرة ثانية بالدينار" placeholder="مبلغ ثاني" value="${esc(draft[o.id] ?? '')}"><button class="btn">ثبّت</button></form>
     ${B.mayGift ? `<button type="button" class="btn gift" data-gift="${o.id}">هدية: توصيل مجاني</button>` : '<p>هدية التوصيل يحددها صاحب المحل.</p>'}</div>`;
 }
@@ -36,7 +36,7 @@ const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noop
 const go = (o, a, label, how = '', cls = '') => `<button type="button" class="btn ${cls}" data-act="${a}" data-how="${how}" data-id="${o.id}">${label}</button>`;
 /** اقترحنا بديل: ننتظر جواب الزبون من موبايله، أو نسجّل اختياره إذا حچوا وياه */
 const waitFor = (o) => o.lines.filter((l) => l.ask).map((l) => `<div class="box ask"><h4>ننتظر الزبون يختار بدل «${esc(l.ar)}»</h4><p>السبب: ${esc(l.ask.why)}. الاقتراح انرسل ${ago(Math.max(0, Math.floor((Date.now() + skew - l.ask.at) / 60000)))}.</p>${wa(o, 'ارسل الاقتراح بالواتساب')}
-    <h4>جاوبكم بالتلفون؟ اختاروا بداله</h4><div class="ans">${l.ask.opts.map((p, i) => { const g = F.gap(l, p); return `<button type="button" data-ans="${i}" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}"><img src="${v(`img/t/${p.img ?? p.id}.webp`)}" alt=""><span>${esc(p.ar)}${p.opts[0] ? `<small>${esc(p.opts[0])}</small>` : ''}</span><small class="num">${g ? (g > 0 ? `+${money(g)}` : `-${money(-g)}`) : 'نفس السعر'}</small></button>`; }).join('')}<button type="button" data-ans="drop" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}">${o.lines.length > 1 ? 'كمّل بدونه' : 'ما يريد بديل، الغوا الطلب'}</button></div>
+    <h4>جاوبكم بالتلفون؟ اختاروا بداله</h4><div class="ans">${l.ask.opts.map((p, i) => { const g = F.gap(l, p); return `<button type="button" data-ans="${i}" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}"><img src="${v(`img/t/${p.img ?? p.id}.webp`)}" alt=""><span>${esc(p.ar)}${p.opts[0] ? `<small>${esc(p.opts[0])}</small>` : ''}</span><small class="num">${g ? (g > 0 ? `+${money(g)}` : `-${money(-g)}`) : 'نفس السعر'}</small></button>`; }).join('')}<button type="button" data-ans="drop" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}">${o.lines.length > 1 ? 'كمّل بدونه' : 'ما يريد بديل، الغوا الطلب'}</button></div>${o.lines.length > 1 && F.losesFree(o, l) !== null ? `<p>بدونه يصير ${F.losesFree(o, l)} من ${SHOP.freeFrom} مشاريب، والتوصيل ما يبقى مجاني.</p>` : ''}
     <button type="button" class="lk" data-act="unoffer" data-u="${l.u}" data-id="${o.id}">الصنف توفر؟ الغوا الاقتراح</button></div>`).join('');
 /** الزبون دافع والطلب تعدّل بعدها: الفرق بس */
 const settle = (o) => { const d = o.at.paid ? F.owed(o) : 0; return d ? `<div class="box due"><h4>${d > 0 ? `باقي على الزبون ${iqd(d)}` : `نرجّع للزبون ${iqd(-d)}`}</h4><button type="button" class="btn line" data-act="settle" data-id="${o.id}">${d > 0 ? 'استلمنا الفرق' : 'رجّعنا الفرق'}</button></div>` : ''; };

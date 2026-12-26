@@ -78,7 +78,7 @@ export class Desk {
   after() { try { return F.act(this.order(), 'edit', { v: this.E.v, lines: this.E.rows }, { who: 'x' }); } catch (e) { return e; } }
   drawEdit() {
     const o = this.order(), E = this.E; if (!o) return this.c.sheet.close(); const n = this.after(), ok = !(n instanceof Error), now = ok ? n : o, sum = E.rows.reduce((s, r) => { const old = o.lines.findIndex((l) => l.u === r.u), kept = old >= 0 && O.lineKey(o.items[old]) === O.lineKey(O.cleanLine(r)); return s + (kept ? o.lines[old].unit : O.unitPrice(r)) * r.qty; }, 0);
-    const fee = !ok || !o.fee || n.fee.mode === o.fee.mode ? '' : n.fee.mode === 'free' ? 'صار بالطلب 5 مشاريب: التوصيل مجاني.' : 'صار أقل من 5 مشاريب: حددوا أجرة التوصيل بعد الحفظ.', due = ok && o.at.paid ? F.owed(n) : 0;
+    const fee = !ok || !o.fee || n.fee.mode === o.fee.mode ? '' : n.fee.mode === 'free' ? 'صار بالطلب 5 مشاريب: التوصيل مجاني.' : 'صار أقل من 5 مشاريب، فالتوصيل مو مجاني: حددوا الأجرة بعد الحفظ.', due = ok && o.at.paid ? F.owed(n) : 0;
     this.show('edit', `<h2 tabindex="-1">عدّل طلب ${esc(o.name)} <small class="num">${esc(o.ref)}</small></h2>
       <ul class="edl">${E.rows.map((r, i) => this.row(r, i, o)).join('')}</ul><button type="button" class="btn line" data-d="add">ضيف صنف</button>`,
     `<p class="tot"><span>المجموع</span>${sum !== o.sum ? `<s>${money(o.sum)}</s>` : ''}<b>${iqd(sum)}</b></p>${fee ? `<p class="hot">${fee}</p>` : ''}${due ? `<p class="hot">${due > 0 ? `باقي على الزبون ${iqd(due)}` : `نرجّع للزبون ${iqd(-due)}`}</p>` : ''}${!ok && !['same', 'empty'].includes(n.code) ? `<p class="hot">${esc(n.message)}</p>` : ''}${E.rows.length ? '' : '<p class="hot">الطلب صار فارغ. ضيفوا صنف، أو سدّوا هذي واختاروا «ما نكدر ناخذه».</p>'}

@@ -394,10 +394,23 @@ test('offer on the only item: going without it cancels the order, and the custom
   const less = F.act(paid, 'answer', { u: 1, pick: 0 }); assert.equal(F.owed(less), -1000); assert.match(F.reply({ ...less, status: 'ready', how: 'call', phone: '' }), /إلك عدنا \*1,000 د\.ع\*/);
 });
 
-test('free delivery survives when the missing drink is our fault, and follows the drinks when staff edit', () => {
-  const o = order([{ id: 'matcha_latte', qty: 4 }, { id: 'mango_smoothie', qty: 1 }]); assert.equal(o.fee.mode, 'free'); const drop = F.act(F.act(o, 'offer', { u: 2, why: 'خلص', to: [{ id: 'lemon_smoothie' }] }, K), 'answer', { u: 2, pick: 'drop' }); assert.equal(drop.fee.mode, 'free');
-  assert.equal(F.act(drop, 'edit', { v: drop.v, lines: [{ u: 1, ...drop.items[0], qty: 3 }] }, K).fee.mode, 'free');
-  const e = F.act(o, 'edit', { v: 0, lines: [{ u: 1, ...o.items[0] }] }, K); assert.equal(e.fee.mode, 'ask'); const fee = F.act(F.act(e, 'accept', {}, K), 'fee', { amount: 3000 }, K); assert.equal(F.act(fee, 'edit', { v: fee.v, lines: [{ u: 1, ...fee.items[0], qty: 5 }] }, K).fee.mode, 'free');
+test('delivery is free only while the order really has five drinks, whoever caused the change', () => {
+  const o = order([{ id: 'matcha_latte', qty: 4 }, { id: 'mango_smoothie', qty: 1 }, { id: 'hot_espresso', qty: 1 }]); assert.equal(o.fee.mode, 'free');
+  const ask = F.act(o, 'offer', { u: 2, why: 'خلص', to: [{ id: 'lemon_smoothie' }, { id: 'london_cake' }] }, K), l = ask.lines[1]; assert.equal(ask.fee.mode, 'free');
+  assert.equal(F.losesFree(ask, l), 4); assert.equal(F.losesFree(ask, l, l.ask.opts[0]), null); assert.equal(F.losesFree(ask, l, l.ask.opts[1]), 4); assert.match(F.reply(ask), /التوصيل المجاني من 5 مشاريب\. إذا نقص العدد/); // الزبون يعرف قبل ما يختار
+  assert.equal(F.act(ask, 'answer', { u: 2, pick: 0 }).fee.mode, 'free'); assert.equal(F.act(ask, 'answer', { u: 2, pick: 1 }).fee.mode, 'ask');
+  const drop = F.act(ask, 'answer', { u: 2, pick: 'drop' }); assert.equal(drop.fee.mode, 'ask'); assert.ok(drop.fee.lost); assert.equal(code(() => F.act(F.act(drop, 'accept', {}, K), 'ready', {}, K)), 'fee_first'); assert.match(F.reply(drop), /وطلبك صار بيه 4/);
+  const back = F.act(drop, 'edit', { v: drop.v, lines: [{ u: 1, ...drop.items[0], qty: 5 }] }, K); assert.equal(back.fee.mode, 'free'); assert.equal(back.fee.lost, undefined);
+  const fee = F.act(F.act(drop, 'accept', {}, K), 'fee', { amount: 3000 }, K); assert.equal(fee.fee.lost, undefined); assert.equal(F.act(fee, 'edit', { v: fee.v, lines: [{ u: 1, ...fee.items[0], qty: 5 }] }, K).fee.mode, 'free');
+  const gift = F.act(F.act(o, 'accept', {}, K), 'fee', { gift: true }, K); assert.equal(F.act(gift, 'edit', { v: 0, lines: [{ u: 1, ...o.items[0], qty: 1 }] }, K).fee.mode, 'gift'); // هدية المحل قرار منهم، تبقى
+  assert.equal(withOff(['matcha_latte'], () => F.act(o, 'edit', { v: 0, lines: o.items.slice(0, 2).map((x, k) => ({ u: k + 1, ...x })) }, K)).fee.mode, 'free'); // صنف توقف بعد ما انطلب، بعده بالطلب وينحسب
+});
+
+test('paid by transfer, then a drink is missing: the fee is set first, and only then the difference is known', () => {
+  const o = order([{ id: 'matcha_latte', qty: 4 }, { id: 'mango_smoothie', qty: 1 }], { type: 'delivery', address: 'الزهور', pay: 'transfer' }), paid = F.act(F.act(o, 'accept', {}, K), 'paid', {}, K), one = paid.lines[1].unit; assert.equal(paid.fee.mode, 'free'); assert.equal(code(() => F.act(paid, 'fee', { amount: 3000 }, K)), 'fee');
+  const less = F.act(F.act(paid, 'offer', { u: 2, why: 'خلص', to: [{ id: 'lemon_smoothie' }] }, K), 'answer', { u: 2, pick: 'drop' }); assert.equal(less.fee.mode, 'ask'); assert.ok(F.feeDue(less)); assert.equal(F.owed(less), 0);
+  assert.equal(code(() => F.act(less, 'settle', {}, K)), 'fee_first'); assert.equal(code(() => F.act(less, 'ready', {}, K)), 'fee_first'); assert.equal(F.owed(F.act(less, 'reject', { reason: 'مغلق' }, K)), -F.total(paid));
+  const set = F.act(less, 'fee', { amount: 3000 }, K); assert.equal(F.owed(set), 3000 - one); assert.equal(F.owed(F.act(set, 'fee', { amount: 2000 }, K)), 2000 - one); const done = F.act(set, 'settle', {}, K); assert.equal(F.owed(done), 0); assert.equal(F.act(done, 'ready', {}, K).status, 'ready');
 });
 
 test('edit: change, swap, delete and add; untouched lines keep their price; the customer sees what moved', () => {

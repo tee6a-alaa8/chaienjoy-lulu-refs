@@ -53,7 +53,8 @@ export function setQty(cart, index, qty) {
 }
 
 /** المشاريب اللي تنحسب للتوصيل المجاني: بدون إسبريسو، والحلويات والدامبلنغ ما تنحسب */
-export const freeCups = (cart) => live(cart).reduce((s, l) => s + (byId[l.id].food || byId[l.id].noFree ? 0 : l.qty), 0);
+export const countFree = (lines) => lines.reduce((s, l) => s + (byId[l.id].food || byId[l.id].noFree ? 0 : l.qty), 0);
+export const freeCups = (cart) => countFree(live(cart));
 export const freeDelivery = (cart) => freeCups(cart) >= SHOP.freeFrom;
 export const toFree = (cart) => Math.max(0, SHOP.freeFrom - freeCups(cart));
 
