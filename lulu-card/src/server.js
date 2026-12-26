@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import express from 'express';
 import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
-import { openDb, getDb } from './db.js';
+import { openDb, getDb, getSetting } from './db.js';
 import { snapshotBefore } from './snapshot.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
@@ -14,6 +14,7 @@ import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
 import { alarmHttp, alarmUpgrade } from './alarm.js';
 import { orders } from './routes/orders.js';
+import { signin } from './routes/signin.js';
 import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
@@ -60,6 +61,7 @@ export function createApp() {
   });
 
   app.use(alarmHttp); // منبّه الطلبات للموبايل الصامت
+  app.use('/api', signin); // الدخول بالوجه أو البصمة
   app.use('/api', orders); // طلبات المنيو
   app.use('/api', api);
   app.use('/wallet', walletRouter);
@@ -134,10 +136,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   seedStaff();
   vapidKeys();
   startOrderBell();
-  const p = pins();
+  const had = { staff: getSetting('staff_pin'), owner: getSetting('owner_pin') }; const p = pins();
+  // الرمز ينطبع أول مرة ينولد بيها بس، حتى ما يبقى مكشوف بسجل السيرفر بكل تشغيل
+  const shown = (env, name, old, pin) => (env ? `(من ${name})` : old ? '(محفوظ، ما ينطبع)' : pin);
   const server = createApp().listen(config.port, () => {
     console.log(`كارت الوفاء شغّال على ${config.baseUrl} (port ${config.port}) · الإصدار ${VERSION.version} · ${VERSION.builtAt}${VERSION.commit ? ` · ${VERSION.commit}` : ''}`);
-    console.log(`  رمز الكاشير: ${config.staffPin ? '(من STAFF_PIN)' : p.cashier}   رمز صاحب المحل: ${config.ownerPin ? '(من OWNER_PIN)' : p.owner}`);
+    console.log(`  رمز الكاشير: ${shown(config.staffPin, 'STAFF_PIN', had.staff, p.cashier)}   رمز صاحب المحل: ${shown(config.ownerPin, 'OWNER_PIN', had.owner, p.owner)}`);
     const ws = walletStatus(); const from = (x) => (x.source === 'env' ? ' (من المتغيرات)' : x.source === 'dashboard' ? ' (من لوحة التحكم)' : '');
     console.log(`  Apple Wallet: ${appleConfigured() ? `مفعّل${from(ws.apple)}` : 'مو مفعّل (لوحة التحكم ← 📲 المحافظ)'}   Google Wallet: ${googleConfigured() ? `مفعّل${from(ws.google)}` : 'مو مفعّل'}   واتساب المحل: ${whatsappConfigured() ? 'مربوط' : 'مو مربوط'}   تحويل الصورة: ${config.falKey ? 'مفعّل' : 'مو مفعّل'}`);
   });

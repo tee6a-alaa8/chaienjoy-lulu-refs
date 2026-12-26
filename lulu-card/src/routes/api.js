@@ -17,6 +17,7 @@ import { appleSaved } from '../wallet/apns.js';
 import { heroPng } from '../wallet/face.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
+import { siteFor, deviceCount } from '../passkeys.js';
 import { drinkByKey } from '../shared/kitchen.js';
 import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
@@ -26,7 +27,7 @@ import * as SE from '../occasions.js';
 import { SeasonError } from '../shared/occasions.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
-  requireRole, loginWithPin, reservedPins, setSession, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
+  requireRole, loginWithPin, reservedPins, setSession, setFresh, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
 } from '../auth.js';
 
 export const api = express.Router();
@@ -325,7 +326,7 @@ api.post('/staff/login', small, (req, res) => {
   const who = loginWithPin(String(req.body?.pin || '').trim());
   if (!who) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
   clearLoginFailures(req.ip);
-  setSession(res, who);
+  setSession(res, who); setFresh(res, who);
   res.json({ role: who.role, id: who.id, name: who.name });
 });
 
@@ -338,6 +339,7 @@ api.get('/staff/me', (req, res) => {
     orderRequired: settings.require_order_no !== false,
     team: u ? ST.teamNames() : [],
     vapidPublicKey: u ? vapidKeys().publicKey : null,
+    bio: siteFor(req) ? true : config.baseUrl, // الوجه والبصمة على الدومين الرسمي بس
     version: VERSION.version,
   });
 });
@@ -349,7 +351,7 @@ api.post('/staff/switch', small, (req, res) => {
   if (!m) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
   clearLoginFailures(req.ip);
   ST.touchLogin(m.id);
-  setSession(res, { role: m.role, id: m.id });
+  setSession(res, { role: m.role, id: m.id }); setFresh(res, m);
   res.json({ role: m.role, id: m.id, name: m.name });
 });
 // أجهزة الكاشير والمالك تشترك بإشعارات الرسائل الجديدة (صوت + اهتزاز)
@@ -599,7 +601,8 @@ function validTiers(v) {
 
 // ---- حسابات الموظفين (مسؤول المحل + حتى 7 أشخاص، لكل واحد رمز خاص) ----
 const staffErr = (res, e) => (e instanceof ST.StaffError ? res.status(e.status || 400).json({ error: e.code, message: e.message }) : null);
-api.get('/admin/staff', owner, (req, res) => res.json({ staff: ST.listStaff(), max: ST.MAX_STAFF, legacyCashier: getSettings().legacy_cashier_enabled !== false }));
+const team = () => ST.listStaff().map((m) => ({ ...m, devices: deviceCount(m.id) }));
+api.get('/admin/staff', owner, (req, res) => res.json({ staff: team(), max: ST.MAX_STAFF, legacyCashier: getSettings().legacy_cashier_enabled !== false }));
 api.post('/admin/staff', owner, small, (req, res) => {
   try { res.status(201).json({ member: ST.createStaff({ name: req.body?.name, role: req.body?.role }), staff: ST.listStaff() }); } catch (e) { if (!staffErr(res, e)) throw e; }
 });

@@ -2,7 +2,7 @@
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
 import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
-import { ensureRole, logout } from './login.js';
+import { ensureRole, logout, myAccount } from './login.js';
 import { stampsWord, pointsN } from '/shared/program.js';
 import { DRINKS, CATEGORIES, drinkByKey } from '/shared/kitchen.js';
 
@@ -301,6 +301,7 @@ $('#phoneForm').addEventListener('submit', async (e) => {
   } catch (err) { toast(err.message, 'err'); }
 });
 $('#logout').addEventListener('click', logout);
+$('#whoami').addEventListener('click', myAccount);
 $('#panel').addEventListener('input', (e) => { if (e.target.id === 'orderNo') { orderNo = e.target.value; e.target.classList.remove('shake'); } });
 $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -420,7 +421,7 @@ async function setupPush() {
 
 primeAudio();
 mountMaker('#main');
-await ensureRole('cashier');
+await ensureRole('cashier', { title: 'صفحة الأختام' });
 $('#main').hidden = false;
 await refreshMe();
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});

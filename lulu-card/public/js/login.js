@@ -1,7 +1,12 @@
-// شاشة الدخول بالرمز (للكاشير وصاحب المحل)
+// دخول الكاشير وصاحب المحل: شاشة وحدة ويا الطلبات (menu/js/enter.js)، بالرمز أو الوجه أو البصمة.
+// إذا المنيو مو على هذا السيرفر، تشتغل لوحة الرمز البسيطة اللي هنا
 import { $, api, toast } from './common.js';
 
+const shared = '/menu/js/enter.js';
+const access = () => import(shared).catch(() => null);
+
 export async function ensureRole(min, { title = 'دخول الكاشير', hint = 'اكتب رمز الدخول' } = {}) {
+  const a = await access(); if (a) return (await a.enter({ min, title })).role;
   const rank = { cashier: 1, manager: 2, owner: 3 };
   const me = await api('/staff/me').catch(() => ({ role: null }));
   if (me.role && rank[me.role] >= rank[min]) return me.role;
@@ -41,7 +46,11 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
   });
 }
 
+/** حسابي: ربط الوجه أو البصمة، والأجهزة المربوطة */
+export async function myAccount() { const a = await access(); if (a) await a.account(); else toast('ما متوفرة هنا', 'err'); }
+
 export async function logout() {
+  const a = await access(); if (a) { await a.leave(); return; }
   await api('/staff/logout', { method: 'POST' }).catch(() => {});
   location.reload();
 }

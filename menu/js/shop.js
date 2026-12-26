@@ -30,11 +30,23 @@ const server = {
   answer: (tk, data) => call(`/orders/${tk}/answer`, 'POST', data).then((r) => r.order),
   async notifyMe(tk) { const r = await subscribe(this.vapid); if (r.ok) await call(`/orders/${tk}/push`, 'POST', { subscription: r.sub }); return r; },
   card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
-  me: () => call('/staff/me'), login: (pin) => call('/staff/login', 'POST', { pin }), logout: () => call('/staff/logout', 'POST', {}),
+  me: () => call('/staff/me'),
   async notifyStaff(vapid) { const r = await subscribe(vapid); if (r.ok) await call('/staff/push', 'POST', { subscription: r.sub }); return r; },
   hush: (id) => call('/staff/orders/hush', 'POST', id ? { id } : {}), alarm: () => call('/staff/orders/alarm'), alarmTest: () => call('/staff/orders/alarm/test', 'POST', {}), alarmReset: () => call('/staff/orders/alarm/reset', 'POST', {}),
   stock: (keys, off) => call('/staff/orders/stock', 'PUT', { keys, off }).then((r) => r.stock),
   board: () => call('/staff/orders'), act: (id, action, data) => call(`/staff/orders/${id}`, 'POST', { action, data }).then((r) => r.order), settings: (b) => call('/staff/orders/settings', 'PUT', b).then((r) => r.settings), summary: () => call('/staff/orders/summary'),
+};
+
+/** الدخول بنسخة التجربة: أي 4 أرقام، والوجه أو البصمة تمثيل. الموبايل ما يطلبهم إلا من الموقع الرسمي */
+const who = { role: 'owner', id: 0, name: 'تجربة', bio: true }, soon = (v, ms = 900) => new Promise((r) => setTimeout(() => r(v), ms));
+const tried = { get: () => { try { return JSON.parse(localStorage.getItem('chai.demo.bio')) ?? []; } catch { return []; } }, set: (l) => { try { localStorage.setItem('chai.demo.bio', JSON.stringify(l)); } catch { /* بدون تخزين */ } return { devices: l, can: true, fresh: true }; } };
+let inside = false; try { inside = sessionStorage.getItem('chai.demo.in') === '1'; } catch { /* بدون تخزين */ }
+const go = (v) => { inside = v; try { sessionStorage.setItem('chai.demo.in', v ? '1' : ''); } catch { /* بدون تخزين */ } return who; };
+const access = {
+  device: { api: () => true, ready: async () => true, get: () => soon({ id: 'demo' }), create: () => soon({ id: 'demo' }), forget() {} },
+  me: async () => (inside ? who : { role: null, bio: true }), pin: async () => go(true), out: async () => { go(false); },
+  start: async () => ({ options: {} }), finish: async () => go(true), mine: async () => ({ devices: tried.get(), can: true, fresh: true }), confirm: async () => ({ ok: true }),
+  newStart: async () => ({ options: {} }), newFinish: async () => tried.set([{ id: 'demo', device: 'جهاز التجربة', at: new Date().toISOString() }]), drop: async () => tried.set([]),
 };
 
 const KEY = 'chai.demo';
@@ -42,13 +54,13 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? { ord
 const write = (d) => { demo.mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* بدون تخزين: تبقى بهذي الصفحة */ } return d; };
 const change = (find, fn) => { const d = read(); setOff(Object.keys(d.off ?? {})); const i = d.orders.findIndex(find); if (i < 0) throw new ShopError(404, { message: 'الطلب مو موجود' }); try { d.orders[i] = { ...fn(d.orders[i]), id: d.orders[i].id }; } catch (e) { throw new ShopError(e.status ?? 400, { error: e.code, message: e.message }); } write(d); return d.orders[i]; };
 const demo = {
-  mode: 'demo', open: true, async config() { this.off = Object.keys(read().off ?? {}); return { open: true, off: this.off }; },
+  mode: 'demo', open: true, access, async config() { this.off = Object.keys(read().off ?? {}); return { open: true, off: this.off }; },
   async send(b) { const d = read(); let o; setOff(Object.keys(d.off ?? {})); try { o = F.create(b, { token: random() }); } catch (e) { throw new ShopError(400, { error: e.code, message: e.message, fields: e.fields, off: Object.keys(d.off ?? {}) }); } o.id = Date.now(); d.orders = [...d.orders, o].slice(-20); write(d); return F.forCustomer(o); },
   get: async (tk) => { const o = read().orders.find((x) => x.token === tk); if (!o) throw new ShopError(404, {}); return F.forCustomer(o, read().transfer); },
   answer: async (tk, data) => F.forCustomer(change((o) => o.token === tk, (o) => ({ ...F.act(o, 'answer', data), hush: 0 })), read().transfer),
   async stock(keys, off) { const d = read(), s = { ...d.off }; for (const k of keys) { if (off) s[k] ??= { at: Date.now(), by: 'تجربة' }; else delete s[k]; } write({ ...d, off: s }); return s; },
   cancel: async (tk) => F.forCustomer(change((o) => o.token === tk, (o) => F.act(o, 'cancel'))),
-  notifyMe: async () => ({ ok: false, reason: 'demo' }), card: async () => null, me: async () => ({ role: 'owner', name: 'تجربة' }), login: async () => ({ role: 'owner' }), logout: async () => {}, notifyStaff: async () => ({ ok: false, reason: 'demo' }),
+  notifyMe: async () => ({ ok: false, reason: 'demo' }), card: async () => null, me: async () => who, notifyStaff: async () => ({ ok: false, reason: 'demo' }),
   async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen).map(({ hush, ...o }) => ({ ...o, ...(o.status === 'new' && hush > Date.now() && { hush: true }), ...(F.asking(o) && { link: `./?order=${o.token}` }) })), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy, transfer: d.transfer }, stock: d.off ?? {}, mayGift: true }; },
   async hush(id) { const d = read(); d.orders = d.orders.map((o) => (o.status === 'new' && (!id || o.id === id) ? { ...o, hush: Date.now() + 5 * 60000 } : o)); write(d); return {}; },
   act: async (id, action, data) => change((o) => o.id === id, (o) => F.act(o, action, data, { who: 'تجربة' })),

@@ -3,7 +3,7 @@ import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, con
 import { loadGame } from './admin-game.js';
 import { loadSeasons } from './admin-seasons.js';
 import { loadClaims } from './review-claims.js';
-import { ensureRole, logout } from './login.js';
+import { ensureRole, logout, myAccount } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
@@ -1144,19 +1144,18 @@ $('#tab-wallet').addEventListener('click', async (e) => {
 });
 
 $('#logout').addEventListener('click', logout);
+$('#mine').addEventListener('click', myAccount);
 
 mountMaker('#main');
-await ensureRole('owner', { title: 'لوحة التحكم', hint: 'رمز صاحب المحل' });
+await ensureRole('owner', { title: 'لوحة المالك', hint: 'رمز صاحب المحل' });
 $('#main').hidden = false;
 api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle').textContent = b.programName; }).catch(() => {});
 api('/staff/orders/count').then((r) => { $('#ordersLink').hidden = !r.ready; }).catch(() => {});
 await loadStats();
-const start = location.hash.slice(1);
-if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team', 'game', 'seasons'].includes(start)) showTab(start);
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
-const AUDIT_NAME = { rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب' };
+const AUDIT_NAME = { passkey_on: '🔐 ربط الوجه أو البصمة', passkey_off: '🔐 شال جهاز مربوط', rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب' };
 let teamBusy = false;
 async function loadTeam() {
   const el = $('#tab-team');
@@ -1176,11 +1175,12 @@ async function loadTeam() {
           ${st.staff.map((m) => `<tr${m.active ? '' : ' style="opacity:.5"'}>
             <td><b>${esc(m.name)}</b>${m.active ? '' : ' <small class="muted">(موقوف)</small>'}</td>
             <td>${ROLE_NAME[m.role] || m.role}</td>
-            <td>${m.hasPin ? '✅ محدد' : '<span class="muted">ماكو رمز</span>'}</td>
+            <td>${m.hasPin ? '✅ محدد' : '<span class="muted">ماكو رمز</span>'}${m.devices ? `<br><small class="muted">وجه أو بصمة: ${m.devices === 1 ? 'جهاز واحد' : m.devices === 2 ? 'جهازين' : `${m.devices} أجهزة`}</small>` : ''}</td>
             <td>${m.lastLoginAt ? esc(relTime(m.lastLoginAt)) : '<span class="muted">—</span>'}</td>
             <td><div class="row" style="gap:6px;flex-wrap:wrap">
               <button class="btn small ghost" data-spin="${m.id}" data-n="${esc(m.name)}">🔑 رمز</button>
               <button class="btn small ghost" data-sren="${m.id}" data-n="${esc(m.name)}">✏️ الاسم</button>
+              ${m.devices ? `<button class="btn small ghost" data-sbio="${m.id}" data-n="${esc(m.name)}">شيل البصمات</button>` : ''}
               <button class="btn small ghost" data-sact="${m.id}" data-on="${m.active ? 1 : 0}">${m.active ? '⏸ إيقاف' : '▶️ تشغيل'}</button>
             </div></td></tr>`).join('')}
         </tbody></table></div>
@@ -1265,6 +1265,10 @@ $('#tab-team').addEventListener('click', async (e) => {
       const f = await formDialog(`✏️ اسم ${b.dataset.n}`, `<div class="field"><label for="srN">الاسم</label><input class="input" id="srN" name="name" maxlength="30" value="${esc(b.dataset.n)}" required></div>`, 'احفظ');
       if (!f) return;
       await api(`/admin/staff/${b.dataset.sren}`, { method: 'PATCH', body: { name: f.name } }); toast('تغيّر الاسم', 'ok'); loadTeam();
+    } else if (b.dataset.sbio) {
+      const ok = await confirmDialog(`شيل بصمات ${b.dataset.n}`, 'كل موبايل مربوط بحسابه ما يدخل بعد بالوجه أو البصمة. يدخل برمزه، ويقدر يفعّلها من جديد. إذا ضاع موبايله، غيّروا رمزه هم.', { ok: 'شيلها', cancel: 'لا' });
+      if (!ok) return;
+      await api(`/admin/staff/${b.dataset.sbio}/passkeys`, { method: 'DELETE' }); toast('انشالت', 'ok'); loadTeam();
     } else if (b.dataset.sact) {
       const on = b.dataset.on === '1';
       await api(`/admin/staff/${b.dataset.sact}`, { method: 'PATCH', body: { active: !on } }); toast(on ? 'انوقف حسابه' : 'رجع شغّال', 'ok'); loadTeam();
@@ -1364,3 +1368,7 @@ setInterval(() => { if (!document.hidden && data) { loadFeedback(); loadClaims()
     else toast(r.reason === 'ios-install' ? 'بالآيفون: أضيفوا اللوحة للشاشة الرئيسية أول (مشاركة ← إضافة إلى الشاشة الرئيسية)' : r.reason === 'denied' ? 'الإشعارات مرفوضة: فعّلوها من إعدادات المتصفح للموقع' : 'ما تفعّل التنبيه', 'err');
   });
 })();
+
+// رابط مباشر لقسم (‎#team). بآخر الملف، حتى كل الأقسام تكون جاهزة
+const start = location.hash.slice(1);
+if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team', 'game', 'seasons'].includes(start)) showTab(start);

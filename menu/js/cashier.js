@@ -1,4 +1,5 @@
 // شاشة الطلبات للكاشير وصاحب المحل. صفحة وحدها، منفصلة عن صفحة الأختام، بنفس رمز الدخول.
+import { enter, account, leave } from './enter.js';
 import { staffShop as shop } from './shop.js';
 import { Bell, ding } from './bell.js';
 import { Desk } from './desk.js';
@@ -128,11 +129,12 @@ const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل
 async function openMe() {
   const boss = me.role !== 'cashier', S = B.settings, s = boss ? await shop.summary().catch(() => null) : null;
   openSheet(`<h2 id="sheet-t" tabindex="-1">${esc(me.name)}</h2>
+    <button type="button" class="link" id="mine"><span>الدخول بالوجه أو البصمة<small>حسابك، والأجهزة المربوطة بيه</small></span></button>
     ${demo ? '' : `<button type="button" class="link${B.alarm?.on ? ' on' : ''}" id="alarm"><span>المنبّه، يرن حتى بالصامت<small>${B.alarm?.on ? linked(B.alarm.on) : 'مو مربوط بعد. اضغطوا وفعّلوه.'}</small></span></button>`}
     ${s ? `<div class="stat"><div><b>${s.orders}</b>طلب بآخر 24 ساعة</div><div><b>${money(s.sum)}</b>دينار</div><div><b>${s.gifts.length}</b>توصيل هدية</div></div>${s.gifts.length ? `<p>${s.gifts.map((g) => `${esc(g.ref)} إلى ${esc(g.name)}، من ${esc(g.by)}`).join('<br>')}</p>` : ''}` : ''}
     ${boss ? `<label class="set"><span>استقبال الطلبات من المنيو<small>إذا طفيته، المنيو يرسل بالواتساب بس.</small></span><input type="checkbox" id="s-open" ${S.open ? 'checked' : ''}></label>` : ''}
     ${me.role === 'owner' ? `<div><p class="set"><span>منو يكدر يهدي توصيل مجاني؟</span></p><div class="chips">${[['cashier', 'كل الكادر'], ['manager', 'المسؤول وفوق'], ['owner', 'بس أنا']].map(([k, t]) => `<button type="button" data-giftby="${k}" aria-pressed="${S.giftBy === k}">${t}</button>`).join('')}</div></div>${bank(S.transfer)}${demo ? '' : '<a class="btn line" href="tables.html" target="_blank">كروت QR للطاولات</a>'}` : ''}
-    <button type="button" class="btn line" id="try">اسمع نغمة الطلب الجديد</button>${demo ? '' : '<button type="button" class="btn line" id="out">تبديل الموظف</button>'}`);
+    <button type="button" class="btn line" id="try">اسمع نغمة الطلب الجديد</button><button type="button" class="btn line" id="out">تبديل الموظف</button>`);
 }
 
 /* ───── المنبّه: يرن حتى لو الموبايل بالصامت وهالصفحة مسدودة ───── */
@@ -197,7 +199,8 @@ document.addEventListener('click', (e) => {
   else if ((b = x('#al-test'))) { b.disabled = true; shop.alarmTest().then((r) => { toast(r.on ? 'اقفلوا الشاشة هسه، يرن بعد 10 ثواني' : 'ماكو موبايل متصل. سوّوا الخطوة 1 و2 أول', !r.on); setTimeout(() => { b.disabled = false; }, r.on ? 12000 : 0); }, (er) => { b.disabled = false; toast(er.message, true); }); }
   else if (x('#al-reset')) shop.alarmReset().then(openAlarm, (er) => toast(er.message, true));
   else if (x('#try')) bell.unlock(2600);
-  else if (x('#out')) shop.logout().finally(() => location.reload());
+  else if (x('#out')) leave(shop.access);
+  else if (x('#mine')) { sheet.close(); account({ io: shop.access }); }
   else if (x('[data-close]')) sheet.close();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 's-open') shop.settings({ open: e.target.checked }).then(() => { toast(e.target.checked ? 'المنيو يستقبل طلبات' : 'استقبال الطلبات متوقف'); pull(true).then(badge); }, (er) => { e.target.checked = !e.target.checked; toast(er.message, true); }); });
@@ -207,13 +210,6 @@ document.addEventListener('submit', (e) => { const f = e.target.closest('[data-f
 
 /* ───── الدخول، وتشغيل الصوت (المتصفح يحتاج ضغطة) ───── */
 const gate = $('#gate');
-function login() {
-  return new Promise((done) => {
-    gate.hidden = false; gate.innerHTML = `<div><span class="cjk"></span><h1>شاشة الطلبات</h1><p>نفس رمز الدخول مال كارت الوفاء</p><form id="pf"><input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" aria-label="رمز الدخول" autofocus></form><p class="er" id="per" role="alert"></p><div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'OK'].map((k) => `<button type="button" data-k="${k}" ${k === 'OK' ? 'class="go" aria-label="دخول"' : k === 'C' ? 'aria-label="مسح"' : ''}>${k === 'OK' ? 'دخول' : k === 'C' ? 'مسح' : k}</button>`).join('')}</div></div>`;
-    const p = $('#pin'); const send = async () => { if (!p.value) return; try { await shop.login(p.value); done(); } catch (e) { $('#per').textContent = e.message; p.value = ''; p.focus(); } };
-    $('.pad', gate).onclick = (e) => { const k = e.target.dataset.k; if (k === 'OK') send(); else if (k === 'C') p.value = ''; else if (k) p.value += k; }; $('#pf').onsubmit = (e) => { e.preventDefault(); send(); };
-  });
-}
 function begin() {
   return new Promise((done) => {
     gate.hidden = false; gate.innerHTML = `<div><span class="cjk"></span><h1>جاهزين نستقبل؟</h1><p>خلّوا هذي الشاشة مفتوحة. كل طلب جديد يرن لحد ما أحد يوافق عليه.</p><button type="button" class="btn" id="go">شغّل الجرس وابدأ</button><p>تسمعون النغمة ثانيتين، حتى تتأكدون الصوت عالي.</p></div>`;
@@ -226,8 +222,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const tidy = () => navigator.serviceWorker?.getRegistration('/').then((r) => r?.getNotifications()).then((l) => l?.filter((n) => n.data?.kind === 'staff-order').forEach((n) => n.close())).catch(() => {});
 function badge() { const b = $('#me'); b.innerHTML = `<i></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.6 4.6 0 1 0 0-9.2 4.6 4.6 0 0 0 0 9.2Zm0 2.2c-4.6 0-8.4 2.6-8.4 5.8V21h16.8v-1c0-3.2-3.8-5.8-8.4-5.8Z"/></svg><span>${esc(me.name)}</span>`; b.classList.toggle('off', !B?.settings.open); b.setAttribute('aria-label', `${me.name}، ${B?.settings.open ? 'الاستقبال شغّال' : 'الاستقبال متوقف'}. افتح الإعدادات`); }
 
-me = await shop.me().catch(() => null);
-if (!me?.role) { await login(); me = await shop.me(); }
+me = await enter({ title: 'شاشة الطلبات', io: shop.access, note: demo ? 'تجربة: اكتب أي 4 أرقام' : '' });
 await begin(); gate.hidden = true; gate.innerHTML = '';
 for (const s of ['#hd', '#tabs', '#board']) $(s).hidden = false; $('#demo').hidden = !demo;
 await pull(true); if (B) badge(); if (!bell.ok) bell.blocked(); if (B && !B.open.some((o) => o.status === 'new')) { const f = LANES.find(([k]) => B.open.some((o) => o.status === k)); if (f) { tab = f[0]; draw(); } }

@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import { secretSetting, randomToken, getSetting } from './db.js';
-import { getStaff, verifyStaffPin, touchLogin } from './staff.js';
+import { getStaff, verifyStaffPin, verifyStaffPinFor, touchLogin } from './staff.js';
 
 const COOKIE = 'lc_session';
 const ROLES = { cashier: 1, manager: 2, owner: 3 };
@@ -18,7 +18,8 @@ export function pins() {
 }
 
 const secret = () => config.sessionSecret || secretSetting('session_secret', () => randomToken(32));
-const sign = (s) => crypto.createHmac('sha256', secret()).update(s).digest('base64url');
+export const hmac = (s) => crypto.createHmac('sha256', secret()).update(s).digest();
+const sign = (s) => hmac(s).toString('base64url');
 // توقيع قصير لروابط عامة (مثل صورة الكارت اللي يسحبها Google Wallet) بدون ما نكشف سر الكارت
 export const shortSig = (s) => sign(`img:${s}`).slice(0, 22);
 
@@ -40,18 +41,34 @@ export function loginWithPin(pin) {
 // رموز محجوزة (حتى ما يختار موظف رمز يساوي رمز صاحب المحل أو الرمز المشترك)
 export const reservedPins = () => { const p = pins(); return [p.owner, p.cashier]; };
 
-export function setSession(res, who) {
-  const user = typeof who === 'string' ? { role: who, id: 0 } : who;
-  const exp = Date.now() + SESSION_DAYS[user.role] * 86400000;
-  const value = `${user.role}.${Number(user.id) || 0}.${exp}`;
-  res.cookie(COOKIE, `${value}.${sign(value)}`, {
-    httpOnly: true, sameSite: 'lax', secure: config.baseUrl.startsWith('https://'), path: '/', expires: new Date(exp),
-  });
+// الحساب، وختم رمزه الحالي: إذا تغيّر الرمز يتغير الختم، فتنتهي كل جلساته وبصماته القديمة بنفس اللحظة
+export const accountOf = (role, id) => (role === 'owner' ? 'owner' : Number(id) ? `s${Number(id)}` : 'shared');
+export function pinStamp(role, id) {
+  const p = pins(); return sign(`pin:${accountOf(role, id)}:${role === 'owner' ? p.owner : Number(id) ? getStaff(id)?.pin_hash || '' : p.cashier}`).slice(0, 16);
+}
+// رمز هذا الشخص بالذات (قبل الخطوات الحساسة)
+export function pinMatches(user, pin) {
+  return user.role === 'owner' ? safeEqual(pin, pins().owner) : user.id ? Boolean(verifyStaffPinFor(user.id, pin)) : safeEqual(pin, pins().cashier);
+}
+export const cookieOpts = (ms, sameSite = 'lax') => ({ httpOnly: true, sameSite, secure: config.baseUrl.startsWith('https://'), path: '/', expires: new Date(Date.now() + ms) });
+// «كتب رمزه هسه»: 5 دقايق يقدر يربط بيها وجهه أو بصمته بدون ما يعيد الرمز
+const FRESH = 'lc_fresh', FRESH_MS = 5 * 60000;
+export function setFresh(res, user) { const v = `${accountOf(user.role, user.id)}.${Date.now() + FRESH_MS}`; res.cookie(FRESH, `${v}.${sign(`fresh:${v}`)}`, cookieOpts(FRESH_MS, 'strict')); }
+export function isFresh(req, user) {
+  const [acc, exp, sig] = (readCookie(req, FRESH) || '').split('.');
+  return Boolean(sig) && safeEqual(sig, sign(`fresh:${acc}.${exp}`)) && Number(exp) > Date.now() && acc === accountOf(user.role, user.id);
 }
 
-export function clearSession(res) { res.clearCookie(COOKIE, { path: '/' }); }
+export function setSession(res, who) {
+  const user = typeof who === 'string' ? { role: who, id: 0 } : who;
+  const ms = SESSION_DAYS[user.role] * 86400000;
+  const value = `${user.role}.${Number(user.id) || 0}.${Date.now() + ms}.${pinStamp(user.role, user.id)}`;
+  res.cookie(COOKIE, `${value}.${sign(value)}`, cookieOpts(ms));
+}
 
-function readCookie(req, name) {
+export function clearSession(res) { res.clearCookie(COOKIE, { path: '/' }); res.clearCookie(FRESH, { path: '/' }); }
+
+export function readCookie(req, name) {
   const raw = req.headers.cookie || '';
   for (const part of raw.split(';')) {
     const i = part.indexOf('=');
@@ -64,9 +81,10 @@ function readCookie(req, name) {
 export function sessionUser(req) {
   const v = readCookie(req, COOKIE);
   if (!v) return null;
-  const [role, id, exp, sig] = v.split('.');
-  if (!ROLES[role] || !sig || !safeEqual(sig, sign(`${role}.${id}.${exp}`)) || Number(exp) < Date.now()) return null;
+  const parts = v.split('.'), sig = parts.pop(), [role, id, exp, stamp] = parts;
+  if (!ROLES[role] || !sig || parts.length < 3 || !safeEqual(sig, sign(parts.join('.'))) || Number(exp) < Date.now()) return null;
   const sid = Number(id) || 0;
+  if (stamp !== undefined && !safeEqual(stamp, pinStamp(role, sid))) return null; // الجلسات اللي قبل هذا التحديث بدون ختم، وتنتهي وحدها خلال يوم
   if (role === 'owner') return { role, id: 0, name: 'صاحب المحل' };
   if (!sid) return { role, id: 0, name: 'كاشير' };
   const m = getStaff(sid);
