@@ -15,7 +15,7 @@ export const ordersReady = Boolean(F);
 export const TABLES = F?.shopTables ?? 0;
 
 const RANK = { cashier: 1, manager: 2, owner: 3 };
-const RING_EVERY = 30000, RING_MAX = 20; // يرن الموبايل المقفول كل نص دقيقة، لحد 10 دقايق
+const RING_EVERY = 30000, RING_MAX = 20, HUSH = 5 * 60000; // يرن الموبايل المقفول كل نص دقيقة، لحد 10 دقايق. «وقّف الرنين» يسكّته 5 دقايق
 const DAY = 86400000;
 
 export class OrderError extends Error { constructor(code, message, status = 400, extra = {}) { super(message); this.code = code; this.status = status; this.extra = extra; } }
@@ -40,7 +40,8 @@ export function setOrderSettings(b = {}, user = {}) {
 
 const where = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام من المحل');
 // المنبّه يگول النوع والعدد والمبلغ بس: شاشة الموبايل المقفول ما يطلع عليها اسم الزبون ولا رقمه
-if (F) alarm.describe((row) => { const o = parse(row), n = o.lines.reduce((s, l) => s + l.qty, 0); return { title: `🔔 طلب جديد: ${where(o)}`, message: `${o.ref} · ${n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : `${n} ${n < 11 ? 'أصناف' : 'صنف'}`} · ${F.total(o).toLocaleString('en-US')} د.ع. وافقوا من شاشة الطلبات حتى يوقف.` }; });
+if (F) alarm.describe((row) => { const o = parse(row), n = o.lines.reduce((s, l) => s + l.qty, 0); return { title: `🔔 طلب جديد: ${where(o)}`, message: `${o.ref} · ${n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : `${n} ${n < 11 ? 'أصناف' : 'صنف'}`} · ${F.total(o).toLocaleString('en-US')} د.ع.` }; });
+if (F) alarm.onHush(() => hush());
 const ring = (row, o) => {
   const at = Date.now(); getDb().prepare('UPDATE orders SET rings = rings + 1, rung_ms = ? WHERE id = ?').run(at, row.id); alarm.ring(row, at);
   return notifyStaff(['cashier', 'manager', 'owner'], {
@@ -66,7 +67,7 @@ export function createOrder(body = {}, now = Date.now()) {
 function save(row, o) {
   const { id, token, card, ...rest } = o;
   const at = Date.now(); getDb().prepare('UPDATE orders SET status = ?, json = ?, updated_ms = ? WHERE id = ?').run(o.status, JSON.stringify(rest), at, row.id);
-  if (row.status === 'new' && o.status !== 'new') { alarm.stop(row, at); for (const r of getDb().prepare("SELECT * FROM orders WHERE status = 'new'").all()) alarm.ring(r, at + 1); } // انقبل واحد: يسكت، وإذا أكو غيره ينتظر يرجع يرن
+  if (row.status === 'new' && o.status !== 'new') { alarm.stop(row, at); for (const r of getDb().prepare("SELECT * FROM orders WHERE status = 'new' AND rung_ms <= ?").all(at)) alarm.ring(r, at + 1); } // انقبل واحد: يسكت، وإذا أكو غيره ينتظر يرجع يرن
   return { ...o, id: row.id, token: row.token };
 }
 
@@ -99,6 +100,7 @@ export const orderIdByToken = (token) => byToken(token)?.id ?? null;
 
 function staffView(r) {
   const o = parse(r); delete o.token; const c = r.card_id && getCardById(r.card_id);
+  if (r.status === 'new' && r.rung_ms > Date.now()) o.hush = true; // الرنين موقوف مؤقتاً
   if (c) o.card = { code: c.code, name: c.name, stamps: c.stamps, per: Number(getSettings().stamps_per_reward), rewards: c.rewards };
   return o;
 }
@@ -107,6 +109,12 @@ export function board(user, now = Date.now()) {
   const db = getDb(), open = db.prepare(`SELECT * FROM orders WHERE status IN (${F.OPEN.map(() => '?').join(',')}) ORDER BY at_ms LIMIT 200`).all(...F.OPEN);
   const closed = db.prepare(`SELECT * FROM orders WHERE status NOT IN (${F.OPEN.map(() => '?').join(',')}) AND updated_ms > ? ORDER BY updated_ms DESC LIMIT 40`).all(...F.OPEN, now - DAY / 2);
   return { now, open: open.map(staffView), closed: closed.map(staffView), settings: settings(), mayGift: mayGift(user.role), alarm: alarm.alarmState() };
+}
+/** «وقّف الرنين هالمرة»: يسكت على كل الأجهزة. الطلب يبقى ينتظر، وإذا محد رد عليه يذكّرهم بعد 5 دقايق */
+export function hush(now = Date.now()) {
+  const db = getDb(), L = db.prepare("SELECT * FROM orders WHERE status = 'new' AND rung_ms <= ?").all(now);
+  for (const r of L) db.prepare('UPDATE orders SET rung_ms = ?, rings = MIN(rings, ?) WHERE id = ?').run(now + HUSH - RING_EVERY, RING_MAX - 6, r.id);
+  return { hushed: L.length, alarm: alarm.hushAll(L, now) };
 }
 export const newCount = () => getDb().prepare("SELECT COUNT(*) n FROM orders WHERE status = 'new'").get().n;
 

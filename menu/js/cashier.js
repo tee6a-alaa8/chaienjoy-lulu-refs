@@ -50,34 +50,34 @@ function draw() {
   $('#n-new').hidden = !n; $('#n-new').textContent = n; $('#n-new').setAttribute('aria-label', `${n} جديد`); document.title = `${n ? `(${n}) طلب جديد` : 'الطلبات'}، CHA i ENJOY`; navigator[n ? 'setAppBadge' : 'clearAppBadge']?.(n || undefined)?.catch?.(() => {});
   $('#tabs').innerHTML = LANES.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="--k:var(--${k})"><b>${by[k].length}</b>${t}</button>`).join('');
   const was = $('#past')?.open;
-  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
+  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${k === 'new' && n ? (loud().length ? '<button type="button" class="btn line hushb" data-hush>وقّف الرنين هالمرة</button>' : '<p class="hushed">الرنين موقوف. إذا محد رد على الطلب، يرجع يذكّركم بعد 5 دقايق.</p>') : ''}${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
     + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}</span></li>`).join('')}</ul></details>` : '');
   seen = Object.fromEntries(B.open.map((o) => [o.id, o.status]));
   if (focus) { const f = document.getElementById(focus); f?.focus({ preventScroll: true }); if (pos != null) try { f?.setSelectionRange(pos, pos); } catch { /* مو حقل كتابة */ } }
 }
 
 /* ───── الجرس ───── */
-const ring = $('#ring');
+const ring = $('#ring'), loud = (b = B) => b.open.filter((o) => o.status === 'new' && !o.hush);
 function drawRing() {
-  const L = B.open.filter((o) => o.status === 'new'), o = L[0];
+  const L = loud(), o = L[0];
   if (toastEl.parentNode === ring) document.body.append(toastEl);
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.id))].slice(0, 3), more = L.length - 1;
   ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
     <div class="mid">${place(o)}${items(o)}${sum(o)}</div>
-    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div></footer></div>`;
+    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div><button type="button" class="btn line" data-hush>وقّف الرنين هالمرة</button></footer></div>`;
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }
 }
 ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
-bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; drawRing(); } }));
+bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; mode = ''; drawRing(); } }));
 function warn(msg, label, fn) { const w = $('#warn'); w.hidden = !msg; w.innerHTML = msg ? `<span>${msg}</span>${label ? `<button type="button">${label}</button>` : ''}` : ''; if (label) $('button', w).onclick = fn; }
 
 /* ───── تحديث كل 4 ثواني ───── */
 async function pull(force) {
   try {
-    const b = await shop.board(); skew = b.now - Date.now(); if (lost) { lost = 0; warn(''); if (!bell.ok) bell.blocked(); }
-    const { now, ...rest } = b, s = JSON.stringify(rest); health(b.alarm); const fresh = B && b.open.some((o) => o.status === 'new' && !B.open.some((x) => x.id === o.id)); B = b; if (fresh) small = false;
+    const b = await shop.board(); skew = b.now - Date.now(); if (lost) { lost = 0; mode = ''; warn(''); if (!bell.ok) bell.blocked(); }
+    const { now, ...rest } = b, s = JSON.stringify(rest); health(b.alarm); const fresh = B && loud(b).some((o) => !loud().some((x) => x.id === o.id)); B = b; if (fresh) small = false;
     if (force || s !== shape) { shape = s; draw(); drawRing(); } else $$('time[data-id]').forEach((e) => { const o = B.open.find((x) => x.id === +e.dataset.id); if (o) { e.textContent = ago(mins(o)); e.classList.toggle('late', mins(o) >= LATE[o.status]); } });
   } catch (e) {
     if (e.status === 401) { location.reload(); return; }
@@ -87,7 +87,7 @@ async function pull(force) {
 async function act(id, action, data, b) {
   if (b) b.disabled = true;
   try {
-    const o = await shop.act(id, action, data); delete draft[id]; if (F.isOpen(o) && action !== 'fee' && action !== 'eta') tab = o.status; await pull(true);
+    const was = B.open.find((x) => x.id === id)?.status; const o = await shop.act(id, action, data); if (was === 'new' && o.status !== 'new') still(); delete draft[id]; if (F.isOpen(o) && action !== 'fee' && action !== 'eta') tab = o.status; await pull(true);
     const L = LANES.find((l) => l[0] === o.status); toast(action === 'fee' ? (o.fee.mode === 'gift' ? `انسجلت هدية التوصيل على ${o.ref}` : `انسجلت أجرة التوصيل على ${o.ref}`) : action === 'eta' ? `بلّغنا الزبون: ${o.eta} دقيقة` : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
   } catch (e) { toast(e.message, true); if (b) b.disabled = false; if (e.status === 409) pull(true); }
 }
@@ -111,12 +111,19 @@ async function openMe() {
 }
 
 /* ───── المنبّه: يرن حتى لو الموبايل بالصامت وهالصفحة مسدودة ───── */
-const android = /Android/i.test(navigator.userAgent); let watch, away = false;
+const android = /Android/i.test(navigator.userAgent); let watch, mode = 'ok';
 const linked = (n) => (n ? `متصل هسه: ${n === 1 ? 'موبايل واحد' : n === 2 ? 'موبايلين' : `${n} موبايلات`}` : 'ماكو موبايل متصل بعد');
+/** زر «وقّف الرنين»: يسكت على كل الأجهزة، والطلب يبقى ينتظر */
+async function hush(b) { b.disabled = true; try { await shop.hush(); bell.stop(); await pull(true); still(); toast('وقف الرنين. الطلب بعده ينتظر جوابكم'); } catch (e) { b.disabled = false; toast(e.message, true); } }
+/** نسخة ntfy القديمة ما تسكت وحدها: ننطيهم زر يفتح صفحتها ويسكت الصوت بنفس اللحظة */
+let silence = '', stuck = 0;
+function still() { if (B.alarm?.old) { stuck = Date.now() + 60000; mode = ''; health(B.alarm); } }
 async function openAlarm() {
   let A; try { A = await shop.alarm(); } catch (e) { toast(e.message, true); return; }
   openSheet(`<h2 id="sheet-t" tabindex="-1">المنبّه، حتى بالصامت</h2>
-    <p>وضع السكون يكتم إشعارات المتصفح. هذا المنبّه يطلع بصوت «المنبّه» مال الموبايل نفسه، حتى والشاشة مقفولة، ويوقف أول ما أحد يوافق على الطلب.</p>
+    <p>وضع السكون يكتم إشعارات المتصفح. هذا المنبّه يطلع بصوت «المنبّه» مال الموبايل نفسه، حتى والشاشة مقفولة، ويوقف أول ما أحد يوافق على الطلب أو يعتذر عنه.</p>
+    <button type="button" class="btn" data-hush>وقّف الرنين هسه</button>
+    ${A.old ? `<div class="old"><b>تطبيق ntfy بالموبايل نسخته قديمة</b><p>من توافقون على الطلب يختفي الإشعار بس الصوت يبقى يرن. هذا عطل بالتطبيق، وانحل بالنسخة 1.26.0.</p><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">حدّثوه من Google Play</a>${android ? `<a class="btn line" href="${esc(A.silence)}">بعده يرن؟ سكّتوه من هنا</a>` : ''}<p>إذا بعده ما طلع التحديث: افتحوا ntfy واضغطوا على «طلبات CHA i ENJOY»، ويسكت فوراً.</p></div>` : ''}
     <p class="link${A.on ? ' on' : ''}" id="al-on" role="status">${linked(A.on)}</p>
     <ol class="steps">
       <li><b>نزّلوا تطبيق ntfy</b><span>مجاني من Google Play، وما يحتاج حساب.</span><a class="btn line" href="${esc(A.app)}" target="_blank" rel="noopener">افتح Google Play</a></li>
@@ -130,10 +137,13 @@ async function openAlarm() {
 }
 /** يراقب المنبّه: إذا كان مربوط وانقطع أكثر من 3 دقايق نبلّغ الكاشير، وإذا بعده ما مربوط بأندرويد نذكّره مرة وحدة */
 function health(a) {
-  if (!a || lost || !bell.ok) return; const bad = a.used && !a.on && a.off > 180000, ask = android && !a.used && !localStorage.getItem('chai.alarm');
-  if (bad === away && !(ask && $('#warn').hidden)) return; away = bad;
-  if (bad) warn('منبّه الموبايل مو متصل. افتحوا تطبيق ntfy وتأكدوا من النت.', 'شوف', openAlarm);
-  else if (ask) warn('إذا الموبايل بالصامت، ما تنسمع الطلبات. فعّلوا المنبّه.', 'فعّله', () => { localStorage.setItem('chai.alarm', '1'); warn(''); openAlarm(); });
+  if (!a || lost || !bell.ok) return; const now = !a.old ? (a.used && !a.on && a.off > 180000 ? 'bad' : android && !a.used && !localStorage.getItem('chai.alarm') ? 'ask' : 'ok') : stuck > Date.now() ? 'stuck' : 'old';
+  if (a.old && android && !silence) shop.alarm().then((x) => { silence = x.silence; }, () => {});
+  if (now === mode) return; mode = now;
+  if (now === 'stuck') warn(android ? 'الموبايل بعده يرن؟' : 'الموبايل بعده يرن؟ افتحوا ntfy بيه واضغطوا على «طلبات CHA i ENJOY».', android ? 'سكّته' : 'ليش؟', () => { if (android && silence) location.href = silence; else openAlarm(); });
+  else if (now === 'old') warn('تطبيق ntfy بالموبايل قديم، فما يسكت وحده بعد الموافقة.', 'الحل', openAlarm);
+  else if (now === 'bad') warn('منبّه الموبايل مو متصل. افتحوا تطبيق ntfy وتأكدوا من النت.', 'شوف', openAlarm);
+  else if (now === 'ask') warn('إذا الموبايل بالصامت، ما تنسمع الطلبات. فعّلوا المنبّه.', 'فعّله', () => { localStorage.setItem('chai.alarm', '1'); warn(''); openAlarm(); });
   else warn('');
 }
 
@@ -151,6 +161,7 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(F.reply(B.open.find((o) => o.id === +b.dataset.wa), B.settings.transfer))}</pre>`); }
   else if ((b = x('[data-giftby]'))) shop.settings({ giftBy: b.dataset.giftby }).then(() => pull(true)).then(openMe, (er) => toast(er.message, true));
   else if (x('#stamps') && demo) { e.preventDefault(); toast('صفحة الأختام هي صفحة كارت الوفاء الموجودة، وما تنفتح بنسخة التجربة.'); }
+  else if ((b = x('[data-hush]'))) hush(b);
   else if (x('#mini')) { small = true; ring.close(); }
   else if (x('#me')) openMe();
   else if (x('#alarm')) openAlarm();

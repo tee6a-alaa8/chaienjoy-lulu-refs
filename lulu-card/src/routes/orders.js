@@ -42,6 +42,7 @@ orders.put('/staff/orders/settings', requireRole('manager'), small, run((req) =>
 orders.get('/staff/orders/alarm', staff, run(() => alarmLinks()));
 orders.post('/staff/orders/alarm/test', staff, rateLimit({ windowMs: 600000, max: 20 }), run(() => alarmTest()));
 orders.post('/staff/orders/alarm/reset', requireRole('owner'), run(() => alarmReset()));
+orders.post('/staff/orders/hush', staff, run(() => Q.hush()));
 orders.post('/staff/orders/:id', staff, small, run((req) => ({ order: Q.staffAct(req.params.id, String(req.body?.action || ''), req.body?.data, req.user) })));
 
 // QR كل طاولة: دائماً على عنوان هذا السيرفر، فيبقى صحيح إذا تغيّر الرابط

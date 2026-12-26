@@ -15,8 +15,8 @@ const id = async (ref) => (await call('GET', '/staff/orders', null, cashier)).bo
 const accept = async (ref) => call('POST', `/staff/orders/${await id(ref)}`, { action: 'accept' }, cashier);
 const until = async (fn) => { for (let i = 0; i < 100; i++) { if (fn()) return true; await new Promise((r) => setTimeout(r, 10)); } return false; };
 /** تطبيق ntfy بوضعه العادي: سطر JSON لكل رسالة */
-async function phone(since = 'none') {
-  const ac = new AbortController(), r = await fetch(`${base}/${A.topic()}/json?since=${since}`, { signal: ac.signal, headers: { 'user-agent': 'ntfy/1.22.2 (play; Android 15; SDK 35)' } }), got = [];
+async function phone(since = 'none', version = '1.26.0') {
+  const ac = new AbortController(), r = await fetch(`${base}/${A.topic()}/json?since=${since}`, { signal: ac.signal, headers: { 'user-agent': `ntfy/${version} (play; Android 15; SDK 35)` } }), got = [];
   (async () => { let buf = ''; const d = new TextDecoder(); try { for await (const c of r.body) { buf += d.decode(c, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { got.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } } } catch { /* انسد */ } })();
   await until(() => got.length); return { status: r.status, type: r.headers.get('content-type'), got, real: () => got.filter((m) => !['open', 'keepalive'].includes(m.event)), close: () => ac.abort() };
 }
@@ -36,10 +36,39 @@ test('an order rings the phone at top priority, without the customer name, and a
   await place('R1001'); await until(() => p.real().length); const [m] = p.real();
   for (const f of ['id', 'time', 'event', 'topic', 'title', 'message']) assert.ok(m[f], f);
   assert.equal(m.event, 'message'); assert.equal(m.priority, 5); assert.equal(m.topic, A.topic()); assert.match(m.title, /طلب جديد: استلام/); assert.match(m.message, /R1001 · 3 أصناف · /);
-  assert.doesNotMatch(JSON.stringify(m), /نور|0770/); assert.equal(m.click, 'https://lulu.test/orders'); for (const f of ['id', 'action', 'label']) assert.ok(m.actions[0][f]);
+  assert.doesNotMatch(JSON.stringify(m), /نور|0770/); assert.equal(m.click, 'https://lulu.test/orders'); for (const f of ['id', 'action', 'label']) assert.ok(m.actions[0][f]); assert.equal((await call('GET', '/staff/orders', null, cashier)).body.alarm.old, 0);
   await Q.ringAgain(Date.now() + 31000); await until(() => p.real().length === 2); assert.equal(p.real()[1].sequence_id, m.sequence_id); assert.notEqual(p.real()[1].id, m.id);
   await accept('R1001'); await until(() => p.real().length === 3); assert.equal(p.real()[2].event, 'message_delete'); assert.equal(p.real()[2].sequence_id, m.sequence_id);
   p.close(); assert.ok(await until(() => A.alarmState().on === 0));
+});
+
+test('refusing it, or the customer cancelling it, stops the sound too', async () => {
+  const p = await phone(); await place('R1101'); await until(() => p.real().length === 1);
+  assert.equal((await call('POST', `/staff/orders/${await id('R1101')}`, { action: 'reject', data: { reason: 'خلص' } }, cashier)).status, 200); await until(() => p.real().length === 2); assert.equal(p.real()[1].event, 'message_delete');
+  const o = (await place('R1102')).body.order; await until(() => p.real().length === 3); assert.equal((await call('POST', `/orders/${o.token}/cancel`, {})).status, 200); await until(() => p.real().length === 4); assert.equal(p.real()[3].event, 'message_delete'); p.close();
+});
+
+test('the stop button, on the page or in the notification, silences every phone and reminds after five minutes', async () => {
+  const a = await phone(), b = await phone(); await place('R1201'); await until(() => b.real().length === 1);
+  const h = b.real()[0].actions.find((x) => x.id === 'hush'); assert.equal(h.action, 'http'); assert.equal(h.clear, true); assert.equal((await fetch(h.url.replace('https://lulu.test', base), { method: h.method })).status, 200);
+  await until(() => a.real().length === 2 && b.real().length === 2); assert.equal(a.real()[1].event, 'message_delete'); assert.equal(b.real()[1].event, 'message_delete');
+  const row = async () => (await call('GET', '/staff/orders', null, cashier)).body.open.find((o) => o.ref === 'R1201'); assert.equal((await row()).status, 'new'); assert.equal((await row()).hush, true);
+  await Q.ringAgain(Date.now() + 4 * 60000); await place('R1202'); await until(() => a.real().length === 3); assert.match(a.real()[2].message, /R1202/); assert.equal((await row()).hush, true); // الجديد يرن، والموقوف يبقى ساكت
+  await accept('R1202'); await until(() => a.real().length === 4); await new Promise((r) => setTimeout(r, 30)); assert.equal(a.real().length, 4); assert.equal(a.real()[3].event, 'message_delete');
+  await Q.ringAgain(Date.now() + 5 * 60000 + 1000); await until(() => a.real().length === 5); assert.match(a.real()[4].message, /R1201/); assert.equal((await row()).hush, undefined);
+  assert.equal((await call('POST', '/staff/orders/hush', {})).status, 401); assert.equal((await call('POST', '/staff/orders/hush', {}, cashier)).body.hushed, 1); await until(() => a.real().length === 6); await accept('R1201');
+  assert.equal((await call('POST', '/staff/orders/hush', {}, cashier)).body.hushed, 0); await until(() => a.real().some((m) => m.sequence_id === 'all')); assert.equal((await fetch(`${base}/cha_AAAAAAAAAAAAAAAAAAAAAAAA/hush`, { method: 'POST' })).status, 403); a.close(); b.close();
+});
+
+test('an old ntfy keeps looping its sound, so it always has something to tap that opens its page and silences it', async () => {
+  const p = await phone('none', '1.25.2'); assert.equal((await call('GET', '/staff/orders', null, cashier)).body.alarm.old, 1);
+  const { silence } = (await call('GET', '/staff/orders/alarm', null, cashier)).body; assert.ok(silence.startsWith(`intent://127.0.0.1:${server.address().port}/${A.topic()}?`));
+  await place('R1301'); const rings = () => p.real().filter((m) => m.event === 'message' && m.priority === 5); await until(() => rings().length === 1); const [m] = rings();
+  assert.equal(m.click, undefined); assert.match(m.message, /اضغطوا هنا حتى يسكت/); assert.equal(m.actions[0].url, `ntfy://127.0.0.1:${server.address().port}/${A.topic()}`); assert.equal(m.actions[1].clear, false);
+  await accept('R1301'); await until(() => p.real().at(-1).sequence_id === 'quiet' && p.real().at(-1).event === 'message'); const [gone, quiet] = p.real().slice(-2);
+  assert.equal(gone.event, 'message_delete'); assert.equal(gone.sequence_id, m.sequence_id); assert.equal(quiet.priority, 2); assert.equal(quiet.click, undefined); assert.ok(quiet.actions[0].url.startsWith('ntfy://'));
+  assert.equal(new Set(p.real().map((x) => x.id)).size, p.real().length); p.close();
+  await call('POST', `/staff/orders/${await id('R1301')}`, { action: 'ready' }, cashier); const again = await phone(quiet.id, '1.25.2'); assert.equal(again.real().length, 0); again.close(); // تحديث ثاني على الطلب ما يرجع الإشعار
 });
 
 test('accepting one order rings again for the one still waiting', async () => {
