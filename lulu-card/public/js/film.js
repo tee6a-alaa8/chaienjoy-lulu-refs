@@ -1,0 +1,73 @@
+// لونا وبندق بحركتهم الحقيقية: مقاطع بلا خلفية (اللون فوق، والشفافية جواها) تنرسم بلوحة شفافة صغيرة.
+// كل حركة فيديو واحد خفيف، والتنقل بينهم مزج ناعم بلا قطع. الجهاز اللي ما يدعمها يبقى على المجسّم العادي
+const DIR = 'clips/pets/';
+export const FILMS = { luna: ['idle', 'ball', 'dance', 'berry', 'cup'], bunduq: ['idle', 'ball', 'dance', 'laugh'] };
+const SIZE = [704, 720]; const MIX = 150;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+let can = null;
+// نقل اللقطة للرسم شغل كرت الشاشة ويخلص بلحظة. إذا أخذ أكثر من هذا فالجهاز ينقلها بالمعالج والحركة تتقطع،
+// فنقيس أول لقطات وهي مخفية، والجهاز البطيء يبقى على المجسّم الخفيف (ونتذكرها لهاي الزيارة)
+const LIMIT = 5; const PROBE = 6;
+let slow = (() => { try { return sessionStorage.getItem('lulu_film') === 'slow'; } catch { return false; } })();
+const tooSlow = () => { slow = true; try { sessionStorage.setItem('lulu_film', 'slow'); } catch { /* وضع خاص */ } };
+export const filmOk = (key) => Boolean(FILMS[key]) && !slow && !calm() && (can ??= 'requestVideoFrameCallback' in HTMLVideoElement.prototype && document.createElement('video').canPlayType('video/mp4; codecs="avc1.640020"') !== '');
+// صورة أول لقطة بنفس مكان الفيلم بالضبط، تطلع فوراً لحد ما يجهز
+export const filmStill = (key) => `<img class="film" src="${DIR}${key}.webp" alt="" width="${SIZE[0]}" height="${SIZE[1]}">`;
+
+const files = new Map();
+const grab = (n) => { if (!files.has(n)) files.set(n, fetch(`${DIR}${n}.mp4`).then((r) => { if (!r.ok) throw new Error('film'); return r.blob(); }).then((b) => URL.createObjectURL(b.type === 'video/mp4' ? b : new Blob([b], { type: 'video/mp4' }))).catch((e) => { files.delete(n); throw e; })); return files.get(n); };
+const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
+const FS = `precision mediump float;varying vec2 v;uniform sampler2D a,b;uniform float m;
+vec4 g(sampler2D t){vec3 c=texture2D(t,vec2(v.x,v.y*.5)).rgb;float k=smoothstep(.05,.95,texture2D(t,vec2(v.x,.5+v.y*.5)).g);return vec4(c*k,k);}
+void main(){gl_FragColor=m>=1.?g(a):mix(g(b),g(a),m);}`;
+
+export async function createFilm(canvas, key) {
+  [canvas.width, canvas.height] = SIZE; canvas.className = 'film';
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' }); if (!gl) throw new Error('gl');
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('shader'); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(pr, n); const uM = U('m'); gl.uniform1i(U('a'), 0); gl.uniform1i(U('b'), 1);
+  const tex = [0, 1].map((i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w); return t; });
+  let front = 0; let cur = null; let mixAt = -1e9; let seen = true; let dead = false; let run = 0; let raf = 0; const vids = {}; let cost = []; let probing = true;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); destroy(); canvas.dispatchEvent(new Event('puppetlost')); });
+  const lit = () => (seen || probing) && !document.hidden && !dead;
+  const paint = () => { const m = Math.min(1, (performance.now() - mixAt) / MIX); gl.uniform1i(U('a'), front); gl.uniform1i(U('b'), 1 - front); gl.uniform1f(uM, m); gl.drawArrays(gl.TRIANGLES, 0, 3); return m; };
+  const blend = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!dead && paint() < 1) blend(); }); };
+  const put = (v) => {
+    const t = performance.now(); gl.activeTexture(gl.TEXTURE0 + front); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+    if (!cost || cost.push(performance.now() - t) <= PROBE) return;
+    const mid = cost.slice(1).sort((a, b) => a - b)[PROBE >> 1]; cost = null; if (mid <= LIMIT) return;
+    tooSlow(); if (!probing) { destroy(); canvas.dispatchEvent(new Event('puppetlost')); } // أول لقطة ما تنحسب، بيها تجهيز
+  };
+  async function video(name) {
+    if (vids[name]) return vids[name]; const src = await grab(`${key}-${name}`); if (vids[name]) return vids[name];
+    const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.loop = name === 'idle'; v.src = src; vids[name] = v; return v;
+  }
+  // يخلي هذا الفيديو هو الظاهر: أول لقطة منه توصل وبعدها يبدي المزج، حتى ما تطلع لحظة فارغة
+  async function show(name, from = 0, soft = true) {
+    const id = ++run; const v = await video(name); if (dead || id !== run) return null;
+    if (Math.abs(v.currentTime - from) > .02) v.currentTime = from; await v.play(); if (dead || id !== run) { if (cur !== v) v.pause(); return null; }
+    await new Promise((ok) => {
+      const old = cur; const tick = () => { if (dead || cur !== v) return; put(v); paint(); v.requestVideoFrameCallback(tick); };
+      const first = () => { if (dead || id !== run) { ok(); return; } if (old && old !== v) old.pause(); front = 1 - front; cur = v; put(v); mixAt = soft && old ? performance.now() : -1e9; paint(); if (soft && old) blend(); v.requestVideoFrameCallback(tick); ok(); };
+      v.requestVideoFrameCallback(first);
+    });
+    if (!lit()) v.pause(); return id === run ? { v, id } : null;
+  }
+  // حركة وحدة من ثانية لثانية، وبعدها يرجع لوضعه الهادي لوحده
+  async function act(name, { from = 0, to = Infinity, times = 1, start = null } = {}) {
+    const s = await show(name, from); if (!s) return false; start?.();
+    await new Promise((ok) => { let left = times; const t = setInterval(() => { if (dead || s.id !== run) { clearInterval(t); ok(); } else if (s.v.ended || s.v.currentTime >= Math.min(to, (s.v.duration || 99) - .045)) { if (--left > 0) { s.v.currentTime = from; s.v.play().catch(() => {}); } else { clearInterval(t); ok(); } } }, 30); });
+    if (dead || s.id !== run) return false; await show('idle').catch(() => {}); return true;
+  }
+  const io = new IntersectionObserver((l) => { seen = l.at(-1).isIntersecting; wake(); }, { rootMargin: '60px' }); io.observe(canvas);
+  const wake = () => { if (!cur) return; if (lit()) { if (cur.paused && !cur.ended) cur.play().catch(() => {}); } else cur.pause(); }; document.addEventListener('visibilitychange', wake);
+  function destroy() { if (dead) return; dead = true; run++; io.disconnect(); document.removeEventListener('visibilitychange', wake); cancelAnimationFrame(raf); for (const v of Object.values(vids)) { v.pause(); v.removeAttribute('src'); v.load(); } if (!gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext(); }
+  try {
+    if (!(await show('idle', 0, false))) throw new Error('film');
+    for (const end = performance.now() + 900; cost && !dead && performance.now() < end;) await new Promise((ok) => setTimeout(ok, 30));
+    if (slow) throw new Error('slow'); probing = false; wake();
+  } catch (e) { destroy(); throw e; }
+  return { film: true, key, act, destroy, get busy() { return cur !== vids.idle; }, get now() { return cur && cur !== vids.idle ? cur.currentTime : null; }, warm: async (l) => { for (const n of l) { if (dead) return; await video(n).catch(() => {}); } } };
+}

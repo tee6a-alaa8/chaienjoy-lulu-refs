@@ -4,7 +4,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
-import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, FRIDAY_TEXTS_M, FRIDAY_TEXTS_F } from './shared/program.js';
+import { GAME_DEFAULTS } from './shared/kitchen.js';
+import { SHILLA_DEFAULTS } from './shared/shilla.js';
+import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F } from './shared/program.js';
+import { SEASON_DEFAULTS, FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F } from './shared/occasions.js';
+import { RETIRED_LINES } from './retired-lines.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -53,6 +57,9 @@ CREATE TABLE IF NOT EXISTS cards (
   instagram TEXT,                   -- حساب الانستا (اختياري): نعرفه من الستوريات ونعطيه نقاط
   profile_at TEXT,                  -- متى كمّل معلوماته الإضافية
   survey_at TEXT,                   -- آخر مرة جاوب على استبيان الرضا
+  greet_off INTEGER NOT NULL DEFAULT 0, -- 1 = ما يريد تهاني الجمعة ورمضان والأعياد
+  home TEXT,
+  look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
 );
@@ -100,7 +107,8 @@ CREATE TABLE IF NOT EXISTS apple_regs (
 );
 CREATE TABLE IF NOT EXISTS google_objects (
   card_id TEXT PRIMARY KEY,         -- كروت ضغط أصحابها "إضافة إلى Google Wallet"
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  saved_at TEXT                     -- Google أكدت إن الكارت صار بمحفظته (hasUsers)
 );
 CREATE TABLE IF NOT EXISTS gift_cups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- كوب هدية إله مدة (الترقية، الإمبراطور الشهري، هدية المحل، جائزة السحب)
@@ -113,6 +121,127 @@ CREATE TABLE IF NOT EXISTS gift_cups (
   reminded_at TEXT                  -- انرسل تذكير «اليوم آخر يوم»
 );
 CREATE INDEX IF NOT EXISTS gift_cups_card ON gift_cups(card_id, until);
+-- مطبخ لولو: كل جولة بصف (النتيجة يحسبها السيرفر)
+CREATE TABLE IF NOT EXISTS play_rounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id_pub TEXT UNIQUE NOT NULL,
+  card_id TEXT NOT NULL,
+  drink INTEGER NOT NULL,
+  ymd TEXT NOT NULL,                -- يوم الجولة بتوقيت بغداد
+  started_at TEXT NOT NULL,
+  done_at TEXT,                     -- فارغ = بدأ وما كمّل (ما تنحسب محاولة، لحد مرتين باليوم)
+  level INTEGER NOT NULL DEFAULT 0,
+  ms INTEGER,
+  score INTEGER NOT NULL DEFAULT 0,
+  stars INTEGER NOT NULL DEFAULT 0,
+  result TEXT,
+  duel INTEGER                      -- رقم التحدي إذا الجولة إله
+);
+CREATE INDEX IF NOT EXISTS play_rounds_card ON play_rounds(card_id, ymd);
+CREATE INDEX IF NOT EXISTS play_rounds_day ON play_rounds(ymd, done_at);
+-- شلّة لولو: مجموعة أصدقاء من 2 لـ 6، بدعوة بس
+CREATE TABLE IF NOT EXISTS shillas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT UNIQUE NOT NULL,        -- رمز الدعوة
+  name TEXT NOT NULL,
+  emblem TEXT NOT NULL,
+  owner_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  closed_at TEXT                    -- طلع آخر واحد، أو حذفها صاحب المحل
+);
+CREATE TABLE IF NOT EXISTS shilla_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  pub TEXT UNIQUE NOT NULL,         -- رقم يبين للأصدقاء بدل رقم الكارت
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT UNIQUE NOT NULL,     -- شلّة وحدة لكل زبون
+  joined_at TEXT NOT NULL,
+  seen_id INTEGER NOT NULL DEFAULT 0,
+  muted INTEGER NOT NULL DEFAULT 0,
+  pinged_at TEXT
+);
+CREATE INDEX IF NOT EXISTS shilla_members_s ON shilla_members(shilla_id);
+-- جمل وملصقات جاهزة بس (ماكو كتابة حرة)
+CREATE TABLE IF NOT EXISTS shilla_msgs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT,
+  kind TEXT NOT NULL,               -- say | sticker | meet | duel | duelend | sys
+  key TEXT NOT NULL,
+  data TEXT,
+  at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS shilla_msgs_s ON shilla_msgs(shilla_id, id);
+CREATE TABLE IF NOT EXISTS shilla_duels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  drink INTEGER NOT NULL,
+  a TEXT NOT NULL,
+  b TEXT NOT NULL,
+  a_score INTEGER,
+  b_score INTEGER,
+  winner TEXT,
+  day TEXT,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
+CREATE INDEX IF NOT EXISTS shilla_duels_s ON shilla_duels(shilla_id);
+CREATE TABLE IF NOT EXISTS shilla_cups (
+  shilla_id INTEGER NOT NULL,
+  week TEXT NOT NULL,
+  drops INTEGER NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (shilla_id, week)
+);
+CREATE TABLE IF NOT EXISTS shilla_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  key TEXT NOT NULL,                -- cup:الشلّة:الأسبوع أو meet:الشلّة:اليوم
+  ymd TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  until TEXT NOT NULL,
+  taken_at TEXT,
+  UNIQUE (card_id, key)
+);
+CREATE TABLE IF NOT EXISTS shilla_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  shilla_id INTEGER NOT NULL,
+  card_id TEXT NOT NULL,
+  about_id TEXT,
+  reason TEXT NOT NULL,
+  at TEXT NOT NULL,
+  done_at TEXT
+);
+-- نقاط اللعب: معلقة لحد ما يشتري (taken_at) أو يخلص وقتها (until)
+CREATE TABLE IF NOT EXISTS play_points (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  card_id TEXT NOT NULL,
+  ymd TEXT NOT NULL,
+  points INTEGER NOT NULL,
+  until TEXT NOT NULL,
+  taken_at TEXT,
+  UNIQUE (card_id, ymd)
+);
+CREATE TABLE IF NOT EXISTS play_stickers (
+  card_id TEXT NOT NULL,
+  drink INTEGER NOT NULL,
+  n INTEGER NOT NULL DEFAULT 1,
+  first_at TEXT NOT NULL,
+  last_at TEXT NOT NULL,
+  PRIMARY KEY (card_id, drink)
+);
+CREATE TABLE IF NOT EXISTS play_missions (
+  card_id TEXT NOT NULL,
+  week TEXT NOT NULL,
+  key TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (card_id, week)
+);
+CREATE TABLE IF NOT EXISTS play_champions (
+  week TEXT PRIMARY KEY,            -- سبت الأسبوع
+  card_id TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS draws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT,
@@ -147,6 +276,16 @@ CREATE TABLE IF NOT EXISTS name_requests (
   decided_at TEXT
 );
 CREATE INDEX IF NOT EXISTS name_requests_card ON name_requests(card_id, status);
+CREATE TABLE IF NOT EXISTS review_claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, -- الزبون گال نشرت تقييمي على Google: النقاط تنضاف فوراً، والمحل يتأكد ويكدر يسحبها
+  card_id TEXT NOT NULL,
+  google_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', -- new | ok | removed
+  at TEXT NOT NULL,
+  decided_at TEXT,
+  decided_by TEXT
+);
+CREATE INDEX IF NOT EXISTS review_claims_card ON review_claims(card_id, status);
 CREATE TABLE IF NOT EXISTS audit (
   id INTEGER PRIMARY KEY AUTOINCREMENT, -- سجل العمليات الحساسة: حذف حساب، تعديل اسم، تحديد موظف، هدية أختام
   at TEXT NOT NULL,
@@ -237,7 +376,8 @@ export const DEFAULT_SETTINGS = {
   survey_enabled: true, // سؤال الرضا كل فترة
   survey_every_days: 30,
   friday_enabled: true, // رسالة الجمعة
-  friday_texts_m: FRIDAY_TEXTS_M, friday_texts_f: FRIDAY_TEXTS_F, // صاحب المحل يكدر يعدل الجمل
+  friday_texts_m: FRIDAY_GREETINGS_M, friday_texts_f: FRIDAY_GREETINGS_F, // صاحب المحل يكدر يعدل الجمل
+  ...SEASON_DEFAULTS, // الجمعة ودعاؤها، رمضان، المناسبات، الامتحانات، فخورين بيك
   announce_updates: true, // إشعار «صار شي جديد» بعد كل تحديث
   announce_text: null, // نص «شنو الجديد» (بدونه ما ينرسل إشعار التحديث)
   announce_version: null, // آخر نسخة انرسل عنها إشعار
@@ -257,6 +397,7 @@ export const DEFAULT_SETTINGS = {
   gift_days_monthly: 30,
   gift_days_owner: 14,
   gift_days_draw: 14,
+  gift_days_champion: 14,
   gift_lastday_enabled: true, // تذكير «اليوم آخر يوم لهديتك»
   winback_enabled: true,
   winback_days: 14,
@@ -273,32 +414,40 @@ export const DEFAULT_SETTINGS = {
   nearby_radius_m: 50, // التذكير يطلع ضمن هالمسافة (متر) من باب المحل
   nearby_rotate_days: 3,
   nearby_phrases_m: [
-    'يا ذوق الشاي {name} 茶 CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',
+    'يا صاحب الذوق {name} ✨ CHA i ENJOY صار قريب منك، ختم اليوم يقربك لـ {next}',
     'يا بطل ☕ خطوتين وتوصل، وباقي {left} على كوبك المجاني',
-    'فارس الشاي ما يعبر بدون كوب 🏮 مر علينا يا {name}',
-    'ريحة الشاي واصلتك؟ 🫖 تعال خذ ختمك يا {name}',
+    'فارس مثلك ما يعبر بدون كوب 🏮 مر علينا يا {name}',
+    'ريحة القهوة واصلتك؟ ☕ تعال خذ ختمك يا {name}',
     'يا أسطورة الموصل 🐉 مكانك محجوز بـ CHA i ENJOY',
     'صاحب الذوق الرفيع قريب؟ 👌 كوبك الدافي ينتظرك يا {name}',
     'شيف باو يگول: الأبطال ما يفوّتون ختمهم 🐼 باقي {left} بس',
-    'جدو يگول: الشاي الطيب لأهل الذوق 🫖 وانت منهم يا {name}',
+    'جدو يگول: الطعم الطيب لأهل الذوق 🧋 وانت منهم يا {name}',
+    'هلا بابن الموصل الأصيل 🏮 فخورين إنك جارنا يا {name}، مر سلّم علينا',
+    '{name}، دقيقة من وقتك تفرّح عائلة كاملة 💛 لولو شافتك من الباب',
+    'قريب كلش يا {name} 👀 والباب مفتوح إلك دائماً',
+    'يا {name}، تعب اليوم ينتهي عند أول رشفة ☕ تعال ارتاح شوية',
   ],
   nearby_phrases_f: [
     'يا ست البنات 🌸 CHA i ENJOY صار قريب منچ، باقي {left} على كوبچ المجاني',
     'صاحبة الذوق الرفيع ☕ مري علينا يا {name}، كوبچ ينتظرچ',
-    'يا أميرة الشاي 👑 خطوتين وتوصلين، ختم اليوم يقربچ لـ {next}',
-    'ريحة الشاي واصلتچ؟ 🫖 تعالي خذي ختمچ يا {name}',
+    'يا أميرة المكان 👑 خطوتين وتوصلين، ختم اليوم يقربچ لـ {next}',
+    'ريحة القهوة واصلتچ؟ ☕ تعالي خذي ختمچ يا {name}',
     'يا لؤلؤة الموصل 🫧 مكانچ المفضل جاهز بـ CHA i ENJOY',
     'يومچ يستاهل كوب يشبهچ ☕ لولو تنتظرچ يا {name}',
     'شيف ميمي حضّرتلچ شي حلو 🐼💗 مري علينا اليوم',
-    'تيتا تگول: لا تعبرين بدون ما تسلمين 🫖 CHA i ENJOY قريب منچ',
+    'تيتا تگول: لا تعبرين بدون ما تسلمين 🏮 CHA i ENJOY قريب منچ',
+    'هلا ببنت الموصل الأصيلة 🏮 فخورين إنچ جارتنا يا {name}، مري سلّمي علينا',
+    '{name}، دقيقة من وقتچ تفرّح عائلة كاملة 💛 لولو شافتچ من الباب',
+    'قريبة كلش يا {name} 👀 والباب مفتوح إلچ دائماً',
+    'يا {name}، تعب اليوم ينتهي عند أول رشفة ☕ تعالي ارتاحي شوية',
   ],
   nearby_phrases: [
     '{name}، [انت قريب|انتِ قريبة] من CHA i ENJOY ☕ باقي {left} على [كوبك|كوبچ] المجاني',
-    'ريحة الشاي واصلتك؟ 茶 [مر|مري] علينا يا {name}، لولو تنتظرك',
+    'ريحة القهوة [واصلتك|واصلتچ]؟ ☕ [مر|مري] علينا يا {name}، لولو [تنتظرك|تنتظرچ]',
     'خطوتين [وتوصل|وتوصلين] لـ CHA i ENJOY 🏮 ختم جديد [يقربك|يقربچ] من رتبة {next}',
     'الجو [يناديك|يناديچ] لكوب دافي ☕ [تعال|تعالي] [خذ|خذي] [ختمك|ختمچ] اليوم',
     'شيف باو [حضّرلك|حضّرلچ] مكان 🐼 باقي {left} و[كوبك|كوبچ] المجاني صار [إلك|إلچ]',
-    'تيتا تگول: لا [تعبر|تعبرين] بدون ما [تسلم|تسلمين] 🫖 CHA i ENJOY [قريب منك|قريب منچ]',
+    'تيتا تگول: لا [تعبر|تعبرين] بدون ما [تسلم|تسلمين] 🏮 CHA i ENJOY [قريب منك|قريب منچ]',
   ],
   // موقع CHA i ENJOY (Plus Code 95P3+433 الموصل، دقة ~3 متر). منه تطلع رسالة "قريب من المحل" بـ Apple Wallet و Google Wallet
   latitude: '36.385262',
@@ -318,7 +467,7 @@ export const DEFAULT_SETTINGS = {
     { label: '🏆 الفوز بمسابقة', points: 50 },
     { label: '💛 اعتذار عن تأخير', points: 30 },
   ],
-  // ---------- تقييم Google: الكاشير يضيف points_values.review بعد ما يشوف التقييم المنشور (على التقييم نفسه، مو على إنه إيجابي) ----------
+  // ---------- تقييم Google: الزبون يأكد إنه نشر تقييمه وتنضاف points_values.review فوراً، والمحل يراجع القائمة (النقاط على التقييم نفسه، مو على إنه إيجابي) ----------
   review_url: 'https://share.google/XdlniHyhUIdYT2CyD',
   // ---------- الواتساب من رقم المحل (WhatsApp Business Cloud API) ----------
   wa_enabled: true, // يشتغل لما تنضاف مفاتيح Meta بالسيرفر
@@ -332,6 +481,9 @@ export const DEFAULT_SETTINGS = {
   tiers: null,
   rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
   emperor_monthly: true, // كوب مجاني كل شهر لأعلى رتبة
+  ...SHILLA_DEFAULTS, // شلّة لولو: نقاط الكوب الكبير ونتلاقى بالمحل
+  ...GAME_DEFAULTS, // مطبخ لولو: المحاولات والنقاط والحد الشهري وصنف اليوم
+  exam_from: '', exam_to: '', // فترة امتحانات الطلاب (YYYY-MM-DD)، الشخصية تشجعهم بيها
   leaderboard_public: true, // الزبون يشوف لوحة الأوفياء (الاسم الأول بس)
   ai_daily_limit: 60, // كم صورة تتحول للطابع الصيني باليوم (لكل المحل)
   send_hour: 19, // ساعة إرسال الرسائل التلقائية بتوقيت بغداد
@@ -351,6 +503,7 @@ export function openDb(file) {
   migrate(db);
   db.exec(SCHEMA);
   fixStoryPreset(db);
+  freshLines(db);
   db.exec('CREATE INDEX IF NOT EXISTS cards_rank ON cards(cards_done DESC, total_stamps DESC)');
   // رقم الواتساب ما يتكرر. (إذا قاعدة قديمة بيها أرقام مكررة، نكتفي بالفحص بالكود)
   try { db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cards_phone ON cards(phone) WHERE phone IS NOT NULL'); } catch (e) {
@@ -373,7 +526,8 @@ const V3_COLUMNS = {
 };
 // النسخة الرابعة: حسابات الموظفين، رقم الطلب، معلومات الزبون الإضافية
 const V4_COLUMNS = {
-  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT',
+  is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT', greet_off: 'INTEGER NOT NULL DEFAULT 0',
+  home: 'TEXT', // الرابط اللي الزبون سجل منه (src/home.js)
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
@@ -388,6 +542,19 @@ function fixStoryPreset(d) {
   } catch { /* نخليها مثل ما هي */ }
 }
 
+// قوائم الجمل المحفوظة بالإعدادات: إذا صاحب المحل ما غيّر بيها شي (كلها من جملنا القديمة)، نمسح النسخة المحفوظة
+// حتى توصله الجمل الجديدة. وإذا كتب جمله الخاصة تبقى مثل ما هي، بس تنشال منها الجمل اللي أوقفناها.
+function freshLines(d) {
+  const retired = new Set(RETIRED_LINES);
+  for (const key of ['birthday_texts', 'winback_texts', 'nudge_texts', 'nearby_phrases', 'friday_texts'].flatMap((k) => [`${k}_m`, `${k}_f`])) {
+    const row = d.prepare('SELECT value FROM settings WHERE key = ?').get(key); if (!row) continue;
+    let list; try { list = JSON.parse(row.value); } catch { continue; } if (!Array.isArray(list)) continue;
+    const known = new Set(DEFAULT_SETTINGS[key]); const own = list.filter((x) => !known.has(x) && !retired.has(x)); const kept = list.filter((x) => !retired.has(x));
+    if (own.length ? kept.length === list.length : list.length > 0 && kept.length === list.length && list.length === known.size) continue;
+    if (!own.length) d.prepare('DELETE FROM settings WHERE key = ?').run(key); else d.prepare('UPDATE settings SET value = ? WHERE key = ?').run(JSON.stringify(kept), key);
+  }
+}
+
 function migrate(d) {
   const exists = d.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'cards'").get();
   if (!exists) return;
@@ -398,10 +565,14 @@ function migrate(d) {
   for (const [col, type] of Object.entries(V4_COLUMNS)) {
     if (!have.has(col)) d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`);
   }
+  const haveG = new Set(d.prepare('PRAGMA table_info(google_objects)').all().map((c) => c.name));
+  if (haveG.size && !haveG.has('saved_at')) d.exec('ALTER TABLE google_objects ADD COLUMN saved_at TEXT');
   const haveEv = new Set(d.prepare('PRAGMA table_info(events)').all().map((c) => c.name));
   for (const [col, type] of Object.entries(V4_EVENT_COLUMNS)) {
     if (haveEv.size && !haveEv.has(col)) d.exec(`ALTER TABLE events ADD COLUMN ${col} ${type}`);
   }
+  const haveR = new Set(d.prepare('PRAGMA table_info(play_rounds)').all().map((c) => c.name));
+  if (haveR.size && !haveR.has('duel')) d.exec('ALTER TABLE play_rounds ADD COLUMN duel INTEGER');
   let added = false;
   for (const [col, type] of Object.entries(V2_COLUMNS)) {
     if (!have.has(col)) { d.exec(`ALTER TABLE cards ADD COLUMN ${col} ${type}`); added = true; }

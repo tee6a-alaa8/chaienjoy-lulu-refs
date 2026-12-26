@@ -5,9 +5,11 @@ import { createHash } from 'node:crypto';
 import express from 'express';
 import { config, ROOT, MENU_DIR, appleConfigured, googleConfigured, whatsappConfigured } from './config.js';
 import { openDb, getDb } from './db.js';
+import { snapshotBefore } from './snapshot.js';
 import { seedStaff } from './staff.js';
 import { announceRelease } from './release.js';
 import { VERSION } from './version.js';
+import { newHomeFor, siteId, cardPath, shortcutFor } from './home.js';
 import { initWallets, walletStatus } from './wallet/setup.js';
 import { api } from './routes/api.js';
 import { alarmHttp, alarmUpgrade } from './alarm.js';
@@ -15,6 +17,7 @@ import { orders } from './routes/orders.js';
 import { startOrderBell } from './orders.js';
 import { walletRouter } from './wallet/service.js';
 import { welcomeRouter } from './routes/welcome.js';
+import { refreshSavedCards } from './wallet/refresh.js';
 import { vapidKeys } from './push.js';
 import { pins } from './auth.js';
 import { startScheduler } from './automations.js';
@@ -39,6 +42,9 @@ export function createApp() {
   app.get('/healthz', (req, res) => {
     try { getDb().prepare('SELECT 1').get(); res.json({ ok: true, version: VERSION.version, builtAt: VERSION.builtAt, commit: VERSION.commit }); } catch { res.status(503).json({ ok: false }); }
   });
+
+  // card. و menu. و www. اختصارات للدومين الرسمي (تحويل مؤقت 302، حتى نكدر نغيّره بأي وقت)
+  app.use((req, res, next) => { const to = shortcutFor(req); return to ? res.redirect(302, to) : next(); });
 
   // Webhook الواتساب (Meta): التأكيد، ورسائل الزبائن (إيقاف/تشغيل) وحالة الرسائل. الجسم الخام حتى نتأكد من التوقيع
   app.get('/wa/webhook', (req, res) => {
@@ -65,7 +71,7 @@ export function createApp() {
     const q = new URLSearchParams();
     q.set('t', req.params.token);
     for (const [k, v] of Object.entries(req.query)) if (k !== 't' && typeof v === 'string' && /^[a-z]{1,12}$/.test(k)) q.set(k, v.slice(0, 40));
-    res.redirect(302, `/card.html?${q}`);
+    res.redirect(302, `${cardPath(req)}?${q}`);
   });
   app.get(['/staff', '/cashier'], (req, res) => res.redirect(302, '/staff.html')); // حساب الكاشير: الطلبات والأختام
   // المنيو والطلبات: نفس السيرفر، حتى حساب الزبون والكاشير واحد
@@ -92,6 +98,17 @@ export function createApp() {
   // منطق البرنامج المشترك (الرتب والنصوص) للمتصفح
   app.use('/shared', express.static(path.join(ROOT, 'src/shared'), { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
+  // الرابط القديم: صفحة الكارت والتسجيل تعرف وين الدومين الرسمي، وتنقل الزبون بهدوء إذا ينفع (public/js/move.js)
+  app.get(['/', '/index.html', '/card.html', '/card'], (req, res, next) => {
+    const to = newHomeFor(req); const has = typeof req.query.t === 'string' && req.query.t; const search = req.originalUrl.slice(req.path.length);
+    // /card بدون رقم كارت: التسجيل، وإذا الكارت محفوظ بالموبايل ينفتح وحده. وويا الرقم: الكارت نفسه
+    if (req.path === '/card/' || (!to && req.path === '/card.html')) return res.redirect(302, `/card${search}`);
+    if (!to && req.path !== '/card') return next();
+    const file = path.join(ROOT, 'public', req.path === '/card.html' || (req.path === '/card' && has) ? 'card.html' : 'index.html');
+    res.set('Cache-Control', 'no-cache'); if (!to) return res.sendFile(file);
+    res.type('html').send(fs.readFileSync(file, 'utf8').replace('<head>', `<head>\n<script>window.LULU_MOVE=${JSON.stringify({ to, id: siteId() })}</script>`));
+  });
+
   app.use(express.static(path.join(ROOT, 'public'), {
     extensions: ['html'],
     setHeaders(res, file) {
@@ -104,13 +121,15 @@ export function createApp() {
 
   app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
     console.error(err);
-    res.status(500).json({ error: 'server', message: 'صار خطأ بالسيرفر، جرّب مرة ثانية' });
+    res.status(500).json({ error: 'server', message: 'صار خطأ بالسيرفر، جرّبوا مرة ثانية' });
   });
   return app;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
+  const snap = snapshotBefore(VERSION.version); // قبل ما يتغير أي شي بالقاعدة
   openDb();
+  if (snap) console.log(`[snapshot] نسخة من بيانات ${snap.customers} زبون قبل الإصدار ${VERSION.version}: ${snap.file}`);
   seedStaff();
   vapidKeys();
   startOrderBell();
@@ -123,5 +142,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src
   });
   server.on('upgrade', alarmUpgrade);
   startScheduler();
-  announceRelease().then((r) => r.sent && console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`)).catch((e) => console.warn('[release]', e.message));
+  // بطاقات المحفظة المحفوظة قبل تاخذ الشكل الجديد (بعد ما يخلص الإقلاع بشوية)
+  setTimeout(() => refreshSavedCards().then((r) => (r.google || r.apple) && console.log(`[wallet] الشكل الجديد وصل: Google ${r.google} · Apple ${r.apple}`)).catch((e) => console.warn('[wallet] refresh', e.message)), 15000).unref();
+  const tellNews = () => announceRelease().then((r) => {
+    if (r.wait) setTimeout(tellNews, Math.min(r.wait + 1000, 30 * 60 * 1000)).unref();
+    else if (r.sent) console.log(`[release] إشعار التحديث انرسل لـ ${r.audience} زبون`);
+  }).catch((e) => console.warn('[release]', e.message));
+  tellNews();
 }

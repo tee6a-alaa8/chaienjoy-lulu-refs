@@ -21,13 +21,29 @@
     document.head.appendChild(l);
   })();
 </script>
+<script>
+  // الدخولية مرة وحدة: لما ينفتح التطبيق من أيقونته (أو أول فتحة للرابط)، مو كل ما نرجع من اللعبة أو نبدل صفحة
+  (function () {
+    var q = new URLSearchParams(location.search), seen = null, H = document.documentElement;
+    try { seen = sessionStorage.getItem('lulu_open'); sessionStorage.setItem('lulu_open', '1'); } catch (e) { seen = window.name ? '1' : null; window.name = window.name || 'lulu_open'; }
+    if (q.get('scene')) seen = null;
+    if (seen || !q.get('t') || q.get('nointro') || q.get('new') || q.get('n') || (q.get('tab') || 'home') !== 'home' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    H.classList.add('lx');
+    var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = 'img/room/front.webp'; document.head.appendChild(l);
+    setTimeout(function () { if (!window.__lx) { H.classList.remove('lx'); var e = document.getElementById('lx'); if (e) e.remove(); } }, 12000);
+  })();
+</script>
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
 <link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/home.css">
+<link rel="stylesheet" href="/css/wallet.css">
 <style>
   header.band{padding:calc(14px + env(safe-area-inset-top)) 0 66px}
   header .hello{font-size:25px;font-weight:800;margin:10px 0 0;line-height:1.25}
   header .sub{margin:2px 0 0;color:var(--gold-light);font-size:15px}
   main.wrap{margin-top:-54px;position:relative;display:grid;gap:14px;padding-bottom:12px}
+  .hload{min-height:max(420px,58dvh);margin:0;display:grid;place-items:center;font-weight:700;color:#FFE3BC}
   .qr{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center}
   .qr img{width:132px;height:132px;border-radius:12px;background:#fff;padding:6px;border:1px solid var(--line)}
   .code{font-size:30px;font-weight:800;letter-spacing:4px}
@@ -44,7 +60,9 @@
   .working{display:flex;gap:12px;align-items:center}
 </style>
 </head>
-<body>
+<body class="hp" data-tab="home">
+<div class="lx" id="lx" aria-hidden="true"><div class="fc"><div class="fz"><img src="img/room/front.webp" alt="" width="810" height="1428"><i class="dk"></i></div><i class="lt"></i><div class="fx"></div><p class="ld">دا نفتح الباب…</p></div><div class="lb"></div><span class="sk">تخطي ‹</span></div>
+<section class="hs" id="hs" aria-label="شخصيتك"><p class="hload" role="status">نفتح الكارت…</p></section>
 <header class="band">
   <div class="wrap in">
     <div class="row between">
@@ -61,10 +79,12 @@
 </main>
 
 <footer class="site">
-  <div><span class="latin">CHA i ENJOY</span> <span>茶乙己</span></div>
+  <div><span class="latin">CHA i ENJOY</span> <span class="zhn">茶乙己</span></div>
   <div>الموصل – سايدين الصديق، مقابل باب طب الأسنان • مفتحين 24 ساعة</div>
-  <div style="margin-top:10px"><button class="linkbtn" id="del">احذف كارتي وبياناتي</button></div>
+  <div style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 22px" id="delRow"><a class="linkbtn" href="/?another=1">كارت ثاني من هذا الموبايل</a><button class="linkbtn" id="del">احذف كارتي وبياناتي</button></div>
 </footer>
+
+<nav class="tb" id="tabs" aria-label="أقسام الكارت"></nav>
 
 <script type="module" src="/js/card.js"></script>
 </body>

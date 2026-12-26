@@ -1,11 +1,14 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
-import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush } from './common.js';
+import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush, keepTyping } from './common.js';
+import { loadGame } from './admin-game.js';
+import { loadSeasons } from './admin-seasons.js';
+import { loadClaims } from './review-claims.js';
 import { ensureRole, logout } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
 
-const KIND = { friday: '🕌 رسالة الجمعة', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { friday: '🕌 رسالة الجمعة', ramadan: '🌙 رمضان', occasion: '🎉 مناسبة', exam: '📚 امتحانات', pride: '💛 فخورين بيك', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -38,6 +41,8 @@ function showTab(name) {
   if (name === 'contest') { loadBoard(); loadDraws(); }
   if (name === 'wallet') loadWallet();
   if (name === 'team') loadTeam();
+  if (name === 'game') loadGame();
+  if (name === 'seasons') loadSeasons();
   history.replaceState(null, '', `#${name}`);
 }
 $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
@@ -100,6 +105,7 @@ function renderHome() {
   const reach = s.withPush + s.withWallet + s.withGoogle;
   $('#tab-home').innerHTML = `
     <div id="nameReqBox"></div>
+    <div id="rvcBox"></div>
     <div id="fbBox"></div>
     <div class="kpis">
       <div class="kpi"><div class="k">زبائن الكارت</div><div class="v tnum">${s.customers}</div><div class="d">+${s.newThisWeek} هالأسبوع</div></div>
@@ -160,7 +166,7 @@ async function loadStats() {
   const waRow = $('#sendWaRow'); if (waRow) waRow.hidden = !data.channels.whatsapp;
   renderHome();
   if (data.stats.nameRequests) loadNameRequests();
-  loadFeedback();
+  loadFeedback(); loadClaims();
   const keep = (sel, def) => $(sel).value || def;
   const seg = keep('#seg', 'all'); const pSeg = keep('#pSeg', 'all'); const dSeg = keep('#dSeg', 'month_visitors');
   $('#seg').innerHTML = segOptions(seg);
@@ -202,6 +208,8 @@ let fbView = 'new';
 let fbCountSeen = null;
 let fbItems = [];
 const fbDrafts = {}; // الردود اللي بعدها ما انرسلت، حتى ما تضيع إذا انرسمت الصفحة
+// التحديث كل 25 ثانية ينتظر إذا المالك دا يكتب رد، حتى ما يختفي الكيبورد
+const softFeedback = keepTyping(() => $('#fbBox'), (n) => renderFeedback(n));
 function renderFeedback(count) {
   const box = $('#fbBox'); if (!box) return;
   const items = fbItems;
@@ -210,7 +218,7 @@ function renderFeedback(count) {
       <div class="fbq-tabs" role="group" aria-label="عرض الرسائل"><button type="button" class="btn small ghost" data-fbview="new" aria-pressed="${fbView === 'new'}">الجديدة</button><button type="button" class="btn small ghost" data-fbview="done" aria-pressed="${fbView === 'done'}">المنتهية</button></div></div>
     <p class="muted small" style="margin:0">الزبون يكتبها من كارته. «👥» يشوفها الكاشير هم، و«🔒» إلكم بس. إذا رديتوا، الرد يوصل للزبون إشعار ويطلع بكارته.</p>
     ${items.length ? `<ul class="fbq">${items.map((f) => `<li class="${f.audience === 'owner' ? 'owner' : ''}${f.status === 'done' ? ' done' : ''}">
-      <div class="fbq-who">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'}${f.phone ? ` · <span class="num">${esc(f.phone)}</span>` : ''} · ${esc(relTime(f.at))}</div></div>
+      <div class="fbq-who two">${staffAvatar(f, 40)}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small bits"><span class="num">${esc(f.code)}</span><span>${f.gender === 'f' ? '👧' : '👦'}</span>${f.phone ? `<span class="num">${esc(f.phone)}</span>` : ''}<span>${esc(relTime(f.at))}</span></div></div>
         <span class="chip">${FB_KIND[f.kind] || ''}</span><span class="chip">${f.audience === 'owner' ? '🔒 إلكم بس' : '👥 الكل'}</span></div>
       <p class="fbtext">${esc(f.body)}</p>
       ${f.reply ? `<div class="note gold fbreply"><b>💬 ردكم:</b> <span>${esc(f.reply)}</span></div>` : ''}
@@ -223,12 +231,12 @@ function renderFeedback(count) {
 }
 async function loadFeedback() {
   try {
-    const r = await api(`/staff/feedback?status=${fbView}`);
+    const view = fbView; const r = await api(`/staff/feedback?status=${view}`); if (view !== fbView) return;
     if (fbView === 'new' && fbCountSeen !== null && r.count > fbCountSeen) { chime(); toast('📬 وصلت رسالة جديدة من زبون', 'ok'); }
     if (fbView === 'new') { fbCountSeen = r.count; document.title = r.count ? `(${r.count}) لوحة التحكم` : 'لوحة التحكم'; }
     fbItems = r.items;
     if (data) data.stats.feedbackNew = r.count;
-    renderFeedback(r.count);
+    softFeedback(r.count);
   } catch { /* تبقى القائمة */ }
 }
 document.addEventListener('input', (e) => { const t = e.target.closest('[data-fbdraft]'); if (t) fbDrafts[t.dataset.fbdraft] = t.value; });
@@ -502,6 +510,20 @@ $('#waTestForm')?.addEventListener('submit', async (e) => {
   } catch (err) { out.textContent = err.message; }
 });
 
+// ---------- النسخة الاحتياطية ----------
+$('#bkBtn').addEventListener('click', () => { const f = $('#bkForm'); f.hidden = !f.hidden; $('#bkBtn').setAttribute('aria-expanded', String(!f.hidden)); if (!f.hidden) $('#bkPin').focus(); });
+$('#bkForm').addEventListener('submit', async (e) => {
+  e.preventDefault(); const btn = $('#bkGo'); $('#bkErr').textContent = '';
+  if (!$('#bkPin').value.trim()) { $('#bkErr').textContent = 'اكتب رمز المالك أول'; return; }
+  btn.disabled = true;
+  try {
+    const r = await api('/admin/backup', { method: 'POST', body: { pin: $('#bkPin').value.trim() } });
+    $('#bkPin').value = '';
+    if (r.demo) toast('بالموقع الحقيقي ينزل ملف واحد بيه كل البيانات والصور 🗄️');
+    else { location.href = r.url; toast('بدى التنزيل ✅ احفظ الملف بمكان خاص'); }
+  } catch (err) { $('#bkErr').textContent = err.message; } finally { btn.disabled = false; }
+});
+
 // ---------- الزبائن ----------
 let qTimer;
 async function loadPeople() {
@@ -681,17 +703,15 @@ async function loadSettings() {
           <div class="two">${txt('staff_cup_discount', 'خصم كوب الموظف %', s.staff_cup_discount, '', 'type="number" min="5" max="100" inputmode="numeric"')}${txt('staff_cup_per_day', 'كم كوب باليوم؟', s.staff_cup_per_day, '', 'type="number" min="1" max="5" inputmode="numeric"')}</div>
           <small class="muted">كوب الموظف للي تحددونهم من «الزبائن ← إدارة ← موظف». رمز كل موظف تسوونه من تبويب «👥 الفريق والمراجعة».</small>
         </div>
-        <div class="card stack"><h3>📬 رضا الزبائن والجمعة والتحديثات</h3>
+        <div class="card stack"><h3>📬 رضا الزبائن والتحديثات</h3>
           ${sw('survey_enabled', 'نسأل الزبون كل فترة عن رضاه وشنو نضيف (الجواب يوصلكم بس)', s.survey_enabled)}
           ${txt('survey_every_days', 'كل كم يوم نسأله؟', s.survey_every_days, '', 'type="number" min="7" max="180" inputmode="numeric"')}
-          ${sw('friday_enabled', '🕌 رسالة الجمعة لكل الزبائن (جملة مختلفة كل أسبوع)', s.friday_enabled)}
-          ${area('friday_texts_m', '👦 جمل الجمعة للولد (كل سطر جملة)', lines('friday_texts_m'), 'تتبدل كل جمعة. تكدرون تستخدمون {name} و{left} و{reward}.', 120)}
-          ${area('friday_texts_f', '👧 جمل الجمعة للبنات (كل سطر جملة)', lines('friday_texts_f'), '', 120)}
+          <p class="muted" style="margin:0">🌙 الجمعة ورمضان والأعياد والامتحانات صارت بتبويب <button type="button" class="linkbtn" data-goto="seasons">«المناسبات»</button>.</p>
           ${sw('announce_updates', '✨ إشعار «نزل تحديث جديد» للزبائن بعد كل تحديث', s.announce_updates)}
         </div>
         <div class="card stack"><h3>🎂 يوم الميلاد</h3>
           ${sw('birthday_enabled', 'إشعار تهنئة بيوم ميلاد الزبون', s.birthday_enabled)}
-          ${area('birthday_texts_m', '👦 جمل التهنئة للولد (كل سطر جملة)', lines('birthday_texts_m'), 'كل زبون توصله جملة، وتتبدل كل سنة. لحد 12 جملة، وتكدرون تستخدمون {name}.', 130)}
+          ${area('birthday_texts_m', '👦 جمل التهنئة للولد (كل سطر جملة)', lines('birthday_texts_m'), 'كل زبون توصله جملة، وتتبدل كل سنة. لحد 40 جملة، وتكدرون تستخدمون {name}.', 130)}
           ${area('birthday_texts_f', '👧 جمل التهنئة للبنات (كل سطر جملة)', lines('birthday_texts_f'), '', 130)}
           <div class="field"><label for="f-bgt">🎁 هدية الميلاد (انتم تقررونها)</label>
             <select class="input" id="f-bgt" name="birthday_gift_type">${[['none', 'بدون هدية (تهنئة بس)'], ['cup', '☕ مشروب مجاني'], ['discount', '🏷️ خصم على الطلب (بنسبة تحددونها)'], ['custom', '🎁 هدية تكتبونها']]
@@ -707,8 +727,8 @@ async function loadSettings() {
         <div class="card stack"><h3>📍 لما يكون قريب من المحل</h3>
           ${sw('nearby_enabled', 'تذكير لما يقرب من CHA i ENJOY', s.nearby_enabled)}
           <div class="phrasenow"><b>الجملة اللي تطلع هسه:</b><div id="phraseNow" class="pv2" style="margin-top:6px"></div></div>
-          ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 12 جملة. وتكدرون تستخدمون {name}.', 130)}
-          ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 12 جملة.', 130)}
+          ${area('nearby_phrases_m', '👦 جمل الولد (كل سطر جملة، تتبدل لوحدها)', lines('nearby_phrases_m'), 'لحد 40 جملة. وتكدرون تستخدمون {name}.', 130)}
+          ${area('nearby_phrases_f', '👧 جمل البنات (كل سطر جملة)', lines('nearby_phrases_f'), 'كلام وإطراء خاص بالبنات. لحد 40 جملة.', 130)}
           ${txt('nearby_rotate_days', 'كل كم يوم تتبدل الجملة؟', s.nearby_rotate_days, '', 'type="number" min="1" max="30" inputmode="numeric"')}
           ${txt('nearby_radius_m', 'المسافة من باب المحل (متر)', nearRadius(s), 'التذكير يطلع لما يدخل الزبون ضمن هالمسافة. الافتراضي 50 متر (من 20 لحد 500).', 'type="number" min="20" max="500" inputmode="numeric"')}
           <div class="two">${txt('latitude', 'خط العرض', s.latitude, '', 'inputmode="decimal" dir="ltr"')}${txt('longitude', 'خط الطول', s.longitude, '', 'inputmode="decimal" dir="ltr"')}</div>
@@ -993,17 +1013,29 @@ function googleTest(t) {
     ${t.detail ? `<br><small dir="ltr" class="wdetail">${esc(t.status ? `${t.status} · ` : '')}${esc(t.detail)}</small>` : ''}</div>`;
 }
 
+// كم واحد ضغط الزر وكم واحد انحفظ الكارت بمحفظته فعلاً. إذا محد انحفظله: شنو يسوون بالترتيب
+function googleSavesBox(g) {
+  const s = g.saves; if (!s || !g.enabled) return '';
+  const bad = s.last && !s.last.ok; const none = s.tried > 0 && !s.saved;
+  return `<dl class="wfacts"><div><dt>ضغطوا الزر</dt><dd class="tnum">${s.tried}</dd></div><div><dt>انحفظ بالمحفظة</dt><dd class="tnum">${s.saved}</dd></div></dl>
+    ${bad ? `<div class="note wbad"><b>✗ آخر محاولة حفظ ما نجحت</b> ${esc(relTime(s.last.at))}<br><small dir="ltr" class="wdetail">${esc(`${s.last.status || ''} ${s.last.detail || ''}`.trim())}</small></div>` : ''}
+    ${none ? `<div class="note wwarn wsmall"><b>ولا كارت انحفظ لحد هسه.</b> بدون الحفظ ماكو تنبيه «قريب من المحل» بالأندرويد.
+      <ol class="steps"><li>افتحوا ${ext('https://pay.google.com/business/console', 'Google Pay & Wallet Console')} ← <b>Google Wallet API</b> ← <b>Manage</b>.</li>
+      <li>إذا مكتوب <b>demo mode</b>: الكارت ينضاف بس لحسابات Google اللي تكتبونها بـ <b>Set up test accounts</b>. اكتبوا إيميل موبايل التجربة هناك.</li>
+      <li>حتى يشتغل لكل الزبائن اضغطوا <b>Request publishing access</b> وانتظروا الموافقة.</li></ol></div>` : ''}`;
+}
+
 function googleBox(g) {
   const head = '<h3 id="wGoogleT">Google Wallet <small class="muted">(أندرويد)</small></h3>';
   const facts = `<dl class="wfacts"><div><dt>Issuer ID</dt><dd dir="ltr">${esc(g.issuerId || '—')}</dd></div><div><dt>Service Account</dt><dd dir="ltr" class="wbreak">${esc(g.email || '—')}</dd></div></dl>`;
   if (g.source === 'env') {
-    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}${facts}${googleTest(g.lastTest)}
+    return `${head}${stateLine(true, 'مفعّل من متغيرات Railway')}${facts}${googleTest(g.lastTest)}${googleSavesBox(g)}
       <button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>`;
   }
   const pending = g.pending ? `<div class="stack"><b class="wsmall">آخر ملف رفعتوه (${esc(g.pending.issuerId)}):</b>${googleTest(g.pending.lastTest)}
       <button type="button" class="btn small" data-wact="gtest">🔎 افحص مرة ثانية</button></div>` : '';
   if (g.enabled) {
-    return `${head}${stateLine(true, 'مفعّل')}${facts}${googleTest(g.lastTest)}${pending}
+    return `${head}${stateLine(true, 'مفعّل')}${facts}${googleTest(g.lastTest)}${googleSavesBox(g)}${pending}
       <p class="muted wsmall">جرّبوه: من أندرويد افتحوا أي كارت واضغطوا «Add to Google Wallet». قبل موافقة Google على النشر، الكارت يطلع بكلمة TEST ONLY.</p>
       <div class="row wrapgap">
         ${g.pending ? '' : '<button type="button" class="btn small ghost" data-wact="gtest">🔎 افحص الاتصال</button>'}
@@ -1120,7 +1152,7 @@ api('/brand').then((b) => { $('#prog').textContent = b.programName; $('#pvTitle'
 api('/staff/orders/count').then((r) => { $('#ordersLink').hidden = !r.ready; }).catch(() => {});
 await loadStats();
 const start = location.hash.slice(1);
-if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team'].includes(start)) showTab(start);
+if (['send', 'people', 'contest', 'wallet', 'settings', 'poster', 'team', 'game', 'seasons'].includes(start)) showTab(start);
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
@@ -1314,7 +1346,7 @@ async function manageCard(code) {
 
 // ---------- 🔔 تنبيه الرسائل لصاحب المحل (إشعار + صوت) ----------
 document.addEventListener('pointerdown', () => primeAudio(), { once: true });
-setInterval(() => { if (!document.hidden && data) loadFeedback(); }, 25000);
+setInterval(() => { if (!document.hidden && data) { loadFeedback(); loadClaims(); } }, 25000);
 (async function ownerPush() {
   const btn = $('#pushBtn'); if (!btn) return;
   const key = () => data?.channels?.vapidPublicKey;

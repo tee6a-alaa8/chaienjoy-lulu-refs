@@ -2,6 +2,10 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<script>
+  // عنده كارت محفوظ بهذا الموبايل: ينفتح كارته مباشرة، بدون ما تطلع صفحة التسجيل. الدعوات و«كارت ثاني» تبقى هنا
+  try { var t = localStorage.getItem('lulu_card'); if (t && /^\/(card)?$/.test(location.pathname) && !/[?&](ref|shilla|another)\b/.test(location.search)) location.replace((window.LULU_MOVE ? '/card.html' : '/card') + '?t=' + encodeURIComponent(t)); } catch (e) { /* تصفح خاص */ }
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>كارت الوفاء – CHA i ENJOY</title>
 <meta name="description" content="كارت الوفاء من CHA i ENJOY 茶乙己: كل مشروب ختم، وبعد 10 أختام الكوب المجاني علينا. رتب ومميزات وهدايا من عائلة لولو.">
@@ -10,6 +14,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preload" href="/fonts/tajawal-arabic-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/wallet.css">
 <style>
   .hero{padding:calc(16px + env(safe-area-inset-top)) 0 0}
   .hero h1{margin:14px 0 6px}
@@ -19,6 +24,11 @@
   .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   .perks .pill{font-size:14px}
   .note{margin-top:12px}
+  .menurow{display:flex;align-items:center;gap:12px;min-height:74px;margin-top:14px;padding:8px 14px;border-radius:20px;color:#FFF8EE;text-decoration:none;background:radial-gradient(60% 130% at 88% 50%,rgba(255,196,107,.34),transparent 70%),linear-gradient(135deg,#5a3318,#33190b);border:1px solid rgba(255,217,138,.45);box-shadow:inset 0 1px 0 rgba(255,240,214,.28),0 10px 20px -12px rgba(51,25,11,.8)}
+  .menurow img{height:59px;width:auto;flex:none;filter:drop-shadow(0 6px 5px rgba(20,8,2,.5))}
+  .menurow span{flex:1;min-width:0}.menurow b{display:block;font-size:17px;line-height:1.35}.menurow small{display:block;font-size:14px;color:#FFE3BC}
+  .menurow i{font-style:normal;font-size:20px;color:var(--gold-light)}
+  .menurow:focus-visible{outline:3px solid #FFC46B;outline-offset:2px}.menurow:active{transform:translateY(1px)}
   .bday{display:grid;grid-template-columns:.9fr 1.35fr 1.05fr;gap:8px}
   .promise{color:var(--soft);font-size:13px;text-align:center;margin:0}
   .err{color:var(--err);font-size:14px;font-weight:700}
@@ -26,6 +36,11 @@
   .tabs2 button{border:0;background:transparent;border-radius:10px;min-height:44px;font-weight:800;cursor:pointer}
   .tabs2 button[aria-selected="true"]{background:var(--lac-grad);color:var(--gold-light)}
   #preview{margin-top:4px}
+  .shin{margin-top:14px;border-radius:26px;overflow:hidden;text-align:center;color:#FFF8EE;background:radial-gradient(70% 60% at 50% 34%,rgba(255,217,138,.42),transparent 72%),linear-gradient(160deg,#9C2F1B,#5E130D 75%);box-shadow:var(--shadow);padding:0 16px 18px}
+  .shin .crew{display:flex;justify-content:center;align-items:flex-end;height:178px;overflow:hidden}
+  .shin .crew img{height:190px;width:auto;max-width:none;margin:0 -20px -18px;filter:drop-shadow(0 10px 8px rgba(30,6,2,.45))}
+  .shin h2{margin:12px 0 2px;font-size:24px;line-height:1.3;text-wrap:balance}.shin p{margin:0;font-size:16px;line-height:1.55;color:#FFE9CC}
+  .shin .btn{margin-top:12px;background:linear-gradient(#FFD996,#F0A93C);color:#4a1d08;box-shadow:0 4px 0 #a8641a}.shin small{display:block;margin-top:10px;font-size:14px;color:#FFE3BC}
 </style>
 </head>
 <body>
@@ -48,8 +63,22 @@
     <span class="pill">🐸 <span>عروض وسحوبات من عائلة لولو</span></span>
   </div>
 
+  <a class="menurow" id="menuLink" href="/menu/"><img src="img/kitchen/d-10.webp" alt="" width="42" height="59"><span><b>المنيو والطلب أونلاين</b><small>شوف كل الأصناف، بدون تسجيل</small></span><i aria-hidden="true">←</i></a>
+
   <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
+  <section id="shInvite" class="shin" hidden aria-live="polite"></section>
   <div id="haveCard" class="note" hidden>عندك كارت على هذا الموبايل. <a id="haveCardLink" href="#">افتح كارتي ←</a></div>
+
+  <button class="btn ghost small mine-btn" id="mineBtn" type="button" aria-expanded="false" aria-controls="mine">💳 عندي كارت من قبل</button>
+  <section class="card stack mine" id="mine" hidden aria-live="polite">
+    <h2 data-m="كارتك موجود وما يضيع" data-f="كارتچ موجود وما يضيع">كارتك موجود وما يضيع</h2>
+    <div id="mineOld" class="stack" hidden>
+      <p data-m="أختامك ونقاطك محفوظة. اضغط وينفتح كارتك مثل ما هو، بدون تسجيل جديد." data-f="أختامچ ونقاطچ محفوظة. اضغطي وينفتح كارتچ مثل ما هو، بدون تسجيل جديد.">أختامك ونقاطك محفوظة. اضغط وينفتح كارتك مثل ما هو، بدون تسجيل جديد.</p>
+      <a class="btn block" id="mineOpen" href="#" data-m="افتح كارتي" data-f="افتحي كارتي">افتح كارتي</a>
+    </div>
+    <p class="muted" id="mineLost"></p>
+    <a class="btn ghost block" id="mineWa" href="#" target="_blank" rel="noopener">💬 دز رسالة للمحل</a>
+  </section>
 
   <form id="join" class="card stack" style="margin-top:16px" novalidate>
     <div class="steps2" aria-hidden="true"><span class="on" id="s1"><i>1</i>معلوماتك</span><span class="sep"></span><span id="s2"><i>2</i>شكل الكارت</span></div>
@@ -100,10 +129,7 @@
       </div>
       <label class="check"><input type="checkbox" id="consent">
         <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب من رقم المحل <span class="num">0777 599 7700</span> بالهدايا والعروض. أگدر أوقف الرسائل بأي وقت بكلمة «إيقاف»، وأحذف كارتي من صفحته.</span></label>
-      <label class="check"><input type="checkbox" id="permsOk">
-        <span><b>🔔📍 أوافق على تفعيل الإشعارات والموقع</b><br>
-        <small class="muted" data-m="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح»." data-f="حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريبة من المحل. أول ما تأشّرين، الموبايل يسألچ «سماح».">حتى توصلني الهدايا والعروض أول بأول، ويذكّرني الكارت لما أكون قريب من المحل. أول ما تأشّر، الموبايل يسألك «سماح».</small></span></label>
-      <div class="perm-status" id="permStatus" aria-live="polite"></div>
+      <section class="unl pre" id="unlBox" aria-live="polite"></section>
       <div class="err" id="err1" role="alert"></div>
       <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
     </fieldset>
@@ -146,7 +172,7 @@
 </main>
 
 <footer class="site">
-  <div><span class="latin">CHA i ENJOY</span> <span>茶乙己</span></div>
+  <div><span class="latin">CHA i ENJOY</span> <span class="zhn">茶乙己</span></div>
   <div id="addr">الموصل – سايدين الصديق، مقابل باب طب الأسنان</div>
   <div>مفتحين 24 ساعة • <a href="https://www.instagram.com/chaienjoy_mosul/" rel="noopener" dir="ltr">@chaienjoy_mosul</a></div>
 </footer>

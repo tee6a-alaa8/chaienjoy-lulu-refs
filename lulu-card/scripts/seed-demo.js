@@ -3,6 +3,8 @@
 import { openDb, getDb, getSettings, setSetting } from '../src/db.js';
 import { createCard } from '../src/loyalty.js';
 import { tierInfo } from '../src/shared/program.js';
+import { localParts } from '../src/time.js';
+import { samplePlay } from '../demo/play-seed.js';
 
 openDb();
 const db = getDb();
@@ -19,7 +21,7 @@ const people = [
   ['بنين صلاح', 'f'], ['ريام فراس', 'f'], ['غدير منذر', 'f'], ['ليث مهند', 'm'], ['دانية بشار', 'f'], ['إسراء نزار', 'f'],
   ['أمنية عادل', 'f'], ['سجاد رائد', 'm'], ['رسل هاني', 'f'], ['زهراء قاسم', 'f'], ['حوراء ثامر', 'f'], ['يقين سعد', 'f'],
 ];
-const AVATARS = { f: ['lulu', 'noor', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'zain', 'bao', 'jiddo', 'dad'] };
+const AVATARS = { f: ['lulu', 'noor', 'mimi', 'lin', 'mom', 'teta'], m: ['leo', 'zain', 'omar', 'bao', 'jiddo', 'dad'] };
 let seed = 11;
 const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
 const settings = getSettings();
@@ -36,7 +38,7 @@ const visitPlan = [118, 72, 64, 38, 33, 31, 24, 21, 18, 16, 14, 12, 11, 10, 9, 9
 people.forEach(([name, gender], i) => {
   const year = new Date().getFullYear() - 17 - Math.floor(rnd() * 18); // أغلب الزبائن من 18 لـ 34
   const bday = rnd() < 0.7 ? `${year}-${1 + Math.floor(rnd() * 12)}-${1 + Math.floor(rnd() * 28)}` : null;
-  const phone = `07${['70', '71', '72', '80', '81', '50'][i % 6]}${String(1000000 + Math.floor(rnd() * 8999999)).slice(0, 7)}`;
+  rnd(); const phone = `0730${String(i + 1).padStart(7, '0')}`; // أرقام عرض متسلسلة، حتى زر الواتساب ما يوصل لشخص حقيقي
   const c = createCard({ name, birthday: bday, phone, gender, consent: true, avatar: `char:${AVATARS[gender][i % AVATARS[gender].length]}` });
   const visits = visitPlan[i];
   const joined = visits > 40 ? 300 + Math.floor(rnd() * 60) : visits > 12 ? 90 + Math.floor(rnd() * 90) : Math.floor(rnd() * 60);
@@ -102,5 +104,9 @@ const fbFor = (i) => all[i % all.length].id;
 insFb.run(fbFor(1), 'opinion', 'all', 'الهوت چوكليت كلش طيب 😍 بس الموسيقى شوية عالية بالطابق الثاني', 'new', null, null, iso(0, 10), null);
 insFb.run(fbFor(4), 'request', 'owner', 'ممكن تسوون مشروب بدون سكر للي يتبعون دايت؟', 'new', null, null, iso(1, 21), null);
 insFb.run(fbFor(6), 'request', 'all', 'ياريت يصير شاحن موبايل على الطاولات', 'done', 'أكيد! انضافت شواحن بالطابق الأول من هالأسبوع 🔌', 'owner', iso(4, 18), iso(3, 12));
+// مطبخ لولو: جولات ونقاط معلقة وملصقات وبطل الأسبوع الفات
+const kit = samplePlay(db.prepare('SELECT id, is_staff FROM cards ORDER BY rowid').all(), localParts().ymd);
+const put = (table, rows) => { if (!rows.length) return; const k = Object.keys(rows[0]); const q = db.prepare(`INSERT INTO ${table} (${k.join(', ')}) VALUES (${k.map(() => '?').join(', ')})`); rows.forEach((r) => q.run(...k.map((x) => r[x]))); };
+put('play_rounds', kit.rounds); put('play_points', kit.points); put('play_stickers', kit.stickers.map((x) => ({ ...x, last_at: x.first_at }))); put('play_missions', kit.missions); put('play_champions', kit.champions);
 setSetting('last_auto_run', '');
 console.log(`✓ انضافوا ${people.length} زبون تجريبي`);

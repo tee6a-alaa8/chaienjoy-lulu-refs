@@ -14,7 +14,7 @@ import { W, VARIANTS, variantFor, stripEmoji, headlineFor, buildCardSvg } from '
 export { VARIANTS, variantFor, stripEmoji, headlineFor };
 
 const FONT_DIR = path.join(ROOT, 'pass-assets/fonts');
-const FONTS = ['Tajawal-500.ttf', 'Tajawal-800.ttf', 'MaShanZheng-tea.ttf', 'Quicksand-700.ttf'].map((f) => path.join(FONT_DIR, f));
+const FONTS = ['Tajawal-500.ttf', 'Tajawal-800.ttf', 'MaShanZheng-tea.ttf', 'Quicksand-700.ttf', 'NotoSansArabic-names.ttf'].map((f) => path.join(FONT_DIR, f));
 
 function avatarDataUri(card, stage) {
   const photo = avatarImage(card, 360);
@@ -27,9 +27,9 @@ function avatarDataUri(card, stage) {
 }
 
 // يبني SVG البطاقة
-export function cardSvg(card, { kind = 'broadcast', variant = 0, settings = getSettings(), headline } = {}) {
+export function cardSvg(card, { kind = 'broadcast', variant = 0, settings = getSettings(), headline, layout } = {}) {
   const t = tierInfo(card.cards_done || 0, card.stamps || 0, Number(settings.stamps_per_reward), settings, card.gender);
-  return buildCardSvg(card, { kind, variant, settings, headline, avatarHref: avatarDataUri(card, t.index), brand: BRAND });
+  return buildCardSvg(card, { kind, variant, settings, headline, layout, avatarHref: avatarDataUri(card, t.index), brand: BRAND });
 }
 
 // يرسم البطاقة ويرجعها JPEG

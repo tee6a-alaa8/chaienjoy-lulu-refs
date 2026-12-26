@@ -1,0 +1,186 @@
+{
+ "source": "Google Wallet API v1 (walletobjects) field names, from the official @googleapis/walletobjects package",
+ "types": {
+  "AddMessageRequest": {
+   "message": "Message"
+  },
+  "Barcode": {
+   "alternateText": 0,
+   "kind": 0,
+   "renderEncoding": 0,
+   "showCodeText": "LocalizedString",
+   "type": 0,
+   "value": 0
+  },
+  "ClassTemplateInfo": {
+   "cardBarcodeSectionDetails": "CardBarcodeSectionDetails",
+   "cardTemplateOverride": "CardTemplateOverride",
+   "detailsTemplateOverride": "DetailsTemplateOverride",
+   "listTemplateOverride": "ListTemplateOverride"
+  },
+  "DateTime": {
+   "date": 0
+  },
+  "Image": {
+   "contentDescription": "LocalizedString",
+   "kind": 0,
+   "privateImageId": 0,
+   "sourceUri": "ImageUri"
+  },
+  "ImageModuleData": {
+   "id": 0,
+   "mainImage": "Image"
+  },
+  "ImageUri": {
+   "description": 0,
+   "localizedDescription": "LocalizedString",
+   "uri": 0
+  },
+  "LinksModuleData": {
+   "uris": "Uri"
+  },
+  "LocalizedString": {
+   "defaultValue": "TranslatedString",
+   "kind": 0,
+   "translatedValues": "TranslatedString"
+  },
+  "LoyaltyClass": {
+   "accountIdLabel": 0,
+   "accountNameLabel": 0,
+   "allowMultipleUsersPerObject": 0,
+   "appLinkData": "AppLinkData",
+   "callbackOptions": "CallbackOptions",
+   "classTemplateInfo": "ClassTemplateInfo",
+   "countryCode": 0,
+   "discoverableProgram": "DiscoverableProgram",
+   "enableSmartTap": 0,
+   "heroImage": "Image",
+   "hexBackgroundColor": 0,
+   "homepageUri": "Uri",
+   "id": 0,
+   "imageModulesData": "ImageModuleData",
+   "infoModuleData": "InfoModuleData",
+   "issuerName": 0,
+   "kind": 0,
+   "linksModuleData": "LinksModuleData",
+   "localizedAccountIdLabel": "LocalizedString",
+   "localizedAccountNameLabel": "LocalizedString",
+   "localizedIssuerName": "LocalizedString",
+   "localizedProgramName": "LocalizedString",
+   "localizedRewardsTier": "LocalizedString",
+   "localizedRewardsTierLabel": "LocalizedString",
+   "localizedSecondaryRewardsTier": "LocalizedString",
+   "localizedSecondaryRewardsTierLabel": "LocalizedString",
+   "locations": "LatLongPoint",
+   "merchantLocations": "MerchantLocation",
+   "messages": "Message",
+   "multipleDevicesAndHoldersAllowedStatus": 0,
+   "notifyPreference": 0,
+   "programLogo": "Image",
+   "programName": 0,
+   "redemptionIssuers": 0,
+   "review": "Review",
+   "reviewStatus": 0,
+   "rewardsTier": 0,
+   "rewardsTierLabel": 0,
+   "secondaryRewardsTier": 0,
+   "secondaryRewardsTierLabel": 0,
+   "securityAnimation": "SecurityAnimation",
+   "textModulesData": "TextModuleData",
+   "valueAddedModuleData": "ValueAddedModuleData",
+   "version": 0,
+   "viewUnlockRequirement": 0,
+   "wideProgramLogo": "Image",
+   "wordMark": "Image"
+  },
+  "LoyaltyObject": {
+   "accountId": 0,
+   "accountName": 0,
+   "appLinkData": "AppLinkData",
+   "barcode": "Barcode",
+   "classId": 0,
+   "classReference": "LoyaltyClass",
+   "disableExpirationNotification": 0,
+   "groupingInfo": "GroupingInfo",
+   "hasLinkedDevice": 0,
+   "hasUsers": 0,
+   "heroImage": "Image",
+   "id": 0,
+   "imageModulesData": "ImageModuleData",
+   "infoModuleData": "InfoModuleData",
+   "kind": 0,
+   "linkedObjectIds": 0,
+   "linkedOfferIds": 0,
+   "linksModuleData": "LinksModuleData",
+   "locations": "LatLongPoint",
+   "loyaltyPoints": "LoyaltyPoints",
+   "merchantLocations": "MerchantLocation",
+   "messages": "Message",
+   "notifyPreference": 0,
+   "passConstraints": "PassConstraints",
+   "rotatingBarcode": "RotatingBarcode",
+   "saveRestrictions": "SaveRestrictions",
+   "secondaryLoyaltyPoints": "LoyaltyPoints",
+   "smartTapRedemptionValue": 0,
+   "state": 0,
+   "textModulesData": "TextModuleData",
+   "validTimeInterval": "TimeInterval",
+   "valueAddedModuleData": "ValueAddedModuleData",
+   "version": 0
+  },
+  "LoyaltyPoints": {
+   "balance": "LoyaltyPointsBalance",
+   "label": 0,
+   "localizedLabel": "LocalizedString"
+  },
+  "LoyaltyPointsBalance": {
+   "double": 0,
+   "int": 0,
+   "money": "Money",
+   "string": 0
+  },
+  "MerchantLocation": {
+   "latitude": 0,
+   "longitude": 0
+  },
+  "Message": {
+   "body": 0,
+   "displayInterval": "TimeInterval",
+   "header": 0,
+   "id": 0,
+   "kind": 0,
+   "localizedBody": "LocalizedString",
+   "localizedHeader": "LocalizedString",
+   "messageType": 0
+  },
+  "Money": {
+   "currencyCode": 0,
+   "kind": 0,
+   "micros": 0
+  },
+  "TextModuleData": {
+   "body": 0,
+   "header": 0,
+   "id": 0,
+   "localizedBody": "LocalizedString",
+   "localizedHeader": "LocalizedString"
+  },
+  "TimeInterval": {
+   "end": "DateTime",
+   "kind": 0,
+   "start": "DateTime"
+  },
+  "TranslatedString": {
+   "kind": 0,
+   "language": 0,
+   "value": 0
+  },
+  "Uri": {
+   "description": 0,
+   "id": 0,
+   "kind": 0,
+   "localizedDescription": "LocalizedString",
+   "uri": 0
+  }
+ }
+}

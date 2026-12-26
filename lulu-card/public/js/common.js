@@ -11,7 +11,7 @@ export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class ApiError extends Error {
-  constructor(status, body) { super(body?.message || 'صار خطأ، جرّب مرة ثانية'); this.status = status; this.body = body || {}; }
+  constructor(status, body) { super(body?.message || 'صار خطأ، جرّبوا مرة ثانية'); this.status = status; this.body = body || {}; }
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -24,7 +24,7 @@ export async function api(path, { method = 'GET', body } = {}) {
       credentials: 'same-origin',
     });
   } catch {
-    throw new ApiError(0, { error: 'offline', message: 'ماكو إنترنت، تأكد من الاتصال وجرّب مرة ثانية' });
+    throw new ApiError(0, { error: 'offline', message: 'ماكو إنترنت، تأكدوا من الاتصال وجرّبوا مرة ثانية' });
   }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) throw new ApiError(res.status, data);
@@ -32,6 +32,9 @@ export async function api(path, { method = 'GET', body } = {}) {
 }
 
 let toastTimer;
+// الانتقال الناعم بين الصفحات ممكن ينقطع (الشاشة دارت أو الصفحة الثانية ما تدعمه): عادي، مو خطأ
+for (const ev of ['pageswap', 'pagereveal']) window.addEventListener(ev, (e) => { for (const k of ['ready', 'finished', 'updateCallbackDone']) e.viewTransition?.[k]?.catch(() => {}); });
+
 export function toast(msg, kind = '') {
   let el = $('#toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); }
@@ -171,7 +174,7 @@ export function sealsHtml(stamps, per, rewards = 0, { pop = -1, fill = 0 } = {})
 
 // تصغير صورة من الموبايل: مربعة من النص، JPEG، حتى ترتفع بسرعة
 export async function resizeImage(file, size = 640) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('اختار صورة (JPEG أو PNG)');
+  if (!file || !/^image\//.test(file.type)) throw new Error('الصورة لازم تكون JPEG أو PNG');
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('ما گدرنا نقرا الصورة')); i.src = url; });
@@ -216,25 +219,46 @@ function fillVersion(v) {
     el.hidden = false;
   }
 }
+// ---------- الكيبورد: أي رسم بالخلفية ما لازم يمسح الخانة اللي ينكتب بيها ----------
+export const EDITABLE = 'textarea, select, input:not([type=radio]):not([type=checkbox]):not([type=button]):not([type=file]):not([type=range])';
+export const typingIn = (root) => { const a = document.activeElement; return Boolean(a && root?.contains(a) && a.matches(EDITABLE)); };
+let pressing = false;
+document.addEventListener('pointerdown', () => { pressing = true; }, true);
+document.addEventListener('touchstart', () => { }, { passive: true }); // الآيفون ما يشغّل شكل «مضغوط» للأزرار بدونها
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { setTimeout(() => { pressing = false; }, 80); }, true);
+// soft(): يرسم هسه إذا محد يكتب، وإلا ينتظر لحد ما يخلص الكتابة (والضغطة، حتى الزر ما يختفي من تحت الإصبع)
+export function keepTyping(rootOf, draw) {
+  let args = null; let timer;
+  const flush = () => {
+    clearTimeout(timer); if (!args) return;
+    const root = rootOf(); if (typingIn(root) || pressing || root?.querySelector('[data-sending]')) { timer = setTimeout(flush, 300); return; }
+    const a = args; args = null; draw(...a);
+  };
+  const soft = (...a) => { if (!typingIn(rootOf())) { args = null; draw(...a); return true; } args = a; clearTimeout(timer); timer = setTimeout(flush, 300); return false; };
+  soft.done = () => { args = null; clearTimeout(timer); }; // انرسمت الصفحة من ضغطة الزبون نفسه
+  return soft;
+}
+
 // الزبون كاتب شي وما دزه؟ ما نعيد تحميل الصفحة عليه
-const typing = () => [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
+const typing = () => typingIn(document.body) || [...document.querySelectorAll('textarea, input[type="text"], input[type="tel"], input:not([type])')]
   .some((e) => e.value && e.value !== e.defaultValue);
-// «شنو الجديد»: مرة وحدة لكل نسخة، للزبون اللي فات قبل. أول زيارة بس نسجل النسخة بدون ما نزعجه
-function showWhatsNew(v) {
-  const w = v.whatsNew; if (!w || !document.querySelector('#app') || document.querySelector('dialog.newdlg')) return;
-  let seen = null;
-  try { seen = localStorage.getItem('lulu_seen_news'); localStorage.setItem('lulu_seen_news', w.version); } catch { return; }
-  if (seen === null || seen === w.version) return;
-  const d = document.createElement('dialog'); d.className = 'newdlg';
-  d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(w.title)}</h2><ul>${w.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul><button class="btn block" value="ok">تمام، يلا 💛</button></form>`;
-  document.body.append(d); d.addEventListener('close', () => d.remove()); d.showModal();
+// «شنو الجديد»: مرة وحدة لكل نسخة. تطلع للي فات قبل، أو اللي كارته أقدم من النسخة (زبون انتقل للدومين الجديد).
+// الزبون الجديد ما نحتفل بيه بشي ما شاف غيره: بس نسجل النسخة
+const NEWS = 'lulu_seen_news'; let versionOnce = null;
+const versionNow = () => (versionOnce ??= fetchVersion());
+export const seenNews = (w) => { try { localStorage.setItem(NEWS, w.version); } catch { /* تصفح خاص */ } };
+export async function newsFor(card) {
+  const w = (await versionNow())?.whatsNew; if (!w) return null;
+  let seen = null; try { seen = localStorage.getItem(NEWS); } catch { return null; }
+  if (seen === w.version) return null; const old = Date.parse(card.createdAt) < Date.parse(w.since);
+  if (seen === null && !old) { seenNews(w); return null; } return w;
 }
 function showUpdateBar(v) {
   if (document.querySelector('.updbar')) return;
   const bar = document.createElement('div');
   bar.className = 'updbar';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّث وشوف الجديد</button>`;
+  bar.innerHTML = `<span>✨ ${esc(v.whatsNew?.title || 'نزلت نسخة جديدة')} (الإصدار ${esc(v.version)})</span><button type="button" class="btn small">حدّثوا وشوفوا الجديد</button>`;
   bar.querySelector('button').addEventListener('click', () => location.reload());
   document.body.append(bar);
 }
@@ -248,7 +272,7 @@ async function checkVersion(reloadIfIdle) {
 export function watchVersion() {
   if (watching) return;
   watching = true;
-  fetchVersion().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); showWhatsNew(v); } });
+  versionNow().then((v) => { if (v) { bootVersion = v.id; fillVersion(v); } });
   // رجع للصفحة (من الخلفية أو من تطبيق ثاني): إذا نزلت نسخة جديدة نحمّلها
   document.addEventListener('visibilitychange', () => checkVersion(true));
   // صفحات تبقى مفتوحة طويلاً (الكاشير وصاحب المحل): نفحص كل 10 دقايق ونطلع شريط "حدّث"
@@ -319,7 +343,7 @@ export function takePhoto(gender, size = 640) {
       } catch (e) {
         msg.innerHTML = e?.name === 'NotAllowedError'
           ? `الكاميرا مسكّرة. ${howToHtml('camera', gender, { open: true })}`
-          : 'ما گدرنا نفتح الكاميرا. جرّب «اختار صورة» من المعرض.';
+          : 'ما گدرنا نفتح الكاميرا. تگدرون تختارون صورة من المعرض.';
       }
     };
     let result = null;

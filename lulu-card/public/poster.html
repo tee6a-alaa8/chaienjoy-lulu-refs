@@ -3,96 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>بوستر الكاونتر – كارت الوفاء</title>
+<title>بوستر البار – كارت الوفاء</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="/css/theme.css">
 <style>
+  /* A4 كامل. كل الكلام والـ QR بعيدين 10 ملم عن الحافة حتى الطابعة ما تقصهم */
   @page{size:A4 portrait;margin:0}
-  body{background:#e9dccb;display:grid;place-items:center;min-height:100vh;padding:20px}
-  .poster{min-width:0;width:210mm;height:297mm;background:var(--cream);color:var(--brown);border-radius:8.51mm;overflow:hidden;display:grid;grid-template-rows:max-content 1fr max-content;box-shadow:0 20px 50px -20px rgba(74,42,23,.5);position:relative}
-  .poster::after{content:"";position:absolute;inset:4.26mm;border:.71mm solid color-mix(in srgb,var(--gold2) 70%,transparent);border-radius:5.68mm;pointer-events:none}
-  .top{background:var(--lac-grad);color:var(--cream);position:relative;padding:9.93mm 12.77mm 0;text-align:center;overflow:hidden}
-  .top::before{content:"";position:absolute;inset:0;background-image:var(--clouds),var(--pattern);background-size:140px 110px,72px 80px}
-  .top>*{position:relative}
-  .top h1{font-size:17.03mm;line-height:1;margin:3.55mm 0 2.13mm;color:var(--gold-light)}
-  .top p{font-size:6.81mm;margin:0 0 2.84mm;font-weight:800}
-  .fam{display:flex;justify-content:center;align-items:flex-end;gap:1.42mm;margin-top:1.42mm}
-  .fam img{height:29.8mm;width:auto;filter:drop-shadow(0 2.84mm 2.84mm rgba(40,10,5,.4));margin-bottom:-1.42mm}
-  .fam img.big{height:38.31mm}
-  .mid{min-width:0;max-width:100%;display:grid;justify-items:center;align-content:center;text-align:center;padding:5.68mm 14.19mm 0;gap:4.26mm}
-  .mid .scan{font-size:9.36mm;font-weight:800;line-height:1.25}
-  .row2{display:grid;grid-template-columns:auto 1fr;gap:7.09mm;align-items:center;width:100%}
-  .qrbox{background:#fff;border-radius:7.09mm;padding:4.26mm;border:1.7mm solid var(--gold2);box-shadow:0 0 0 1.42mm var(--cream),0 0 0 2.13mm var(--lac)}
-  .qrbox img{width:65.27mm;height:65.27mm;display:block}
-  .steps{display:grid;gap:3.12mm;text-align:right;font-size:5.68mm;font-weight:700}
-  .steps div{display:flex;gap:3.55mm;align-items:center}
-  .steps b{flex:none;width:9.93mm;height:9.93mm;border-radius:50%;background:var(--lac-grad);color:var(--gold-light);display:grid;place-items:center;font-size:5.68mm}
-  .seals{width:100%}
-  .strip{background:var(--lac-grad);border-radius:5.68mm;padding:3.55mm 4.26mm;display:grid;grid-template-columns:1fr auto;gap:2.84mm;align-items:center;position:relative;overflow:hidden}
-  .strip::before{content:"";position:absolute;inset:0;background-image:var(--clouds);background-size:140px 110px}
-  .strip>*{position:relative}
-  .strip .g{display:grid;grid-template-columns:repeat(10,1fr);gap:.85mm}
-  .strip .g svg{width:100%;height:auto}
-  .strip .gift{border-inline-start:.71mm solid var(--gold2);padding-inline-start:2.84mm;color:var(--gold-light);font-size:4.26mm;font-weight:800;display:grid;justify-items:center;gap:.71mm}
-  .strip .gift svg{width:14.19mm;height:auto}
-  .perks{display:flex;gap:2.4mm;justify-content:center;flex-wrap:wrap;max-width:100%}
-  .perks span{max-width:100%;background:color-mix(in srgb,var(--gold) 40%,var(--cream));color:var(--brown);border:.43mm solid var(--gold2);border-radius:99px;padding:1.42mm 3.41mm;font-weight:800;font-size:4.68mm;white-space:nowrap}
-  .bottom{padding:4.97mm 12.77mm 9.22mm;text-align:center;font-size:5.11mm;color:#7a5440;display:grid;gap:1.42mm;justify-items:center}
-  .noprint{margin-top:16px;text-align:center}
-  @media print{html,body{margin:0;padding:0;background:none;display:block;min-height:0;width:210mm;height:297mm;overflow:hidden}.poster{border-radius:0;box-shadow:none;break-inside:avoid;page-break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.noprint{display:none}}
+  body{background:#d9c7ae;display:grid;place-items:center;gap:16px;min-height:100vh;padding:20px}
+  .poster{width:210mm;height:297mm;min-width:0;position:relative;overflow:hidden;background:#7A1C14;color:#FFF8EE;box-shadow:0 20px 50px -20px rgba(74,42,23,.6)}
+  .sky{position:absolute;inset:0 0 auto;height:158mm;overflow:hidden;background:radial-gradient(85% 75% at 50% 78%,#D0431F 0%,#A42C19 42%,#7A1C14 78%,#64140D 100%)}
+  .rays{position:absolute;left:50%;top:104mm;width:330mm;height:330mm;margin:-165mm;border-radius:50%;background:repeating-conic-gradient(from 4deg,rgba(255,213,128,.17) 0 7.5deg,transparent 7.5deg 15deg);-webkit-mask:radial-gradient(closest-side,#000 25%,transparent 96%);mask:radial-gradient(closest-side,#000 25%,transparent 96%)}
+  .conf{position:absolute;inset:0;width:100%;height:100%}
+  .head{position:absolute;inset:8.5mm 10mm auto;display:grid;justify-items:center;text-align:center}
+  h1{margin:2.2mm 0 0;font-size:17.2mm;line-height:1.16;font-weight:800;letter-spacing:0}
+  h1 b{display:block;margin-top:1.3mm;font-weight:800;color:#FFD27A}
+  .fam{position:absolute;left:8mm;top:65.2mm;width:194mm;height:auto;display:block}
+  .sheet{position:absolute;inset:142.5mm 0 0;background:#FFF8EE;color:#4A2A17;border-radius:12mm 12mm 0 0;padding:6.5mm 10mm 0;display:grid;grid-template-rows:max-content max-content max-content 1fr;gap:3.8mm}
+  .go{display:grid;grid-template-columns:1fr 56mm;gap:8mm;align-items:center}
+  .go h2{margin:0 0 3.2mm;font-size:10.8mm;line-height:1.2;color:#7A1C14}
+  .go ol{list-style:none;margin:0;padding:0;display:grid;gap:2.7mm;font-size:6.3mm;font-weight:700;line-height:1.3}
+  .go li{display:grid;grid-template-columns:9mm 1fr;gap:3mm;align-items:center}
+  .go li i{font-style:normal;width:9mm;height:9mm;border-radius:50%;background:#A4471B;color:#FFF8EE;display:grid;place-items:center;font-size:5.6mm;font-weight:800}
+  .qr{display:grid;justify-items:center;gap:2mm}
+  .qr span{background:#fff;border-radius:6mm;padding:3mm;box-shadow:0 0 0 1.3mm #E9B44C,0 0 0 2mm #7A1C14}
+  .qr img{width:46.5mm;height:46.5mm;display:block}
+  .qr b{direction:ltr;font-size:5.6mm;font-weight:800;color:#7A1C14;margin-top:1.6mm;white-space:nowrap}
+  .cups{background:linear-gradient(115deg,#5E130D,#8E2617);color:#FFF8EE;border-radius:6mm;padding:2.5mm 5mm;display:grid;grid-template-columns:max-content 1fr;gap:5mm;align-items:center}
+  .cups p{margin:0;font-size:5.6mm;font-weight:800;line-height:1.3}.cups p b{display:block;color:#FFD27A;font-weight:800}
+  .cups div{display:grid;grid-template-columns:repeat(10,1fr) 1.45fr;gap:1.3mm;align-items:end}.cups svg{width:100%;height:auto;display:block}
+  .fun{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+  .fun div{display:grid;justify-items:center;text-align:center;align-content:start}
+  .fun img{grid-column:1/-1;width:calc(100% + 4mm);margin:0 -2mm -2.6mm;height:auto;display:block}
+  .fun b{font-size:5.4mm;color:#7A1C14;line-height:1.25;margin-top:1.2mm;font-weight:800}.fun small{font-size:4.1mm;text-wrap:balance;line-height:1.32;font-weight:500}
+  .foot{align-self:end;margin:0 -10mm;background:#4A2A17;color:#FFF8EE;padding:3.4mm 10mm 5.6mm;display:flex;justify-content:space-between;align-items:center;font-size:4.2mm;font-weight:700;white-space:nowrap}
+  .foot bdi{direction:ltr}
+  @media print{html,body{background:none;padding:0;margin:0;display:block;min-height:0}.poster{box-shadow:none;break-inside:avoid}.noprint{display:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
-<div>
-  <article class="poster">
-    <header class="top">
-      <div id="logo"></div>
-      <h1 id="prog">كارت الوفاء</h1>
-      <p id="rule">10 أختام وبعدها الكوب المجاني علينا 🎁</p>
-      <div class="fam" aria-hidden="true">
-        <img src="/img/chars/bao.webp" alt=""><img src="/img/chars/mom.webp" alt=""><img class="big" src="/img/chars/lulu.webp" alt=""><img src="/img/chars/dad.webp" alt=""><img src="/img/chars/teta.webp" alt="">
-      </div>
-    </header>
-    <div class="mid">
-      <div class="scan">امسحوا الكود بكاميرا الموبايل<br>وكارتكم جاهز بثواني ✨</div>
-      <div class="row2">
-        <div class="qrbox"><img id="joinQr" alt="كود الانضمام لكارت الوفاء"></div>
-        <div class="steps">
-          <div><b>1</b>الاسم ورقم الواتساب</div>
-          <div><b>2</b>اختاروا شخصية من عائلة لولو أو صورتكم</div>
-          <div><b>3</b>الكارت ينحفظ بمحفظة الموبايل</div>
-          <div><b>4</b>كل مشروب = ختم ☕</div>
-        </div>
-      </div>
-      <div class="seals"><div class="strip"><div class="g" id="cups"></div><div class="gift" id="gift"></div></div></div>
-      <div class="perks"><span>👑 رتب ومميزات</span><span>🎂 احتمالية الحصول على هدية في عيد الميلاد</span><span>🏆 سحوبات شهرية</span><span>📍 تذكير لما تقربون</span></div>
+<button class="btn noprint" type="button" id="pr">طباعة البوستر (A4)</button>
+<main class="poster">
+  <div class="sky"><i class="rays"></i><svg class="conf" id="conf" viewBox="0 0 210 158" aria-hidden="true"></svg></div>
+  <div class="head"><div class="lg" id="brand"></div><h1>العبوا، اجمعوا،<b>واشربوا علينا!</b></h1></div>
+  <img class="fam" src="/img/poster/family.webp" alt="عائلة لولو بملابس الاحتفال، ووياهم لونا وبندق">
+  <section class="sheet">
+    <div class="go">
+      <div><h2>كارت الوفاء بموبايلكم</h2>
+        <ol><li><i>1</i>امسحوا الكود بكاميرا الموبايل</li><li><i>2</i>سجّلوا واختاروا شخصيتكم</li><li><i>3</i>ورّوا كودكم للكاشير ويا كل كوب</li></ol></div>
+      <div class="qr"><span><img src="/api/qr/join.svg" alt="كود التسجيل بكارت الوفاء"></span><b id="link">chaienjoy-mosul.com</b></div>
     </div>
-    <footer class="bottom">
-      <div style="font-weight:700;color:var(--brown)"><bdi dir="ltr">@chaienjoy_mosul</bdi> · مفتحين 24 ساعة</div>
-      <div id="addr">الموصل – سايدين الصديق، مقابل باب طب الأسنان</div>
-    </footer>
-  </article>
-  <div class="noprint"><button class="btn" onclick="print()">🖨️ طباعة</button></div>
-</div>
+    <div class="cups"><p><span id="rule">10 أختام</span><b>وبعدها الكوب المجاني علينا</b></p><div id="cups"></div></div>
+    <div class="fun"><img src="/img/poster/fun.webp" alt="">
+      <div><b>مطبخ لولو</b><small>لعبة تحضّرون بيها مشروبكم وتربحون نقاط</small></div>
+      <div><b>شلّة لولو</b><small>سولفوا ويا أصدقائكم وتحدّوهم باللعبة</small></div>
+      <div><b>بطل الأسبوع</b><small>واحد كل أسبوع، وجائزته كوب مجاني</small></div>
+      <div><b>المنيو والطلب</b><small>شوفوا كل الأصناف واطلبوا من موبايلكم</small></div>
+    </div>
+    <div class="foot"><bdi>@chaienjoy_mosul</bdi><span>مفتحين 24 ساعة</span><span id="addr">الموصل – سايدين الصديق، مقابل باب طب الأسنان</span></div>
+  </section>
+</main>
 <script type="module">
-import { api, apiImg } from '/js/common.js';
-import { logoLockup, sealCupSvg } from '/js/art.js';
+import { api } from '/js/common.js';
+import { logoLockup, sealCupSvg, BRAND_ICONS } from '/js/art.js';
 import { stampsWord } from '/shared/program.js';
-document.getElementById('logo').innerHTML = logoLockup({ size: 1.15 });
-document.getElementById('joinQr').src = apiImg('/api/qr/join.svg');
-function cups(per) {
-  // أول 3 مختومة حتى يبين شلون يمشي الكارت
-  document.getElementById('cups').style.gridTemplateColumns = `repeat(${per},1fr)`;
-  document.getElementById('cups').innerHTML = Array.from({ length: per }, (_, i) => sealCupSvg(i < 3 ? 'full' : i === 3 ? 'next' : 'empty', 30)).join('');
-  document.getElementById('gift').innerHTML = `${sealCupSvg('gift', 30)}<span>المجاني</span>`;
-}
+document.getElementById('brand').innerHTML = logoLockup({ size: 1.75 });
+document.getElementById('pr').addEventListener('click', () => print());
+const cups = (n) => { document.getElementById('cups').innerHTML = Array.from({ length: n }, (_, i) => sealCupSvg('full', 40, { icon: BRAND_ICONS[i % BRAND_ICONS.length] })).join('') + sealCupSvg('gift', 60); document.getElementById('cups').style.gridTemplateColumns = `repeat(${n},1fr) 1.45fr`; };
 cups(10);
-api('/brand').then((b) => {
-  document.getElementById('prog').textContent = b.programName;
-  document.getElementById('rule').textContent = `${stampsWord(b.perReward)} وبعدها الكوب المجاني علينا 🎁`;
-  if (b.address) document.getElementById('addr').textContent = b.address;
-  cups(b.perReward);
-}).catch(() => {});
+// قصاصات ورق ثابتة بأماكنها (نفس البوستر كل طباعة)، وبعيدة عن الكلام
+let r = 7; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647); const col = ['#FFC46B', '#FFF1D6', '#F07A8C', '#FFD98A', '#E9B44C']; let out = '';
+for (let i = 0; i < 95; i++) { const x = rnd() * 210, y = rnd() * 108, w = 1.3 + rnd() * 1.5; if (y > 6 && y < 68 && x > 34 && x < 176) continue; out += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${(w * 1.5).toFixed(1)}" rx=".4" fill="${col[i % 5]}" transform="rotate(${Math.round(rnd() * 180)} ${x.toFixed(1)} ${y.toFixed(1)})" opacity="${(.55 + rnd() * .45).toFixed(2)}"/>`; }
+document.getElementById('conf').innerHTML = out;
+api('/brand').then((b) => { document.getElementById('rule').textContent = stampsWord(b.perReward); if (b.address) document.getElementById('addr').textContent = b.address; cups(b.perReward); }).catch(() => {});
 </script>
 </body>
 </html>

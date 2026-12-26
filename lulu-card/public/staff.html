@@ -40,6 +40,17 @@
   .review-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,var(--gold) 18%,var(--card));font-weight:700;font-size:14px}
   .whochip{background:rgba(255,248,238,.16);color:var(--cream);border-radius:999px;padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
   .orderbox{display:grid;gap:6px;padding:12px;border-radius:14px;border:1.5px dashed var(--line);background:var(--field)}
+  .drinkrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--field)}
+  .drinkrow img{width:34px;height:52px;object-fit:contain}.drinkrow .di{font-size:26px}
+  .drinkrow .dt{flex:1;min-width:0;display:grid;line-height:1.35}
+  .drinkdlg{width:min(560px,calc(100vw - 20px));max-height:min(86dvh,760px);padding:0;overflow:auto}
+  .drinkdlg .dhead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px;background:var(--card)}
+  .drinkdlg .dhead h2{margin:0}.drinkdlg>.input{margin:0 16px 4px;width:calc(100% - 32px)}
+  .drinkdlg .dlist{padding:4px 16px 18px}.drinkdlg h3{margin:14px 0 8px;font-size:15px;color:var(--soft)}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+  .dgrid button{display:grid;justify-items:center;align-content:start;gap:6px;min-height:112px;padding:10px 6px;border-radius:14px;border:1.5px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;line-height:1.3;cursor:pointer}
+  .dgrid button[aria-pressed="true"]{border-color:var(--rust);box-shadow:0 0 0 2px color-mix(in srgb,var(--rust) 30%,transparent)}
+  .dgrid img{width:40px;height:61px;object-fit:contain}
   .orderbox .input.shake{animation:shk .35s;border-color:var(--rust)}
   @keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
   .igrow,.staffcup{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
@@ -60,7 +71,13 @@
   .ordersbar{position:sticky;top:0;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#17100a;color:#fff6e2;font-weight:700;text-decoration:none}
   .ordersbar b{background:#ffc857;color:#24150b;border-radius:12px;padding:10px 16px;white-space:nowrap}
   #main > .maker-row{grid-column:1/-1;text-align:center;border-top:0}
-  @media (min-width:900px){ main.wrap{grid-template-columns:1fr 1fr;align-items:start} }
+  /* اللابتوب: المسح والمراجعة على جهة، وكارت الزبون (أو الرسائل إذا ماكو كارت مفتوح) على الجهة الثانية */
+  @media (min-width:900px){
+    .topbar>.wrap:not(.pages),main.wrap{max-width:1120px}
+    main.wrap{grid-template-columns:minmax(340px,400px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;gap:18px;align-items:start;padding-top:22px}
+    #scanBox{grid-area:1/1}#reviewBox{grid-area:2/1}#rvcBox{grid-area:3/1}#fbBox{grid-area:4/1}
+    #panel,main:has(>#panel[hidden])>#fbBox{grid-area:1/2/span 4/auto}
+  }
 </style>
 </head>
 <body>
@@ -98,6 +115,8 @@
     <div class="row between"><h2 id="rvTitle" class="fbqtitle">📊 مراجعة الفريق</h2><button class="linkbtn" id="rvRefresh" type="button">تحديث</button></div>
     <div id="rvBody"><p class="muted" style="margin:0">دا نجيب الأرقام…</p></div>
   </section>
+
+  <div id="rvcBox"></div>
 
   <section class="card stack" id="fbBox" aria-labelledby="fbTitle">
     <div class="row between"><h2 id="fbTitle" class="fbqtitle">📬 آراء وطلبات الزبائن <span class="pill tnum" id="fbCount" hidden></span></h2><button class="linkbtn" id="fbRefresh" type="button">حدّث</button></div>

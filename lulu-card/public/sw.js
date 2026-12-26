@@ -35,7 +35,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  const to = new URL(event.notification.data?.url || '/', self.location.origin);
+  if (/^\/c\//.test(to.pathname)) to.searchParams.set('n', '1'); // جاي من إشعار: يشوف الموضوع مباشرة بدون الدخولية
+  const url = to.href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     // الصفحة نفسها مفتوحة: نرجعلها مثل ما هي بدون ما نعيد تحميلها

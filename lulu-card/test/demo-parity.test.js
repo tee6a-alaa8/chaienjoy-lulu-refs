@@ -102,3 +102,29 @@ test('demo parity: feedback works the same as the server (cashier sees «all» o
   [, body] = await engine.handle('GET', '/api/admin/stats', undefined, 'owner');
   assert.equal(body.stats.feedbackNew, 1);
 });
+
+test('demo parity: a game round, the pending points and the album sticker work the same in the demo', async () => {
+  const K = await import('../src/shared/kitchen.js');
+  const c = L.createCard(person({ name: 'نور علي', gender: 'f' }));
+  const engine = demoFromServer();
+  const call = (...a) => engine.handle(...a);
+  const api = `/api/card/${c.token}`;
+  const [, st] = await call('GET', `${api}/kitchen`, undefined, null);
+  const { kitchen } = await import('../src/kitchen.js');
+  assert.deepEqual(keys(st), keys(kitchen.state(L.getCardByToken(c.token))));
+  const had = st.pending.points; // لعب العرض التجريبي ممكن يحط نقاط معلقة قبل التجربة
+  const [code, r] = await call('POST', `${api}/kitchen/start`, { drink: 8 }, null);
+  assert.equal(code, 201);
+  engine.state?.play.rounds.forEach((x) => { x.started_at = new Date(Date.now() - 20000).toISOString(); });
+  const d = K.drinkById(8);
+  const [, done] = await call('POST', `${api}/kitchen/finish`, { round: r.round, ms: 12000, log: { picks: K.pickSteps(d).length, wrong: 0, amounts: K.amountSteps(d).map(() => 1), moves: K.moveSteps(d).length } }, null);
+  assert.equal(done.stars, 3); assert.equal(done.state.pending.points, had + 5); assert.equal(d.name, 'بوبل كراميل بالحليب');
+  const got = new Set((engine.state?.play.stickers || []).map((x) => x.drink)); const fresh = K.DRINKS.find((x) => !got.has(x.id)).id; // ألبوم العرض بيه ملصقات من قبل
+  const [, s] = await call('POST', `/api/staff/card/${c.code}/stamp`, { drink: fresh, force: true }, 'cashier');
+  assert.equal(s.points.find((p) => p.reason === 'play').points, had + 5);
+  assert.equal(s.sticker.fresh, true);
+  const [, look] = await call('PUT', `${api}/look`, { style: 'fun' }, null);
+  assert.equal(look.card.look.color, 'rose');
+  const [, stats] = await call('GET', '/api/admin/kitchen', undefined, 'owner');
+  assert.equal(stats.today.rounds, 1);
+});

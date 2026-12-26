@@ -1,13 +1,16 @@
 // صفحة الكاشير: مسح الكود (أو الدوران برقم الواتساب)، إضافة ختم، صرف الكوب المجاني
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
+import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout } from './login.js';
-import { stampsWord } from '/shared/program.js';
+import { stampsWord, pointsN } from '/shared/program.js';
+import { DRINKS, CATEGORIES, drinkByKey } from '/shared/kitchen.js';
 
 let current = null;
 let qty = 1;
 let me = { role: null, id: 0, name: null, orderRequired: true, team: [] };
 let orderNo = ''; // رقم الطلب من الوصل: لازم قبل الختم والصرف
+let drink = ''; // المشروب (اختياري): يفتح ملصق بألبوم الزبون
 const OCC = { student: '🎓 طالب', employee: '💼 موظف', self: '🛠️ عمل حر', other: '' };
 let stream = null;
 let scanning = false;
@@ -76,8 +79,9 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     <label class="orderbox">
       <span class="label" style="font-weight:800">🧾 رقم الطلب (من الوصل)${c.orderRequired ? ' <b style="color:var(--rust)">*</b>' : ''}</span>
       <input class="input num" id="orderNo" inputmode="numeric" autocomplete="off" maxlength="16" dir="ltr" placeholder="مثال: 1042" value="${esc(orderNo)}" style="text-align:center;font-size:22px;font-weight:800">
-      <span class="muted small">🕒 الوقت والتاريخ ينكتبون تلقائي: <b class="tnum" id="clock"></b> · الموظف: <b>${esc(me.name || '')}</b></span>
+      <span class="muted small">🕒 الوقت والتاريخ ينكتبون تلقائي: <b class="tnum" id="clock"></b>${me.name ? ` · الموظف: <b>${esc(me.name)}</b>` : ''}</span>
     </label>
+    ${drinkRow(h)}
     <div class="row between">
       <span class="label" style="font-weight:700">عدد المشروبات</span>
       <div class="stepper"><button type="button" data-q="-1" aria-label="أقل">−</button><output id="qty" class="tnum">${qty}</output><button type="button" data-q="1" aria-label="أكثر">+</button></div>
@@ -93,12 +97,36 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
   tickClock();
 }
 
+// اختيار المشروب: مو إجباري. إذا انختار، ينفتح ملصقه بألبوم الزبون بمطبخ لولو
+function drinkRow(h) {
+  const d = drinkByKey(drink);
+  return `<div class="drinkrow">${d ? `<img src="img/kitchen/d-${d.id}.webp" alt="" width="34" height="52">` : '<span class="di" aria-hidden="true">🥤</span>'}
+    <span class="dt"><b>${d ? esc(d.name) : `شنو ${h('طلب', 'طلبت')}؟ <small class="muted">(اختياري)</small>`}</b><small class="muted">${d ? 'راح ينفتح ملصقه ويا الختم' : `يفتح ملصق ${h('بألبومه', 'بألبومها')} بمطبخ لولو`}</small></span>
+    ${d ? '<button type="button" class="btn small ghost" id="drinkOff" aria-label="شيل المشروب">✕</button>' : ''}<button type="button" class="btn small ${d ? 'ghost' : 'gold'}" id="drinkPick">${d ? 'غيّر' : 'اختار'}</button></div>`;
+}
+function pickDrink() {
+  const dlg = document.createElement('dialog'); dlg.className = 'drinkdlg'; dlg.setAttribute('aria-label', 'اختار المشروب');
+  const list = (q = '') => {
+    const hit = (x) => !q || x.name.includes(q);
+    const groups = Object.entries(CATEGORIES).map(([k, label]) => [label, DRINKS.filter((x) => x.cat === k && hit(x))]).filter(([, l]) => l.length);
+    return groups.length ? groups.map(([label, l]) => `<h3>${esc(label)}</h3><div class="dgrid">${l.map((x) => `<button type="button" data-dk="${x.key}" aria-pressed="${x.key === drink}"><img src="img/kitchen/d-${x.id}.webp" alt="" width="40" height="61" loading="lazy"><span>${esc(x.name)}</span></button>`).join('')}</div>`).join('')
+      : '<p class="muted">ما لكينا مشروب بهذا الاسم.</p>';
+  };
+  dlg.innerHTML = `<div class="dhead"><h2>شنو المشروب؟</h2><button type="button" class="btn small ghost" data-close>إلغاء</button></div>
+    <input class="input" type="search" id="dq" placeholder="ابحث، مثل: ماتشا" aria-label="ابحث عن مشروب" autocomplete="off"><div class="dlist">${list()}</div>`;
+  document.body.append(dlg);
+  dlg.addEventListener('input', (e) => { if (e.target.id === 'dq') $('.dlist', dlg).innerHTML = list(e.target.value.trim()); });
+  dlg.addEventListener('click', (e) => { const b = e.target.closest('[data-dk]'); if (b) { drink = b.dataset.dk; dlg.close(); renderPanel(); } else if (e.target.closest('[data-close]') || e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { dlg.remove(); $('#drinkPick')?.focus({ preventScroll: true }); });
+  dlg.showModal(); $('[data-dk][aria-pressed="true"]', dlg)?.scrollIntoView({ block: 'center' });
+}
+
 async function lookup(raw) {
   const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length < 4) { toast('الكود قصير، تأكد منه', 'err'); return; }
   try {
     const r = await api(`/staff/card/${code}`);
-    current = r.card; qty = 1; lastKind = 'broadcast';
+    current = r.card; qty = 1; drink = ''; lastKind = 'broadcast';
     renderPanel();
     $('#code').value = '';
     $('#panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -109,15 +137,17 @@ async function stamp(force = false) {
   if (!needOrder()) return;
   const btn = $('#stamp'); btn.disabled = true;
   try {
-    const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force, orderNo } });
+    const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force, orderNo, drink: drink || undefined } });
     const before = current.stamps; const n = qty;
-    current = r.card; qty = 1; orderNo = '';
+    current = r.card; qty = 1; orderNo = ''; drink = '';
     const h = gx(current.gender);
     lastKind = r.rankUp ? 'rankup' : r.earned ? 'reward' : 'broadcast';
     renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + n) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
     if (r.rankUp) { confetti(); toast(`🎊 ${h('صار', 'صارت')} ${r.rankUp.emoji} ${r.rankUp.name}!`, 'ok'); }
     else if (r.earned) { confetti(); toast(`🎉 ${h('صار عنده', 'صار عندها')} ${current.rewardName}!`, 'ok'); }
     else toast(`انضاف ${n > 1 ? stampsWord(n) : 'الختم'} ✅`, 'ok');
+    const play = r.points?.find((p) => p.reason === 'play'); const extra = [r.sticker?.fresh ? `${h('انفتحله', 'انفتحلها')} ملصق جديد: ${r.sticker.name} 🧋` : '', play ? `${h('انضافتله', 'انضافتلها')} ${play.points === 1 ? 'نقطة' : play.points === 2 ? 'نقطتين' : `${play.points} ${play.points <= 10 ? 'نقاط' : 'نقطة'}`} من مطبخ لولو` : ''].filter(Boolean);
+    if (extra.length) setTimeout(() => toast(extra.join('، و'), 'ok'), r.referral ? 3400 : 1700);
     if (r.referral) setTimeout(() => toast(`💛 وانضاف ختم هدية للي ${h('دعاه', 'دعاها')}`, 'ok'), 1600);
   } catch (err) {
     if (err.status === 409 && err.body.error === 'recent_stamp') {
@@ -191,13 +221,13 @@ async function useBirthdayGift() {
 async function giftPreset(p) {
   if (!p) return;
   const h = gx(current.gender);
-  const ok = await confirmDialog(`${p.label}`, `${h('نهديه', 'نهديها')} ${p.points} نقطة ⭐ وتوصل${h('ه', 'ها')} رسالة بالهدية.`, { ok: 'إي، اهدي', cancel: 'لا' });
+  const ok = await confirmDialog(`${p.label}`, `${h('نهديه', 'نهديها')} ${pointsN(p.points)} ⭐ وتوصل${h('ه', 'ها')} رسالة بالهدية.`, { ok: 'إي، اهدي', cancel: 'لا' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/points`, { method: 'POST', body: { points: p.points, reason: p.label } });
     current = r.card; lastKind = 'gift';
     renderPanel({ celebrate: r.earned > 0 });
-    toast(r.stamps ? `⭐ انضافت ${p.points} نقطة، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${p.points} نقطة`, 'ok');
+    toast(r.stamps ? `⭐ انضافت ${pointsN(p.points)}، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${pointsN(p.points)}`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -207,13 +237,13 @@ async function reviewPts() {
   const h = gx(current.gender);
   const ok = await confirmDialog(`✍️ نقاط تقييم Google`,
     `قبل الإضافة: لازم يكون التقييم منشور على حساب ${h('الزبون', 'الزبونة')} بخرائط Google. النقاط على التقييم نفسه، شنو ما كان رأي${h('ه', 'ها')}.`,
-    { ok: `إي، ضيف ${current.review.points} نقطة`, cancel: 'لا' });
+    { ok: `إي، ضيف ${pointsN(current.review.points)}`, cancel: 'لا' });
   if (!ok) return;
   try {
     const r = await api(`/staff/card/${current.code}/review`, { method: 'POST' });
     current = r.card; lastKind = 'gift';
     renderPanel({ celebrate: r.earned > 0 });
-    toast(r.stamps ? `⭐ انضافت ${r.points} نقطة، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${r.points} نقطة على التقييم`, 'ok');
+    toast(r.stamps ? `⭐ انضافت ${pointsN(r.points)}، وتعبّى كوب: ختم هدية ☕` : `⭐ انضافت ${pointsN(r.points)} على التقييم`, 'ok');
   } catch (err) { toast(err.message, 'err'); }
 }
 
@@ -277,6 +307,8 @@ $('#panel').addEventListener('click', (e) => {
   if (b.dataset.q) { qty = Math.min(10, Math.max(1, qty + Number(b.dataset.q))); renderPanel(); }
   if (b.dataset.preset) giftPreset(current.pointPresets[Number(b.dataset.preset)]);
   if (b.id === 'reviewPts') reviewPts();
+  if (b.id === 'drinkPick') pickDrink();
+  if (b.id === 'drinkOff') { drink = ''; renderPanel(); $('#drinkPick')?.focus(); }
   if (b.id === 'stamp') stamp();
   if (b.id === 'staffCup') staffCup();
   if (b.id === 'story') storyPts();
@@ -294,7 +326,7 @@ let fbSeen = null; // عدد الرسائل الجديدة بآخر مرة، ح�
 function renderFeedback(items) {
   $('#fbCount').hidden = !items.length; $('#fbCount').textContent = items.length;
   $('#fbList').innerHTML = items.length ? `<ul class="fbq">${items.map((f) => `<li${f.audience === 'owner' ? ' class="owner"' : ''}>
-    <div class="fbq-who">${moonHtml(avatarFor(f), { size: 40 })}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small"><span class="num">${esc(f.code)}</span> · ${f.gender === 'f' ? '👧' : '👦'} · ${esc(relTime(f.at))}</div></div><span class="chip">${FB_KIND[f.kind] || ''}</span></div>
+    <div class="fbq-who">${moonHtml(avatarFor(f), { size: 40 })}<div class="meta"><b><bdi>${esc(f.name || 'زبون بدون اسم')}</bdi></b><div class="muted small bits"><span class="num">${esc(f.code)}</span><span>${f.gender === 'f' ? '👧' : '👦'}</span><span>${esc(relTime(f.at))}</span></div></div><span class="chip">${FB_KIND[f.kind] || ''}</span></div>
     ${f.audience === 'owner' ? '<div class="small muted">🔒 لصاحب المحل بس</div>' : ''}
     <p class="fbtext">${esc(f.body)}</p>
     <div class="fbq-act"><button type="button" class="btn small" data-fbdone="${f.id}">✓ تم</button><button type="button" class="btn small ghost" data-fbopen="${esc(f.code)}">${f.gender === 'f' ? 'افتح كارتها' : 'افتح كارته'}</button></div>
@@ -392,7 +424,8 @@ await ensureRole('cashier');
 $('#main').hidden = false;
 await refreshMe();
 api('/brand').then((b) => { $('#prog').textContent = b.programName; }).catch(() => {});
-loadFeedback(); loadReview(); setupPush();
+loadFeedback(); loadClaims(); loadReview(); setupPush();
+setInterval(() => { if (document.visibilityState === 'visible') { loadFeedback(); loadClaims(); } }, 25000);
 
 // ---------- الطلبات بصفحة وحدها. إذا وصل طلب وهذي الصفحة مفتوحة، يرن هنا هم لحد ما أحد يوافق عليه ----------
 let bell = null;
@@ -419,4 +452,3 @@ async function fromOrder() {
   orderNo = h.get('order') || ''; qty = Math.min(10, Math.max(1, Number(h.get('cups')) || 1)); renderPanel();
 }
 window.addEventListener('hashchange', fromOrder); fromOrder();
-setInterval(() => { if (document.visibilityState === 'visible') loadFeedback(); }, 25000);

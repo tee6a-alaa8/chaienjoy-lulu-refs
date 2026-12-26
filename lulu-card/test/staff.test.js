@@ -353,35 +353,45 @@ test('Friday message: a different phrase each Friday, once a day, in the custome
   r = await runAutomations({ force: true, now: fri1 });
   assert.equal(r.friday, undefined);
   // الجمعة الجاية جملة غير (غالباً) وصاحب المحل يكدر يكتب جمله
-  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_texts_m: ['جملتي {name}'], friday_texts_f: ['جملتي {name} يا بنت'] }, owner));
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_texts_m: ['جملتي {name}'], friday_texts_f: ['جملتي {name} يا بنت'], friday_dua: false }, owner));
   r = await runAutomations({ force: true, now: new Date('2027-01-01T09:00:00Z') });
   assert.equal(L.getCardById(m.id).notice_text, 'جملتي كرار');
   assert.equal(L.getCardById(f.id).notice_text, 'جملتي هبة يا بنت');
+  // ويا الدعاء: التهنئة ودعاء الأسبوع بجملة وحدة
+  await fetch(`${base}/api/admin/settings`, json('PUT', { friday_dua: true, friday_duas_m: ['الله يحفظك'], friday_duas_f: ['الله يحفظچ'], winback_enabled: false }, owner));
+  r = await runAutomations({ force: true, now: new Date('2027-01-15T09:00:00Z') });
+  assert.equal(L.getCardById(f.id).notice_text, 'جملتي هبة يا بنت. الله يحفظچ 🤲');
   await fetch(`${base}/api/admin/settings`, json('PUT', { friday_enabled: false }, owner));
-  r = await runAutomations({ force: true, now: new Date('2027-01-08T09:00:00Z') });
+  r = await runAutomations({ force: true, now: new Date('2027-01-22T09:00:00Z') });
   assert.equal(r.friday, undefined);
 });
 
 test('release announcement: existing customers are told on the first deploy, one notification per new version, and the version feed carries «what is new»', async () => {
   const { announceRelease, WHATS_NEW } = await import('../src/release.js');
   db.setSetting('announce_version', null);
-  let r = await announceRelease();
+  // قبل وقت الكشف: ينتظر، وما ينرسل ولا ينحفظ شي (حتى لو السيرفر عاد التشغيل)
+  const early = await announceRelease({ now: Date.parse('2026-12-25T01:00:00+03:00'), at: '2026-12-25T20:30:00+03:00' });
+  assert.equal(early.reason, 'waiting'); assert.equal(early.wait, 19.5 * 3600 * 1000); assert.equal(early.sent, false);
+  assert.ok(!db.getSettings().announce_version);
+  const due = { now: Date.parse('2026-12-25T20:30:00+03:00'), at: '2026-12-25T20:30:00+03:00' };
+  let r = await announceRelease(due);
   assert.equal(r.sent, true); // فيه زبائن ولا إصدار مسجل: نعلمهم
   assert.equal(db.getSettings().announce_version, WHATS_NEW.version);
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.reason, 'same');
 
   const c = L.createCard(person({ name: 'ميس', gender: 'f' }));
   db.setSetting('announce_version', '1.0.0');
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.sent, true);
-  assert.match(L.getCardById(c.id).notice_text, /ميس.*نزل تحديث جديد/);
+  assert.match(L.getCardById(c.id).notice_text, /ميس.*مطبخ لولو.*حضّري/);
   assert.ok(db.getDb().prepare("SELECT 1 FROM messages WHERE kind = 'update'").get());
-  r = await announceRelease();
+  r = await announceRelease(due);
   assert.equal(r.sent, false); // ما يتكرر
 
   const v = await (await fetch(`${base}/api/version`)).json();
-  assert.equal(v.version, '1.5.0');
+  assert.equal(v.version, '2.2.1');
   assert.equal(v.whatsNew.version, WHATS_NEW.version);
   assert.ok(v.whatsNew.items.length >= 3);
+  assert.ok(Date.parse(v.whatsNew.since) > 0, 'وقت النسخة حتى نعرف منو الزبون القديم ونحتفل وياه');
 });

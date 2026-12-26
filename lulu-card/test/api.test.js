@@ -81,7 +81,7 @@ test('version: number and release time for the footer, never cached; code files 
 
 test('brand info lists the Lulu family characters', async () => {
   const b = await (await fetch(`${base}/api/brand`)).json();
-  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'teta', 'zain']);
+  assert.deepEqual(b.characters.map((c) => c.key).sort(), ['bao', 'dad', 'jiddo', 'leo', 'lin', 'lulu', 'mimi', 'mom', 'noor', 'omar', 'teta', 'zain']);
   assert.ok(b.characters.some((c) => c.gender === 'm') && b.characters.some((c) => c.gender === 'f'));
   assert.equal(b.rewardName, 'كوب مجاني من اختيارك');
   assert.equal(b.stylize, false);
@@ -90,7 +90,7 @@ test('brand info lists the Lulu family characters', async () => {
 test('short link redirects to the card page', async () => {
   const r = await fetch(`${base}/c/${card.token}`, { redirect: 'manual' });
   assert.equal(r.status, 302);
-  assert.equal(r.headers.get('location'), `/card.html?t=${card.token}`);
+  assert.equal(r.headers.get('location'), `/card?t=${card.token}`);
 });
 
 test('photo: upload, served privately, choose character again, delete', async () => {
@@ -213,7 +213,7 @@ test('owner: settings validation, gendered preview, broadcast, gift, export', as
   assert.equal(s.stamps_per_reward, 10);
   assert.equal(s.latitude, '36.385262');
   assert.deepEqual(s.nearby_phrases_f, ['لولو تسلم عليچ 🐸', '{name}، CHA i ENJOY قريب منچ']);
-  assert.equal(s.nearby_phrases_m.length, 8); // قائمة الولد ما تغيرت
+  assert.equal(s.nearby_phrases_m.length, 12); // قائمة الولد ما تغيرت
   assert.equal(s.nearby_radius_m, 50); // مسافة تذكير القرب الافتراضية
   assert.equal((await (await fetch(`${base}/api/brand`)).json()).shop.radius, 50);
   r = await fetch(`${base}/api/admin/settings`, json('PUT', { nearby_radius_m: 5 }, cookie));

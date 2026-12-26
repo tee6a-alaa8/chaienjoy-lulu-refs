@@ -122,3 +122,12 @@ test('near the shop: within 50 m counts (with a small GPS margin), 65 m does not
   assert.equal(P.nearRadius({}), 50);
   assert.equal(P.nearRadius({ nearby_radius_m: '80' }), 80);
 });
+
+// صفحات الزبون: كل سبب نقاط له اسم عربي، وماكو كود بالعه تعليق
+test('every points reason has a customer label, and no comment swallows code', async () => {
+  const fs = await import('node:fs'); const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const map = /const POINT_WHY = \{([^\n]+)\};/.exec(read('public/js/card.js'))[1]; const reasons = /const POINT_REASON = \{([^\n]+)\};/.exec(read('src/loyalty.js'))[1];
+  for (const [, k] of reasons.matchAll(/(\w+): '/g)) assert.ok(new RegExp(`\\b${k}: '`).test(map), k);
+  const js = ['public/js', 'src/shared', 'src', 'demo'].flatMap((d) => fs.readdirSync(new URL(`../${d}/`, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => `${d}/${f}`));
+  for (const f of js) read(f).split('\n').forEach((l, i) => assert.ok(!/(^|[;{}\s])\/\/[^'"`]*[\u0600-\u06ff][^'"`]*\s(const|let|var|if|for|return|await|function)\s*[\w({[].*;/.test(l), `${f}:${i + 1}`));
+});

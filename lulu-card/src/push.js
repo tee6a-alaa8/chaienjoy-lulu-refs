@@ -32,11 +32,11 @@ export function removeSubscription(cardId, endpoint) {
   getDb().prepare('DELETE FROM push_subs WHERE card_id = ? AND endpoint = ?').run(cardId, String(endpoint || ''));
 }
 
-export async function sendWebPush(cardId, payload) {
+export async function sendWebPush(cardId, payload, { ttl = 86400 } = {}) {
   const subs = getDb().prepare('SELECT endpoint, sub_json FROM push_subs WHERE card_id = ?').all(cardId);
   if (!subs.length) return 0;
   vapidKeys();
-  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 86400, urgency: 'normal' }));
+  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: ttl, urgency: ttl < 86400 ? 'high' : 'normal' }));
   let ok = 0;
   for (const s of subs) {
     try {

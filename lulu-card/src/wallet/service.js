@@ -2,11 +2,11 @@
 // تسجيل الجهاز، شنو الكروت اللي تغيّرت، تنزيل آخر نسخة، وإلغاء التسجيل.
 import express from 'express';
 import { config, appleConfigured, googleConfigured } from '../config.js';
-import { getDb, getSettings, nowIso } from '../db.js';
+import { getDb, nowIso } from '../db.js';
 import { getCardById, getCardByToken, grantPermission } from '../loyalty.js';
 import { shortSig } from '../auth.js';
 import { buildPass } from './pass.js';
-import { stripPng } from './strip.js';
+import { heroPng } from './face.js';
 import { saveUrl } from './google.js';
 
 export const walletRouter = express.Router();
@@ -32,18 +32,18 @@ walletRouter.get('/pass/:token', (req, res) => {
 });
 
 // زر "إضافة إلى Google Wallet" (أندرويد)
-walletRouter.get('/google/:token', (req, res) => {
+walletRouter.get('/google/:token', async (req, res, next) => {
   if (!googleConfigured()) return res.status(503).json({ error: 'google_not_configured', message: 'Google Wallet بعده مو مفعّل' });
   const card = getCardByToken(req.params.token);
   if (!card) return res.status(404).json({ error: 'not_found' });
-  res.redirect(302, saveUrl(card));
+  try { res.set('Cache-Control', 'no-store').redirect(302, await saveUrl(card)); } catch (e) { next(e); }
 });
 
-// صورة الكارت اللي يسحبها Google Wallet (رابط موقّع بدل سر الكارت)
+// البطاقة الكاملة اللي يسحبها Google Wallet (رابط موقّع بدل سر الكارت)
 walletRouter.get('/img/:id/:sig/hero.png', (req, res) => {
   const card = getCardById(req.params.id);
   if (!card || req.params.sig !== shortSig(card.id)) return res.sendStatus(404);
-  res.type('image/png').set('Cache-Control', 'public, max-age=300').send(stripPng(3, Number(getSettings().stamps_per_reward), card));
+  res.type('image/png').set('Cache-Control', 'public, max-age=300').send(heroPng(card));
 });
 
 // التحقق: Authorization: ApplePass <token>

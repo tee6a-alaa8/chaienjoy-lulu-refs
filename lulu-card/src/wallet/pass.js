@@ -5,7 +5,8 @@ import path from 'node:path';
 import { PKPass } from 'passkit-generator';
 import { config, BRAND, ROOT } from '../config.js';
 import { getSettings, activeGiftCupRows } from '../db.js';
-import { stripPng } from './strip.js';
+import { stripPng } from './face.js';
+import { cardUrl } from '../home.js';
 import {
   tierInfo, progressLine, tierLine, nearbyPhrase, nearRadius, renderText, textContext, firstName, rewardName, stampsWord, pointsInfo, MAKER, birthdayGiftOf,
   giftCupView,
@@ -68,7 +69,7 @@ export function passJson(card, settings = getSettings()) {
         ...(bday ? [{ key: 'bdaygift', label: `🎂 ${f ? 'هدية ميلادچ' : 'هدية ميلادك'}`, value: `${bday.text}\nصالحة لحد ${bday.untilLabel} · ${bday.left}` }] : []),
         ...(cups.length ? [{ key: 'giftcups', label: `🎁 ${f ? 'أكواب هديتچ' : 'أكواب هديتك'}`, value: cups.map((c) => `${c.label}: صالح لحد ${c.untilLabel} · ${c.left}`).join('\n') }] : []),
         { key: 'how', label: 'شلون يشتغل', value: `كل مشروب = ختم ☕ ${f ? 'اجمعي' : 'اجمع'} ${stampsWord(per)} وبعدها الكوب المجاني علينا ${f ? 'وتختارينه' : 'وتختاره'} من المنيو 🎁 ${f ? 'ورّي الكود للكاشير قبل ما تدفعين' : 'ورّي الكود للكاشير قبل ما تدفع'}، وكل كارت ${f ? 'تكملينه يرفع رتبتچ وتتطور شخصيتچ' : 'تكمله يرفع رتبتك وتتطور شخصيتك'} ✨${settings.points_enabled ? ` وكل ${pts.per} نقطة ${f ? 'تعبّيلچ' : 'تعبّيلك'} كوب وينضاف ختم هدية ⭐` : ''}` },
-        { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: `${config.baseUrl}/c/${card.token}` },
+        { key: 'card', label: f ? 'كارتچ' : 'كارتك', value: cardUrl(card) },
         { key: 'menu', label: 'المنيو والطلب أونلاين', value: BRAND.menuUrl },
         { key: 'address', label: 'العنوان', value: `${BRAND.address} – ${BRAND.hours}` },
         { key: 'phone', label: 'رقمنا وواتساب المحل', value: BRAND.phone },

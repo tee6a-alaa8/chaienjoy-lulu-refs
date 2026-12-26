@@ -32,14 +32,14 @@ WA.setWhatsAppTransportForTests(async (req) => {
   return { messages: [{ id: `wamid.${calls.length}` }] };
 });
 
-test('characters: ten Lulu family members, each with five stages', () => {
-  assert.equal(P.CHARACTERS.length, 11);
+test('characters: twelve Lulu family members, each with five stages', () => {
+  assert.equal(P.CHARACTERS.length, 12);
   for (const c of P.CHARACTERS) for (let s = 0; s < P.STAGES; s++) {
     assert.ok(fs.existsSync(new URL(`../public${P.charImgPath(c.key, s)}`, import.meta.url)), `${c.key} stage ${s}`);
     assert.ok(fs.existsSync(new URL(`../pass-assets/chars/${c.key}-${s}.png`, import.meta.url)), `${c.key} pass ${s}`);
   }
   assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'f').map((c) => c.key), ['lulu', 'noor', 'mom', 'teta', 'mimi', 'lin']);
-  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'm').map((c) => c.key), ['dad', 'leo', 'zain', 'jiddo', 'bao']);
+  assert.deepEqual(P.CHARACTERS.filter((c) => c.gender === 'm').map((c) => c.key), ['omar', 'dad', 'leo', 'zain', 'jiddo', 'bao']);
   assert.equal(P.charImgPath('mimi', 0), '/img/chars/mimi.webp');
   assert.equal(P.charImgPath('leo', 4), '/img/chars/leo-4.webp');
   assert.equal(P.charImgPath('nobody', 9), '/img/chars/lulu-4.webp');
@@ -78,9 +78,9 @@ test('the character talks to her as a girl and to him as a boy, and pushes to th
 test('nearby phrases: different words and compliments for girls and boys', () => {
   const s = db.getSettings();
   const now = Date.UTC(2026, 0, 1);
-  assert.equal(s.nearby_phrases_m.length, 8);
-  assert.equal(s.nearby_phrases_f.length, 8);
-  for (let d = 0; d < 8 * 3; d += 3) {
+  assert.equal(s.nearby_phrases_m.length, 12);
+  assert.equal(s.nearby_phrases_f.length, 12);
+  for (let d = 0; d < 12 * 3; d += 3) {
     const m = P.nearbyPhrase(s, now + d * 86400000, 'm');
     const f = P.nearbyPhrase(s, now + d * 86400000, 'f');
     assert.ok(m && f && m !== f);

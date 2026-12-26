@@ -23,6 +23,20 @@
   .chart svg{width:100%;height:auto;overflow:visible}
   .chart .tip{position:absolute;pointer-events:none;background:var(--brown);color:var(--cream);font-size:13px;padding:6px 10px;border-radius:10px;white-space:nowrap;transform:translate(50%,-110%);opacity:0;transition:opacity .1s}
   .grid2{display:grid;gap:14px}
+  .vs{display:grid;gap:12px}
+  .vs .r{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline}
+  .vs .bar{grid-column:1/-1;height:14px;border-radius:7px;background:color-mix(in srgb,var(--line) 60%,transparent);overflow:hidden}
+  .vs .bar i{display:block;height:100%;border-radius:7px;background:var(--soft)}
+  .vs .me .bar i{background:var(--rust)}
+  .vs b{font-size:20px}
+  .gdrinks{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+  .gdrinks li{display:flex;align-items:center;gap:12px}
+  .gdrinks img{width:30px;height:46px;object-fit:contain}
+  .daynow{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+  .daynow img{width:44px;height:67px;object-fit:contain}
+  .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #gameForm .two{align-items:start}
+  #gameForm .input{width:100%;min-width:0}
   @media (min-width:900px){.grid2{grid-template-columns:1.4fr 1fr}}
   .templates{display:flex;flex-wrap:wrap;gap:8px}
   .templates button{border:1px dashed var(--soft);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px}
@@ -93,6 +107,20 @@
   #lbPeriod{min-width:230px;gap:6px}
   #lbPeriod label{min-height:38px;font-size:14px;padding:0 10px}
   .grid2>.stack{align-content:start}
+  /* المناسبات */
+  #tab-seasons .grid2{align-items:start}#tab-seasons details>summary{cursor:pointer;font-weight:800;color:light-dark(#8E3B15,#FFC98A);min-height:44px;display:flex;align-items:center}
+  #tab-seasons .two{align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+  .schip{flex:none;border-radius:99px;padding:4px 11px;font-size:13px;font-weight:800;white-space:nowrap}
+  .schip.ok{background:light-dark(#DDF1E4,#173C27);color:light-dark(#145A32,#A9E5C1)}.schip.wait{background:light-dark(#FFE9BF,#4A3410);color:light-dark(#6B4300,#FFD98A)}.schip.off{background:var(--line);color:var(--ink)}
+  .segs{display:flex;flex-wrap:wrap;gap:8px}.segs button{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+  .segs button[aria-pressed=true]{background:var(--rust);border-color:var(--rust);color:#fff}
+  .occs{list-style:none;margin:0;padding:0;display:grid;gap:8px}.occ{border:1px solid var(--line);border-radius:16px;overflow:hidden}.occ.on{border-color:var(--gold)}
+  .ohead{width:100%;min-height:62px;display:flex;align-items:center;gap:12px;padding:10px 14px;background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+  .ohead .oe{font-size:24px;line-height:1}.ohead .ot{flex:1;min-width:0;display:grid;gap:2px}.ohead small{color:var(--soft);font-size:13.500px}
+  .obody{padding:4px 14px 16px}.btn.green{background:#1F7A46;color:#fff}.btn.ghost.danger{color:var(--err)}
+  .snext li{border-color:color-mix(in srgb,var(--line) 70%,transparent)}.snext li span{line-height:1.65}
+  dialog.stest{border:0;border-radius:24px;padding:20px;width:min(420px,calc(100vw - 32px));background:var(--card);color:var(--ink);box-shadow:0 30px 70px -20px rgba(0,0,0,.6)}dialog.stest[open]{display:grid;gap:14px}dialog.stest::backdrop{background:rgba(40,10,4,.55)}dialog.stest h3{margin:0}
+  .phonemsg{display:flex;gap:12px;border-radius:18px;padding:12px 14px;background:light-dark(#F3E9DC,#3A2618)}.phonemsg img{border-radius:10px;flex:none}.phonemsg p{margin:3px 0 0;line-height:1.65}
   .phrasenow{border:1px dashed var(--gold2);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
   .topbar .t{white-space:nowrap}
   @media (max-width:420px){.topbar .sub{display:none}}
@@ -108,8 +136,10 @@
   <nav class="tabs" role="tablist" aria-label="أقسام لوحة التحكم">
     <button role="tab" aria-selected="true" data-tab="home">الرئيسية</button>
     <button role="tab" aria-selected="false" data-tab="send">💌 الرسائل</button>
+    <button role="tab" aria-selected="false" data-tab="seasons">🌙 المناسبات</button>
     <button role="tab" aria-selected="false" data-tab="people">الزبائن</button>
     <button role="tab" aria-selected="false" data-tab="contest">🏆 الأوفياء والسحوبات</button>
+    <button role="tab" aria-selected="false" data-tab="game">🧋 مطبخ لولو</button>
     <button role="tab" aria-selected="false" data-tab="team">👥 الفريق والمراجعة</button>
     <button role="tab" aria-selected="false" data-tab="wallet">📲 المحافظ</button>
     <button role="tab" aria-selected="false" data-tab="settings">الإعدادات</button>
@@ -118,6 +148,8 @@
 
   <section class="tab" id="tab-home"></section>
 
+  <section class="tab" id="tab-game" hidden></section>
+  <section class="tab" id="tab-seasons" hidden></section>
   <section class="tab" id="tab-team" hidden></section>
 
   <section class="tab" id="tab-send" hidden>
@@ -218,7 +250,17 @@
         <option value="recent">آخر زيارة</option><option value="top">الأوفى أول</option><option value="away">الأطول غياب</option>
       </select>
       <a class="btn ghost small" id="csv" href="/api/admin/export.csv">⬇️ تنزيل (Excel)</a>
+      <button class="btn ghost small" id="bkBtn" type="button" aria-expanded="false" aria-controls="bkForm">🗄️ نسخة احتياطية كاملة</button>
     </div>
+    <form class="card stack" id="bkForm" hidden style="margin-top:12px;max-width:620px">
+      <h2>🗄️ نسخة احتياطية كاملة</h2>
+      <p>ملف واحد بيه كل الزبائن، الأختام، النقاط، الإعدادات، والصور. الأحسن تنزلوه من اللابتوب مرة بالأسبوع.</p>
+      <p class="muted">الملف بيه أرقام الزبائن، فاحفظوه بمكان خاص ولا ترسلوه لأحد.</p>
+      <label class="field"><span class="label">اكتب رمز المالك للتأكيد</span>
+        <input class="input num" id="bkPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="max-width:200px"></label>
+      <div class="err" id="bkErr" role="alert"></div>
+      <div class="row"><button class="btn" id="bkGo" type="submit">نزّل النسخة</button></div>
+    </form>
     <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>نقاط</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th title="فعّل الموقع / تقييم Google">📍 ✍️</th><th><span class="sr-only">إجراءات</span></th></tr></thead><tbody id="people"></tbody></table></div>
   </section>
 
@@ -256,8 +298,8 @@
 
   <section class="tab" id="tab-poster" hidden>
     <div class="card stack">
-      <h2>بوستر الكاونتر</h2>
-      <p class="muted">يُطبع ويتحط يم الكاشير. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني.</p>
+      <h2>بوستر البار</h2>
+      <p class="muted">حجمه A4، ويتحط على البار. الزبون يمسح الكود بكاميرا موبايله ويسوي كارته بثواني. بالطباعة اختاروا A4 و100%.</p>
       <div class="row"><a class="btn" href="/poster.html" target="_blank" rel="noopener">🖨️ فتح البوستر للطباعة</a></div>
     </div>
   </section>

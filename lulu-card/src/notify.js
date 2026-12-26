@@ -3,9 +3,9 @@ import { sendWebPush } from './push.js';
 import { pushPassUpdate } from './wallet/apns.js';
 import { pushGoogleUpdate } from './wallet/google.js';
 
-export async function deliver(card, payload, { web = true } = {}) {
+export async function deliver(card, payload, { web = true, ttl } = {}) {
   const [w, a, g] = await Promise.all([
-    web ? sendWebPush(card.id, { ...payload, url: `/card.html?t=${card.token}` }).catch(() => 0) : 0,
+    web ? sendWebPush(card.id, { ...payload, url: `/card.html?t=${card.token}` }, { ttl }).catch(() => 0) : 0,
     pushPassUpdate(card.id).catch(() => 0),
     pushGoogleUpdate(card, web ? payload.body : null).catch(() => 0),
   ]);

@@ -1,19 +1,29 @@
 // واجهة البرمجة (API): الزبون، الكاشير، وصاحب المحل.
+import { siteOf, homeOf, oldHomeFor, siteId, cardPath, menuFor } from '../home.js';
+import { newBackupLink, useBackupLink, sendBackup, backupName } from '../backup.js';
 import express from 'express';
 import QRCode from 'qrcode';
 import { config, BRAND, appleConfigured, googleConfigured } from '../config.js';
 import * as WA from '../whatsapp.js';
 import { renderCardImage, VARIANTS } from '../cardimage.js';
-import { getSettings, setSetting, DEFAULT_SETTINGS } from '../db.js';
+import { getSettings, setSetting, DEFAULT_SETTINGS, getDb } from '../db.js';
 import * as L from '../loyalty.js';
+import * as G from '../kitchen.js';
+import { shilla } from '../shilla.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
+import { googleSaved, checkSaved, viewUrl } from '../wallet/google.js';
+import { appleSaved } from '../wallet/apns.js';
+import { heroPng } from '../wallet/face.js';
 import { vapidKeys, saveSubscription, removeSubscription, saveStaffSubscription, removeStaffSubscription, notifyStaff } from '../push.js';
 import * as ST from '../staff.js';
+import { drinkByKey } from '../shared/kitchen.js';
 import { WHATS_NEW } from '../release.js';
 import { VERSION } from '../version.js';
 import * as WS from '../wallet/setup.js';
 import { runAutomations, refreshAllWallets } from '../automations.js';
+import * as SE from '../occasions.js';
+import { SeasonError } from '../shared/occasions.js';
 import { DEFAULT_TIERS, STATUSES, nearbyPhrase, nearRadius, renderText, textContext, genderize, MAKER, POINT_RULES, dayLabel } from '../shared/program.js';
 import {
   requireRole, loginWithPin, reservedPins, setSession, clearSession, sessionUser, rateLimit, loginBlocked, recordLoginFailure, clearLoginFailures,
@@ -45,6 +55,7 @@ function brandInfo(settings = getSettings()) {
     reviewUrl: settings.review_url || null,
     shop: settings.latitude && settings.longitude ? { lat: Number(settings.latitude), lng: Number(settings.longitude), radius: nearRadius(settings) } : null,
     pointsEnabled: Boolean(settings.points_enabled),
+    unlockPoints: settings.points_enabled ? ['welcome', 'notify', 'location'].reduce((n, k) => n + (Number(settings.points_values?.[k]) || 0), 0) : 0,
     maker: MAKER,
   };
 }
@@ -58,21 +69,27 @@ function cardOr404(req, res) {
 const sendJpeg = (res, buf) => (buf ? res.type('image/jpeg').set('Cache-Control', 'private, max-age=31536000, immutable').send(buf) : res.sendStatus(404));
 
 // ================= الزبون =================
-api.get('/brand', (req, res) => res.json(brandInfo()));
+const brandFor = (req, settings) => { const b = brandInfo(settings); return { ...b, menuUrl: menuFor(req, b.menuUrl) }; };
+api.get('/brand', (req, res) => res.json({ ...brandFor(req), oldHome: oldHomeFor(req) }));
+// الرابط القديم يسأل الدومين الجديد: إنت نفس السيرفر؟ (public/js/move.js)
+api.get('/site', (req, res) => res.set({ 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' }).json({ id: siteId() }));
 // رقم الإصدار ووقت نزوله (بأسفل كل صفحة، والصفحة المفتوحة تعرف منه إذا نزلت نسخة جديدة)
-api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
+api.get('/version', (req, res) => res.set('Cache-Control', 'no-store').json({ ...VERSION, whatsNew: { version: WHATS_NEW.version, since: WHATS_NEW.since, title: WHATS_NEW.title, items: WHATS_NEW.items } }));
 
 // أول مرة يمسح QR: الاسم، رقم الواتساب، الجنس، الشخصية أو الصورة، ويوم الميلاد (اختياري)
 api.post('/join', rateLimit({ windowMs: 3600000, max: 30 }), withPhoto, wrap(async (req, res) => {
-  const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram } = req.body || {};
+  const { name, birthday, phone, gender, avatar, ref, consent, photo, location, occupation, instagram, shilla: invite } = req.body || {};
   if (photo) P.normalizeUpload(photo, gender); // نتأكد إن الصورة سليمة قبل ما نسوي الكارت
   let card = L.createCard({ name, birthday, phone, gender, avatar, ref, consent, occupation, instagram });
+  getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id); card = L.getCardById(card.id);
   if (photo) card = P.savePhoto(card, photo);
   // وافق على الموقع بالتسجيل والموبايل سمح: نثبتها (ونقاطها) من أول لحظة
   if (location === true) card = (await L.grantPermission(card, 'location')).card;
+  // جا من دعوة شلّة: يدخلها مباشرة. إذا الشلّة كملت أو الرمز انتهى، الكارت يبقى ويشوف السبب بصفحة الشلّة
+  let joined = false; if (invite) { try { shilla.join(card, invite); joined = true; } catch { /* الكارت انحسب */ } }
   // رسالة الترحيب على واتساب المحل (بالخلفية حتى يفتح الكارت بسرعة)
   L.sendWelcome(card).catch((e) => console.warn('[welcome]', e.message));
-  res.status(201).json({ token: card.token, code: card.code });
+  res.status(201).json({ token: card.token, code: card.code, shilla: joined });
 }));
 
 api.get('/card/:token', (req, res) => {
@@ -80,12 +97,18 @@ api.get('/card/:token', (req, res) => {
   const settings = getSettings();
   res.json({
     card: L.publicCard(card, settings),
-    brand: brandInfo(settings),
-    channels: { apple: appleConfigured(), google: googleConfigured(), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
+    brand: brandFor(req, settings),
+    channels: { apple: appleConfigured(), google: googleConfigured(), googleSaved: googleSaved(card.id), googleView: googleSaved(card.id) ? viewUrl(card) : null, appleSaved: appleSaved(card.id), vapidPublicKey: vapidKeys().publicKey, whatsapp: WA.waReady() },
     nearby: settings.nearby_enabled ? renderText(nearbyPhrase(settings, Date.now(), card.gender), textContext(card, settings)) : '',
-    joinUrl: `${config.baseUrl}/`,
+    joinUrl: `${homeOf(card)}/`,
   });
 });
+
+// رجع من صفحة Google: هل الكارت صار بمحفظته صدگ؟
+api.post('/card/:token/google-check', wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ saved: googleConfigured() ? await checkSaved(card).catch(() => false) : false });
+}));
 
 api.patch('/card/:token', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -105,6 +128,43 @@ api.post('/card/:token/name', small, (req, res) => {
   res.status(201).json({ card: L.publicCard(updated) });
 });
 // رأي أو طلب من الزبون: للكاشير وصاحب المحل (all) أو لصاحب المحل بس (owner)
+// ---- مطبخ لولو ----
+api.get('/card/:token/kitchen', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(G.kitchenState(card));
+});
+api.post('/card/:token/kitchen/start', rateLimit({ windowMs: 600000, max: 40 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.status(201).json(G.startRound(card, req.body?.drink, { duel: req.body?.duel }));
+}));
+api.post('/card/:token/kitchen/finish', rateLimit({ windowMs: 600000, max: 80 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(G.finishRound(card, { round: req.body?.round, log: req.body?.log, ms: req.body?.ms }));
+}));
+// ---- شلّة لولو ----
+// بطاقة الدعوة قبل الدخول: الاسم والشخصيات بس
+api.get('/shilla/:code', rateLimit({ windowMs: 600000, max: 60 }), (req, res) => {
+  const s = shilla.preview(req.params.code);
+  if (!s) return res.status(404).json({ error: 'bad_code', message: 'رمز الدعوة مو صحيح أو انتهى' });
+  res.set('Cache-Control', 'no-store').json(s);
+});
+api.get('/card/:token/shilla', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.set('Cache-Control', 'no-store').json(shilla.view(card));
+});
+api.post('/card/:token/shilla/:act', rateLimit({ windowMs: 600000, max: 200 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json(shilla.act(card, req.params.act, req.body));
+}));
+api.put('/card/:token/look', rateLimit({ windowMs: 600000, max: 120 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ card: L.publicCard(G.setLook(card, req.body)) });
+}));
+api.post('/card/:token/pets', rateLimit({ windowMs: 600000, max: 60 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.json({ card: L.publicCard(G.carePets(card)) });
+}));
+
 api.post('/card/:token/feedback', rateLimit({ windowMs: 3600000, max: 20 }), small, (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const b = req.body || {};
@@ -120,6 +180,12 @@ api.post('/card/:token/survey', rateLimit({ windowMs: 3600000, max: 10 }), small
   const r = L.submitSurvey(card, { rating: b.rating, liked: b.liked, suggestion: b.suggestion });
   tellOwner(`⭐ تقييم ${Math.trunc(Number(b.rating))}/5 من زبون`, `${card.name}${b.suggestion ? `: ${String(b.suggestion).slice(0, 80)}` : ''}`, { audience: 'owner', tag: 'survey' });
   res.status(201).json({ card: L.publicCard(r.card) });
+});
+// الزبون يطفي تهاني الجمعة ورمضان والأعياد، أو يرجعها
+api.post('/card/:token/greetings', small, (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  getDb().prepare('UPDATE cards SET greet_off = ? WHERE id = ?').run(req.body?.on === false ? 1 : 0, card.id);
+  res.json({ card: L.publicCard(L.getCardById(card.id)) });
 });
 api.post('/card/:token/survey/skip', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -141,9 +207,16 @@ api.delete('/card/:token', (req, res) => {
 api.post('/card/:token/perm', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   const r = await L.grantPermission(card, String(req.body?.kind || ''));
-  res.json({ card: L.publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
+  res.json({ card: L.publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null, welcome: r.welcome ? r.welcome.points : 0 });
 }));
 
+// رجع من Google وأكد إنه نشر التقييم: النقاط تنضاف فوراً، والمحل يراجع بعدين
+api.post('/card/:token/review/done', rateLimit({ windowMs: 3600000, max: 20 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  const r = await L.claimReview(card, req.body?.name);
+  tellOwner('✍️ تقييم جديد على Google', `${card.name}: اسمه هناك «${r.googleName}». تأكدوا منه من القائمة`, { audience: 'all', tag: 'review-claim' });
+  res.status(201).json({ card: L.publicCard(r.card), points: r.award.points, stamps: r.award.stamps });
+}));
 // داس على "قيّمنا على Google" (نسجل الضغطة بس)
 api.post('/card/:token/review', (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -156,6 +229,12 @@ api.get('/card/:token/share.jpg', rateLimit({ windowMs: 600000, max: 30 }), (req
   const card = cardOr404(req, res); if (!card) return;
   const v = Math.abs(Math.trunc(Number(req.query.v) || 0)) % VARIANTS.length;
   res.type('image/jpeg').set('Cache-Control', 'private, no-store').send(renderCardImage(card, { kind: 'broadcast', variant: v, headline: 'كارت الوفاء مالتي' }));
+});
+
+// وجه بطاقة المحفظة (نفس اللي ينضاف لـ Google Wallet)، لشاشة «ضيف كارتك للمحفظة»
+api.get('/card/:token/wallet.png', rateLimit({ windowMs: 600000, max: 60 }), (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.type('image/png').set('Cache-Control', 'private, max-age=600').send(heroPng(card, getSettings(), Number(req.query.w) === 640 ? 640 : undefined));
 });
 
 // الصورة الشخصية: رفع، حذف، تحويل للطابع الصيني، وعرض
@@ -198,7 +277,7 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
   res.type('application/manifest+json').json({
     name: `${s.program_name} – CHA i ENJOY`,
     short_name: s.program_name,
-    start_url: `/card.html?t=${encodeURIComponent(card.token)}`,
+    start_url: `${cardPath(req)}?t=${encodeURIComponent(card.token)}`,
     scope: '/',
     display: 'standalone',
     background_color: '#6E1710',
@@ -213,9 +292,17 @@ api.get('/card/:token/manifest.webmanifest', (req, res) => {
   });
 });
 
+// انتقل للدومين الجديد: رسائله هم تصير عليه، إلا إذا عنده إشعارات شغالة من الرابط القديم (موبايل ثاني أو أيقونة)
+api.post('/card/:token/home', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  if (!getDb().prepare('SELECT 1 FROM push_subs WHERE card_id = ? LIMIT 1').get(card.id)) getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id);
+  res.status(204).end();
+});
+
 api.post('/card/:token/push', small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   if (!saveSubscription(card.id, req.body?.subscription)) return res.status(400).json({ error: 'bad_subscription' });
+  getDb().prepare('UPDATE cards SET home = ? WHERE id = ?').run(siteOf(req), card.id); // إشعاراته من هذا الرابط، فرسائله هم عليه
   const r = await L.grantPermission(card, 'notify');
   res.status(201).json({ ok: true, award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null });
 }));
@@ -305,14 +392,14 @@ api.get('/staff/card/:code/photo.jpg', requireRole('cashier'), (req, res) => {
 api.get('/staff/card/:code/whatsapp', requireRole('cashier'), (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   if (!card.phone) return res.status(400).json({ error: 'no_phone', message: 'هذا الكارت ما بيه رقم واتساب' });
-  res.json({ link: L.cardLinkMessage(card, config.baseUrl) });
+  res.json({ link: L.cardLinkMessage(card) });
 });
 
 api.post('/staff/card/:code/stamp', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
-  const r = await L.withActor(actorOf(req), () => L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force) }));
+  const r = await L.withActor(actorOf(req), () => L.addStamps(card, { count: req.body?.count ?? 1, staff: req.role, force: Boolean(req.body?.force), drink: req.body?.drink || null }));
   res.json({
-    card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [],
+    card: L.staffCard(r.card), earned: r.earned, referral: r.referral, points: r.points || [], sticker: r.sticker || null,
     rankUp: r.rankUp ? { key: r.rankUp.key, name: r.rankUp.name, emoji: r.rankUp.emoji, index: r.rankUp.index, gift: Boolean(r.rankUp.gift) } : null,
   });
 }));
@@ -324,6 +411,13 @@ api.post('/staff/card/:code/points', requireRole('cashier'), small, wrap(async (
   if (req.role !== 'owner' && n > 100) return res.status(403).json({ error: 'too_many_points', message: 'الكاشير يگدر يهدي لحد 100 نقطة. أكثر من هيج من لوحة صاحب المحل' });
   const r = await L.giftPoints(card, { points: n, reason: req.body?.reason, staff: req.role });
   res.json({ card: L.staffCard(r.card), stamps: r.stamps, earned: r.earned });
+}));
+
+// تقييمات Google اللي أكدها الزبائن وتحتاج نظرة: موجود، لو ما لگيناه (تنسحب النقاط)
+api.get('/staff/review-claims', requireRole('cashier'), (req, res) => res.json({ items: L.reviewClaims() }));
+api.post('/staff/review-claims/:id', requireRole('cashier'), small, wrap(async (req, res) => {
+  const r = await L.decideReviewClaim(req.params.id, req.body?.found === true, req.role);
+  res.json({ removed: r.removed, items: L.reviewClaims() });
 }));
 
 // الزبون ورّى الكاشير تقييمه على Google: نقاط التقييم (مرة وحدة)
@@ -369,6 +463,10 @@ api.post('/staff/card/:code/story', requireRole('cashier'), small, wrap(async (r
 
 // ================= صاحب المحل =================
 const owner = requireRole('owner');
+api.get('/admin/kitchen', owner, (req, res) => res.json(G.kitchenStats()));
+api.get('/admin/shillas', owner, (req, res) => res.json(shilla.admin()));
+api.delete('/admin/shillas/:id', owner, (req, res) => (shilla.adminDelete(req.params.id) ? res.json(shilla.admin()) : res.status(404).json({ error: 'not_found', message: 'الشلّة مو موجودة' })));
+api.post('/admin/shillas/reports/:id/done', owner, (req, res) => { shilla.adminReportDone(req.params.id); res.json(shilla.admin()); });
 
 api.get('/admin/stats', owner, (req, res) => res.json({
   stats: L.stats(),
@@ -475,7 +573,9 @@ const EDITABLE = {
   wa_welcome: 'bool', welcome_text: 'longtext',
   require_order_no: 'bool', require_perms: 'bool', legacy_cashier_enabled: 'bool', staff_cup_per_day: 'int:1:5', staff_cup_discount: 'int:5:100',
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
+  friday_hour: 'int:6:22', friday_dua: 'bool', friday_duas_m: 'lines', friday_duas_f: 'lines', pride_enabled: 'bool', pride_days: 'int:7:90', pride_texts_m: 'lines', pride_texts_f: 'lines',
   announce_updates: 'bool',
+  shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
 };
 
 function publicSettings() {
@@ -590,7 +690,8 @@ api.get('/admin/settings', owner, (req, res) => res.json({
 
 // الإعدادات اللي تنكتب داخل كارت المحفظة نفسه: إذا تغيرت نحدّث الكروت هسه، مو بعد كم يوم
 const WALLET_KEYS = ['latitude', 'longitude', 'nearby_enabled', 'nearby_radius_m', 'nearby_phrases_m', 'nearby_phrases_f'];
-api.put('/admin/settings', owner, small, (req, res) => {
+const settingsBody = express.json({ limit: '200kb' }); // قوائم الجمل طويلة
+api.put('/admin/settings', owner, settingsBody, (req, res) => {
   const body = req.body || {};
   const errors = [];
   const walletBefore = JSON.stringify(WALLET_KEYS.map((k) => getSettings()[k]));
@@ -612,8 +713,16 @@ api.put('/admin/settings', owner, small, (req, res) => {
       const t = String(v || '').trim();
       if (!t || /^https:\/\/[^\s]+$/.test(t)) setSetting(key, t); else errors.push(key);
     } else if (type === 'lines') {
-      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 12);
+      const list = (Array.isArray(v) ? v : String(v || '').split('\n')).map((l) => cleanLine(l, 220)).filter(Boolean).slice(0, 40);
       if (list.length) setSetting(key, list); else errors.push(key);
+    } else if (type === 'starpoints') {
+      // نقاط النجمة والنجمتين والثلاث: من 0 لـ 20، وما تنقص كل ما زادت النجوم
+      const list = (Array.isArray(v) ? v : []).map((x) => Math.trunc(Number(x)));
+      if (list.length === 3 && list.every((n, i) => n >= 0 && n <= 20 && (i === 0 || n >= list[i - 1]))) setSetting(key, list); else errors.push(key);
+    } else if (type === 'drink') {
+      if (!v || drinkByKey(v)) setSetting(key, v || ''); else errors.push(key);
+    } else if (type === 'date') {
+      if (!v || (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) && !Number.isNaN(Date.parse(v)))) setSetting(key, v || ''); else errors.push(key);
     } else if (type === 'pointsmap') {
       // قيمة كل طريقة لجمع النقاط (0 = مطفية)
       const keys = POINT_RULES.filter((r) => r.key !== 'gift').map((r) => r.key);
@@ -641,6 +750,22 @@ api.put('/admin/settings', owner, small, (req, res) => {
   if (walletChanged) refreshAllWallets().catch((e) => console.warn('[wallet refresh]', e.message));
   res.json({ settings: publicSettings(), walletRefresh: walletChanged });
 });
+
+// ================= المواسم: الجمعة، رمضان، المناسبات، الامتحانات =================
+// ماكو تهنئة موسم توصل للزبائن إلا بعد ما صاحب المحل يحدد التاريخ ويوافق
+const seasonRoute = (fn) => wrap(async (req, res) => {
+  try { res.json(await fn(req)); } catch (e) {
+    if (e instanceof SeasonError) return res.status(e.code === 'not_found' ? 404 : 400).json({ error: e.code, message: e.message });
+    throw e;
+  }
+});
+api.get('/admin/seasons', owner, seasonRoute(() => SE.seasons()));
+api.put('/admin/seasons/ramadan', owner, settingsBody, seasonRoute((req) => SE.saveRamadan(req.body || {})));
+api.put('/admin/seasons/exam', owner, small, seasonRoute((req) => SE.saveExam(req.body || {})));
+api.put('/admin/seasons/occasion/:key', owner, small, seasonRoute((req) => SE.saveOccasion(req.params.key, req.body || {})));
+api.post('/admin/seasons/own', owner, small, seasonRoute((req) => SE.addOccasion(req.body || {})));
+api.delete('/admin/seasons/own/:id', owner, seasonRoute((req) => SE.removeOccasion(req.params.id)));
+api.post('/admin/seasons/test', owner, small, seasonRoute((req) => SE.testSend(req.body || {})));
 
 // ================= تفعيل المحافظ (Apple Wallet و Google Wallet) =================
 // الملفات توصل base64 داخل JSON. المفاتيح الخاصة ما ترجع بأي رد.
@@ -676,8 +801,8 @@ api.post('/admin/preview', owner, small, (req, res) => {
 
 api.post('/admin/automations/run', owner, wrap(async (req, res) => res.json(await runAutomations({ force: true }))));
 
-api.get('/admin/export.csv', owner, (req, res) => {
-  const rows = L.listCustomers({ all: true, segment: req.query.segment || 'all', sort: 'top' });
+function customersCsv(segment = 'all') {
+  const rows = L.listCustomers({ all: true, segment, sort: 'top' });
   // نمنع تنفيذ المعادلات بالإكسل (= + - @ ببداية الخلية)
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&")}"`;
   const settings = getSettings();
@@ -688,9 +813,24 @@ api.get('/admin/export.csv', owner, (req, res) => {
   const yes = (b) => (b ? 'نعم' : '');
   const lines = rows.map((c) => [c.code, c.name, c.gender === 'f' ? 'أنثى' : c.gender === 'm' ? 'ذكر' : '', c.phoneIntl, tierName(c), statusName(c.status), c.cardsDone, c.totalStamps,
     c.stamps, c.rewards, c.points, c.totalPoints, c.visits, c.visits30, c.lastVisitAt, c.birthday, c.birthYear, c.age, c.createdAt, yes(c.push), yes(c.location), yes(c.review), yes(c.waOptOut)].map(esc).join(','));
+  return '\uFEFF' + [head.map(esc).join(','), ...lines].join('\n');
+}
+api.get('/admin/export.csv', owner, (req, res) => {
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="cha-i-enjoy-loyalty.csv"' });
-  res.send('﻿' + [head.map(esc).join(','), ...lines].join('\n'));
+  res.send(customersCsv(req.query.segment || 'all'));
 });
+
+// نسخة احتياطية كاملة: لازم رمز صاحب المحل مرة ثانية، لأن بيها كل البيانات. الرابط يشتغل مرة وحدة
+api.post('/admin/backup', owner, small, (req, res) => {
+  if (loginBlocked(req.ip)) return res.status(429).json({ error: 'too_many', message: 'محاولات كثيرة، جرّب بعد شوية' });
+  if (loginWithPin(req.body?.pin)?.role !== 'owner') { recordLoginFailure(req.ip); return res.status(403).json({ error: 'bad_pin', message: 'الرمز مو صحيح. اكتب رمز المالك' }); }
+  res.json({ url: `/api/admin/backup/${newBackupLink()}` });
+});
+api.get('/admin/backup/:key', owner, wrap(async (req, res) => {
+  if (!useBackupLink(req.params.key)) return res.status(410).type('text/plain; charset=utf-8').send('الرابط خلص وقته. ارجع للوحة واضغط «نسخة احتياطية» مرة ثانية');
+  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${backupName()}"`, 'Cache-Control': 'no-store' });
+  try { await sendBackup(res, customersCsv()); res.end(); } catch (e) { console.warn('[backup]', e.message); if (res.headersSent) res.destroy(); else throw e; }
+}));
 
 // أخطاء منطق الكارت ترجع برسالة عربية واضحة
 api.use((err, req, res, next) => {
