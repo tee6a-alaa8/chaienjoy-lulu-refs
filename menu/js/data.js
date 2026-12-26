@@ -1,5 +1,5 @@
 // بيانات المنيو: الأقسام والأسماء والأسعار نفس المنيو السابق وشاشات المحل.
-// حتى تغيّر سعر: عدّل price (الحجم الكبير) أو xl (كبير جداً). خلص المشروب اليوم؟ ضيف soldOut: true
+// حتى تغيّر سعر: عدّل price (الحجم الكبير) أو xl (كبير جداً). خلص صنف؟ من شاشة الطلبات: «الأصناف»، بدون تعديل هنا
 
 // توقيع المصمم بنهاية المنيو، نفسه بكارت الوفاء
 export const MAKER = { name: 'Omar Alaa Al-layla', handle: 'omar.a.allayla', url: 'https://www.instagram.com/omar.a.allayla/' };
@@ -9,7 +9,7 @@ export const SHOP = {
   phone: '0777 599 7700',
   instagram: 'chaienjoy_mosul',
   map: 'https://maps.app.goo.gl/XVxUKbdBfa3AGNrH6',
-  freeFrom: 5, // من 5 أكواب التوصيل مجاني (الحلويات والدامبلنغ ما تنحسب أكواب)
+  freeFrom: 5, // من 5 مشاريب التوصيل مجاني. الحلويات والدامبلنغ والإسبريسو (noFree) ما تنحسب
   tables: 5, // طاولات الطابق الثاني، من 1 إلى 5
 };
 
@@ -199,7 +199,7 @@ export const DRINKS = [
   p('hot_chocolate', 'هوت چوكليت', 'Hot Chocolate', 'هۆت شۆکۆلێت', 5000, 'hot', '#b57c5c', ['chocolate', 'milk'], { g: 'milk', isNew: true }),
   p('hot_matcha_latte', 'لاتيه ماتشا ساخن', 'Hot Matcha Latte', 'لاتێی ماچای گەرم', 5500, 'hot', '#a3bd57', ['matcha', 'milk', 'coffee'], { isNew: true }),
   p('hot_bubble_latte', 'لاتيه ببل ساخن', 'Hot Bubble Latte', 'لاتێی بەبڵی گەرم', 5500, 'hot', '#cf9c6c', ['espresso', 'milk', 'caramel', 'bubble'], { isNew: true }),
-  p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { sec: 'coffee', mini: true, no: EXTRAS.map((e) => e.id), isNew: true }),
+  p('hot_espresso', 'إسبريسو', 'Espresso', 'ئێسپرێسۆ', 2500, 'hot', '#c4956a', ['espresso'], { sec: 'coffee', mini: true, noFree: true, no: EXTRAS.map((e) => e.id), isNew: true }),
   p('hot_chocolate_latte', 'لاتيه الشوكولاتة ساخن', 'Hot Chocolate Latte', 'لاتێی شۆکۆلاتەی گەرم', 5500, 'hot', '#bd8a6a', ['espresso', 'milk', 'chocolate'], { isNew: true }),
   p('hot_spanish_latte', 'سبانيش لاتيه ساخن', 'Hot Spanish Latte', 'سپانیش لاتێی گەرم', 5000, 'hot', '#d2ab84', ['espresso', 'milk'], { isNew: true }),
   p('hot_americano', 'أمريكانو ساخن', 'Hot Americano', 'ئەمریکانۆی گەرم', 4000, 'hot', '#c4956a', ['espresso', 'water'], { isNew: true }),
@@ -281,6 +281,21 @@ export const FOOD = [
 export const ITEMS = [...DRINKS, ...FOOD];
 
 export const byId = Object.fromEntries(ITEMS.map((d) => [d.id, d]));
+/* ───── غير متوفر مؤقتاً ─────
+   المفتاح: americano لصنف كامل، أو butter_cookies:red لنكهة، أو chinese_cake:family لحجم. الكاشير يوقفه، ويبقى موقوف لحد ما يرجّعه */
+/** الأجزاء اللي تنوقف وحدها: النكهات والأحجام. الصوصات لا */
+export const subsOf = (d) => (d.opts && d.opts.id !== 'sauce' ? d.opts.list : []);
+export const STOCK = ITEMS.flatMap((d) => (subsOf(d).length ? subsOf(d).map((o) => `${d.id}:${o.id}`) : [d.id]));
+const OFF = new Set();
+export const isOff = (id, pick) => OFF.has(id) || (!!pick && OFF.has(`${id}:${pick}`));
+/** يحط قائمة الموقوف، ويرجع true إذا تغيّر شي */
+export function setOff(keys = []) {
+  const was = [...OFF].sort().join(), ok = keys.filter((k) => STOCK.includes(k)); OFF.clear(); ok.forEach((k) => OFF.add(k));
+  for (const d of ITEMS) { const s = subsOf(d); d.soldOut = OFF.has(d.id) || (s.length > 0 && s.every((o) => isOff(d.id, o.id))); }
+  for (const x of Object.values(FACES).flat()) x.soldOut = isOff(x.id, x.pick);
+  return was !== ok.sort().join();
+}
+
 /** القسم اللي ينلگى بيه الصنف. المشروب اللي ينعمل بارد وساخن إله مكان واحد: قسم البارد، والساخن يطلع من زر «ساخن» */
 export const secOf = (d) => d.sec ?? d.cat;
 export const inCat = (c) => ITEMS.filter((d) => secOf(d) === c && tempOf(d) !== 'hot');
@@ -297,13 +312,15 @@ export const pic = (d) => d.img ?? d.id;
 /** «كبير جداً» إله كوب خاص بالمحل (xlImg)؟ يطلع هو بدل الكوب العادي وين ما ينعرض هذا الحجم */
 export const sized = (d, size) => (size === 'xl' && d.xlImg ? { ...d, img: d.xlImg } : d);
 /** أصناف قديمة صارت نكهات بصنف واحد: السلال المحفوظة بموبايلات الزبائن تبقى تشتغل */
+/** صنف واحد من مفتاحه (americano أو butter_cookies:red أو chinese_cake:small): اسمه الكامل وصورته وسعره، لشاشة الكاشير */
+export const unitOf = (k) => { const [id, pick] = String(k).split(':'), d = byId[id]; if (!d) return null; const x = face(d, pick), o = pick && !x.key ? pickOf(d, pick) : null; return { key: k, id, pick, d, img: pic(x), ar: [(x.title ?? x).ar, o?.ar].filter(Boolean).join('، '), price: o?.price ?? d.price, side: d.food ?? 'drinks', cat: secOf(d) }; };
 export const WAS = Object.fromEntries(LAYER.list.map((o) => [o.img, { id: 'layer_cake', pick: o.id }]));
 export const catsOf = (dept) => CATS.filter((c) => c.dept === dept);
 export const deptOf = (cat) => CATS.find((c) => c.id === cat).dept;
 /** الرف اللي يسحب عليه الزبون: القسم كله رف واحد. المشاريب من أول شاي لآخر مشروب حار، والحلويات من أول كيكة لآخر كوكيز */
 export const shelfOf = (cat) => catsOf(deptOf(cat)).flatMap((c) => inCat(c.id)).flatMap(facesOf);
-/** الخيار اللي اختاره الزبون لصنف الأكل، أو أول خيار */
-export const pickOf = (d, id) => d.opts && (d.opts.list.find((x) => x.id === id) ?? d.opts.list[0]);
+/** الخيار اللي اختاره الزبون لصنف الأكل، أو أول خيار متوفر */
+export const pickOf = (d, id) => d.opts && (d.opts.list.find((x) => x.id === id) ?? d.opts.list.find((x) => !isOff(d.id, x.id)) ?? d.opts.list[0]);
 /** أقل سعر للصنف يختلف حسب الحجم؟ نكتب «من» */
 export const fromPrice = (d) => !!d.xl || !!d.opts?.list.some((x) => x.price);
 

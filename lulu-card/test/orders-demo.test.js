@@ -19,7 +19,7 @@ function engineFor(opts, notes = []) {
 }
 // الأوقات والأرقام السرية تختلف طبيعي: نقارن الباقي كله
 // منبّه الموبايل الصامت (alarm) يحتاج سيرفر حقيقي، فالتجربة ما بيها والشاشة تخفي زره
-const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['token', 'id', 'now', 'alarm'].includes(k) ? undefined : k === 'at' ? Object.keys(v) : k === 'by' && v && typeof v === 'object' ? Object.keys(v) : k === 'by' ? 'x' : v)));
+const plain = (x) => JSON.parse(JSON.stringify(x, (k, v) => (['token', 'id', 'now', 'alarm'].includes(k) ? undefined : k === 'link' ? String(v).replace(/=.*/, '=') : k === 'at' ? Object.keys(v) : k === 'by' && v && typeof v === 'object' ? Object.keys(v) : k === 'by' ? 'x' : v)));
 const items = [{ id: 'matcha_latte', qty: 2, extras: ['bobo'] }, { id: 'london_cake', qty: 1 }];
 const order = (form, ref) => ({ key: `key-000000-${ref}`, ref, items, card: card.token, form: { name: 'نور', phone: '0770 123 4567', ...form } });
 
@@ -46,6 +46,15 @@ test('a demo order looks exactly like a server order at every step, for the cust
       await both('GET', { s: `/orders/${s.order.token}`, d: `/orders/${d.order.token}` }, undefined, null, `${ref} customer after ${action}`);
     }
   }
+  // صنف ناقص: يتوقف، ينقترح بديل، الزبون يختار، والكاشير يعدّل
+  await both('PUT', '/staff/orders/stock', { keys: ['matcha_latte', 'butter_cookies:red'], off: true }, 'cashier', 'two items off'); await both('GET', '/orders/config', undefined, null, 'config').catch((e) => { if (!/vapid/.test(e.message)) throw e; });
+  await both('PUT', '/staff/orders/stock', { keys: ['nope'], off: true }, 'cashier', 'unknown item'); await both('POST', '/orders', order({ type: 'pickup' }, 'V2050'), null, 'sold out'); await both('PUT', '/staff/orders/stock', { keys: ['matcha_latte'], off: false }, 'cashier', 'back on');
+  const m = await both('POST', '/orders', order({ type: 'pickup' }, 'V2051'), null, 'swap me'), at = (b) => b.open.find((o) => o.ref === 'V2051'), see = (note) => both('GET', '/staff/orders', undefined, 'cashier', note), B = await see('before offer');
+  const step = (action, data, note) => both('POST', { s: `/staff/orders/${at(B.s).id}`, d: `/staff/orders/${at(B.d).id}` }, { action, data }, 'cashier', note), reply = (body, note) => both('POST', { s: `/orders/${m.s.order.token}/answer`, d: `/orders/${m.d.order.token}/answer` }, body, null, note);
+  await both('POST', '/staff/orders/hush', {}, 'cashier', 'hush'); await see('hushed');
+  await step('offer', { u: 1, why: 'خلص', to: [{ id: 'hot_matcha_latte' }, { id: 'butter_cookies', pick: 'red' }] }, 'offer something off'); await step('offer', { u: 1, why: 'خلص', to: [{ id: 'spanish_latte' }, { id: 'chocolate_latte' }] }, 'offer'); await see('asking'); await step('accept', {}, 'accept while asking'); await both('GET', '/staff/orders/count', undefined, 'cashier', 'count while asking');
+  await reply({ u: 1, pick: 7 }, 'bad pick'); await reply({ u: 1, pick: 0 }, 'picked'); const after = await see('answered');
+  await step('edit', { v: at(after.s).v, lines: at(after.s).items.map((x, i) => ({ ...x, u: at(after.s).lines[i].u, qty: x.qty + 1 })) }, 'edit'); await step('edit', { v: 0, lines: [] }, 'stale edit'); await see('edited');
   const c = await both('POST', '/orders', order({ type: 'pickup' }, 'V2023'), null, 'to cancel');
   await both('POST', { s: `/orders/${c.s.order.token}/cancel`, d: `/orders/${c.d.order.token}/cancel` }, {}, null, 'customer cancels');
   await both('GET', '/staff/orders/summary', undefined, 'owner', 'owner summary');

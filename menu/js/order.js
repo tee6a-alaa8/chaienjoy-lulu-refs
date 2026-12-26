@@ -1,5 +1,5 @@
 // منطق الطلب: حساب السعر لكل كوب، وترتيب السلة، ونص رسالة الواتساب. بدون واجهة حتى ينفحص لوحده.
-import { byId, WAS, DEPTS, EXTRAS, SUGARS, SHOP, TEMPS, tempOf, sizeOf, extraName, extraPrice, extrasOf, pickOf } from './data.js';
+import { byId, isOff, WAS, DEPTS, EXTRAS, SUGARS, SHOP, TEMPS, tempOf, sizeOf, extraName, extraPrice, extrasOf, pickOf } from './data.js';
 import { hello, bye } from './voice.js';
 
 export const money = (n) => new Intl.NumberFormat('en-US').format(n);
@@ -9,7 +9,7 @@ export const MAX_QTY = 50;
 export function cleanLine(l) {
   if (WAS[l?.id]) l = { ...l, ...WAS[l.id] };
   const d = byId[l?.id];
-  if (!d || d.soldOut) return null;
+  if (!d) return null;
   const note = String(l.note ?? '').trim().slice(0, 120), qty = Math.min(MAX_QTY, Math.max(1, Math.round(Number(l.qty)) || 1));
   if (d.food) return { id: d.id, ...(d.opts && { pick: pickOf(d, l.pick).id }), extras: [], note, qty }; // الأكل بدون سكر وإضافات
   const extras = extrasOf(d).filter((e) => Array.isArray(l.extras) && l.extras.includes(e.id)).map((e) => e.id);
@@ -28,11 +28,14 @@ export function unitPrice(l) {
   const d = byId[l.id];
   return (pickOf(d, l.pick)?.price ?? (l.size === 'xl' && d.xl ? d.xl : d.price)) + EXTRAS.filter((e) => l.extras.includes(e.id)).reduce((s, e) => s + extraPrice(e, d), 0);
 }
+/** صنف بالسلة صار غير متوفر بعد ما انضاف: يبقى مبيّن حتى يتبدّل، وما ينحسب بالمجموع */
+export const isOut = (l) => isOff(l.id, l.pick);
+const live = (c) => c.filter((l) => !isOut(l));
 export const lineTotal = (l) => unitPrice(l) * l.qty;
 export const cartCount = (c) => c.reduce((s, l) => s + l.qty, 0);
 /** عدد القطع من قسم واحد: drinks أو sweets أو dumplings */
 export const deptCount = (c, dept) => c.reduce((s, l) => s + ((byId[l.id].food ?? 'drinks') === dept ? l.qty : 0), 0);
-export const cartTotal = (c) => c.reduce((s, l) => s + lineTotal(l), 0);
+export const cartTotal = (c) => live(c).reduce((s, l) => s + lineTotal(l), 0);
 
 /** يضيف للسلة، ونفس الكوب بنفس الخيارات يزيد عدده بدل ما يتكرر */
 export function addLine(cart, line) {
@@ -49,8 +52,10 @@ export function setQty(cart, index, qty) {
   return qty < 1 ? cart.filter((_, j) => j !== index) : cart.map((x, j) => (j === index ? { ...x, qty: Math.min(MAX_QTY, qty) } : x));
 }
 
-export const freeDelivery = (cart) => deptCount(cart, 'drinks') >= SHOP.freeFrom;
-export const toFree = (cart) => Math.max(0, SHOP.freeFrom - deptCount(cart, 'drinks'));
+/** المشاريب اللي تنحسب للتوصيل المجاني: بدون إسبريسو، والحلويات والدامبلنغ ما تنحسب */
+export const freeCups = (cart) => live(cart).reduce((s, l) => s + (byId[l.id].food || byId[l.id].noFree ? 0 : l.qty), 0);
+export const freeDelivery = (cart) => freeCups(cart) >= SHOP.freeFrom;
+export const toFree = (cart) => Math.max(0, SHOP.freeFrom - freeCups(cart));
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';

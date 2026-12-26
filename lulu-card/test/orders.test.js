@@ -90,6 +90,37 @@ test('a loyalty card is recognised on the order, and deleting the card keeps the
   L.deleteCard(card); assert.equal((await find('L1001')).card, undefined);
 });
 
+test('an item is paused from the orders page: the menu is told, an order for it is refused, and it comes back', async () => {
+  const stock = (keys, off, who = cashier) => call('PUT', '/staff/orders/stock', { keys, off }, who), cfg = async () => (await call('GET', '/orders/config')).body.off;
+  assert.deepEqual(await cfg(), []); assert.equal((await stock(['london_cake'], true, '')).status, 401); assert.equal((await stock(['nope'], true)).status, 400); assert.equal((await stock([], true)).status, 400);
+  const r = await stock(['london_cake', 'butter_cookies:red'], true); assert.equal(r.status, 200); assert.equal(r.body.stock.london_cake.by, 'كاشير'); assert.deepEqual((await cfg()).sort(), ['butter_cookies:red', 'london_cake']); assert.match(L.auditList(1)[0].detail, /لندن كيك، كوكيز ريد ڤيلڤيت/);
+  const no = await place({ type: 'pickup' }, { ref: 'S1001' }); assert.equal(no.status, 409); assert.equal(no.body.error, 'sold_out'); assert.deepEqual(no.body.off.sort(), ['butter_cookies:red', 'london_cake']); assert.match(no.body.message, /لندن كيك صار غير متوفر/);
+  assert.equal((await call('GET', '/staff/orders', null, owner)).body.stock.london_cake.by, 'كاشير'); assert.deepEqual((await stock(['london_cake', 'butter_cookies:red'], false, owner)).body.stock, {}); assert.deepEqual(await cfg(), []); assert.equal((await place({ type: 'pickup' }, { ref: 'S1002' })).status, 201); await act((await find('S1002')).id, 'reject', {});
+});
+
+test('a missing item: the ring stops, the customer gets the suggestion, answers, and the order rings again with the new total', async () => {
+  for (const x of (await call('GET', '/staff/orders', null, cashier)).body.open.filter((x) => x.status === 'new')) await act(x.id, 'reject', {});
+  const { token } = (await place({ type: 'pickup' }, { ref: 'W1001' })).body.order, id = (await find('W1001')).id, me = async () => (await call('GET', `/orders/${token}`)).body.order, answer = (b, t = token) => call('POST', `/orders/${t}/answer`, b);
+  await call('POST', `/orders/${token}/push`, { subscription: sub('picker') }); await tick(); sent.length = 0;
+  assert.equal((await act(id, 'offer', { u: 2, why: '', to: [{ id: 'matilda_cake' }] })).status, 400);
+  const o = (await act(id, 'offer', { u: 2, why: 'خلص، وننتظر دفعة جديدة', to: [{ id: 'matilda_cake' }, { id: 'san_sebastian' }] })).body.order; await tick();
+  assert.equal(o.status, 'new'); assert.equal(o.link, `/menu/?order=${token}`); assert.equal(o.token, undefined); assert.equal(sent.length, 1); assert.match(sent[0].to, /picker/); assert.match(sent[0].title, /نحتاج رأيك بصنف · W1001/);
+  sent.length = 0; assert.equal(await Q.ringAgain(Date.now() + 31000), 0); assert.equal((await call('GET', '/staff/orders/count', null, cashier)).body.count, 0); assert.equal((await act(id, 'accept')).body.error, 'asking');
+  const l = (await me()).lines[1]; assert.equal(l.ask.by, undefined); assert.equal(l.ask.opts.length, 2); assert.equal((await answer({ u: 2, at: l.ask.at, pick: 9 })).status, 400); assert.equal((await answer({ u: 2, at: 1, pick: 0 })).status, 409); assert.equal((await answer({ u: 2, pick: 0 }, 'nope')).status, 404);
+  const a = (await answer({ u: 2, at: l.ask.at, pick: 0 })).body.order; await tick(); assert.equal(a.sum, 13000 + 4000); assert.equal(a.said, undefined);
+  assert.ok(sent.length >= 1); assert.match(sent[0].title, /الزبون جاوب: استلام/); assert.match(sent[0].body, /اختار ماتيلدا كيك بدل لندن كيك/); assert.equal(sent[0].sound, true); sent.length = 0; assert.equal(await Q.ringAgain(Date.now() + 31000), 1);
+  const f = await find('W1001'); assert.match(f.said.ar, /اختار ماتيلدا/); assert.equal((await act(id, 'accept')).body.order.said, undefined);
+  // بعد ما بدا التحضير: السؤال نفسه، والجواب يوصل إشعار مرة وحدة وما يرن
+  await act(id, 'offer', { u: 1, why: 'خلص', to: [{ id: 'spanish_latte' }] }); await tick(); sent.length = 0; await answer({ u: 1, pick: 'drop' }); await tick(); assert.ok(sent.length >= 1); assert.match(sent[0].title, /الزبون جاوب · W1001/); assert.equal(await Q.ringAgain(Date.now() + 90000), 0); assert.equal((await me()).sum, 4000);
+});
+
+test('the cashier edits an order, the customer is told once with the new total, and it is logged', async () => {
+  const { token } = (await place({ type: 'delivery', address: 'حي الزهور' }, { ref: 'E1001' })).body.order, o = await find('E1001'); await call('POST', `/orders/${token}/push`, { subscription: sub('edited') }); await act(o.id, 'accept'); await tick(); sent.length = 0;
+  const lines = [{ u: 1, ...o.items[0], qty: 5 }], r = await act(o.id, 'edit', { v: 0, lines }); await tick(); assert.equal(r.status, 200); assert.equal(r.body.order.sum, 32500); assert.equal(r.body.order.fee.mode, 'free'); assert.equal(r.body.order.edit.by, 'كاشير');
+  assert.equal(sent.length, 1); assert.match(sent[0].title, /عدّلنا طلبك · E1001/); assert.match(sent[0].body, /32,500/); assert.match(L.auditList(1)[0].detail, /E1001 · 18,000 ← 32,500/);
+  assert.equal((await act(o.id, 'edit', { v: 0, lines })).body.error, 'stale'); const c = (await call('GET', `/orders/${token}`)).body.order; assert.equal(c.edit.by, undefined); assert.deepEqual(c.edit.diff.map((d) => d.k), ['qty', 'out']); await act(o.id, 'ready'); await act(o.id, 'done');
+});
+
 test('when ordering is paused the menu is told so, and the menu and table codes are served', async () => {
   await call('PUT', '/staff/orders/settings', { open: false }, owner); assert.equal((await call('GET', '/orders/config')).body.open, false); assert.equal((await place({ type: 'pickup' })).status, 503);
   await call('PUT', '/staff/orders/settings', { open: true }, owner);

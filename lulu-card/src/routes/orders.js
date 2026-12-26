@@ -17,11 +17,12 @@ const run = (fn) => (req, res) => {
 };
 
 // ---------- الزبون ----------
-orders.get('/orders/config', run(() => ({ open: Q.settings().open, vapid: Q.ordersReady ? vapidKeys().publicKey : null })));
+orders.get('/orders/config', run(() => ({ open: Q.settings().open, off: Q.offKeys(), vapid: Q.ordersReady ? vapidKeys().publicKey : null })));
 // كل طاولات المحل تطلع من نفس الواي فاي، فالحد لكل جهاز شبكة وسيع شوية
 orders.post('/orders', rateLimit({ windowMs: 600000, max: 40 }), small, run((req, res) => { const r = Q.createOrder(req.body); res.status(r.again ? 200 : 201); return { order: Q.customerOrder(r.order.token) }; }));
 orders.get('/orders/:token', run((req) => ({ order: Q.customerOrder(req.params.token) })));
 orders.post('/orders/:token/cancel', small, run((req) => ({ order: Q.customerCancel(req.params.token) })));
+orders.post('/orders/:token/answer', rateLimit({ windowMs: 600000, max: 60 }), small, run((req) => ({ order: Q.customerAnswer(req.params.token, req.body) })));
 orders.post('/orders/:token/push', rateLimit({ windowMs: 600000, max: 40 }), small, run((req, res) => {
   const id = Q.orderIdByToken(req.params.token); if (!id) throw new Q.OrderError('not_found', 'الطلب مو موجود', 404);
   if (!saveOrderSubscription(id, req.body?.subscription)) throw new Q.OrderError('bad_subscription', 'الاشتراك مو صالح');
@@ -38,6 +39,8 @@ orders.put('/staff/orders/settings', requireRole('manager'), small, run((req) =>
   if ('transfer' in (req.body || {}) && req.role !== 'owner') throw new Q.OrderError('owner_only', 'حساب التحويل يكتبه صاحب المحل بس', 403);
   return { settings: Q.setOrderSettings(req.body, req.user) };
 }));
+// الأصناف: غير متوفر مؤقتاً، وترجع من نفس المكان. الكاشير والمالك
+orders.put('/staff/orders/stock', staff, small, run((req) => ({ stock: Q.setStock(req.body, req.user) })));
 // منبّه الموبايل الصامت (قبل /:id حتى ما ينحسب رقم طلب)
 orders.get('/staff/orders/alarm', staff, run(() => alarmLinks()));
 orders.post('/staff/orders/alarm/test', staff, rateLimit({ windowMs: 600000, max: 20 }), run(() => alarmTest()));

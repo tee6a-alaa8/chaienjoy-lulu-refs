@@ -1,6 +1,8 @@
 // شاشة الطلبات للكاشير وصاحب المحل. صفحة وحدها، منفصلة عن صفحة الأختام، بنفس رمز الدخول.
 import { staffShop as shop } from './shop.js';
-import { Bell } from './bell.js';
+import { Bell, ding } from './bell.js';
+import { Desk } from './desk.js';
+import { setOff, unitOf } from './data.js';
 import { v } from './rev.js';
 import * as F from './flow.js';
 import { money } from './order.js';
@@ -10,14 +12,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const demo = shop.mode === 'demo';
 const LANES = [['new', 'جديد', 'ماكو طلب جديد', 'أول ما يوصل طلب، يرن الجرس وتطلع بطاقته هنا.'], ['pay', 'ننتظر الدفع', 'محد مطلوب منه دفع', 'الطاولات والتوصيل اللي يدفع تحويل ينتظرون هنا لحد ما يوصل المبلغ.'], ['making', 'يتحضّر', 'ماكو شي بالتحضير', 'الطلب يوصل هنا بعد الموافقة.'], ['ready', 'جاهز', 'ماكو طلب جاهز', 'الطلبات الجاهزة تبقى هنا لحد ما يستلمها الزبون.']];
 const LATE = { new: 2, pay: 10, making: 15, ready: 10 };
-let me = null, B = null, tab = 'new', shape = '', skew = 0, small = false, seen = null, lost = 0; const draft = {};
+let me = null, B = null, tab = 'new', shape = '', skew = 0, small = false, seen = null, lost = 0, view = 'board'; const draft = {};
 const bell = new Bell();
 
 const TYPE = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام');
 const mins = (o) => Math.max(0, Math.floor((Date.now() + skew - (o.at[o.status] ?? o.at.new)) / 60000));
 const ago = (m) => (m < 1 ? 'هسه' : m === 1 ? 'قبل دقيقة' : m === 2 ? 'قبل دقيقتين' : m < 11 ? `قبل ${m} دقايق` : m < 60 ? `قبل ${m} دقيقة` : `قبل ${Math.floor(m / 60)} س و${m % 60} د`);
 const clock = (o) => { const m = mins(o); return `<time data-id="${o.id}" class="${m >= LATE[o.status] ? 'late' : ''}">${ago(m)}</time>`; };
-const items = (o) => `<ul class="it">${o.lines.map((l) => `<li><b>${l.qty}</b><div><h4>${esc(l.ar)}</h4>${l.opts.length ? `<p>${l.opts.map(esc).join('، ')}</p>` : ''}${l.note ? `<p class="hot">${esc(l.note)}</p>` : ''}</div></li>`).join('')}</ul>${o.note ? `<p class="hot">ملاحظة الطلب: ${esc(o.note)}</p>` : ''}`;
+const items = (o) => `<ul class="it">${o.lines.map((l) => `<li><b>${l.qty}</b><div><h4>${esc(l.ar)}</h4>${l.ask ? '<p class="red">غير متوفر، ننتظر الزبون</p>' : ''}${l.opts.length ? `<p>${l.opts.map(esc).join('، ')}</p>` : ''}${l.note ? `<p class="hot">${esc(l.note)}</p>` : ''}</div></li>`).join('')}</ul>${o.note ? `<p class="hot">ملاحظة الطلب: ${esc(o.note)}</p>` : ''}`;
 const place = (o) => (o.address ? `<p class="adr"><small>العنوان</small>${esc(o.address)}</p>` : '');
 const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'pay' ? 'يدفع عند الكاشير' : 'المجموع') : F.byTransfer(o) ? (o.at.paid ? 'واصل تحويل، لا تستلمون كاش' : 'تحويل على حساب المحل') : 'كاش عند الاستلام'}${o.fee?.amount ? `<br><small>وياه توصيل ${money(o.fee.amount)}</small>` : ''}</span><b>${iqd(F.total(o))}</b></p>`;
 
@@ -29,9 +31,18 @@ function ship(o) {
     ${B.mayGift ? `<button type="button" class="btn gift" data-gift="${o.id}">هدية: توصيل مجاني</button>` : '<p>هدية التوصيل يحددها صاحب المحل.</p>'}</div>`;
 }
 const eta = (o) => `<div class="box"><h4>يجهز خلال كم دقيقة؟</h4><div class="chips">${[5, 10, 15, 20].map((n) => `<button type="button" data-eta="${n}" data-id="${o.id}" aria-pressed="${o.eta === n}">${n}</button>`).join('')}</div></div>`;
-const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(F.replyLink(o, B.settings.transfer))}" data-wa="${o.id}">${label}</a>` : '');
+const linkOf = (o) => o.link && new URL(o.link, location.href).href;
+const wa = (o, label) => (o.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${esc(F.replyLink(o, B.settings.transfer, linkOf(o)))}" data-wa="${o.id}">${label}</a>` : '');
 const go = (o, a, label, how = '', cls = '') => `<button type="button" class="btn ${cls}" data-act="${a}" data-how="${how}" data-id="${o.id}">${label}</button>`;
+/** اقترحنا بديل: ننتظر جواب الزبون من موبايله، أو نسجّل اختياره إذا حچوا وياه */
+const waitFor = (o) => o.lines.filter((l) => l.ask).map((l) => `<div class="box ask"><h4>ننتظر الزبون يختار بدل «${esc(l.ar)}»</h4><p>السبب: ${esc(l.ask.why)}. الاقتراح انرسل ${ago(Math.max(0, Math.floor((Date.now() + skew - l.ask.at) / 60000)))}.</p>${wa(o, 'ارسل الاقتراح بالواتساب')}
+    <h4>جاوبكم بالتلفون؟ اختاروا بداله</h4><div class="ans">${l.ask.opts.map((p, i) => { const g = F.gap(l, p); return `<button type="button" data-ans="${i}" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}"><img src="${v(`img/t/${p.img ?? p.id}.webp`)}" alt=""><span>${esc(p.ar)}${p.opts[0] ? `<small>${esc(p.opts[0])}</small>` : ''}</span><small class="num">${g ? (g > 0 ? `+${money(g)}` : `-${money(-g)}`) : 'نفس السعر'}</small></button>`; }).join('')}<button type="button" data-ans="drop" data-u="${l.u}" data-at="${l.ask.at}" data-id="${o.id}">${o.lines.length > 1 ? 'كمّل بدونه' : 'ما يريد بديل، الغوا الطلب'}</button></div>
+    <button type="button" class="lk" data-act="unoffer" data-u="${l.u}" data-id="${o.id}">الصنف توفر؟ الغوا الاقتراح</button></div>`).join('');
+/** الزبون دافع والطلب تعدّل بعدها: الفرق بس */
+const settle = (o) => { const d = o.at.paid ? F.owed(o) : 0; return d ? `<div class="box due"><h4>${d > 0 ? `باقي على الزبون ${iqd(d)}` : `نرجّع للزبون ${iqd(-d)}`}</h4><button type="button" class="btn line" data-act="settle" data-id="${o.id}">${d > 0 ? 'استلمنا الفرق' : 'رجّعنا الفرق'}</button></div>` : ''; };
+const tools = (o) => (F.EDITABLE.includes(o.status) ? `<div class="two tool">${o.lines.some((l) => !l.ask) ? `<button type="button" class="btn line" data-miss="${o.id}">صنف غير متوفر</button>` : ''}<button type="button" class="btn line" data-edit="${o.id}">عدّل الطلب</button></div>` : '');
 function acts(o) {
+  if (F.asking(o)) return '';
   if (o.status === 'new') return go(o, 'accept', 'أوافق على الطلب');
   if (o.status === 'pay' && F.byTransfer(o)) return (o.fee.mode === 'ask' ? wa(o, 'اطلب الموقع بالواتساب') : `${B.settings.transfer?.number ? '' : '<p class="hot">رقم حساب المحل مو مضاف. صاحب المحل يضيفه من زر اسمه فوق.</p>'}${wa(o, 'ارسل المبلغ ورقم الحساب بالواتساب')}${go(o, 'paid', `وصل التحويل ${iqd(F.total(o))}، ابدوا التحضير`)}`) + `<button type="button" class="lk" data-act="cash" data-how="" data-id="${o.id}">الزبون يدفع كاش بدل التحويل</button>`;
   if (o.status === 'pay') return go(o, 'paid', `استلمت ${iqd(F.total(o))}، ابدوا التحضير`);
@@ -43,30 +54,31 @@ function acts(o) {
 }
 const loyal = (o) => (o.card ? `<p class="loy"><span>كارت وفاء: ${o.card.stamps} من ${o.card.per}${o.card.rewards ? `، ومجاني ${o.card.rewards}` : ''}</span>${o.type === 'delivery' ? '<span>التوصيل بدون ختم</span>' : `<a class="lk" href="/staff.html#card=${encodeURIComponent(o.card.code)}&order=${encodeURIComponent(o.ref)}&cups=${o.cups}">ضيف أختام الكارت</a>`}</p>` : ''); // الختم للمقهى والاستلام بس
 const ticket = (o, isNew) => `<article class="tk${isNew ? ' in' : ''}" id="tk-${o.id}" aria-label="${esc(TYPE(o))} ${esc(o.ref)}"><div><header><h3>${TYPE(o)}</h3><span class="ref">${esc(o.ref)}</span><p class="nm">${esc(o.name)}${o.phone ? ` <a class="num" href="tel:${o.phone}">${o.phone}</a>` : ''}</p>${clock(o)}</header>
-  <div class="in2">${place(o)}${items(o)}${sum(o)}${ship(o)}${['pay', 'making'].includes(o.status) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
+  <div class="in2">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${items(o)}${sum(o)}${waitFor(o)}${settle(o)}${ship(o)}${['pay', 'making'].includes(o.status) && !F.asking(o) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}${tools(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
 
 function draw() {
-  const by = Object.fromEntries(LANES.map(([k]) => [k, B.open.filter((o) => o.status === k)])), n = by.new.length, focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
+  const by = Object.fromEntries(LANES.map(([k]) => [k, B.open.filter((o) => o.status === k)])), n = by.new.filter((o) => !F.asking(o)).length, focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
   $('#n-new').hidden = !n; $('#n-new').textContent = n; $('#n-new').setAttribute('aria-label', `${n} جديد`); document.title = `${n ? `(${n}) طلب جديد` : 'الطلبات'}، CHA i ENJOY`; navigator[n ? 'setAppBadge' : 'clearAppBadge']?.(n || undefined)?.catch?.(() => {});
   $('#tabs').innerHTML = LANES.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="--k:var(--${k})"><b>${by[k].length}</b>${t}</button>`).join('');
+  const off = Object.keys(B.stock ?? {}).length; $('#n-off').hidden = !off; $('#n-off').textContent = off; $('#n-off').setAttribute('aria-label', `${off} غير متوفر`); if (view === 'stock') desk.drawStock($('#stock'));
   const was = $('#past')?.open;
   $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${k === 'new' && n ? (loud().length ? '<button type="button" class="btn line hushb" data-hush>وقّف الرنين هالمرة</button>' : '<p class="hushed">الرنين موقوف. إذا محد رد على الطلب، يرجع يذكّركم بعد 5 دقايق.</p>') : ''}${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
-    + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}</span></li>`).join('')}</ul></details>` : '');
+    + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}${o.at.paid && F.owed(o) ? ` <button type="button" class="lk" data-act="settle" data-id="${o.id}">${F.owed(o) > 0 ? `استلمنا ${iqd(F.owed(o))}` : `رجّعنا للزبون ${iqd(-F.owed(o))}`}</button>` : ''}</span></li>`).join('')}</ul></details>` : '');
   seen = Object.fromEntries(B.open.map((o) => [o.id, o.status]));
   if (focus) { const f = document.getElementById(focus); f?.focus({ preventScroll: true }); if (pos != null) try { f?.setSelectionRange(pos, pos); } catch { /* مو حقل كتابة */ } }
 }
 
 /* ───── الجرس ───── */
-const ring = $('#ring'), loud = (b = B) => b.open.filter((o) => o.status === 'new' && !o.hush);
+const ring = $('#ring'), loud = (b = B) => b.open.filter((o) => o.status === 'new' && !o.hush && !F.asking(o));
 function drawRing() {
   const L = loud(), o = L[0];
   if (toastEl.parentNode === ring) document.body.append(toastEl);
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
-  const pics = [...new Set(o.lines.map((l) => l.id))].slice(0, 3), more = L.length - 1;
-  ring.innerHTML = `<div class="in3"><div class="call"><p>طلب جديد${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
-    <div class="mid">${place(o)}${items(o)}${sum(o)}</div>
-    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" id="mini">شوف باقي الطلبات</button></div><button type="button" class="btn line" data-hush>وقّف الرنين هالمرة</button></footer></div>`;
+  const pics = [...new Set(o.lines.map((l) => l.img ?? l.id))].slice(0, 3), more = L.length - 1;
+  ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
+    <div class="mid">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${items(o)}${sum(o)}</div>
+    <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" data-miss="${o.id}">صنف غير متوفر</button></div><div class="two"><button type="button" class="btn line" data-hush>وقّف الرنين</button><button type="button" class="btn line" id="mini">باقي الطلبات</button></div></footer></div>`;
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; }
 }
 ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
@@ -77,27 +89,40 @@ function warn(msg, label, fn) { const w = $('#warn'); w.hidden = !msg; w.innerHT
 async function pull(force) {
   try {
     const b = await shop.board(); skew = b.now - Date.now(); if (lost) { lost = 0; mode = ''; warn(''); if (!bell.ok) bell.blocked(); }
-    const { now, ...rest } = b, s = JSON.stringify(rest); health(b.alarm); const fresh = B && loud(b).some((o) => !loud().some((x) => x.id === o.id)); B = b; if (fresh) small = false;
+    const { now, ...rest } = b, s = JSON.stringify(rest); health(b.alarm); const fresh = B && loud(b).some((o) => !loud().some((x) => x.id === o.id)); const said = B && b.open.find((o) => o.said && o.status !== 'new' && B.open.some((x) => x.id === o.id && x.said?.at !== o.said.at));
+    B = b; setOff(Object.keys(b.stock ?? {})); if (fresh) small = false; if (said) { ding().start(); toast(`${said.ref}: الزبون ${said.said.ar}`); }
     if (force || s !== shape) { shape = s; draw(); drawRing(); } else $$('time[data-id]').forEach((e) => { const o = B.open.find((x) => x.id === +e.dataset.id); if (o) { e.textContent = ago(mins(o)); e.classList.toggle('late', mins(o) >= LATE[o.status]); } });
   } catch (e) {
     if (e.status === 401) { location.reload(); return; }
     if (++lost === 2) warn('انقطع الاتصال. الطلبات الجديدة ما توصل لحد ما يرجع، ونحاول كل 4 ثواني.');
   }
 }
+const DONE = { fee: (o) => (o.fee.mode === 'gift' ? `انسجلت هدية التوصيل على ${o.ref}` : `انسجلت أجرة التوصيل على ${o.ref}`), eta: (o) => `بلّغنا الزبون: ${o.eta} دقيقة`, offer: () => 'وصل الاقتراح للزبون، وننتظر جوابه', unoffer: () => 'انلغى الاقتراح، والطلب مثل ما كان', answer: (o) => (o.status === 'cancelled' ? `${o.ref} انلغى` : `${o.ref}: انسجل جواب الزبون`), edit: (o) => `${o.ref}: انحفظ التعديل والزبون يشوفه`, settle: (o) => `${o.ref}: الحساب مضبوط` };
 async function act(id, action, data, b) {
   if (b) b.disabled = true;
   try {
-    const was = B.open.find((x) => x.id === id)?.status; const o = await shop.act(id, action, data); if (was === 'new' && o.status !== 'new') still(); delete draft[id]; if (F.isOpen(o) && action !== 'fee' && action !== 'eta') tab = o.status; await pull(true);
-    const L = LANES.find((l) => l[0] === o.status); toast(action === 'fee' ? (o.fee.mode === 'gift' ? `انسجلت هدية التوصيل على ${o.ref}` : `انسجلت أجرة التوصيل على ${o.ref}`) : action === 'eta' ? `بلّغنا الزبون: ${o.eta} دقيقة` : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
-  } catch (e) { toast(e.message, true); if (b) b.disabled = false; if (e.status === 409) pull(true); }
+    const was = B.open.find((x) => x.id === id)?.status; const o = await shop.act(id, action, data); if (was === 'new' && o.status !== 'new') still(); delete draft[id]; if (F.isOpen(o) && !['fee', 'eta', 'settle'].includes(action)) tab = o.status; await pull(true);
+    const L = LANES.find((l) => l[0] === o.status); toast(DONE[action] ? DONE[action](o) : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
+  } catch (e) { toast(e.message, true); if (b) b.disabled = false; if (e.status === 409) await pull(true); return e; }
+}
+/** غير متوفر أو رجع متوفر، على المنيو كله */
+async function stock(keys, off, quiet) {
+  try { B.stock = await shop.stock(keys, off); } catch (e) { toast(e.message, true); throw e; }
+  setOff(Object.keys(B.stock)); shape = ''; draw(); if (!quiet) toast(keys.length > 1 ? 'كل الأصناف رجعت متوفرة' : `${unitOf(keys[0]).ar} ${off ? 'صار غير متوفر بالمنيو' : 'رجع متوفر'}`);
 }
 let toastT; const toastEl = $('#toast'); function toast(m, bad) { const t = toastEl, host = $('dialog[open]') ?? document.body; if (t.parentNode !== host) host.append(t); clearTimeout(toastT); t.textContent = m; t.className = `toast on${bad ? ' bad' : ''}`; clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 
 /* ───── النوافذ الصغيرة ───── */
 const sheet = $('#sheet');
-function openSheet(html) { sheet.innerHTML = `<div>${html}<button type="button" class="btn line" data-close>سد</button></div>`; if (!sheet.open) sheet.showModal(); $('h2', sheet).focus({ preventScroll: true }); }
+function openSheet(html) { sheet.classList.remove('wide'); sheet.innerHTML = `<div>${html}<button type="button" class="btn line" data-close>سد</button></div>`; if (!sheet.open) sheet.showModal(); $('h2', sheet).focus({ preventScroll: true }); }
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
-const refuse = (id) => openSheet(`<h2 id="sheet-t" tabindex="-1">شنو السبب؟</h2><p>الزبون يشوفه بشاشته بكلام محترم.</p>${F.REASONS.map((r) => `<button type="button" class="btn line" data-why="${esc(r)}" data-id="${id}">${r}</button>`).join('')}`);
+const desk = new Desk({ sheet, board: () => B, stock, toast, closed() {}, act: async (id, a, d) => { const e = await act(id, a, d); if (e) throw e; } });
+/** الطلبات أو الأصناف: نفس الصفحة، فالجرس يبقى يشتغل بالاثنين */
+function show(to) {
+  view = to; for (const a of $$('[data-view]')) { if (a.dataset.view === to) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  $('#stock').hidden = to !== 'stock'; $('#board').hidden = to === 'stock'; $('#tabs').hidden = to === 'stock'; if (to === 'stock') desk.drawStock($('#stock')); scrollTo(0, 0);
+}
+const refuse = (id) => openSheet(`<h2 id="sheet-t" tabindex="-1">شنو السبب؟</h2><p>الزبون يشوفه بشاشته بكلام محترم.</p>${F.EDITABLE.includes(B.open.find((o) => o.id === +id)?.status) ? `<button type="button" class="btn" data-miss="${id}">صنف واحد ناقص؟ اقترحوا بديل</button>` : ''}${F.REASONS.map((r) => `<button type="button" class="btn line" data-why="${esc(r)}" data-id="${id}">${r}</button>`).join('')}`);
 /** حساب المحل للتحويل: صاحب المحل بس يكتبه، والزبون يشوفه بعد ما تتحدد الأجرة */
 const bank = (a = {}) => `<form id="bank"><h3>حساب المحل للتحويل</h3><p>يطلع للزبون اللي يختار تحويل، بعد ما تتحدد أجرة التوصيل.</p>${[['label', 'نوع الحساب', 'مثلاً: زين كاش', ''], ['number', 'الرقم', 'رقم المحفظة أو الكارت', 'inputmode="numeric" dir="ltr"'], ['name', 'الاسم على الحساب', '', '']].map(([k, l, p, x]) => `<label for="bk-${k}">${l}</label><input id="bk-${k}" name="${k}" value="${esc(a?.[k])}" placeholder="${p}" maxlength="60" autocomplete="off" ${x}>`).join('')}<button class="btn">احفظ الحساب</button></form>`;
 async function openMe() {
@@ -150,7 +175,11 @@ function health(a) {
 /* ───── الأزرار ───── */
 document.addEventListener('click', (e) => {
   const x = (s) => e.target.closest(s); let b;
-  if ((b = x('[data-act]'))) act(+b.dataset.id, b.dataset.act, { how: b.dataset.how }, b);
+  if ((b = x('[data-act]'))) act(+b.dataset.id, b.dataset.act, { how: b.dataset.how, u: b.dataset.u }, b);
+  else if ((b = x('[data-ans]'))) act(+b.dataset.id, 'answer', { u: +b.dataset.u, at: +b.dataset.at, pick: b.dataset.ans === 'drop' ? 'drop' : +b.dataset.ans }, b);
+  else if ((b = x('[data-miss]'))) desk.miss(b.dataset.miss);
+  else if ((b = x('[data-edit]'))) desk.edit(b.dataset.edit);
+  else if ((b = x('[data-view]'))) { e.preventDefault(); show(b.dataset.view); }
   else if ((b = x('[data-fee]'))) act(+b.dataset.id, 'fee', { amount: +b.dataset.fee }, b);
   else if ((b = x('[data-gift]'))) act(+b.dataset.gift, 'fee', { gift: true }, b);
   else if ((b = x('[data-refee]'))) { draft[b.dataset.refee] = ''; draw(); }
@@ -158,7 +187,7 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-no]'))) refuse(b.dataset.no);
   else if ((b = x('[data-why]'))) { sheet.close(); act(+b.dataset.id, 'reject', { reason: b.dataset.why }); }
   else if ((b = x('[data-tab]'))) { tab = b.dataset.tab; draw(); scrollTo(0, 0); }
-  else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(F.reply(B.open.find((o) => o.id === +b.dataset.wa), B.settings.transfer))}</pre>`); }
+  else if ((b = x('[data-wa]')) && demo) { e.preventDefault(); openSheet(`<h2 id="sheet-t" tabindex="-1">الرسالة اللي توصل للزبون</h2><p>بالموقع الحقيقي ينفتح واتساب الزبون وهي مكتوبة جاهزة.</p><pre>${esc(((o) => F.reply(o, B.settings.transfer, linkOf(o)))(B.open.find((o) => o.id === +b.dataset.wa)))}</pre>`); }
   else if ((b = x('[data-giftby]'))) shop.settings({ giftBy: b.dataset.giftby }).then(() => pull(true)).then(openMe, (er) => toast(er.message, true));
   else if (x('#stamps') && demo) { e.preventDefault(); toast('صفحة الأختام هي صفحة كارت الوفاء الموجودة، وما تنفتح بنسخة التجربة.'); }
   else if ((b = x('[data-hush]'))) hush(b);
@@ -202,4 +231,5 @@ if (!me?.role) { await login(); me = await shop.me(); }
 await begin(); gate.hidden = true; gate.innerHTML = '';
 for (const s of ['#hd', '#tabs', '#board']) $(s).hidden = false; $('#demo').hidden = !demo;
 await pull(true); if (B) badge(); if (!bell.ok) bell.blocked(); if (B && !B.open.some((o) => o.status === 'new')) { const f = LANES.find(([k]) => B.open.some((o) => o.status === k)); if (f) { tab = f[0]; draw(); } }
+if (location.hash === '#stock') show('stock');
 tidy(); setInterval(pull, 4000);

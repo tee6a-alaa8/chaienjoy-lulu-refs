@@ -43,6 +43,7 @@ export const bye = (ref, now = new Date()) => turn(BYE, ref + '!', now);
 /** جملة حالة الطلب بشاشة الزبون: [عنوان، شرح]. المفتاح: الحالة، ومرات وياها نوع الطلب */
 const SAY = {
   ar: {
+    ask: [['نحتاج رأيك بصنف', 'باقي طلبك محفوظ مثل ما هو. اختار البديل اللي يعجبك، ونكمل على طول.']],
     new: [['وصلنا طلبك', 'رن عند الكاشير هسه، وراح نأكده.'], ['طلبك صار عدنا', 'الكاشير دا يشوفه، ثواني ونرد.']],
     pay: [['وافقنا على طلبك', 'مر على الكاشير وادفع، ونبدي نحضّره بنفس اللحظة.'], ['كلشي جاهز نبدي', 'باقي الدفع عند الكاشير، والباقي علينا.']],
     'pay.fee': [['وافقنا على طلبك', 'نحسب سعر التوصيل لمنطقتك، وبعدها يطلعلك المبلغ الكامل ورقم الحساب.']],
@@ -56,6 +57,7 @@ const SAY = {
     cancelled: [['انلغى الطلب', 'ولا يهمك، المنيو موجود بأي وقت.']],
   },
   en: {
+    ask: [['We need your pick', 'The rest of your order is safe. Choose the swap you like and we carry on right away.']],
     new: [['We got your order', 'It just rang at the counter. We will confirm it shortly.']],
     pay: [['Order accepted', 'Please pay at the cashier and we start making it right away.']],
     'pay.fee': [['Order accepted', 'We are working out delivery for your area. Then you will see the full amount and the account number.']],
@@ -69,6 +71,6 @@ const SAY = {
     cancelled: [['Order cancelled', 'No problem. The menu is here any time.']],
   },
 };
-/** حالة الطلب ونوعها: الجاهز حسب طريقة استلامه، والدفع حسب التحويل والأجرة */
-export const stateOf = (o) => (o.status === 'ready' ? `ready.${o.how || 'call'}` : o.status === 'pay' && o.pay === 'transfer' ? (o.fee?.mode === 'ask' ? 'pay.fee' : 'pay.transfer') : o.status);
+/** حالة الطلب ونوعها: ask ننتظره يختار بديل، والجاهز حسب طريقة استلامه، والدفع حسب التحويل والأجرة */
+export const stateOf = (o) => (o.lines?.some((l) => l.ask) ? 'ask' : o.status === 'ready' ? `ready.${o.how || 'call'}` : o.status === 'pay' && o.pay === 'transfer' ? (o.fee?.mode === 'ask' ? 'pay.fee' : 'pay.transfer') : o.status);
 export const say = (o, lang = 'ar') => { const L = SAY[lang] ?? SAY.ar; return turn(L[stateOf(o)], o.ref, new Date(o.at?.new ?? Date.now())); };

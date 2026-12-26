@@ -1,5 +1,6 @@
 // المنيو والكاشير يحچون ويا السيرفر من هنا. إذا ماكو سيرفر، المنيو يشتغل بالواتساب بس. وبنسخة التجربة كلشي ينحفظ بنفس المتصفح.
 import * as F from './flow.js';
+import { setOff } from './data.js';
 import { DEMO } from './site.js';
 
 const API = new URL('../../api', import.meta.url).href;
@@ -23,32 +24,36 @@ async function subscribe(vapid) {
 
 const server = {
   mode: 'server', vapid: null, open: true,
-  async config() { const c = await call('/orders/config'); this.vapid = c.vapid; this.open = c.open; return c; },
+  async config() { const c = await call('/orders/config'); this.vapid = c.vapid; this.open = c.open; this.off = c.off ?? []; return c; },
   send: (b) => call('/orders', 'POST', b).then((r) => r.order), get: (tk) => call(`/orders/${tk}`).then((r) => r.order), cancel: (tk) => call(`/orders/${tk}/cancel`, 'POST', {}).then((r) => r.order),
+  answer: (tk, data) => call(`/orders/${tk}/answer`, 'POST', data).then((r) => r.order),
   async notifyMe(tk) { const r = await subscribe(this.vapid); if (r.ok) await call(`/orders/${tk}/push`, 'POST', { subscription: r.sub }); return r; },
   card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
   me: () => call('/staff/me'), login: (pin) => call('/staff/login', 'POST', { pin }), logout: () => call('/staff/logout', 'POST', {}),
   async notifyStaff(vapid) { const r = await subscribe(vapid); if (r.ok) await call('/staff/push', 'POST', { subscription: r.sub }); return r; },
   hush: () => call('/staff/orders/hush', 'POST', {}), alarm: () => call('/staff/orders/alarm'), alarmTest: () => call('/staff/orders/alarm/test', 'POST', {}), alarmReset: () => call('/staff/orders/alarm/reset', 'POST', {}),
+  stock: (keys, off) => call('/staff/orders/stock', 'PUT', { keys, off }).then((r) => r.stock),
   board: () => call('/staff/orders'), act: (id, action, data) => call(`/staff/orders/${id}`, 'POST', { action, data }).then((r) => r.order), settings: (b) => call('/staff/orders/settings', 'PUT', b).then((r) => r.settings), summary: () => call('/staff/orders/summary'),
 };
 
 const KEY = 'chai.demo';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? { orders: [], open: true, giftBy: 'cashier' }; } catch { return demo.mem ??= { orders: [], open: true, giftBy: 'cashier' }; } };
 const write = (d) => { demo.mem = d; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* بدون تخزين: تبقى بهذي الصفحة */ } return d; };
-const change = (find, fn) => { const d = read(), i = d.orders.findIndex(find); if (i < 0) throw new ShopError(404, { message: 'الطلب مو موجود' }); try { d.orders[i] = { ...fn(d.orders[i]), id: d.orders[i].id }; } catch (e) { throw new ShopError(e.status ?? 400, { error: e.code, message: e.message }); } write(d); return d.orders[i]; };
+const change = (find, fn) => { const d = read(); setOff(Object.keys(d.off ?? {})); const i = d.orders.findIndex(find); if (i < 0) throw new ShopError(404, { message: 'الطلب مو موجود' }); try { d.orders[i] = { ...fn(d.orders[i]), id: d.orders[i].id }; } catch (e) { throw new ShopError(e.status ?? 400, { error: e.code, message: e.message }); } write(d); return d.orders[i]; };
 const demo = {
-  mode: 'demo', open: true, config: async () => ({ open: true }),
-  async send(b) { const d = read(); let o; try { o = F.create(b, { token: random() }); } catch (e) { throw new ShopError(400, { error: e.code, message: e.message, fields: e.fields }); } o.id = Date.now(); d.orders = [...d.orders, o].slice(-20); write(d); return F.forCustomer(o); },
+  mode: 'demo', open: true, async config() { this.off = Object.keys(read().off ?? {}); return { open: true, off: this.off }; },
+  async send(b) { const d = read(); let o; setOff(Object.keys(d.off ?? {})); try { o = F.create(b, { token: random() }); } catch (e) { throw new ShopError(400, { error: e.code, message: e.message, fields: e.fields, off: Object.keys(d.off ?? {}) }); } o.id = Date.now(); d.orders = [...d.orders, o].slice(-20); write(d); return F.forCustomer(o); },
   get: async (tk) => { const o = read().orders.find((x) => x.token === tk); if (!o) throw new ShopError(404, {}); return F.forCustomer(o, read().transfer); },
+  answer: async (tk, data) => F.forCustomer(change((o) => o.token === tk, (o) => ({ ...F.act(o, 'answer', data), hush: 0 })), read().transfer),
+  async stock(keys, off) { const d = read(), s = { ...d.off }; for (const k of keys) { if (off) s[k] ??= { at: Date.now(), by: 'تجربة' }; else delete s[k]; } write({ ...d, off: s }); return s; },
   cancel: async (tk) => F.forCustomer(change((o) => o.token === tk, (o) => F.act(o, 'cancel'))),
   notifyMe: async () => ({ ok: false, reason: 'demo' }), card: async () => null, me: async () => ({ role: 'owner', name: 'تجربة' }), login: async () => ({ role: 'owner' }), logout: async () => {}, notifyStaff: async () => ({ ok: false, reason: 'demo' }),
-  async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen).map(({ hush, ...o }) => (o.status === 'new' && hush > Date.now() ? { ...o, hush: true } : o)), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy, transfer: d.transfer }, mayGift: true }; },
+  async board() { const d = read(); return { now: Date.now(), open: d.orders.filter(F.isOpen).map(({ hush, ...o }) => ({ ...o, ...(o.status === 'new' && hush > Date.now() && { hush: true }), ...(F.asking(o) && { link: `./?order=${o.token}` }) })), closed: d.orders.filter((o) => !F.isOpen(o)).reverse(), settings: { open: d.open, giftBy: d.giftBy, transfer: d.transfer }, stock: d.off ?? {}, mayGift: true }; },
   async hush() { const d = read(); d.orders = d.orders.map((o) => (o.status === 'new' ? { ...o, hush: Date.now() + 5 * 60000 } : o)); write(d); return {}; },
   act: async (id, action, data) => change((o) => o.id === id, (o) => F.act(o, action, data, { who: 'تجربة' })),
   async settings(b) { const d = write({ ...read(), ...b }); return { open: d.open, giftBy: d.giftBy, transfer: d.transfer }; },
   async summary() { const L = read().orders, ok = L.filter((o) => !['rejected', 'cancelled'].includes(o.status)); return { orders: ok.length, sum: ok.reduce((s, o) => s + o.sum, 0), refused: L.length - ok.length, gifts: ok.filter((o) => o.fee?.mode === 'gift').map((o) => ({ ref: o.ref, name: o.name, by: o.fee.by })) }; },
 };
 /** null = ماكو سيرفر أو الاستقبال متوقف: الواتساب بس */
-export async function connect() { if (DEMO) return demo; try { await server.config(); return server; } catch { return null; } }
+export async function connect() { if (DEMO) { await demo.config(); return demo; } try { await server.config(); return server; } catch { return null; } }
 export const staffShop = DEMO ? demo : server;

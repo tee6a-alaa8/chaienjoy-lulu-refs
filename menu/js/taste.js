@@ -1,6 +1,6 @@
 // الاقتراحات: شنو يناسب المزاج، وشنو يجرّب الزبون بعد هذا الكوب، وشنو إضافة تطيب وياه.
 // كلها ذوق ومكونات حقيقية من data.js. ماكو أرقام مبيعات ولا «باقي قليل».
-import { byId, byKey, keyOf, facesOf, DRINKS, FOOD } from './data.js';
+import { byId, byKey, keyOf, facesOf, secOf, tempOf, DRINKS, FOOD, ITEMS } from './data.js';
 
 export const MOODS = [
   // نفس الأصناف اللي عليها best بـ data.js، بترتيب يبيّن كل مرة ثلاث أصناف مختلفة
@@ -46,6 +46,13 @@ const TWIN = { dumpling_beef: 'dumpling_chicken', dumpling_chicken: 'dumpling_be
 const ok = (k) => byKey[k] && !byKey[k].soldOut;
 /** مفتاح الوجه المعروض: الصنف اللي إله نكهات، بدون اختيار ينحسب بأول نكهة */
 const at = (d) => keyOf(d.key ? d : facesOf(d)[0]);
+/** بدائل لصنف خلص: نفس القسم والحرارة، وأقرب طعم وسعر. ترجع مفاتيح أوجه: butter_cookies:red */
+export function swapsFor(l, n = 3) {
+  const d = byId[l.id], me = at({ ...d, ...(d.opts?.faces && l.pick && { key: `${l.id}:${l.pick}` }) }), mine = byKey[me], side = d.food ?? 'drinks';
+  const rank = (x) => (x.id === d.id ? 60 : 0) + (secOf(x) === secOf(d) ? 40 : 0) + (tempOf(x) === tempOf(d) ? 15 : 0) + 8 * x.parts.filter((p) => mine.parts.includes(p)).length - Math.abs(x.price - d.price) / 200;
+  return ITEMS.filter((x) => (x.food ?? 'drinks') === side && !(x.id === d.id && !x.opts?.faces) && !x.mini).flatMap(facesOf).filter((x) => keyOf(x) !== me && !x.soldOut).map((x, i) => [rank(x), i, x]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, n).map((r) => r[2]);
+}
+
 /** يطيب ويا: من المشروب للأكل، ومن الأكل للمشروب. خلص اليوم؟ ينقترح غيره من نفس الجهة */
 export const pairOf = (d) => byKey[ok(PAIR[at(d)]) ? PAIR[at(d)] : (d.food ? DRINKS : FOOD).find((x) => ok(x.id))?.id];
 

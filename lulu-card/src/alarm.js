@@ -51,6 +51,7 @@ function missed(from) {
   const db = getDb(), floor = Math.max(from, Date.now() - KEEP);
   return [
     ...(from ? db.prepare("SELECT id, json, updated_ms FROM orders WHERE status <> 'new' AND rings > 0 AND updated_ms > ? ORDER BY updated_ms").all(floor).map((r) => [r, answered(r)]).filter(([, ms]) => ms > floor).map(([r, ms]) => stopMsg(seqOf(r), ms)) : []),
+    ...(from ? db.prepare("SELECT id, updated_ms FROM orders WHERE status = 'new' AND rung_ms = 0 AND updated_ms > ?").all(floor).map((r) => stopMsg(seqOf(r), r.updated_ms)) : []), // ننتظر جواب الزبون على بديل
     ...db.prepare("SELECT * FROM orders WHERE status = 'new' AND rung_ms BETWEEN ? AND ? ORDER BY rung_ms").all(floor + 1, Date.now()).map((r) => ringMsg({ seq: seqOf(r), ms: r.rung_ms, ...words(r) })),
   ];
 }

@@ -9,6 +9,8 @@ import { MOODS, PAIR, NEXT, pairOf, forMood, forCart } from '../js/taste.js';
 import * as O from '../js/order.js';
 import * as V from '../js/voice.js';
 import * as F from '../js/flow.js';
+import { STOCK, setOff, isOff, subsOf } from '../js/data.js';
+import { swapsFor } from '../js/taste.js';
 
 // الأسعار مثل ما مكتوبة على شاشات المحل (IMG_0304 و IMG_0305)
 const BOARD = {
@@ -338,4 +340,78 @@ test('مشاريب البوبل الحارة بالكوب الكبير، وال�
   }
   const plain = byId.mango_sago; assert.equal(sized(plain, 'xl'), plain);
   assert.match(readFileSync(new URL('../js/app.js', import.meta.url), 'utf8'), /thumb\(shown\(l\)\)/, 'السلة تعرض كوب الحجم المختار');
+});
+
+/* ───── غير متوفر مؤقتاً، والبديل، وتعديل الطلب ───── */
+const withOff = (keys, fn) => { setOff(keys); try { return fn(); } finally { setOff([]); } };
+const at0 = { type: 'delivery', name: 'نور', phone: '07701234567', address: 'حي الزهور' };
+const order = (items, form = {}, o = {}) => F.create({ items, ref: 'V2019', form: { ...at0, ...form } }, { now: 1000, token: 't', ...o });
+const K = { who: 'كاشير', now: 2000 }, code = (fn) => { try { fn(); return ''; } catch (e) { return e.code; } };
+
+test('free delivery counts five drinks: espresso, sweets and dumplings never count', () => {
+  const c = (id, qty) => ({ id, qty }), free = (...l) => O.freeDelivery(l.map(O.cleanLine));
+  assert.equal(free(c('matcha_latte', 5)), true); assert.equal(free(c('matcha_latte', 4), c('hot_espresso', 9)), false); assert.equal(free(c('matcha_latte', 4), c('london_cake', 6), c('dumpling_beef', 6)), false);
+  assert.equal(free(c('matcha_latte', 3), c('hot_americano', 2)), true); assert.equal(O.toFree([c('matcha_latte', 2), c('hot_espresso', 1), c('london_cake', 1)].map(O.cleanLine)), 3);
+  assert.equal(order([c('matcha_latte', 4), c('hot_espresso', 1)]).fee.mode, 'ask'); assert.equal(order([c('matcha_latte', 5)]).fee.mode, 'free'); assert.equal(ITEMS.filter((d) => d.noFree).length, 1);
+});
+
+test('every item, flavour and cake size can be paused, stays visible in the cart, and never costs or gets sent', () => {
+  assert.equal(new Set(STOCK).size, STOCK.length); for (const d of ITEMS) assert.ok(subsOf(d).length ? subsOf(d).every((o) => STOCK.includes(`${d.id}:${o.id}`)) : STOCK.includes(d.id), d.id);
+  withOff(['matcha_latte', 'butter_cookies:red', 'chinese_cake:family', 'nope'], () => {
+    assert.ok(byId.matcha_latte.soldOut); assert.ok(byKey['butter_cookies:red'].soldOut && !byKey['butter_cookies:ny'].soldOut && !byId.butter_cookies.soldOut); assert.ok(isOff('chinese_cake', 'family') && !byId.chinese_cake.soldOut);
+    const cart = [{ id: 'matcha_latte', qty: 5 }, { id: 'london_cake', qty: 1 }].map(O.cleanLine); assert.equal(cart.length, 2); assert.ok(O.isOut(cart[0])); assert.equal(O.cartTotal(cart), 5000); assert.equal(O.freeCups(cart), 0);
+    assert.equal(code(() => order(cart)), 'sold_out'); assert.equal(code(() => order([{ id: 'butter_cookies', pick: 'red', qty: 1 }])), 'sold_out'); assert.equal(code(() => order([{ id: 'butter_cookies', pick: 'ny', qty: 1 }])), '');
+    assert.ok(!swapsFor({ id: 'bubble_latte' }, 40).some((d) => d.id === 'matcha_latte')); assert.equal(pickOf(byId.butter_cookies).id, 'double');
+  });
+  withOff(['butter_cookies:red', 'butter_cookies:ny', 'butter_cookies:double'], () => assert.ok(byId.butter_cookies.soldOut)); assert.ok(!ITEMS.some((d) => d.soldOut));
+});
+
+test('replacements are close to the original: same side of the menu, never itself, never paused', () => {
+  for (const d of ITEMS.flatMap(facesOf)) { const L = swapsFor({ id: d.id, pick: d.pick }); assert.ok(L.length >= (d.food === 'dumplings' ? 1 : 3), keyOf(d)); for (const x of L) { assert.equal(x.food ?? 'drinks', d.food ?? 'drinks'); assert.notEqual(keyOf(x), keyOf(d)); assert.ok(!x.mini); } }
+  assert.equal(swapsFor({ id: 'dumpling_beef' })[0].id, 'dumpling_chicken'); assert.ok(swapsFor({ id: 'butter_cookies', pick: 'red' }).slice(0, 2).every((x) => x.id === 'butter_cookies'));
+});
+
+test('offer: the customer gets the reason and up to three swaps, picks one, and the total follows', () => {
+  const o = order([{ id: 'matcha_latte', qty: 2, sugar: 'less', extras: ['bobo', 'espresso'], note: 'ثلج قليل' }, { id: 'london_cake', qty: 1 }]);
+  assert.equal(code(() => F.act(o, 'offer', { u: 1, why: '', to: [{ id: 'spanish_latte' }] }, K)), 'why'); assert.equal(code(() => F.act(o, 'offer', { u: 1, why: 'خلص', to: [] }, K)), 'opts'); assert.equal(code(() => F.act(o, 'offer', { u: 9, why: 'خلص', to: [{ id: 'spanish_latte' }] }, K)), 'state');
+  const a = F.act(o, 'offer', { u: 1, why: 'خلص، وننتظر دفعة جديدة', to: [{ id: 'matcha_latte', extras: ['bobo', 'espresso'] }, { id: 'spanish_latte' }, { id: 'mango_smoothie' }, { id: 'americano' }] }, K);
+  assert.ok(F.asking(a)); assert.deepEqual(a.lines[0].ask.opts.map((x) => [x.id, x.unit]), [['spanish_latte', 7000], ['mango_smoothie', 6500]]); // نفس الصنف ما ينقترح، والسموذي ما ياخذ إسبريسو
+  assert.deepEqual([a.lines[0].ask.opts[0].item.sugar, a.lines[0].ask.opts[0].item.note, a.lines[0].ask.opts[0].qty], ['less', 'ثلج قليل', 2]);
+  for (const x of ['accept', 'ready', 'paid']) assert.equal(code(() => F.act({ ...a, status: { accept: 'new', ready: 'making', paid: 'pay' }[x] }, x, {}, K)), 'asking');
+  const c = F.forCustomer(a); assert.equal(c.lines[0].ask.by, undefined); assert.equal(V.stateOf(c), 'ask'); for (const l of ['ar', 'en']) assert.equal(V.say(c, l).length, 2);
+  const b = F.act(a, 'answer', { u: 1, at: 2000, pick: 1 }, { now: 3000 }); assert.equal(b.lines[0].id, 'mango_smoothie'); assert.equal(b.items[0].id, 'mango_smoothie'); assert.equal(b.sum, 2 * 6500 + 5000); assert.ok(!F.asking(b)); assert.match(b.said.ar, /اختار سموذي المانجو.* بدل لاتيه ماتشا/); assert.equal(F.forCustomer(b).said, undefined);
+  assert.equal(F.act(b, 'accept', {}, K).said, undefined); assert.equal(code(() => F.act(a, 'answer', { u: 1, at: 5, pick: 0 })), 'state'); for (const p of [7, -1, 'x', undefined]) assert.equal(code(() => F.act(a, 'answer', { u: 1, at: 2000, pick: p })), 'pick');
+  const d = F.act(a, 'answer', { u: 1, at: 2000, pick: 'drop' }); assert.deepEqual(d.lines.map((l) => l.id), ['london_cake']); assert.equal(d.items.length, 1); assert.equal(d.sum, 5000); assert.equal(d.status, 'new');
+  assert.equal(withOff(['mango_smoothie'], () => code(() => F.act(a, 'answer', { u: 1, at: 2000, pick: 1 }))), 'sold_out'); assert.ok(!F.asking(F.act(a, 'unoffer', { u: 1 }, K)));
+});
+
+test('offer on the only item: going without it cancels the order, and the customer may cancel while we wait', () => {
+  const o = order([{ id: 'dumpling_beef', qty: 1 }], { type: 'table', table: 3 }), to = [{ id: 'dumpling_chicken' }], why = 'خلص';
+  assert.equal(F.act(F.act(o, 'offer', { u: 1, why, to }, K), 'answer', { u: 1, pick: 'drop' }).status, 'cancelled');
+  const pay = F.act(o, 'accept', {}, K); assert.equal(F.mayCancel(pay), false); const ask = F.act(pay, 'offer', { u: 1, why, to }, K); assert.ok(F.mayCancel(ask)); assert.equal(F.act(ask, 'cancel').status, 'cancelled'); assert.ok(!F.asking(F.act(ask, 'cancel')));
+  const paid = F.act(F.act(pay, 'paid', {}, K), 'offer', { u: 1, why, to }, K); assert.equal(F.mayCancel(paid), false); assert.equal(code(() => F.act(paid, 'cancel')), 'state');
+  const back = F.act(paid, 'answer', { u: 1, pick: 'drop' }); assert.equal(back.status, 'cancelled'); assert.equal(F.owed(back), -6000); assert.equal(F.owed(F.act(back, 'settle', {}, K)), 0); // دفع 6,000 وترجعله كاملة
+  const less = F.act(paid, 'answer', { u: 1, pick: 0 }); assert.equal(F.owed(less), -1000); assert.match(F.reply({ ...less, status: 'ready', how: 'call', phone: '' }), /إلك عدنا \*1,000 د\.ع\*/);
+});
+
+test('free delivery survives when the missing drink is our fault, and follows the drinks when staff edit', () => {
+  const o = order([{ id: 'matcha_latte', qty: 4 }, { id: 'mango_smoothie', qty: 1 }]); assert.equal(o.fee.mode, 'free'); const drop = F.act(F.act(o, 'offer', { u: 2, why: 'خلص', to: [{ id: 'lemon_smoothie' }] }, K), 'answer', { u: 2, pick: 'drop' }); assert.equal(drop.fee.mode, 'free');
+  assert.equal(F.act(drop, 'edit', { v: drop.v, lines: [{ u: 1, ...drop.items[0], qty: 3 }] }, K).fee.mode, 'free');
+  const e = F.act(o, 'edit', { v: 0, lines: [{ u: 1, ...o.items[0] }] }, K); assert.equal(e.fee.mode, 'ask'); const fee = F.act(F.act(e, 'accept', {}, K), 'fee', { amount: 3000 }, K); assert.equal(F.act(fee, 'edit', { v: fee.v, lines: [{ u: 1, ...fee.items[0], qty: 5 }] }, K).fee.mode, 'free');
+});
+
+test('edit: change, swap, delete and add; untouched lines keep their price; the customer sees what moved', () => {
+  const o = order([{ id: 'matcha_latte', qty: 2 }, { id: 'london_cake', qty: 1 }, { id: 'americano', qty: 1 }]); o.lines[0].unit = 5000; // السعر وقت الطلب
+  const lines = [{ u: 1, ...o.items[0], qty: 3 }, { u: 2, id: 'butter_cookies', pick: 'ny', qty: 1 }, { id: 'mango_sago', size: 'xl', qty: 1 }], e = F.act(o, 'edit', { v: 0, lines }, K);
+  assert.deepEqual(e.lines.map((l) => [l.u, l.id, l.qty, l.unit]), [[1, 'matcha_latte', 3, 5000], [2, 'butter_cookies', 1, 3500], [4, 'mango_sago', 1, 7500]]); assert.equal(e.sum, 15000 + 3500 + 7500); assert.equal(e.cups, 4); assert.equal(e.v, 1);
+  assert.deepEqual(e.edit.diff.map((d) => d.k).sort(), ['in', 'out', 'qty', 'swap']); assert.equal(F.forCustomer(e).edit.by, undefined); assert.match(F.reply(F.act(e, 'accept', {}, K)), /بعد التعديل/);
+  assert.equal(code(() => F.act(e, 'edit', { v: 0, lines }, K)), 'stale'); assert.equal(code(() => F.act(o, 'edit', { v: 0, lines: [] }, K)), 'empty'); assert.equal(code(() => F.act(o, 'edit', { v: 0, lines: o.items.map((x, i) => ({ u: i + 1, ...x })) }, K)), 'same'); assert.equal(code(() => F.act({ ...o, status: 'ready' }, 'edit', { v: 0, lines }, K)), 'state');
+  withOff(['mango_sago', 'matcha_latte'], () => { assert.equal(code(() => F.act(o, 'edit', { v: 0, lines }, K)), 'sold_out'); assert.equal(code(() => F.act(o, 'edit', { v: 0, lines: [{ u: 1, ...o.items[0], sugar: 'none' }] }, K)), ''); });
+  const paid = F.act(F.act(order([{ id: 'matcha_latte', qty: 1 }], { type: 'table', table: 2 }), 'accept', {}, K), 'paid', {}, K), up = F.act(paid, 'edit', { v: 0, lines: [{ u: 1, id: 'matcha_latte', qty: 2 }] }, K); assert.equal(F.owed(paid), 0); assert.equal(F.owed(up), 5500); assert.equal(F.owed(F.act(up, 'settle', {}, K)), 0);
+  const old = structuredClone(o); old.lines.forEach((l) => delete l.u); assert.equal(F.act(old, 'edit', { v: 0, lines: [{ u: 1, ...o.items[0] }] }, K).lines.length, 1); // طلب من قبل التحديث
+});
+
+test('the WhatsApp suggestion numbers every swap and says the price difference', () => {
+  const o = order([{ id: 'matcha_latte', qty: 2 }, { id: 'london_cake', qty: 1 }]); const a = F.act(F.act(o, 'offer', { u: 1, why: 'خلص', to: [{ id: 'spanish_latte' }] }, K), 'offer', { u: 2, why: 'خلص', to: [{ id: 'chinese_cake', pick: 'small' }, { id: 'san_sebastian' }] }, K), m = F.reply(a, null, 'https://x.test/menu/?order=t');
+  assert.match(m, /1\. \*سبانيش لاتيه، بارد\*، 10,000 د\.ع \(أقل 1,000\)/); assert.match(m, /2\. \*كيك صيني، قالب صغير\*، 7,000 د\.ع \(زيادة 2,000\)/); assert.match(m, /3\. .*نفس السعر/); assert.ok(m.includes('https://x.test/menu/?order=t')); assert.ok(!m.includes('گ')); for (const w of F.WHY) assert.ok(w.ar && w.en);
 });

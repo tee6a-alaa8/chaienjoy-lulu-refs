@@ -3,7 +3,7 @@ import { connect, random } from './shop.js';
 import { ding } from './bell.js';
 import { v } from './rev.js';
 import { money, waLink } from './order.js';
-import { SHOP, byId } from './data.js';
+import { SHOP, byId, face } from './data.js';
 import * as F from './flow.js';
 import { say, stateOf } from './voice.js';
 
@@ -13,7 +13,9 @@ const TXT = {
     orders: 'طلباتي', none: 'أول طلب إلك يطلع هنا، وتكدر تعيده بضغطة.', again: 'أعد الطلب', follow: 'تابعه', wipe: 'امسح بياناتي وطلباتي من هذا الموبايل', wiped: 'انمسحت بياناتك',
     card: 'كارت الوفاء', cardOf: (s, p) => `${s} من ${p} أختام`, free: (n) => (n === 1 ? 'عندك كوب مجاني ينتظرك' : `عندك ${n} أكواب مجانية`), cardOpen: 'افتح كارتك', cardNew: 'سوّي كارت الوفاء', cardWhy: 'كل كوب بالمحل ختم، وتجمعهم لكوب مجاني.',
     steps: { delivery: ['وصلنا', 'يتحضّر', 'بالطريق', 'وصلك'], pickup: ['وصلنا', 'يتحضّر', 'جاهز', 'استلمته'], table: ['وصلنا', 'الدفع', 'يتحضّر', 'جاهز'], transfer: ['وصلنا', 'التحويل', 'يتحضّر', 'بالطريق', 'وصلك'] },
-    isle: { new: 'ننتظر الموافقة', pay: 'ادفع عند الكاشير', 'pay.fee': 'نحسب التوصيل', 'pay.transfer': 'باقي التحويل', making: 'دا يتحضّر', 'ready.call': 'جاهز، استلمه', 'ready.bring': 'جايك للطاولة', 'ready.road': 'بالطريق إلك', done: 'بالعافية', rejected: 'نعتذر منك', cancelled: 'انلغى' },
+    offer: { t: 'اختار بداله', why: 'السبب', gone: 'غير متوفر هسه', pick: 'اختاره', same: 'نفس السعر', more: (m) => `زيادة ${m}`, less: (m) => `أقل ${m}`, drop: 'كمّل بدونه', sure: 'متأكد؟ اضغط مرة ثانية ونكمل بدونه', off: 'ألغي الطلب' },
+    chg: { t: 'عدّلنا طلبك', out: (n, q) => `شلنا ${q > 1 ? `${q} × ` : ''}${n}`, in: (n, q) => `ضفنا ${q > 1 ? `${q} × ` : ''}${n}`, swap: (n, f) => `${n} بدل ${f}`, qty: (n, f, q) => `${n}: صار العدد ${q} بدل ${f}`, opts: (n) => `خيارات جديدة: ${n}` }, dueMore: 'باقي عليك', dueBack: 'نرجّعلك',
+    isle: { ask: 'اختار البديل', new: 'ننتظر الموافقة', pay: 'ادفع عند الكاشير', 'pay.fee': 'نحسب التوصيل', 'pay.transfer': 'باقي التحويل', making: 'دا يتحضّر', 'ready.call': 'جاهز، استلمه', 'ready.bring': 'جايك للطاولة', 'ready.road': 'بالطريق إلك', done: 'بالعافية', rejected: 'نعتذر منك', cancelled: 'انلغى' },
     type: { delivery: 'توصيل', pickup: 'استلام من المحل', table: 'طاولة' }, no: 'رقم الطلب', cashier: (m) => `ادفع ${m} عند الكاشير`, tell: (r) => `اذكر رقم طلبك ${r}، ونبدي التحضير على طول.`, trSum: (m) => `حوّل ${m}`, trTo: 'على حساب المحل', trName: 'باسم', trNo: 'رقم الحساب يوصلك بالواتساب من المحل.', copy: 'انسخ الرقم', copied: 'انّسخ الرقم', slip: 'دز صورة الوصل بالواتساب', slipMsg: (r, m) => `هلا، حوّلت ${m} عن طلب ${r}. هذا الوصل:`, how: 'الدفع', cash: 'كاش عند الاستلام', transfer: 'تحويل', paid: 'واصل، شكراً إلك', eta: (n) => `يجهز تقريباً خلال ${n} دقيقة`,
     items: 'اختياراتك', sum: 'مجموع الطلب', ship: 'التوصيل', gift: 'هدية منا إلك', free0: 'مجاني', ask: 'ننتظر تأكيد العنوان', total: 'الكلي', address2: 'العنوان',
     notify: 'خبّرني بإشعار أول ما يجهز', notified: 'تمام، يوصلك إشعار بكل خطوة', ios: 'بالآيفون: مشاركة، ثم إضافة إلى الشاشة الرئيسية، وافتح المنيو من هناك.', denied: 'الإشعارات مقفولة بهذا المتصفح. خلّي هذي الصفحة مفتوحة، وتشوف الحالة هنا.',
@@ -25,7 +27,9 @@ const TXT = {
     orders: 'My orders', none: 'Your first order will show here, ready to repeat.', again: 'Order again', follow: 'Follow', wipe: 'Delete my details and orders from this phone', wiped: 'Your details are deleted',
     card: 'Loyalty card', cardOf: (s, p) => `${s} of ${p} stamps`, free: (n) => (n === 1 ? 'You have a free cup waiting' : `You have ${n} free cups`), cardOpen: 'Open my card', cardNew: 'Get the loyalty card', cardWhy: 'Every cup at the shop is a stamp towards a free one.',
     steps: { delivery: ['Received', 'Making', 'On the way', 'Delivered'], pickup: ['Received', 'Making', 'Ready', 'Collected'], table: ['Received', 'Payment', 'Making', 'Ready'], transfer: ['Received', 'Transfer', 'Making', 'On the way', 'Delivered'] },
-    isle: { new: 'Awaiting the shop', pay: 'Pay at the cashier', 'pay.fee': 'Pricing delivery', 'pay.transfer': 'Transfer needed', making: 'Being made', 'ready.call': 'Ready to collect', 'ready.bring': 'Coming to you', 'ready.road': 'On the way', done: 'Enjoy', rejected: 'We’re sorry', cancelled: 'Cancelled' },
+    offer: { t: 'Choose a swap', why: 'Reason', gone: 'Not available now', pick: 'Choose', same: 'Same price', more: (m) => `${m} more`, less: (m) => `${m} less`, drop: 'Carry on without it', sure: 'Sure? Press again to go without it', off: 'Cancel order' },
+    chg: { t: 'We updated your order', out: (n, q) => `Removed ${q > 1 ? `${q} × ` : ''}${n}`, in: (n, q) => `Added ${q > 1 ? `${q} × ` : ''}${n}`, swap: (n, f) => `${n} instead of ${f}`, qty: (n, f, q) => `${n}: now ${q} instead of ${f}`, opts: (n) => `New options for ${n}` }, dueMore: 'Still to pay', dueBack: 'We owe you',
+    isle: { ask: 'Choose a swap', new: 'Awaiting the shop', pay: 'Pay at the cashier', 'pay.fee': 'Pricing delivery', 'pay.transfer': 'Transfer needed', making: 'Being made', 'ready.call': 'Ready to collect', 'ready.bring': 'Coming to you', 'ready.road': 'On the way', done: 'Enjoy', rejected: 'We’re sorry', cancelled: 'Cancelled' },
     type: { delivery: 'Delivery', pickup: 'Pickup', table: 'Table' }, no: 'Order', cashier: (m) => `Pay ${m} at the cashier`, tell: (r) => `Give your order number, ${r}, and we start right away.`, trSum: (m) => `Transfer ${m}`, trTo: 'to the shop’s account', trName: 'Name', trNo: 'The shop will send you the account number on WhatsApp.', copy: 'Copy the number', copied: 'Number copied', slip: 'Send the receipt on WhatsApp', slipMsg: (r, m) => `هلا، حوّلت ${m} عن طلب ${r}. هذا الوصل:`, how: 'Payment', cash: 'Cash on delivery', transfer: 'Transfer', paid: 'Received, thank you', eta: (n) => `Ready in about ${n} minutes`,
     items: 'Your choices', sum: 'Order total', ship: 'Delivery', gift: 'Our gift to you', free0: 'Free', ask: 'Waiting to confirm the address', total: 'Total', address2: 'Address',
     notify: 'Notify me when it’s ready', notified: 'Done. You’ll be notified at each step', ios: 'On iPhone: Share, then Add to Home Screen, and open the menu from there.', denied: 'Notifications are blocked in this browser. Keep this page open to see the status.',
@@ -54,7 +58,7 @@ export class Account {
   /** الزر بالنص فوق: يصير حالة الطلب إذا أكو طلب شغّال */
   label() {
     const o = this.shop && this.active(), b = $('#isle'); b.hidden = !o; $('.brand').hidden = !!o; $('#mebtn').setAttribute('aria-label', this.t.me);
-    if (o) { const s = `<i class="${F.isOpen(o) ? '' : 'end'}"></i><span>${this.t.isle[sk(o)]}</span>`; if (b.innerHTML !== s) b.innerHTML = s; b.setAttribute('aria-label', `${this.t.no} ${o.ref}: ${this.t.isle[sk(o)]}`); }
+    if (o) { b.classList.toggle('act', F.asking(o)); const s = `<i class="${F.isOpen(o) ? '' : 'end'}"></i><span>${this.t.isle[sk(o)]}</span>`; if (b.innerHTML !== s) b.innerHTML = s; b.setAttribute('aria-label', `${this.t.no} ${o.ref}: ${this.t.isle[sk(o)]}`); }
   }
   merge(o) { const i = this.list.findIndex((x) => x.token === o.token), was = this.list[i]; const n = { ...was, ...o }; if (i < 0) this.list.unshift(n); else this.list[i] = n; this.keep(); return was; }
 
@@ -71,28 +75,42 @@ export class Account {
   }
   news(n) {
     const was = this.merge(n); if (this.now === n.token && JSON.stringify({ ...was, ...n }) !== JSON.stringify(was)) this.draw();
-    if (was && was.status !== n.status) { this.bell?.start(); navigator.vibrate?.([160, 80, 160]); if (this.now !== n.token) this.c.toast(say(n, this.c.lang())[0]); }
+    const asked = F.asking(n) && !(was && F.asking(was)), moved = was && (was.status !== n.status || asked || (n.edit?.at ?? 0) !== (was.edit?.at ?? 0));
+    if (moved) { this.bell?.start(); navigator.vibrate?.([160, 80, 160]); if (this.now !== n.token) { if (asked && !document.querySelector('dialog[open]')) this.open(n); else this.c.toast(was.status === n.status && n.edit && !asked ? this.t.chg.t : say(n, this.c.lang())[0]); } }
   }
   async follow(token) { try { this.merge(await this.shop.get(token)); this.open(this.list.find((o) => o.token === token)); } catch { /* رابط قديم */ } }
 
-  open(o) { if (!o) return; this.now = o.token; this.sure = false; document.querySelectorAll('dialog[open]').forEach((d) => d !== this.track && d.close()); this.draw(); if (!this.track.open) this.track.showModal(); this.track.scrollTop = 0; $('#tr-h').focus({ preventScroll: true }); this.label(); }
+  open(o) { if (!o) return; this.now = o.token; this.sure = false; this.drop = 0; this.er = ''; document.querySelectorAll('dialog[open]').forEach((d) => d !== this.track && d.close()); this.draw(); if (!this.track.open) this.track.showModal(); this.track.scrollTop = 0; $('#tr-h').focus({ preventScroll: true }); this.label(); }
   draw() {
     const o = this.list.find((x) => x.token === this.now); if (!o) return; const t = this.t, [h, p] = say(o, this.c.lang()), tr = F.byTransfer(o), S = t.steps[tr ? 'transfer' : o.type], open = F.isOpen(o), dead = ['rejected', 'cancelled'].includes(o.status);
     const at = o.type === 'table' || tr ? { new: 0, pay: 1, making: 2, ready: 3, done: tr ? 5 : 4 }[o.status] : { new: 0, making: 1, ready: 2, done: 4 }[o.status], y = this.track.scrollTop, fee = o.fee;
-    const pics = [...new Set(o.lines.map((l) => l.id))].filter((id) => byId[id]).slice(0, 3);
+    const kept = o.lines.filter((l) => byId[l.id] && !l.ask), pics = [...new Set((kept.length ? kept : o.lines).map((l) => l.img ?? l.id))].slice(0, 3);
     this.track.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button>
-      <div class="scene${open ? ' live' : ''}" style="--tint:${byId[pics[0]]?.tint ?? '#c9a26a'}">${pics.map((id, i) => `<img src="${v(`img/c/${id}.webp`)}" alt="" style="--i:${i}">`).join('')}</div>
+      <div class="scene${open ? ' live' : ''}" style="--tint:${byId[(kept[0] ?? o.lines[0])?.id]?.tint ?? '#c9a26a'}">${pics.map((id, i) => `<img src="${v(`img/c/${id}.webp`)}" alt="" style="--i:${i}">`).join('')}</div>
       <div class="body"><p class="tno">${o.type === 'table' ? `${t.type.table} ${o.table}` : t.type[o.type]}<span>${o.ref}</span></p><h2 id="tr-h" tabindex="-1" aria-live="polite">${h}</h2><p class="lead">${o.status === 'rejected' && o.reason ? `${esc(o.reason)}. ` : ''}${p}</p>${this.lost > 2 ? `<p class="er">${t.off}</p>` : ''}
       ${dead ? '' : `<ol class="way">${S.map((s, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}><i></i>${s}</li>`).join('')}</ol>`}
-      ${o.status === 'pay' && tr ? this.transfer(o) : o.status === 'pay' ? `<div class="payup"><b>${t.cashier(this.iqd(F.total(o)))}</b><p>${t.tell(o.ref)}</p></div>` : ''}${o.eta && ['pay', 'making'].includes(o.status) ? `<p class="eta">${t.eta(o.eta)}</p>` : ''}
+      ${this.er ? `<p class="er" role="alert">${esc(this.er)}</p>` : ''}${F.asking(o) ? this.ask(o) : ''}${o.edit && open ? this.changed(o) : ''}
+      ${F.asking(o) ? '' : o.status === 'pay' && tr ? this.transfer(o) : o.status === 'pay' ? `<div class="payup"><b>${t.cashier(this.iqd(F.total(o)))}</b><p>${t.tell(o.ref)}</p></div>` : ''}${o.eta && ['pay', 'making'].includes(o.status) ? `<p class="eta">${t.eta(o.eta)}</p>` : ''}
       ${o.status === 'new' && this.shop.mode === 'server' && !(window.Notification?.permission === 'granted') ? `<button type="button" class="btn wide" data-a="notify">${t.notify}</button>` : ''}
       ${this.demo && open ? `<a class="btn wide" href="cashier.html">${t.demo}</a>` : ''}
-      <section class="bill"><h3>${t.items}</h3><ul>${o.lines.map((l) => `<li><b>${l.qty}</b><span>${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}${l.opts.length && this.c.lang() === 'ar' ? `<small>${l.opts.map(esc).join('، ')}</small>` : ''}</span><em>${money(l.unit * l.qty)}</em></li>`).join('')}</ul>
-        <p><span>${t.sum}</span><b>${this.iqd(o.sum)}</b></p>${fee ? `<p class="${fee.mode}"><span>${t.ship}</span><b>${fee.mode === 'gift' ? t.gift : fee.mode === 'free' ? t.free0 : fee.mode === 'fee' ? this.iqd(fee.amount) : t.ask}</b></p>${fee.mode === 'ask' ? '' : `<p class="all"><span>${t.total}</span><b>${this.iqd(F.total(o))}</b></p>`}<p><span>${t.how}</span><b>${tr ? (o.at.paid ? t.paid : t.transfer) : t.cash}</b></p><p class="ad"><span>${t.address2}</span><span>${esc(o.address)}</span></p>` : ''}</section>
+      <section class="bill"><h3>${t.items}</h3><ul>${o.lines.map((l) => `<li${l.ask ? ' class="gone"' : ''}><b>${l.qty}</b><span>${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}${l.opts.length && this.c.lang() === 'ar' ? `<small>${l.opts.map(esc).join('، ')}</small>` : ''}</span><em>${money(l.unit * l.qty)}</em></li>`).join('')}</ul>
+        <p><span>${t.sum}</span><b>${this.iqd(o.sum)}</b></p>${fee ? `<p class="${fee.mode}"><span>${t.ship}</span><b>${fee.mode === 'gift' ? t.gift : fee.mode === 'free' ? t.free0 : fee.mode === 'fee' ? this.iqd(fee.amount) : t.ask}</b></p>${fee.mode === 'ask' ? '' : `<p class="all"><span>${t.total}</span><b>${this.iqd(F.total(o))}</b></p>`}<p><span>${t.how}</span><b>${tr ? (o.at.paid ? t.paid : t.transfer) : t.cash}</b></p><p class="ad"><span>${t.address2}</span><span>${esc(o.address)}</span></p>` : ''}${o.at.paid && F.owed(o) ? `<p class="all"><span>${F.owed(o) > 0 ? t.dueMore : t.dueBack}</span><b>${this.iqd(Math.abs(F.owed(o)))}</b></p>` : ''}</section>
       <div class="more">${o.text ? `<a class="btn ghost wide" target="_blank" rel="noopener" href="${esc(waLink(o.text))}">${t.wa}</a>${this.demo ? `<details><summary>${t.waSee}</summary><pre>${esc(o.text)}</pre></details>` : ''}` : ''}
-        <a class="btn ghost wide" href="tel:+${SHOP.wa}">${t.call}</a>${open ? '' : `<button type="button" class="btn wide" data-a="again" data-tk="${o.token}">${t.again}</button>`}${o.status === 'new' ? `<button type="button" class="lk" data-a="cancel">${this.sure ? t.sure : t.cancel}</button>` : ''}</div></div>`;
+        <a class="btn ghost wide" href="tel:+${SHOP.wa}">${t.call}</a>${open ? '' : `<button type="button" class="btn wide" data-a="again" data-tk="${o.token}">${t.again}</button>`}${F.mayCancel(o) && !(F.asking(o) && o.lines.length === 1) ? `<button type="button" class="lk" data-a="cancel">${this.sure ? t.sure : t.cancel}</button>` : ''}</div></div>`;
     this.track.scrollTop = y;
   }
+
+  /** اسم الصنف بنكهته ولغة الزبون */
+  name(id, pick, ar) { const d = byId[id]; if (!d) return ar; const x = face(d, pick); return this.c.nm(x.title ?? x); }
+  /** صنف خلص بعد الطلب: السبب، والبدائل بصورها وفرق السعر، وضغطة وحدة تكفي */
+  ask(o) {
+    const t = this.t.offer, ar = this.c.lang() === 'ar'; return o.lines.map((l, i) => { if (!l.ask) return ''; const last = o.lines.length === 1, why = F.WHY.find((w) => w.ar === l.ask.why);
+      return `<section class="swap"><div class="old"><img src="${v(`img/t/${l.img ?? l.id}.webp`)}" alt=""><p><b>${esc(this.name(l.id, o.items[i]?.pick, l.ar))}</b><em>${t.gone}</em><small>${t.why}: ${esc(ar ? l.ask.why : why?.en ?? l.ask.why)}</small></p></div><h3>${t.t}</h3>
+        <ul>${l.ask.opts.map((p, k) => { const g = F.gap(l, p); return `<li style="--tint:${byId[p.id]?.tint ?? '#c9a26a'};--i:${k}"><button type="button" data-a="pick" data-u="${l.u}" data-at="${l.ask.at}" data-p="${k}"><img src="${v(`img/t/${p.img}.webp`)}" alt=""><span><b>${l.qty > 1 ? `${l.qty} × ` : ''}${esc(this.name(p.id, p.item?.pick, p.ar))}</b>${ar && p.opts.some((x) => !p.ar.includes(x)) ? `<small>${p.opts.filter((x) => !p.ar.includes(x)).map(esc).join('، ')}</small>` : ''}<em>${g ? (g > 0 ? t.more : t.less)(this.iqd(Math.abs(g))) : t.same}</em></span><i>${t.pick}</i></button></li>`; }).join('')}</ul>
+        <button type="button" class="lk" data-a="drop" data-u="${l.u}" data-at="${l.ask.at}">${this.drop === l.u ? (last ? this.t.sure : t.sure) : last ? t.off : t.drop}</button></section>`; }).join('');
+  }
+  /** شنو عدّل الكاشير بالطلب */
+  changed(o) { const c = this.t.chg, n = (x) => (this.c.lang() === 'ar' ? x.ar : this.name(x.id, null, x.ar)); return `<section class="chg"><h3>${c.t}</h3><ul>${o.edit.diff.map((x) => `<li>${esc(x.k === 'swap' ? c.swap(n(x), this.c.lang() === 'ar' ? x.from : this.name(x.was, null, x.from)) : x.k === 'qty' ? c.qty(n(x), x.from, x.qty) : c[x.k](n(x), x.qty))}</li>`).join('')}</ul></section>`; }
 
   /** بطاقة التحويل: المبلغ الكامل ورقم الحساب، وزر يدز الوصل. قبل ما تتحدد الأجرة ما يطلع مبلغ، حتى ما يحوّل ناقص */
   transfer(o) {
@@ -105,7 +123,7 @@ export class Account {
     const fld = (k, type, x = '') => `<div class="fld${bad && k === 'phone' ? ' bad' : ''}"><label for="ac-${k}">${t[k]}</label><input id="ac-${k}" name="${k}" type="${type}" value="${esc(f[k])}" ${x} ${bad && k === 'phone' ? 'aria-invalid="true" aria-describedby="ac-er"' : ''}>${bad && k === 'phone' ? `<p class="er" id="ac-er">${t.bad}</p>` : ''}</div>`;
     this.acct.innerHTML = `<button class="x" type="button" data-close aria-label="${t.close}"></button><div class="body"><h2 id="ac-h" tabindex="-1">${esc(t.hi(f.name.trim().split(/\s+/)[0]))}</h2><p class="small">${t.sub}</p>
       <div id="ac-card">${this.cardHtml ?? ''}</div>
-      <section><h3>${t.orders}</h3>${L.length ? `<ul class="hist">${L.map((o) => `<li><img src="${v(`img/t/${o.lines?.[0]?.id}.webp`)}" alt=""><div><b>${o.lines.map((l) => `${l.qty} × ${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}`).join(this.c.lang() === 'en' ? ', ' : '، ')}</b><small>${dt.format(o.at.new)} · ${this.iqd(F.total(o))} · ${t.isle[sk(o)]}</small></div><button type="button" class="lk" data-a="${F.isOpen(o) ? 'open' : 'again'}" data-tk="${o.token}">${F.isOpen(o) ? t.follow : t.again}</button></li>`).join('')}</ul>` : `<p class="small">${t.none}</p>`}</section>
+      <section><h3>${t.orders}</h3>${L.length ? `<ul class="hist">${L.map((o) => `<li><img src="${v(`img/t/${o.lines?.[0]?.img ?? o.lines?.[0]?.id}.webp`)}" alt=""><div><b>${o.lines.map((l) => `${l.qty} × ${esc(byId[l.id] ? this.c.nm(byId[l.id]) : l.ar)}`).join(this.c.lang() === 'en' ? ', ' : '، ')}</b><small>${dt.format(o.at.new)} · ${this.iqd(F.total(o))} · ${t.isle[sk(o)]}</small></div><button type="button" class="lk" data-a="${F.isOpen(o) ? 'open' : 'again'}" data-tk="${o.token}">${F.isOpen(o) ? t.follow : t.again}</button></li>`).join('')}</ul>` : `<p class="small">${t.none}</p>`}</section>
       <form id="ac-f" novalidate>${fld('name', 'text', 'autocomplete="name" maxlength="60"')}${fld('phone', 'tel', 'autocomplete="tel" inputmode="tel" maxlength="20" dir="ltr"')}${fld('address', 'text', 'autocomplete="street-address" maxlength="200"')}<button class="btn wide">${t.save}</button></form>
       ${L.length || f.name || f.phone || f.address ? `<button type="button" class="lk" data-a="wipe">${t.wipe}</button>` : ''}${this.demo ? `<a class="btn ghost wide" href="cashier.html">${t.demo}</a>` : this.shop?.mode === 'server' ? `<a class="lk crew" href="/cashier">${t.crew}</a>` : ''}</div>`;
     $('#ac-f').onsubmit = (e) => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); Object.assign(f, d); if (d.phone.trim() && !F.phoneOk(d.phone)) { this.drawMe(true); $('#ac-phone').focus(); return; } this.c.saveForm(); this.drawMe(); this.c.toast(t.saved); };
@@ -122,6 +140,10 @@ export class Account {
     else if (a === 'copy') { try { await navigator.clipboard.writeText(b.dataset.n); b.textContent = t.copied; setTimeout(() => { b.textContent = t.copy; }, 2200); } catch { getSelection().selectAllChildren($('.acc strong', this.track)); } }
     else if (a === 'wipe') { this.list = this.list.filter(F.isOpen); this.keep(); Object.assign(this.c.form, { name: '', phone: '', address: '', note: '' }); this.c.saveForm(); this.drawMe(); this.c.toast(t.wiped); }
     else if (a === 'cancel') { if (!this.sure) { this.sure = true; this.draw(); $('[data-a=cancel]', this.track).focus(); return; } try { this.merge(await this.shop.cancel(o.token)); } catch (er) { this.c.toast(er.message); await this.tick(); } this.draw(); this.label(); }
+    else if (a === 'pick' || a === 'drop') {
+      const u = +b.dataset.u; if (a === 'drop' && this.drop !== u) { this.drop = u; this.draw(); $(`[data-a=drop][data-u="${u}"]`, this.track)?.focus(); return; } this.track.querySelectorAll('.swap button').forEach((x) => { x.disabled = true; }); this.er = '';
+      try { this.merge(await this.shop.answer(o.token, { u, at: +b.dataset.at, pick: a === 'drop' ? 'drop' : +b.dataset.p })); } catch (er) { this.er = er.message; await this.tick(); } this.drop = 0; this.draw(); this.label(); $('#tr-h').focus({ preventScroll: true }); if (!this.er) this.track.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     else if (a === 'notify') { b.disabled = true; const r = await this.shop.notifyMe(o.token).catch(() => ({ ok: false })); this.c.toast(r.ok ? t.notified : r.reason === 'ios' ? t.ios : t.denied); if (r.ok) this.draw(); else b.disabled = false; }
   }
 }

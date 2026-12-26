@@ -366,6 +366,7 @@ CREATE TABLE IF NOT EXISTS wallet_secrets (
 export const DEFAULT_SETTINGS = {
   orders_open: true, // استقبال الطلبات من المنيو (إذا طفى، المنيو يرجع للواتساب بس)
   orders_gift_by: 'cashier', // منو يكدر يهدي توصيل مجاني: cashier (الكل) | manager | owner
+  orders_off: {}, // أصناف المنيو غير المتوفرة مؤقتاً، يوقفها الكادر من شاشة الطلبات
   orders_transfer: null, // حساب المحل للتحويل { label, number, name }، يكتبه صاحب المحل من شاشة الطلبات
   program_name: 'كارت الوفاء',
   require_order_no: true, // رقم الطلب إجباري على الكاشير لفتح الختم والصرف
