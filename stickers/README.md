@@ -17,7 +17,9 @@
 |---|---|
 | `print/chaienjoy-uvdtf-28x32cm-600dpi.png` | **ملف الطباعة:** عرض 28 سم، طول 32.5 سم، 41 ملصق (كل التصاميم، واثنين مكررات)، خلفية شفافة. ينكرر بطول الرول |
 | `singles/*.png` | كل ملصق لوحده، ارتفاعه 5 سم، 1200 DPI، خلفية شفافة |
-| `promo/post-1080x1350.jpg` | بوست ترويجي للسلسلة |
+| `promo/post-1080x1350.jpg` | بوست العرض: ملصق مع كل طلب، والذهبية ترقية حجم |
+| `promo/counter-a5.jpg` | نفسه بحجم A5 للكاونتر |
+| `promo/*-all-drinks.jpg` | نسخة بديلة: الذهبية ترقية حجم أو إضافة مجانية |
 | `CAMPAIGN.md` | فكرة الترويج |
 | `preview.jpg` | للمعاينة بس، مو للطباعة |
 
@@ -34,4 +36,4 @@
 2. `node tools/pills.js` ثم `node tools/labels.js` لشريط الاسم وأسماء المشاريب وكتابة الشعار.
 3. `python3 tools/finish.py` الحافة وارتفاع 5 سم.
 4. انسخوا `singles/*.png` لـ `work/out/`، وبعدها `python3 tools/sheet.py` لترتيب الشيت.
-5. `node tools/promo.js` للبوست.
+5. `node tools/promo.js` للبوستات الأربعة.
