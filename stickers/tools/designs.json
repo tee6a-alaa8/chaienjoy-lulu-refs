@@ -1,0 +1,322 @@
+{
+ "style": "Premium collectible sticker artwork for teenage girls and young women, in the SAME polished 3D animated-film look as the reference characters: soft studio key light, warm rim light, crisp micro-detail in fabric, hair and fur, glossy highlights, fresh saturated colours. Keep every character EXACTLY on-model with its reference: same face, eyes, hairstyle or hijab, outfit, colours, fabric pattern; only the pose and expression change. The sticker is printed only 5 cm tall, so: compact chunky composition that fills the frame, big face looking toward the viewer, very readable expression, thick simple shapes, clear silhouette. One single connected group: every prop touches or overlaps the main subject, no stray droplets, sparkles or floating specks. Whole subject inside the frame with a clear margin on every side, nothing cropped. Fully transparent background: no backdrop, no floor, no cast shadow, no glow, no outline, no sticker border. No text, letters or logos anywhere except what is already printed on the reference cup.",
+ "designs": {
+  "01-lulu-macaron": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-0.webp",
+    "menu/img/c/strawberry_matcha.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Lulu, the little girl with the green crocheted frog hat and red silk dress, sits on top of one giant glossy pink macaron with cream filling, little red shoes kicking happily toward the viewer. She holds the cup in both hands close to her chin and sips through a pink straw, cheeks puffed and rosy, eyes sparkling. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "02-lulu-love": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Lulu, the little girl with the green crocheted frog hat and red silk dress, hugs one huge puffy glossy pink-red heart balloon-cushion almost as big as herself, cheek squished against it, one eye winking, sweet open smile, one little foot kicked up behind her."
+  },
+  "03-lulu-luna": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-0.webp",
+    "lulu-card/public/img/live/luna-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Lulu, the little girl with the green crocheted frog hat and red silk dress, hugs Luna, the orange and white kitten with the red collar and golden bell, cheek to cheek in a tight loving hug, half-length portrait. Lulu's eyes are closed with a blissful smile; the kitten looks at the viewer with huge shiny eyes and a tiny smile, one paw on Lulu's cheek."
+  },
+  "04-peek-trio": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-0.webp",
+    "lulu-card/public/img/live/luna-0.webp",
+    "lulu-card/public/img/live/bunduq-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "A cute 'peeking' sticker: Lulu, the little girl with the green crocheted frog hat and red silk dress, peeks up from behind an invisible straight horizontal edge, only her head, hat and fingers gripping the edge are visible. Luna the orange kitten lies on top of the frog hat between its two eyes, looking down with paws dangling, and Bunduq the brown otter with the red knitted scarf peeks from the right, pressed close to Lulu's cheek with his paws on the same edge. All three have big curious sparkling eyes and mischievous smiles. The whole bottom of the artwork ends in one clean straight horizontal cut line."
+  },
+  "05-noor-selfie": {
+   "refs": [
+    "lulu-card/public/img/live/noor-0.webp",
+    "menu/img/c/bubble_milk_tea.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Noor, the young woman with the cream hijab and long black Chinese-style coat, takes a selfie, shown from the waist up: one arm stretched toward the viewer holding a phone in a glossy pink case with a small pearl charm strap, the other hand holds the drink next to her cheek. She winks with a playful confident smile, head tilted. The drink is the shop's real pink paper cup from the reference photo at a natural hand-held size: same pink cup, black lid, white base, black 'CHA i ENJOY' with 茶乙己 under it and the black diamond-star emblem, reproduced exactly, sharp and facing the viewer."
+  },
+  "06-noor-moon": {
+   "refs": [
+    "lulu-card/public/img/live/noor-0.webp",
+    "menu/img/c/strawberry_matcha.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Noor, the young woman with the cream hijab and long black Chinese-style coat, sits gracefully sideways inside the curve of a big puffy glossy golden crescent moon decorated with a cluster of pink cherry blossoms, white shoes dangling, holding the drink with both hands and smiling dreamily at the viewer. Her head is large in the frame. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "07-noor-queen": {
+   "refs": [
+    "lulu-card/public/img/live/noor-4.webp",
+    "menu/img/c/caramel_bubble_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Noor in her red and gold phoenix empress robe, cream hijab and golden crown, shown from the waist up with regal wide sleeves, raises the drink in one hand like a royal goblet and rests the other hand under her chin, with a proud, playful raised-eyebrow smile. Big pink peonies bloom around the bottom edge of the bust. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "08-lin-bouquet": {
+   "refs": [
+    "lulu-card/public/img/live/lin-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Lin, the young woman with the dusty-pink hijab and long mint floral dress, shown from the waist up, hugs an oversized bouquet of pink peonies, cream roses and baby's breath wrapped in blush paper with a satin ribbon, cheek resting on the flowers, eyes shining, soft delighted smile."
+  },
+  "09-lin-twirl": {
+   "refs": [
+    "lulu-card/public/img/live/lin-0.webp",
+    "menu/img/c/mango_strawberry_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Lin, the young woman with the dusty-pink hijab and long mint floral dress, twirls joyfully, long dress swirling in a full circle around her ankles, laughing, one arm raised high holding the drink. One thick glossy ribbon of pink strawberry milk spirals around her body, touching the dress, carrying two big fresh strawberries and one mango cube. Chunky, compact proportions with a large head. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "10-besties": {
+   "refs": [
+    "lulu-card/public/img/live/noor-0.webp",
+    "lulu-card/public/img/live/lin-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Two best friends from the waist up, pressed close together: Noor, the young woman with the cream hijab and long black Chinese-style coat, on the left and Lin, the young woman with the dusty-pink hijab and long mint floral dress, on the right. They touch heads and make one big heart shape together with their joined hands in front of them, both laughing with happy eyes at the viewer."
+  },
+  "11-luna-cup": {
+   "refs": [
+    "lulu-card/public/img/live/luna-0.webp",
+    "menu/img/c/caramel_bubble_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Luna, the orange and white kitten with the red collar and golden bell, sits inside the shop cup like a bathtub: big head, chest and front paws pop out of the top among glossy black boba pearls, paws hooked over the rim, one pearl balanced on her nose, delighted open smile, striped tail curling up beside her. The kitten's head is wider than the cup and takes the upper 60 percent of the picture; the cup is short in the frame. The drink is the shop's real cup from the reference photo: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "12-luna-bow": {
+   "refs": [
+    "lulu-card/public/img/live/luna-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Luna, the orange and white kitten with the red collar and golden bell, sits facing the viewer in coquette style: an oversized soft pink satin ribbon bow with long tails on top of her head, a string of pearls beside the bell, both front paws pressed on her own rosy cheeks, head tilted, giant shiny eyes with little heart-shaped highlights, tiny sweet smile, tail curled around her."
+  },
+  "13-luna-berry": {
+   "refs": [
+    "lulu-card/public/img/live/luna-0.webp",
+    "menu/img/c/strawberry_smoothie.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Luna, the orange and white kitten with the red collar and golden bell, wears a chunky knitted strawberry hood (red with cream seeds, green leaf top, her ears poking through) and sits hugging the drink with both front paws, sipping from a green straw, eyes big and round with joy, cheeks puffed. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "14-luna-nap": {
+   "refs": [
+    "lulu-card/public/img/live/luna-2.webp",
+    "lulu-card/public/img/live/luna-0.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Luna, the orange and white kitten with the red collar and golden bell, sleeps curled into a round ball on a tall fluffy pastel-pink cotton-candy cloud, hugging a puffy golden star cushion, wearing a small lavender satin sleep mask pushed up on her forehead, blissful smile, eyes closed, one paw hanging down over the cloud. Overall shape roughly square."
+  },
+  "15-bunduq-float": {
+   "refs": [
+    "lulu-card/public/img/live/bunduq-0.webp",
+    "menu/img/c/strawberry_smoothie.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Bunduq, the brown otter with the red knitted scarf floats on his back inside a round glossy pink donut swim ring with sprinkles, seen from the front and slightly above, feet up toward the viewer, hugging the drink on his belly and sipping with a super happy relaxed face, wearing heart-shaped pink sunglasses pushed up on his forehead so his eyes stay visible. Overall shape roughly square. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "16-bunduq-tulips": {
+   "refs": [
+    "lulu-card/public/img/live/bunduq-2.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Bunduq, the brown otter with the golden satin bow tie shyly offers a big bouquet of pink tulips tied with a white ribbon to the viewer with both paws, head tilted, blushing cheeks, big hopeful sparkling eyes, sweet smile, tail curled beside him."
+  },
+  "17-mimi-cake": {
+   "refs": [
+    "lulu-card/public/img/live/mimi-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Mimi, the girl panda with the cream hijab, small chef hat with a pink flower, and pink dress, proudly holds up a heart-shaped pink strawberry cream cake with whipped cream swirls and fresh strawberries on a small gold plate with one paw, the other paw touching her rosy cheek, eyes closed in happy smiling arcs, a tiny dot of cream on her nose."
+  },
+  "18-mimi-boba": {
+   "refs": [
+    "lulu-card/public/img/live/mimi-0.webp",
+    "menu/img/c/bubble_milk_tea.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Mimi, the girl panda with the cream hijab, small chef hat with a pink flower, and pink dress, sits like a round plush toy facing the viewer, legs forward showing pink paw-pad soles, hugging the drink against her tummy with both arms, head tilted, giant shiny loving eyes, blushing, sweet smile. The drink is the shop's real pink paper cup from the reference photo at a natural hand-held size: same pink cup, black lid, white base, black 'CHA i ENJOY' with 茶乙己 under it and the black diamond-star emblem, reproduced exactly, sharp and facing the viewer."
+  },
+  "19-dj-panda": {
+   "refs": [
+    "stickers/refs/old-dj.jpg",
+    "menu/img/c/mango_strawberry_milk.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "the DJ panda with the confident smirk, black hoodie with neon green, pink and yellow dragon and cloud embroidery, and black-and-neon headphones around the neck at a compact black DJ deck with glowing neon-edged turntables, one paw scratching a record, the other paw raising the drink high, one eye winking, head big in the frame, mid-beat lively lean. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "20-dj-chill": {
+   "refs": [
+    "stickers/refs/old-dj.jpg",
+    "menu/img/c/strawberry_smoothie.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "the DJ panda with the confident smirk, black hoodie with neon green, pink and yellow dragon and cloud embroidery, and black-and-neon headphones around the neck, now wearing the headphones on the ears, sits cross-legged like a plush toy, eyes closed in bliss, enjoying the music, sipping the drink through a straw, one glossy strawberry, one mango cube and one peach slice resting against the legs. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "21-boy-cookies": {
+   "refs": [
+    "stickers/refs/old-boycookies.jpg",
+    "stickers/refs/old-boy.jpg",
+    "menu/img/c/caramel_bubble_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "the boy with messy black hair, red and gold dragon-embroidered Tang jacket, white shirt, black track pants, green jade bracelet and red-black-yellow sneakers sits on a tall stack of two giant soft chocolate-chip cookies, legs swinging, sipping happily from the drink held in both hands, one eyebrow up playfully. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "22-boy-cup": {
+   "refs": [
+    "stickers/refs/old-boycup.jpg",
+    "stickers/refs/old-boy.jpg",
+    "menu/img/c/strawberry_matcha.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "the boy with messy black hair, red and gold dragon-embroidered Tang jacket, white shirt, black track pants, green jade bracelet and red-black-yellow sneakers sits relaxed on the ground leaning his back and one elbow on a big strawberry matcha cup as tall as his head, giving a cheerful thumbs-up to the viewer with a wide smile, one knee up. Boy and cup pressed close together. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo, large: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "23-girl-macaron": {
+   "refs": [
+    "stickers/refs/old-girlmac.jpg",
+    "stickers/refs/old-girl.jpg",
+    "menu/img/c/mango_strawberry_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "the girl with black fruit-decorated hair buns (strawberry and white blossom on one side, peach and mango on the other), coral-pink and sage-green hanfu dress with flowing green ribbons sits on ONE wide low pink-and-mint macaron; the girl is large and fills the upper three quarters of the picture, big face toward the viewer, the macaron is only a low seat. She holds the drink in one hand beside her cheek and blows a kiss to the viewer with the other, one eye winking, ribbons curling close to the body. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "24-girl-fruit": {
+   "refs": [
+    "stickers/refs/old-girlfruit.jpg",
+    "stickers/refs/old-girl.jpg",
+    "menu/img/c/mango_strawberry_milk.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "the girl with black fruit-decorated hair buns (strawberry and white blossom on one side, peach and mango on the other), coral-pink and sage-green hanfu dress with flowing green ribbons dances with a joyful laugh, skirt swirling, holding the drink up in one hand; one thick glossy ribbon of golden mango juice wraps around her close to the dress, carrying two strawberries, one peach and one mango cube, all touching the ribbon. Compact, large head. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "25-original-trio": {
+   "refs": [
+    "stickers/refs/old-trio.jpg",
+    "stickers/refs/old-boy.jpg",
+    "stickers/refs/old-dj.jpg",
+    "stickers/refs/old-girl.jpg"
+   ],
+   "aspect": "1:1",
+   "prompt": "Tight group hug portrait of the three original mascots from the waist up: the boy with messy black hair, red and gold dragon-embroidered Tang jacket, white shirt, black track pants, green jade bracelet and red-black-yellow sneakers on the left, the DJ panda with the confident smirk, black hoodie with neon green, pink and yellow dragon and cloud embroidery, and black-and-neon headphones around the neck taller in the middle with both arms around the others, and the girl with black fruit-decorated hair buns (strawberry and white blossom on one side, peach and mango on the other), coral-pink and sage-green hanfu dress with flowing green ribbons on the right. Heads pressed together, all laughing at the viewer, the two children making peace signs. No cups. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children."
+  },
+  "26-dj-lulu-party": {
+   "refs": [
+    "stickers/refs/old-dj.jpg",
+    "lulu-card/public/img/live/lulu-0.webp",
+    "lulu-card/public/img/live/luna-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Old mascot meets new family: the DJ panda with the confident smirk, black hoodie with neon green, pink and yellow dragon and cloud embroidery, and black-and-neon headphones around the neck carries Lulu, the little girl with the green crocheted frog hat and red silk dress, on his shoulders; she raises both arms cheering and wears a big happy open smile, while Luna the orange and white kitten with the red collar and golden bell pops out of the front pocket of his hoodie. Shown from the panda's waist up, compact stacked group. No cups. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children."
+  },
+  "27-girl-lulu": {
+   "refs": [
+    "stickers/refs/old-girl.jpg",
+    "lulu-card/public/img/live/lulu-0.webp",
+    "menu/img/c/strawberry_smoothie.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Old mascot meets new family: the girl with black fruit-decorated hair buns (strawberry and white blossom on one side, peach and mango on the other), coral-pink and sage-green hanfu dress with flowing green ribbons and Lulu, the little girl with the green crocheted frog hat and red silk dress, stand side by side from the waist up as best friends, cheek to cheek, sharing ONE drink between them with two straws, both sipping and looking at the viewer with sparkling happy eyes. The low-resolution reference pictures show the shop's original, much-loved mascot. Redraw this SAME mascot, instantly recognisable, with identical face, hair, outfit, colours and accessories, as a refreshed premium version with far finer detail, matching the look of the newer family. Natural hands, no stray black gloves on children. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "28-badge": {
+   "refs": [
+    "stickers/refs/old-badge.jpg",
+    "lulu-card/public/img/live/lulu-0.webp",
+    "stickers/refs/old-dj.jpg"
+   ],
+   "aspect": "1:1",
+   "prompt": "A collectible round ENAMEL PIN style badge refreshed from the reference badge: one large, completely FLAT, perfectly circular disc seen exactly straight on, plain matte warm cream (#FFF8EE) with no shading, no inner ring, no plate rim, no depth, not a dinner plate, surrounded by one thick glossy rust-orange ring (#A4471B). The disc is big and fills most of the picture. Lulu, the little girl with the green crocheted frog hat, and the DJ panda with the confident smirk, black hoodie with neon green, pink and yellow dragon and cloud embroidery, and black-and-neon headphones around the neck peek over the top edge of the disc side by side, only heads and hands visible, holding the ring. Along the bottom ring sit a glossy strawberry with leaves on the left, a peach and mango cubes on the right, joined by a thin swirl of pink milk that hugs the ring. The whole centre of the disc stays completely EMPTY plain cream."
+  },
+  "29-gold-lulu": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-4.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Rare golden collector's edition: Lulu in her red and gold empress robe with the golden phoenix crown on the green crocheted frog hat rides on the back of a chubby cute baby golden Chinese dragon with big friendly eyes, tiny horns and a curly mane, one arm raised in triumph, wide joyful smile. The dragon is glossy polished gold with warm cream belly, curled into a compact round shape."
+  },
+  "30-gold-luna": {
+   "refs": [
+    "lulu-card/public/img/live/luna-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Rare golden collector's edition: Luna, the orange and white kitten with the red collar and golden bell, poses like a classic lucky cat, sitting facing the viewer with one front paw raised in greeting and the other hugging a big glossy golden coin embossed with one simple four-pointed star, wearing a little red silk cape with gold trim, on a round red velvet cushion with gold tassels. Eyes sparkling, sweet confident smile."
+  },
+  "31-yasmin-fan": {
+   "refs": [
+    "lulu-card/public/img/live/mom-0.webp",
+    "menu/img/c/yellow_peach_four_seasons.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her purple and gold patterned robe, from the waist up, holds an open round silk fan painted with pink peach blossoms beside her cheek and raises the drink in the other hand, graceful playful wink. A small cluster of real pink peach blossoms and one ripe peach decorates the bottom edge of the bust. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "32-yasmin-lulu": {
+   "refs": [
+    "lulu-card/public/img/live/mom-2.webp",
+    "lulu-card/public/img/live/lulu-2.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Mother and daughter in matching jade green: Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her emerald green gold-embroidered robe hugs her little daughter Lulu from behind, cheek to cheek. Lulu wears the green crocheted frog hat and her green jade outfit from the reference. Both smile warmly at the viewer and together make one finger heart each. Half-length compact portrait."
+  },
+  "33-yasmin-cozy": {
+   "refs": [
+    "lulu-card/public/img/live/mom-1.webp",
+    "menu/img/c/bubble_milk_tea.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her navy blue and gold robe, close half-length portrait facing the viewer, hugs a plump dusty-pink heart-shaped velvet cushion with one arm and holds the drink against her cheek with the other hand, head tilted onto the cup, eyes open and sparkling, soft blissful smile, rosy cheeks. Her face is large in the frame. The drink is the shop's real pink paper cup from the reference photo at a natural hand-held size: same pink cup, black lid, white base, black 'CHA i ENJOY' with 茶乙己 under it and the black diamond-star emblem, reproduced exactly, sharp and facing the viewer."
+  },
+  "34-yasmin-dance": {
+   "refs": [
+    "lulu-card/public/img/live/mom-3.webp",
+    "menu/img/c/mango_sago.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her shining golden silk dress twirls and dances with a joyful open laugh, skirt swirling wide, one arm raised holding the drink, long gold satin ribbon curling close around her carrying two mango cubes and yellow flowers. Compact proportions, large head. The drink is the shop's real cup from the reference photo at a natural hand-held size: same tapered clear cup, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "35-yasmin-noor": {
+   "refs": [
+    "lulu-card/public/img/live/mom-0.webp",
+    "lulu-card/public/img/live/noor-0.webp",
+    "menu/img/c/strawberry_matcha.webp",
+    "menu/img/c/strawberry_smoothie.webp"
+   ],
+   "aspect": "1:1",
+   "prompt": "Two friends clink their drinks together in a cheerful toast, from the waist up, shoulder to shoulder: Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her purple and gold robe on the left holding the strawberry matcha cup, and Noor, the young woman with the cream hijab and long black Chinese-style coat, on the right holding the pink strawberry cup. Both laugh at the viewer with sparkling eyes. The two drinks are the shop's real cups from the reference photo at a natural hand-held size: same tapered clear cups, same layers and toppings, with its small gold print 茶乙己 and 'CHA i ENJOY' reproduced exactly, sharp, upright and facing the viewer."
+  },
+  "36-lulu-jump": {
+   "refs": [
+    "lulu-card/public/img/live/lulu-2.webp",
+    "lulu-card/public/img/live/bunduq-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Lulu in her green jade outfit from the reference with baggy pale-green trousers and the green crocheted frog hat rides piggyback on Bunduq, the chubby brown otter with the red knitted scarf, who runs happily toward the viewer; Lulu throws both arms up cheering with a huge open smile. Compact stacked group, big faces."
+  },
+  "37-drink-caramel": {
+   "refs": [
+    "menu/img/c/caramel_bubble_milk.webp",
+    "lulu-card/public/img/live/bunduq-0.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Drink sticker for caramel bubble milk with a mascot: Bunduq, the brown otter with the red knitted scarf hugs the big cup tightly from its right side, cheek squished on it, tongue licking a drop of caramel from his lips, eyes sparkling with craving. One thick glossy ribbon of golden caramel curls around the base of the cup and a small heap of big shiny black boba pearls sits in front of the base. The drink is the hero: the shop's real cup from the reference photo, large, straight upright and facing the viewer, about four fifths of the picture height, mouth-watering and razor sharp: same tapered clear cup, same layers, toppings and condensation, with its complete printed front (Orient Mellow at Hand, the four brand icons, the gold 茶乙己 and 'CHA i ENJOY') reproduced exactly and fully visible, never covered."
+  },
+  "38-drink-mango": {
+   "refs": [
+    "menu/img/c/mango_sago.webp",
+    "lulu-card/public/img/live/lulu-3.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Drink sticker for mango sago with a mascot: Lulu in her golden yellow silk dress and the green crocheted frog hat from the reference hugs the big cup from its left side, cheek resting on it, joyful open smile. A juicy mango half cut hedgehog-style, a few mango cubes and one thick ribbon of creamy white milk hug the base of the cup. The drink is the hero: the shop's real cup from the reference photo, large, straight upright and facing the viewer, about four fifths of the picture height, mouth-watering and razor sharp: same tapered clear cup, same layers, toppings and condensation, with its complete printed front (Orient Mellow at Hand, the four brand icons, the gold 茶乙己 and 'CHA i ENJOY') reproduced exactly and fully visible, never covered."
+  },
+  "39-drink-jasmine": {
+   "refs": [
+    "menu/img/c/mint_lemon_jasmine_tea.webp",
+    "lulu-card/public/img/live/mom-2.webp"
+   ],
+   "aspect": "3:4",
+   "prompt": "Drink sticker for jasmine lemon mint tea with a mascot: Yasmin, Lulu's elegant young mother, with dark brown hair in a loose romantic updo with soft face-framing strands and hair ornaments (hair uncovered, exactly as in the reference), in her emerald green gold-embroidered robe, with fresh white jasmine blossoms tucked in her hair, stands close behind the right side of the big cup, half-length, presenting it with both hands and a fresh charming smile, head leaning toward the cup. White jasmine flowers, a bright lemon slice, half a lemon and mint leaves cluster around the base of the cup. The drink is the hero: the shop's real cup from the reference photo, large, straight upright and facing the viewer, about four fifths of the picture height, mouth-watering and razor sharp: same tapered clear cup, same layers, toppings and condensation, with its complete printed front (Orient Mellow at Hand, the four brand icons, the gold 茶乙己 and 'CHA i ENJOY') reproduced exactly and fully visible, never covered."
+  }
+ }
+}
