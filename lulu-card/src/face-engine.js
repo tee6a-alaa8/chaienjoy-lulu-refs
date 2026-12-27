@@ -1,8 +1,8 @@
-// يشغّل خيط التعرّف وقت الحاجة، ويطفّيه بعد 10 دقايق بدون شغل حتى ترجع الذاكرة للسيرفر.
+// يشغّل خيط التعرّف وقت الحاجة، ويطفّيه بعد نص ساعة بدون شغل حتى ترجع الذاكرة للسيرفر.
 import { Worker } from 'node:worker_threads';
 
-export const SHOT = 112 * 112 * 3; // صورة وجه وحدة: RGB بدون ضغط
-const IDLE = 10 * 60000, SLOW = 20000;
+export const MAX_SHOT = 60000; // أكبر حجم لصورة وجه وحدة (JPEG بقياس 262×150، وبالعادة 12 كيلوبايت)
+const IDLE = 30 * 60000, SLOW = 20000;
 let worker = null, timer, seq = 0, stub = null;
 const jobs = new Map();
 
@@ -21,15 +21,15 @@ function start() {
   clearTimeout(timer); timer = setTimeout(() => { if (!jobs.size) stop('idle'); }, IDLE); timer.unref();
   return worker;
 }
-/** نجهّزه أول ما تنفتح الكاميرا، حتى يكون حاضر من توصل الصور */
+/** نجهّزه من تطلع شاشة الدخول على موبايل المحل، حتى يكون حاضر من توصل الصور */
 export const warm = () => { if (!stub) start(); };
-/** صور مقصوصة ورا بعض ← 128 رقم لكل صورة */
-export function embed(shots) {
-  if (stub) return stub(shots);
+/** قائمة صور ← 256 رقم لكل صورة (128 من كل موديل). flip = ناخذ معدل الوجه وصورته بالمراية: أدق، ووقت مضاعف، وقت التسجيل بس */
+export function embed(shots, flip = false) {
+  if (stub) return stub(shots, flip);
   return new Promise((ok, no) => {
     const w = start(), id = ++seq; w.ref();
     jobs.set(id, { ok, no, t: setTimeout(() => stop('التعرّف تأخر'), SLOW) });
-    w.postMessage({ id, shots: Uint8Array.from(shots) });
+    w.postMessage({ id, flip, shots: shots.map((s) => Uint8Array.from(s)) });
   });
 }
 export const useStub = (fn) => { stub = fn; }; // للفحوصات بس

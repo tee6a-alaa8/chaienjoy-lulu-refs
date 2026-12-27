@@ -339,7 +339,9 @@ CREATE TABLE IF NOT EXISTS staff_faces (
   data BLOB NOT NULL,               -- قياسات الوجه (أرقام) مشفّرة. ماكو أي صورة هنا
   stamp TEXT NOT NULL,              -- ختم الرمز وقت التسجيل: إذا تغيّر الرمز تنلغي البصمة
   created_at TEXT NOT NULL,
-  last_used_at TEXT
+  last_used_at TEXT,
+  base INTEGER,                     -- عدد المسحات الأساسية (فارغ = بصمة قديمة من موديل واحد)
+  power INTEGER                     -- قوة البصمة من 1 إلى 3، من تجربة الدخول وقت التسجيل
 );
 CREATE TABLE IF NOT EXISTS shop_phones (
   id TEXT PRIMARY KEY,              -- موبايلات المحل المسموح بيها الدخول ببصمة الوجه
@@ -586,6 +588,8 @@ function migrate(d) {
   for (const [col, type] of Object.entries(V4_EVENT_COLUMNS)) {
     if (haveEv.size && !haveEv.has(col)) d.exec(`ALTER TABLE events ADD COLUMN ${col} ${type}`);
   }
+  const haveF = new Set(d.prepare('PRAGMA table_info(staff_faces)').all().map((c) => c.name));
+  for (const col of ['base', 'power']) if (haveF.size && !haveF.has(col)) d.exec(`ALTER TABLE staff_faces ADD COLUMN ${col} INTEGER`);
   const haveR = new Set(d.prepare('PRAGMA table_info(play_rounds)').all().map((c) => c.name));
   if (haveR.size && !haveR.has('duel')) d.exec('ALTER TABLE play_rounds ADD COLUMN duel INTEGER');
   let added = false;

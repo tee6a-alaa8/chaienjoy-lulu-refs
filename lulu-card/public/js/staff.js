@@ -2,7 +2,7 @@
 // الكلام عن الزبون بصيغته: "عنده" للولد و"عندها" للبنت
 import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
-import { ensureRole, logout, myAccount } from './login.js';
+import { ensureRole, logout, myAccount, swapByFace } from './login.js';
 import { stampsWord, pointsN } from '/shared/program.js';
 import { DRINKS, CATEGORIES, drinkByKey } from '/shared/kitchen.js';
 
@@ -380,7 +380,7 @@ function switchStaff() {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.id) { pick = Number(t.dataset.id); d.querySelectorAll('.team .btn').forEach((b) => b.classList.toggle('on', b === t)); $('#swPin', d).focus(); }
     if (t.id === 'swNo') done();
-    if (t.id === 'swFace') logout();
+    if (t.id === 'swFace') { done(); const r = await swapByFace(); if (r?.name) { orderNo = ''; await refreshMe(); toast(`أهلاً ${r.name} 👋`, 'ok'); loadFeedback(); loadReview(); } return; }
     if (t.id === 'swOk') {
       if (!pick) { toast('اختار اسمك أول', 'err'); return; }
       try {

@@ -326,8 +326,8 @@ api.post('/staff/login', small, (req, res) => {
   const who = loginWithPin(String(req.body?.pin || '').trim());
   if (!who) { recordLoginFailure(req.ip); return res.status(401).json({ error: 'bad_pin', message: 'الرمز غلط' }); }
   clearLoginFailures(req.ip); FC.rested(req);
-  setSession(res, who); setFresh(res, who);
-  res.json({ role: who.role, id: who.id, name: who.name });
+  setSession(res, who); setFresh(res, who); const taught = FC.teach(req, who); // ما عرفنا وجهه قبل شوية؟ نتعلمه من رمزه
+  res.json({ role: who.role, id: who.id, name: who.name, ...(taught && { taught }) });
 });
 
 api.post('/staff/logout', (req, res) => { clearSession(res); res.json({ ok: true }); });
@@ -339,7 +339,7 @@ api.get('/staff/me', (req, res) => {
     orderRequired: settings.require_order_no !== false,
     team: u ? ST.teamNames() : [],
     vapidPublicKey: u ? vapidKeys().publicKey : null,
-    face: FC.status(req), // بصمة الوجه على موبايلات المحل المسموحة
+    face: FC.status(req, !u), // بصمة الوجه على موبايلات المحل المسموحة
     version: VERSION.version,
   });
 });

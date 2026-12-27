@@ -46,6 +46,9 @@ export async function ensureRole(min, { title = 'دخول الكاشير', hint 
   });
 }
 
+/** تبديل الموظف ببصمة الوجه: الكاميرا تفتح مباشرة. يرجّع الشخص الجديد، أو null إذا رجع */
+export async function swapByFace() { const a = await access(); return a ? a.enter({ min: 'cashier', title: 'تبديل الموظف', swap: true }) : null; }
+
 /** حسابي: بصمة وجهي، وموبايلات المحل */
 export async function myAccount() { const a = await access(); if (a) await a.account(); else toast('ما متوفرة هنا', 'err'); }
 
