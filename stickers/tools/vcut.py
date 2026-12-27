@@ -1,9 +1,9 @@
-# نسخة مفرغة بحدود فكتور: الشخصية وحدها، ارتفاعها الصافي 3 سم. تطلع: vec/<name>.json (المسار بالملم) + .jpg (الصورة وياها امتداد لون) + .png (1200 DPI بأطراف ناعمة)
+# نسخة مفرغة بحدود فكتور: الشخصية وحدها، ارتفاعها الصافي 3.5 سم. تطلع: v35/<name>.json (المسار بالملم) + .jpg (الصورة وياها امتداد لون) + .png (1200 DPI بأطراف ناعمة)
 import os,sys,json; sys.argv.append('--3cm')
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../work'))
 from finish import *
 from scipy import ndimage as N
-OUT='vec'; Q=2400/25.4; HQ=round(30*Q); PAD=round(2.5*Q); PX=1200/25.4; BLEED=.35
+OUT='v35'; HMM=35; Q=2400/25.4; HQ=round(30*Q); PAD=round(2.5*Q); PX=1200/25.4; BLEED=.35
 ARC={'03-lulu-luna','05-noor-selfie','08-lin-bouquet','10-besties','25-original-trio','26-dj-lulu-party','27-girl-lulu','32-yasmin-lulu','33-yasmin-cozy','35-yasmin-noor'}
 CROP={'05-noor-selfie':1,'19-dj-panda':.905}
 CLOSE={'07-noor-queen':.32,'31-yasmin-fan':.10}   # سد زخارف التاج والمروحة
@@ -67,17 +67,21 @@ def make_v(name):
     rgb=np.where(al[...,None]>0,s[...,:3]*255/np.maximum(al[...,None],1e-3),0); inside=fill(cs,m.shape)
     core=(cv2.erode((al>246).astype(np.uint8),disk(3))>0)&(m>0); edge=cv2.distanceTransform(m,cv2.DIST_L2,5)<.10*Q; bad=~core&(edge|(al<170)|(m==0))
     iy,ix=N.distance_transform_edt(~core,return_distances=False,return_indices=True); ext=rgb[iy,ix]; sm=cv2.GaussianBlur(ext,(0,0),.03*Q); rgb=np.where(bad[...,None],sm,rgb)
-    ys=np.concatenate([c[:,1] for c in cs]); f=30*Q/(ys.max()-ys.min()); K=f/Q                                   # ارتفاع المسار = 30.000 ملم
+    ys=np.concatenate([c[:,1] for c in cs]); f=HMM*Q/(ys.max()-ys.min()); K=f/Q   # ارتفاع المسار = 35.000 ملم
     if name in GOLD:   # خط ذهبي متصل بلا ثقوب، حدوده أنعم
         M=(inside>127).astype(np.uint8); M=N.binary_fill_holes(cv2.morphologyEx(cv2.copyMakeBorder(M,0,0,0,0,cv2.BORDER_CONSTANT),cv2.MORPH_CLOSE,disk(round(1.3*Q)))).astype(np.uint8)
-        o=(cv2.distanceTransform(1-M,cv2.DIST_L2,5)<.75*Q).astype(np.uint8); A=inside.astype(np.float32)[...,None]/255; rgb=rgb*A+gold(*m.shape)*(1-A); cs=curves(cv2.findContours(o,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE) and o,None,s1=.35)
+        o=(cv2.distanceTransform(1-M,cv2.DIST_L2,5)<.75*Q).astype(np.uint8)
+        # جسر ذهبي: الفراغ بين الإطار والشريط يمتلي ذهب حتى يصيرون قطعة وحدة
+        yb=np.where(o.any(1))[0].max(); xs=np.where(o)[1]; low=np.where(o[yb-round(1.03*Q):yb+1].any(0))[0]; hw=round((19.3/2-1.6)/K); c0=int(np.clip((xs.min()+xs.max())/4+xs.mean()/2,low.max()-hw,low.min()+hw) if low.max()-low.min()<2*hw else np.clip((xs.min()+xs.max())/4+xs.mean()/2,low.min()+hw,low.max()-hw)); br=np.zeros_like(o); br[yb-round(2.4*Q):yb+1,c0-hw:c0+hw]=1
+        o|=br&(o.cumsum(0)>0).astype(np.uint8); o=cv2.morphologyEx(o,cv2.MORPH_CLOSE,disk(round(.5*Q))); rc=c0
+        A=inside.astype(np.float32)[...,None]/255; rgb=rgb*A+gold(*m.shape)*(1-A); cs=curves(cv2.findContours(o,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE) and o,None,s1=.35)
     al2=np.concatenate(cs); lo=al2.min(0)-BLEED/K; hi=al2.max(0)+BLEED/K; lo=np.maximum(np.floor(lo),0); hi=np.minimum(np.ceil(hi),[m.shape[1],m.shape[0]])
     im=np.clip(rgb[int(lo[1]):int(hi[1]),int(lo[0]):int(hi[0])],0,255).astype(np.float32); w,h=round(im.shape[1]*K*PX),round(im.shape[0]*K*PX); im=cv2.resize(im,(w,h),interpolation=cv2.INTER_AREA).round().clip(0,255).astype(np.uint8)
     mmc=[(c-lo)*K for c in cs]; size=(np.array([hi[0]-lo[0],hi[1]-lo[1]])*K).tolist(); B=[bez(c) for c in mmc]
     A=fill([c*np.array([w/size[0],h/size[1]]) for c in mmc],(h,w),ss=8); b=np.concatenate(mmc); box=[*b.min(0).tolist(),*b.max(0).tolist()]
     Image.fromarray(im).save(f'{OUT}/{name}.jpg',quality=97,subsampling=0); x0,y0,x1,y1=int(box[0]/size[0]*w),int(box[1]/size[1]*h),int(np.ceil(box[2]/size[0]*w)),int(np.ceil(box[3]/size[1]*h))
     im[cv2.dilate(A,disk(4))==0]=0   # برا الشخصية فارغ تماماً
-    Image.fromarray(np.dstack([im,A])[y0:y1,x0:x1],'RGBA').save(f'{OUT}/{name}.png',dpi=(1200,1200)); json.dump({'size':size,'box':box,'px':[w,h],'paths':B},open(f'{OUT}/{name}.json','w'))
+    Image.fromarray(np.dstack([im,A])[y0:y1,x0:x1],'RGBA').save(f'{OUT}/{name}.png',dpi=(1200,1200)); json.dump({'size':size,'box':box,'px':[w,h],'paths':B,**({'rc':float((rc-lo[0])*K-box[0])} if name in GOLD else {})},open(f'{OUT}/{name}.json','w'))
     hol=[round(abs(cv2.contourArea(c.astype(np.float32))),2) for c in mmc]; print(name,'box %.2f x %.3f'%(box[2]-box[0],box[3]-box[1]),'nodes',sum(len(x['c']) for x in B),'areas',sorted(hol)[::-1][:7],'soft p50/p90 %.1f %.1f'%tuple(np.percentile(W,[50,90])),flush=True)
 if __name__=='__main__':
     from multiprocessing import Pool
