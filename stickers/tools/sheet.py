@@ -1,8 +1,8 @@
-# شيت الطباعة: عرض 28 سم، 600 DPI، خلفية شفافة. 5 سم: كل تصميم مرة، والنادر (الإطار الذهبي) ما يتكرر. ويا --3cm: كل تصميم 3 مرات، و--cut المفرغة بلا حواف (3 سم)
+# شيت الطباعة: عرض 28 سم، 600 DPI، خلفية شفافة. 5 سم: كل تصميم مرة، والنادر (الإطار الذهبي) ما يتكرر. ويا --3cm: كل تصميم 3 مرات
 from PIL import Image
 import glob,random,sys
 import os; os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)),'../work'))
-CUT='--cut' in sys.argv; S3=CUT or '--3cm' in sys.argv; HM=30 if S3 else 50; N=3 if S3 else 1; IN,OUT=('cut3','sheet3cut') if CUT else ('out3','sheet3') if S3 else ('out','sheet')
+S3='--3cm' in sys.argv; HM=30 if S3 else 50; N=3 if S3 else 1; IN,OUT=('out3','sheet3') if S3 else ('out','sheet')
 DPI=600; mm=DPI/25.4; SW=round(280*mm); M=5; G=2.6; H=round(HM*mm); use=280-2*M
 EXTRA={'01','02','03','11','12','13','16','31','32','33','34','36','37','38','39'};  # اللي ينكررون إذا بقى مكان
 idn=lambda p:p.split('/')[-1][:2]
@@ -49,11 +49,8 @@ SH=round((2*M+R*HM+(R-1)*3)*mm); S=Image.new('RGBA',(SW,SH),(255,255,255,0)); im
 for i,x in enumerate(cur):
     gap=(use-sum(w[p] for p in x))/(len(x)-1); X=M; y=round((M+i*(HM+3))*mm)
     for p in x:
-        if p not in ims:
-            im=Image.open(p); h=round(im.height/2) if CUT else H; t=im.convert('RGBa').resize((round(im.width*h/im.height),h),Image.LANCZOS).convert('RGBA')
-            if CUT: t.putalpha(t.getchannel('A').point(lambda v:255*(v>127)))   # شفافية حادة: الحبر الأبيض ما يطلع هالة
-            ims[p]=t
-        S.paste(ims[p],(round(X*mm),y+(H-ims[p].height)//2)); X+=w[p]+gap
+        if p not in ims: im=Image.open(p); ims[p]=im.convert('RGBa').resize((round(im.width*H/im.height),H),Image.LANCZOS).convert('RGBA')
+        S.paste(ims[p],(round(X*mm),y)); X+=w[p]+gap
     print(len(x),'gap %.1f'%gap,[idn(p) for p in x])
 S.save(OUT+'.png',dpi=(DPI,DPI)); print('clash',s,S.size,'%.1f x %.1f cm'%(SW/mm/10,SH/mm/10))
 pv=S.convert('RGBa').resize((1800,round(1800*SH/SW)),Image.LANCZOS).convert('RGBA'); bg=Image.new('RGB',pv.size,(196,205,214)); bg.paste(pv,(0,0),pv); bg.save(OUT+'-prev.png')
