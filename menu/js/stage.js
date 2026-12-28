@@ -6,6 +6,7 @@ import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
 import { v } from './rev.js';
 import { HD } from './hd.js';
+import { Squad, TEAM } from './squad.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -39,7 +40,7 @@ export class Stage {
   /** o: { reduced, hook(), name(d), slogan(d), ing(id), step(name), change(d, cat), play(on) } */
   constructor(o) {
     Object.assign(this, { o, list: [], i: 0, pos: 0, p: 0, word: '', land: 1, big: 0, bigV: 0, drag: null, box: {}, intro: null, spin: 0, temp: {}, turn: null, gust: 0, fold: 0, foldTo: 0, leave: null, was: null });
-    this.el = $('#stage'); this.pin = $('#pin'); this.gl = new GL($('#film')); this.scene = new Scene(this.gl);
+    this.el = $('#stage'); this.pin = $('#pin'); this.gl = new GL($('#film')); this.scene = new Scene(this.gl); this.squad = new Squad(this.gl, o.reduced || !!navigator.connection?.saveData);
     for (const k of ['steps', 'cafe', 'veil', 'fill', 'knob', 'flat']) this[k] = $('#' + k);
     this.wordEl = $('#word'); this.pen = document.createElement('canvas').getContext('2d');
     new ResizeObserver(() => this.measure()).observe(this.pin); document.fonts?.addEventListener('loadingdone', () => this.measure());
@@ -138,7 +139,7 @@ export class Stage {
     if (!text || (!again && text === this.word && mode === this.wmode)) return; const alt = this.word && !again; this.word = text; this.wmode = mode; const { W, H, low, wide, top, head, floor, floor2, word, word2, cup } = this.box, d = this.d, F = d.food, deep = mode !== 'shelf', near = mode === 'near', r = this.shape(d).r; if (!W) return;
     this.pen.font = `900 100px ${getComputedStyle(this.wordEl).fontFamily}`; const n = document.createElement('div'), cols = [];
     if (wide) {
-      const fw = F ? this.size(d) * r : 0, half = near ? Math.min(H * (F ? 0.92 : 1.22) * r, W * 0.24) : deep ? (F ? Math.min((floor2 - head) * 0.82 * r, W * 0.155) * 1.2 : Math.min((floor2 - head) * 0.9, 900) * Math.max(0.25, r) * 1.35) : F ? fw * 1.06 : cup * 0.36, w = Math.min(560, (deep ? W * 0.445 : F ? W * 0.45 : W * 0.41 - cup * 0.2) - half - W * 0.03), y = deep ? head : top, h = (deep ? floor2 : floor) - y, ws = text.split(' '), name = text === this.o.name(d) || text === this.o.hook();
+      const fw = F ? this.size(d) * r : 0, half = near ? Math.min(H * (F ? 0.92 : 1.22) * r, W * 0.24) : deep ? (F ? Math.min((floor2 - head) * 0.82 * r, W * 0.155) * 1.2 : Math.min((floor2 - head) * 0.9, 900) * Math.max(0.25, r) * (TEAM(d) ? 1.66 : 1.35)) : F ? fw * 1.06 : cup * 0.36, w = Math.min(560, (deep ? W * 0.445 : F ? W * 0.45 : W * 0.41 - cup * 0.2) - half - W * 0.03), y = deep ? head : top, h = (deep ? floor2 : floor) - y, ws = text.split(' '), name = text === this.o.name(d) || text === this.o.hook();
       if ((name || near) && ws.length > 1) { let b = null; for (let k = 1; k < ws.length; k++) { const p = this.fit(ws.slice(0, k).join(' '), w, h * 0.6), q = this.fit(ws.slice(k).join(' '), w, h * 0.6), px = Math.min(p.px, q.px); if (!b || px > b.px) b = { px, p, q }; } cols.push([b.p.L, 0, b.px], [b.q.L, 1, b.px]); }
       else { if (alt) this.flip = !this.flip; const p = this.fit(text, w, h * 0.62); cols.push([p.L, this.flip ? 1 : 0, Math.min(p.px, H * 0.24)]); }
       for (const c of cols) { const start = c[1] === 0, left = start === (this.rtl > 0); Object.assign(c, { css: `left:${left ? W / 2 - half - w : W / 2 + half}px;width:${w}px;top:${y}px;height:${h}px` }); }
@@ -240,7 +241,7 @@ export class Stage {
     this.bigV += (this.big - this.bigV) * (1 - Math.exp(-dt * 8)); const h = mix(mix(h0, hD, D), hN, near) * (1 - Math.min(off, 1) * 0.25) * (1 + this.bigV * (d.xlImg ? 0.12 : 0.1)) * (wide || low ? 1 : 1 - (F ? 0.2 : 0.06) * un * ease(ramp(p, tail, tail + TAIL * 0.5))), hw = h * g.r;
     // القريب: يبين فم الكوب أول، وبعدها الكاميرا تنزل عليه وهو يلف
     const rim = F ? 0 : meta(id).r, pan = ease(ramp(p, NEAR * 0.72, 1.36)), yN = F ? H * (wide || low ? 0.5 : 0.4) : mix(wide || low ? head + 10 + hN / 2 : Math.max(head + 12 + hN / 2, H * 0.44), SWAY.has(id) || (!F && meta(id).l) ? (wide || low ? H * 0.5 : Math.max(H * 0.42, floor2 - H * 0.16 - hN / 2)) : hN * (0.5 - rim) - 14, pan);
-    const close = ease(ramp(p, tail, tail + TAIL * 0.5)) * un, y = mix(mix(floor - 10 - (h0 * (1 - Math.min(off, 1) * 0.25)) / 2, y0 + room * (wide ? 0.5 : 0.54), D), yN, near) - off * off * 9 + bob * 5 * (1 - near * 0.4) + (1 - up) * H * 1.05, x = cx + Math.sign(o) * gap * off ** 0.86 + (wide || low ? 0 : this.rtl * W * (F ? 0.2 : 0.16) * close);
+    const close = ease(ramp(p, tail, tail + TAIL * 0.5)) * un, y = mix(mix(floor - 10 - (h0 * (1 - Math.min(off, 1) * 0.25)) / 2, y0 + room * (wide ? 0.5 : 0.54), D), yN, near) - off * off * 9 + bob * 5 * (1 - near * 0.4) + (1 - up) * H * 1.05, x = cx + Math.sign(o) * gap * off ** 0.86 + (wide || low || TEAM(d) ? 0 : this.rtl * W * (F ? 0.2 : 0.16) * close);
     const rot = still ? 0 : (beat(me, 0.75) * 1.3 * (1 - near * 0.5) - Math.sin(ramp(p, 0.1, OPEN) * Math.PI) * 3.4 * un + D * Math.sin(q * 1.15) * 3 + o * 6 + (1 - up) * 26 - Math.sin(ramp(u, 0.3, 0.84) * Math.PI) * 5) * (Math.PI / 180);
     // اللف: يتمايل وهو جاي، يلف لفّة من شعار لشعار والكاميرا على جسمه، ويرجع يتمايل بهدوء ويا المكونات. كلها منحنى واحد بدون وگفات
     const lead = ramp(p, 0.1, 1.14), orbit = ramp(p, 1.14, HOLD), face = (v, k) => v + (Math.round(v / k) * k - v) * f, turn = still ? 0 : (SWAY.has(id) ? 0.5 * un * Math.sin(ease(ramp(p, 0.1, HOLD + 0.2)) * P * 2) : face(-0.4 * Math.sin(lead * lead * (2 - lead) * P) + P * orbit * (0.42 + orbit * (2.16 - 1.58 * orbit)), P)) + 0.36 * Math.sin(q * 1.7) * ramp(p, HOLD, OPEN + 0.2) * un + beat(me, 0.55) * 0.1 * (1 - near) - o * 0.6 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 0.8;
@@ -253,7 +254,8 @@ export class Stage {
     const cold = COLD(d), steam = mist(d, g.r, off, true);
     const tint = rgb(part ? ING[part].c : d.tint), G = this.glow ??= [...tint]; for (let i = 0; i < 3; i++) G[i] += (tint[i] - G[i]) * (still ? 1 : 1 - Math.exp(-dt * 4));
     const dim = mix(1, 0.44, Math.min(1, off)), al = low ? clamp(1 - off * 1.5) : 1, gl0 = ramp(p, 0.3, NEAR + 0.1), wet = cold && !meta(id).n ? 0.85 : 0;
-    this.scene.draw({ id: d.id, steam, gx: Math.sign(o) * gap * off ** 0.86, x, y, hw, top: 0.5 / g.r, rot, parts: d.parts, q: still ? 0 : q * un, spin: p * 1.25 + (still ? 0 : time * 0.12), time: still ? 0 : time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? ramp(u, 0.36, 0.98) : 0, glow: [...G, (0.2 + D * 0.14) * (1 - near * 0.5) * ramp(u, 0.5, 1)],
+    const crew = TEAM(d), team = crew && gl.po ? () => this.squad.draw({ x, y, h, hw, busy, dir: -this.rtl, p, near, W, q: still ? 0 : q * un, un, off, close, wide, low, time: still ? 0 : time, in: ramp(u, 0.84, 1) * (T ? 1 : up) }) : null; this.squad.live(!!crew && off < 0.5 && !document.hidden);
+    this.scene.draw({ id: d.id, steam, gx: Math.sign(o) * gap * off ** 0.86, x, y, hw, top: 0.5 / g.r, rot, parts: d.parts, q: still ? 0 : q * un, team, spin: p * 1.25 + (still ? 0 : time * 0.12), time: still ? 0 : time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? ramp(u, 0.36, 0.98) : 0, glow: [...G, (0.2 + D * 0.14) * (1 - near * 0.5) * ramp(u, 0.5, 1)],
       cup: () => (M ? gl.cake(pic(d), x - (S.x * h * g.q - (wide || low ? 0 : this.rtl * W * 0.045)) * near, y + S.y * h * g.q * near, h * g.q, rot * 0.7, { dim, al, turn: spin, a: 0, b: nod * 0.8, j: jelly, glint: near * 0.3, time: ramp(p, 0.5, HOLD) }) : F ? gl.food(pic(d), x, y, h * g.q, rot, { dim, al, a: lean, b: nod, j: jelly, glint: near * 0.34, time: ramp(p, 0.5, HOLD) }) : (() => { // وهو يتبدل: القديم يلف ويختفي، والجديد يكمّل نفس اللفّة ويوصل بوجهه
         if (T) gl.cup(T.id, x, y, h, rot, { a: turn + tc * 1.35, al: 1 - ramp(tc, 0.5, 0.72) });
         if (ready) gl.cup(id, x, y, h, rot, { hd: this.warmed === d && HD.has(id) && !navigator.connection?.saveData, a: turn - (1 - tc) * 1.5, dim, al: T ? ramp(tc, 0.3, 0.52) : al, wet, glint: near * Math.sin(gl0 * Math.PI) * 0.9 + (T ? Math.sin(tc * Math.PI) * 0.5 : 0), time: T ? tc : gl0 });

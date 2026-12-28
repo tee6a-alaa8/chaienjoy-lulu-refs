@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { SHOTS, FIT_TXT } from '../js/fit.js';
 import { byId, extrasOf, extraPrice, extraName, inCat } from '../js/data.js';
 import { KIND, hasPiece } from '../js/scene.js';
+import { TEAM } from '../js/squad.js';
+import { TXT as T } from '../js/i18n.js';
 
 const img = (f) => new URL(`../img/${f}`, import.meta.url);
 
@@ -28,4 +30,15 @@ test('المكونات الطايرة: كل مكوّن بكل صنف إله صو
     assert.ok(hasPiece(p), `${d.id}: ${p}`);
     for (const [k, f] of Object.entries(files)) if (Array.isArray(KIND[k]) ? KIND[k].includes(p) : p in KIND[k]) assert.ok(existsSync(img(`${f(p)}.webp`)), `${d.id}: ${f(p)}`);
   }
+});
+test('عمر وياسمين يم الكوب: ويا مشاريب البروتين بس، وملفاتهم موجودة وخفيفة', () => {
+  assert.deepEqual(Object.values(byId).filter(TEAM).map((d) => d.id).sort(), ['oreo_protein', 'strawberry_protein']);
+  for (const [f, max] of [['squad.mp4', 1000], ['squad.webp', 120], ['omar.webp', 80], ['yasmin.webp', 80], ['o2_s.webp', 20], ['y2_s.webp', 20]]) { const kb = statSync(img(`p/${f}`)).size / 1024; assert.ok(kb > 2 && kb < max, `${f}: ${kb} KB`); }
+});
+test('شريط البروتين: سطرين قصار بكل لغة، بدون گ وبدون غرامات', () => {
+  for (const l of ['ar', 'en']) for (const [a, b] of T[l].gymB) { assert.ok(a && b); assert.ok(a.length <= 34 && b.length <= 40, `${l}: ${a} / ${b}`); }
+  assert.ok(!/گ/.test(JSON.stringify([T.ar.gymB, T.ar.prot, T.ar.gym]))); assert.ok(!/\d+\s*(غم|غرام|g\b|سعرة)/.test(JSON.stringify([T.ar.gymB, T.en.gymB])));
+});
+test('كلام المحل: «مفتحين 24 ساعة» دائماً', () => {
+  for (const f of ['fit', 'i18n', 'voice', 'slogans', 'order', 'flow', 'app']) assert.doesNotMatch(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), /مفتوح(ين)? (24|٢٤)/, f);
 });

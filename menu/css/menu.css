@@ -292,6 +292,30 @@ input[type=text],input[type=tel]{width:100%;min-height:54px;border-radius:16px;b
 .chg{margin:18px 0;border-radius:20px;padding:14px 18px;background:#ffffff14}.chg h3{font:800 17px/1.4 var(--disp)}.chg ul{list-style:none;padding:0;margin-top:6px;display:grid;gap:5px;font-weight:600}
 @media(max-width:359px){.swap li button{grid-template-columns:50px 1fr}.swap li img{width:50px;height:60px}.swap li i{grid-column:1/-1;text-align:center}}
 
+.after button{max-width:100%;min-width:0}.after button>span,.hop>span{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:start}.hop>span{text-align:center}
+@media(max-width:400px){.after{padding-inline:62px}.after button{gap:7px;padding:0 10px;font-size:13px}.after img{height:34px}.hop button{width:58px;gap:6px}html[lang=en] .hop span{font-size:13.5px}}
+@media(max-height:519px) and (orientation:landscape){.deep .foot2{flex:0 1 250px}.hop>span{display:none}.hop{max-width:none}.after{padding-inline:62px}.after button{font-size:12px;padding:0 10px;gap:6px;min-height:44px}.after img{height:32px}.hop button{width:56px;height:44px;gap:5px}.hop img{height:30px;max-width:24px}}
+/* ───── شريط الأبطال وتاب البروتين: يبينون من أول شاشة ───── */
+.depts{grid-template-columns:1.18fr 1.04fr 1.02fr 1.08fr .92fr}@media(max-width:519px){.depts{width:calc(100% - 16px)}.depts button,.depts a{font-size:clamp(12px,3.3vw,14px)}}.depts .prot{color:#ffc46b}.depts .prot img{height:34px}
+.gymbar{position:relative;display:flex;align-items:center;gap:11px;width:calc(100% - 24px);max-width:520px;height:54px;margin:0 auto 7px;padding-inline:8px 16px;border-radius:18px;overflow:hidden;color:#2a1608;text-decoration:none;background:linear-gradient(100deg,#ffd58d,#ffc46b 45%,#f0a044);box-shadow:0 8px 22px #0005}
+.gymbar::before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,#fff8 50%,transparent 60%) no-repeat 130% 0/300% 100%;animation:shine 6.5s 1.2s ease-in-out 3}@keyframes shine{0%,62%{background-position:130% 0}100%{background-position:-40% 0}}
+.gb-i{flex:none;display:flex;position:relative}.gb-i img{width:42px;height:42px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #7a2c10}.gb-i img+img{margin-inline-start:-13px}
+.gb-t{position:relative;flex:1;min-width:0;height:100%}.gb-t>span{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:1px;opacity:0;transform:translateY(9px);transition:opacity .4s,transform .4s cubic-bezier(.2,.8,.2,1)}.gb-t .now{opacity:1;transform:none}
+.gb-t b{font:800 clamp(14.5px,4vw,17px)/1.35 var(--disp);white-space:nowrap}.gb-t small{font:600 clamp(12.5px,3.3vw,14px)/1.35 var(--disp);color:#5a2d10;white-space:nowrap}
+.gymbar>i{flex:none;position:relative;width:10px;height:10px;border:solid currentColor;border-width:0 0 2.6px 2.6px;transform:rotate(45deg)}html[dir=ltr] .gymbar>i{transform:rotate(225deg)}
+@media(max-height:700px) and (orientation:portrait){.gymbar{height:42px;margin-bottom:5px;border-radius:14px}.gb-i img{width:32px;height:32px}.gb-t small{display:none}}
+@media(max-height:519px) and (orientation:landscape){.gymbar{display:none}}
+@media(min-width:820px) and (min-aspect-ratio:21/20) and (min-height:520px){.depts{max-width:640px}.gymbar{height:50px}}
+.gb-t>span>*{overflow:hidden;text-overflow:ellipsis}
+/* مشروب البروتين: عمر وياسمين يم الكوب بنهاية القصة، فأسماء المكونات ما تنكتب فوگهم */
+.team.end .steps li+li span{opacity:0;visibility:hidden}
+@media(max-width:380px){.depts{padding:3px;gap:0}.depts button,.depts a{font-size:12px;letter-spacing:-.01em}}
+/* الشخصيتين بالكرت وبورقة التفاصيل */
+.shot.tm{isolation:isolate}.shot.tm .fg{position:absolute;bottom:7px;height:54%;width:auto;filter:drop-shadow(0 6px 8px #0006)}.shot.tm .omar{inset-inline-end:3%}.shot.tm .yasmin{inset-inline-start:5%;height:51%}
+.hd.tmh{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding-inline-end:12px}.hd.tmh h2{font-size:clamp(25px,7.8vw,42px)}
+.duoc{display:flex;align-items:flex-end;justify-content:center;margin-top:38px}.hd .duoc img{flex:none;width:auto;max-width:none;margin:0;height:200px}.hd .duoc .fg{position:relative;z-index:1;margin:0 0 6px;height:102px;filter:drop-shadow(0 6px 8px #0006)}.hd .duoc .yasmin{height:97px}.hd .duoc .fg:first-child{margin-inline-end:-12px}.hd .duoc .fg:last-child{margin-inline-start:-12px}
+@media(max-width:380px){.hd .duoc img{height:174px}.hd .duoc .fg{height:86px}.hd .duoc .yasmin{height:82px}}
+@media(min-width:900px){.drink .hd.tmh{padding-inline:12px}.drink .duoc{flex:1;min-height:0;width:100%;margin:18px 0 0}.drink .hd .duoc img{height:100%;max-height:380px;align-self:flex-end;margin:0}.drink .hd .duoc .fg{height:52%;max-height:196px;margin-bottom:10px}.drink .hd .duoc .yasmin{height:49%;max-height:186px}}
 /* ───── قسم الأبطال ───── */
 .gym{gap:8px}.gym::before,.gymgo::before{content:"";width:18px;height:18px;flex:none;background:currentColor;-webkit-mask:var(--db) center/contain no-repeat;mask:var(--db) center/contain no-repeat;--db:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 5v14M3.5 8.5v7M17 5v14M20.5 8.5v7M7 12h10'/%3E%3C/svg%3E")}
 .gymgo{display:none!important}[data-cat=protein][aria-pressed=true]+.gymgo{display:flex!important;flex:none;align-items:center;gap:7px;min-height:36px;margin:4px 0;padding:0 14px;border-radius:99px;background:#ffc46b;color:#2a1608;font-weight:800;font-size:15px;white-space:nowrap;text-decoration:none;position:relative}.gymgo::after{content:"";position:absolute;inset:-4px 0}

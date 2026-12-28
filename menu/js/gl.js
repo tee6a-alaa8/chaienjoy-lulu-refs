@@ -56,6 +56,11 @@ float hd=k.x-m.x-m.y*.055,tl=m.x-k.y-m.y*.04,A=smoothstep(0.,.028,hd)*smoothstep
 if(b.w>0.){o=vec4(b.rgb*b.w,b.w)*textureLod(t,u,4.6).a*A;return;} // الظل ناعم
 vec3 c=q.rgb*(mix(.72,1.,R)+.07*sin(m.x*34.-T*2.6)*R);c+=q.a*.16*exp(-pow((min(hd,tl)-.03)/.012,2.))*(1.-m.y);o=vec4(min(c,vec3(q.a)),q.a)*A;}`;
 
+// شخصية من لوحة بنصّين: الألوان فوگ وحدودها جوّه. b مكانها باللوحة، وk ضوئها وظهورها
+const FT = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D t;uniform vec4 b,k;
+void main(){vec2 u=vec2(mix(b.x,b.y,v.x),clamp(v.y,.003,.997)*.5);float a=smoothstep(.06,.94,texture(t,u+vec2(0.,.5)).r);o=vec4(texture(t,u).rgb*a*k.x,a)*k.y;}`;
+
 const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const META = {};
 /** قياسات الكوب: q العرض÷الارتفاع، c مركز الجسم، w نص عرضه، r نص العرض÷الارتفاع */
@@ -71,7 +76,7 @@ export class GL {
     const g = this.c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.g = null; if (!g) return;
     const sh = (k, s) => { const x = g.createShader(k); g.shaderSource(x, s); g.compileShader(x); return x; };
     const mk = (vs, fs, at, un) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, vs)); const f = sh(g.FRAGMENT_SHADER, fs); g.attachShader(p, f); at.forEach((n, i) => g.bindAttribLocation(p, i, n)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.warn('shader', g.getShaderInfoLog(f) || g.getProgramInfoLog(p)); return null; } const o = { p }; for (const n of un) o[n] = g.getUniformLocation(p, n); g.useProgram(p); g.uniform1i(g.getUniformLocation(p, 't'), 0); if (o.w !== undefined) g.uniform1i(o.w, 1); if (o.u !== undefined) g.uniform1i(o.u, 2); return o; };
-    this.pb = mk(VB, FB, ['a', 'b'], ['V']); this.pc = mk(VQ, FC, ['p'], ['M', 'w', 'u', 'e', 's', 'L', 'g', 'k', 'al']); this.pf = mk(VQ, FF, ['p'], ['M', 'k', 'b', 'r']); this.pr = mk(VQ, FR, ['p'], ['M', 'w', 'k', 'b']); this.pm = mk(VM, FM, ['p', 'w', 'u', 'n', 'l'], ['R', 'c', 'B', 'd', 'k']); if (!this.pb || !this.pc || !this.pf || !this.pr) return; this.M = {}; this.F = null;
+    this.pb = mk(VB, FB, ['a', 'b'], ['V']); this.pc = mk(VQ, FC, ['p'], ['M', 'w', 'u', 'e', 's', 'L', 'g', 'k', 'al']); this.pf = mk(VQ, FF, ['p'], ['M', 'k', 'b', 'r']); this.pr = mk(VQ, FR, ['p'], ['M', 'w', 'k', 'b']); this.po = mk(VQ, FT, ['p'], ['M', 'b', 'k']); this.pm = mk(VM, FM, ['p', 'w', 'u', 'n', 'l'], ['R', 'c', 'B', 'd', 'k']); if (!this.pb || !this.pc || !this.pf || !this.pr) return; this.M = {}; this.F = null;
     this.vq = g.createVertexArray(); g.bindVertexArray(this.vq); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     this.vb = g.createVertexArray(); g.bindVertexArray(this.vb); this.buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, this.buf); this.d = new Float32Array(MAX * 32); g.bufferData(g.ARRAY_BUFFER, this.d.byteLength, g.DYNAMIC_DRAW); for (const i of [0, 1]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 4, g.FLOAT, false, 32, i * 16); }
     const ix = new Uint16Array(MAX * 6); for (let i = 0; i < MAX; i++) ix.set([0, 1, 2, 1, 3, 2].map((q) => q + i * 4), i * 6); g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, ix, g.STATIC_DRAW); g.bindVertexArray(null);
@@ -162,6 +167,11 @@ export class GL {
     g.bindFramebuffer(g.READ_FRAMEBUFFER, f.a); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, f.b); g.blitFramebuffer(0, 0, vw, vh, 0, 0, vw, vh, g.COLOR_BUFFER_BIT, g.NEAREST); g.invalidateFramebuffer(g.READ_FRAMEBUFFER, [g.COLOR_ATTACHMENT0, g.DEPTH_ATTACHMENT]); g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.SCISSOR_TEST); g.viewport(0, 0, this.c.width, this.c.height);
     const c = Math.cos(rot), s = Math.sin(rot), dx = mx * w, dy = -my * w; this.spr(f, x + c * dx - s * dy, y + s * dx + c * dy, W * (1 - 4 / vw), H * (1 - 4 / vh), rot, 2, vh - 2, vw - 4, 4 - vh, dim, dim, dim, al); this.flush(); return true;
   }
+  /** صورة تتجدد من فيديو */
+  live() { const g = this.g, x = { t: g.createTexture(), w: 0, h: 0, ok: false }; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v); this.bound = null; return x; }
+  feed(x, vid) { const g = this.g; this.flush(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x.t); this.bound = null; try { if (x.w === vid.videoWidth) g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, vid); else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, vid); x.w = vid.videoWidth; x.h = vid.videoHeight; x.ok = true; } catch { /* اللقطة بعدها ما جاهزة */ } }
+  /** شخصية: i رقمها باللوحة، وx,y مكان رجلها، وw×h قياس مكانها */
+  actor(T, i, x, y, w, h, rot, dim = 1, al = 1) { const p = this.po, g = this.g; this.use(p, T); this.mat(p.M, x, y, w, h, w / 2, h, rot); g.uniform4f(p.b, i * 0.5 + 0.002, i * 0.5 + 0.498, 0, 0); g.uniform4f(p.k, dim, al, 0, 0); this.quad(); }
   /** سائل ملتف حول الكوب: side صفر گدام و1 وره، from وto أي جزء منه ظاهر، shade ظله على الكوب */
   liquid(kind, x, y, u, rot, { side = 0, from = -0.1, to = 1.2, flip = 1, dy = 0, v = 1, time = 0, shade = 0 } = {}) {
     const t = this.tex('l/' + kind), m = this.tex('l/map'); if (!t.ok || !m.ok) return; const p = this.pr, g = this.g; this.use(p, t, m); this.mat(p.M, x, y, 6 * u, 5.5 * u * v, 3 * u, (2.75 - dy) * u * v, rot, flip); g.uniform4f(p.k, to, from, side, time); g.uniform4f(p.b, 0.11, 0.04, 0.012, shade); this.quad();

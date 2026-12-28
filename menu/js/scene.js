@@ -67,7 +67,7 @@ export class Scene {
     if (o.glow) { const [r, g, b, a] = o.glow, s = o.hw * 6.4; gl.spr(gl.soft, o.x - (o.gx ?? 0), o.y, s * 1.1, s * 1.35, 0, 0, 0, 64, 64, r, g, b, a); }
     const list = this.ribbons(o); for (const r of list) this.ribbon(r, 1); this.pieces(-1); if (o.rain > 0) this.rain(o); if (o.steam?.back) this.steam(o); o.cup();
     gl.blend('atop'); for (const r of list) this.ribbon(r, 0, 0.5, 0.13); for (const [x, y, s, a] of this.blobs) { const [X, Y] = this.pt(x, y + s * 0.22); gl.spr(gl.soft, X, Y, s * 1.7 * o.hw, s * 1.7 * o.hw, 0, 0, 0, 64, 64, 0.07, 0.03, 0.01, a * 1.15); }
-    gl.blend('over'); for (const r of list) this.ribbon(r, 0); this.pieces(1); if (o.steam && !o.steam.back) this.steam(o);
+    gl.blend('over'); for (const r of list) this.ribbon(r, 0); this.pieces(1); if (o.steam && !o.steam.back) this.steam(o); o.team?.();
   }
   pt(x, y) { const { o, cs, sn } = this; return [o.x + cs * x - sn * y, o.y + sn * x + cs * y]; }
   /** بخار من محاكاة سائل: 40 لقطة تذوب وحدة بالثانية. وللبارد نفسه مقلوب وينزل مثل هوا الثلج */

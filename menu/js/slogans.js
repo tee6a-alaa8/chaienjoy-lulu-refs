@@ -35,7 +35,7 @@ export const SLOGAN = {
   caramel_bubble_coffee: ['قهوة تنشرب وتنمضغ', 'Coffee you sip and chew', 'قاوەیەک دەیخۆیتەوە و دەیجویت'],
   bubble_milk_tea: ['الكلاسيك اللي بدا منه كل شي', 'The classic that started it all', 'کلاسیکەکە کە هەموو شتێکی دەستپێکرد'],
 
-  strawberry_protein: ['طاقة بطعم الفراولة', 'Energy that tastes like strawberry', 'وزە بە تامی فراولە'],
+  strawberry_protein: ['آخر عدّة؟ هاي مكافأتها', 'Last rep? This is the reward', 'وزە بە تامی فراولە'],
   oreo_protein: ['بعد التمرين يجي الأوريو', 'After training comes Oreo', 'دوای ڕاهێنان، ئۆریۆ'],
 
   hot_matcha_latte: ['دفا أخضر على مهلك', 'Green warmth, take your time', 'گەرمی سەوز، بە ئارامی'],
