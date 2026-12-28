@@ -8,10 +8,11 @@ const TAU = Math.PI * 2, CE = Math.cos(0.2), SE = Math.sin(0.2);
 
 const RIB = { milk: 'milk', yogurt: 'milk', espresso: 'coffee', coffee: 'coffee', chocolate: 'choco', caramel: 'caramel', tea: 'tea', blackTea: 'tea', goldenFlower: 'jasmine', jasmine: 'jasmine',
   saltedCaramel: 'caramel', hazelnutSauce: 'milk', belgian: 'choco', darkBelgian: 'choco', whiteBelgian: 'milk', belgianSauce: 'choco', nutella: 'choco', cream: 'milk', cloudCream: 'milk', dutchCheese: 'milk', creamCheese: 'milk', darkSauce: 'choco', chocoSauce: 'choco', pistachioSauce: 'pistachio', lotusSauce: 'lotus', blueberry: 'berry', soySauce: 'soy', spicyMayo: 'spicy', water: 'water' };
-const BALL = { bubble: [18, 0.2], bobo: [18, 0.18], sago: [46, 0.19] }; // الساغو 8 خانات: 4 حبات مفردة و4 متلاصقات
-// الأكل: فتات ناعم، وقطع حقيقية مقصوصة من صور أصنافكم (السطر بصورة bits)، والكوكيز، وصحون الصوص
+// حبات حقيقية بـ 12 خانة: مفردة ومتلاصقة. [عدد القطع، قياس الحبة، أول خانة متلاصقة، كم حبة عرض كل متلاصقة]
+const BALL = { bubble: [20, 0.21, 8, 1.95], bobo: [20, 0.2, 8, 2.1], sago: [34, 0.17, 4, 2.3] };
+// البودرة: موجات طايرة وانفجارات بقطعها وفتات. والقطع الحقيقية (السطر بصورة bits)، والكوكيز، وصحون الصوص
 const DUST = { matcha: 'grain', chocoCake: 'cocoa', cocoaCake: 'cocoa', chocolateBits: 'cocoa', cocoaBiscuit: 'cocoa', biscuit: 'biscuit', protein: 'cream', biscuitBase: 'biscuit', cookie: 'biscuit', goldenTop: 'biscuit', cotton: 'cream', violetCream: 'violet' };
-const BITS = { pistachioNut: 0, lotusCrumbs: 1, hazelnut: 2, almond: 2, rose: 3, hazelnutSauce: 2, belgian: 4, darkBelgian: 4, caramelTop: 5 };
+const BITS = { pistachioNut: 0, lotusCrumbs: 1, hazelnut: 2, almond: 6, rose: 3, hazelnutSauce: 2, belgian: 4, darkBelgian: 4, caramelTop: 5 };
 // الفواكه والمكسرات: صور حقيقية (i/f/<المكوّن>.webp). كل قطعة: [أي صورة، حجمها مقارنة بنص عرض الكوب، قرص مسطّح يتقلب؟]
 const FRUIT = {
   strawberry: [[0, 1.12], [1, 1.02], [2, 0.9], [1, 0.72], [0, 0.62]],
@@ -29,7 +30,6 @@ const FRUIT = {
   corn: [[0, 1, 1], [3, 1.1], [2, 0.8], [1, 0.36], [2, 0.6], [1, 0.3], [1, 0.34]],
   ginger: [[0, 1.26], [1, 0.72, 1], [3, 0.82], [2, 0.76, 1], [1, 0.56, 1]],
   coconut: [[0, 0.46], [1, 0.78], [2, 0.42], [3, 0.42], [0, 0.36], [1, 0.62], [2, 0.38], [3, 0.36]],
-  protein: [[0, 0.56], [0, 0.4], [0, 0.32], [0, 0.46]],
 };
 // أماكن القطع حول الكوب: الزاوية، البعد، الارتفاع
 const SPOTS = [[2.35, 1.72, 0.12], [0.62, 1.86, -1.05], [4.75, 1.6, 0.72], [5.65, 1.95, -0.35], [3.5, 1.9, -1.35], [1.5, 1.78, 0.62], [0.05, 1.7, 0.5], [2.95, 1.62, -0.6]].map(([a, R, y], i) => ({ a, R, y, w: 0.65 + i * 0.13 }));
@@ -39,7 +39,9 @@ const SAUCE = { soySauce: 0, spicyMayo: 1 };
 let seed = 5; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }, gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
 // a الزاوية، R البعد، y الارتفاع عن حافة الكوب، s الحجم
 const CUBES = [[0.5, 1.45, 0.42, 0.66, 0], [2.6, 1.5, 0.12, 0.74, 1], [4.3, 1.2, 0.62, 0.54, 2], [5.5, 1.8, -0.2, 0.58, 3], [1.6, 1.75, -0.75, 0.46, 4], [3.4, 1.9, -1.1, 0.4, 5]].map(([a, R, y, s, n], i) => ({ a, R, y, s, n, w: 0.7 + i * 0.23 }));
-const GRAINS = Array.from({ length: 170 }, () => { const big = rnd(); return { a: rnd() * TAU, R: 1.62 + gauss() * 0.42, h: gauss() * 0.42, s: big > 0.9 ? 0.15 + rnd() * 0.07 : 0.035 + rnd() * 0.075, n: (rnd() * 24) | 0, d: rnd() * 0.45, w: rnd() * TAU }; });
+const GRAINS = Array.from({ length: 64 }, () => { const big = rnd(); return { a: rnd() * TAU, R: 1.62 + gauss() * 0.42, h: gauss() * 0.42, s: big > 0.82 ? 0.13 + rnd() * 0.08 : 0.045 + rnd() * 0.07, n: (rnd() * 22) | 0, d: rnd() * 0.45, w: rnd() * TAU }; });
+// موجات البودرة حول الكوب: الزاوية، البعد، الارتفاع، العرض، أي موجة (0-2) أو انفجار (3-5)، متى تطلع
+const PLUMES = [[2.5, 1.5, -0.05, 1.75, 0, 0], [0.35, 1.6, 0.05, 1.5, 1, 0.1], [4.5, 1.45, 0.25, 1.7, 2, 0.2], [1.35, 1.62, -0.5, 1.15, 3, 0.16], [3.45, 1.72, 0.55, 1.05, 4, 0.26], [5.55, 1.7, -0.45, 1.05, 5, 0.32]].map(([a, R, y, s, n, d], i) => ({ a, R, y, s, n, d, w: 0.7 + i * 0.2 }));
 const BALLS = Array.from({ length: 46 }, () => ({ a: rnd() * TAU, R: 1.45 + rnd() * 0.75, h: gauss() * 0.75, s: 0.75 + rnd() * 0.5, d: rnd() * 0.45, w: rnd() * TAU }));
 const RAIN = Array.from({ length: 34 }, (_, i) => ({ x: gauss() * 2.3, d: rnd() * 0.56, k: i % 7 === 0 ? 'berry' : i % 3 === 0 ? 'ice' : 'grain', n: (rnd() * 30) | 0, s: rnd(), w: rnd() * TAU }));
 const CHIPS = Array.from({ length: 30 }, (_, i) => ({ a: (i / 30) * TAU + rnd() * 0.5, R: 1.35 + rnd() * 0.85, h: gauss() * 0.8, s: i % 5 ? 0.13 + rnd() * 0.15 : 0.3 + rnd() * 0.1, n: (rnd() * 8) | 0, d: rnd() * 0.45, w: rnd() * TAU }));
@@ -47,6 +49,8 @@ const DISCS = [[2.5, 1.5, 0.35, 1.05], [0.35, 1.75, -0.5, 0.72], [4.6, 1.45, 0.7
 const DUMPS = [[2.45, 1.42, 0.35, 0.74, 0], [0.55, 1.5, -0.35, 0.7, 1], [4.55, 1.35, 0.95, 0.58, 2], [5.6, 1.6, 0.3, 0.56, 3], [3.5, 1.62, -0.55, 0.56, 4], [1.5, 1.45, 0.85, 0.5, 0]].map(([a, R, y, s, n], i) => ({ a, R, y, s, n, w: 0.6 + i * 0.17 }));
 
 /** كل مكوّن لازم إله شي حقيقي يطير */
+/** أي صورة لكل مكوّن، لصوره الصغيرة (tools/thumbs.py) */
+export const KIND = { BALL: Object.keys(BALL), RIB, DUST, BITS, FRUIT: Object.keys(FRUIT) };
 export const hasPiece = (p) => p === 'ice' || ['dough', 'steamed', 'beefFill', 'chickenFill'].includes(p) || [BALL, RIB, DUST, BITS, COOK, FRUIT, SAUCE].some((o) => p in o);
 export class Scene {
   constructor(gl) { this.gl = gl; }
@@ -60,9 +64,9 @@ export class Scene {
   /** o: { x, y مركز الكوب، hw نص عرضه، top نص ارتفاعه بوحدة hw، rot، cup() يرسم الكوب، parts، id، q تقدم المكونات، spin، time، rain، pour، steam، glow } */
   draw(o) {
     const { gl } = this; this.o = o; this.cs = Math.cos(o.rot) * o.hw; this.sn = Math.sin(o.rot) * o.hw; this.blobs = [];
-    if (o.glow) { const [r, g, b, a] = o.glow, s = o.hw * 6.4; gl.spr(gl.soft, o.x, o.y, s * 1.1, s * 1.35, 0, 0, 0, 64, 64, r, g, b, a); }
+    if (o.glow) { const [r, g, b, a] = o.glow, s = o.hw * 6.4; gl.spr(gl.soft, o.x - (o.gx ?? 0), o.y, s * 1.1, s * 1.35, 0, 0, 0, 64, 64, r, g, b, a); }
     const list = this.ribbons(o); for (const r of list) this.ribbon(r, 1); this.pieces(-1); if (o.rain > 0) this.rain(o); if (o.steam?.back) this.steam(o); o.cup();
-    gl.blend('atop'); for (const r of list) this.ribbon(r, 0, 0.42, -0.16); for (const [x, y, s, a] of this.blobs) { const [X, Y] = this.pt(x, y + s * 0.22); gl.spr(gl.soft, X, Y, s * 1.7 * o.hw, s * 1.7 * o.hw, 0, 0, 0, 64, 64, 0.07, 0.03, 0.01, a * 1.15); }
+    gl.blend('atop'); for (const r of list) this.ribbon(r, 0, 0.5, 0.13); for (const [x, y, s, a] of this.blobs) { const [X, Y] = this.pt(x, y + s * 0.22); gl.spr(gl.soft, X, Y, s * 1.7 * o.hw, s * 1.7 * o.hw, 0, 0, 0, 64, 64, 0.07, 0.03, 0.01, a * 1.15); }
     gl.blend('over'); for (const r of list) this.ribbon(r, 0); this.pieces(1); if (o.steam && !o.steam.back) this.steam(o);
   }
   pt(x, y) { const { o, cs, sn } = this; return [o.x + cs * x - sn * y, o.y + sn * x + cs * y]; }
@@ -87,12 +91,18 @@ export class Scene {
   at(p, t, y) { const { o } = this, e = ease(t), a = p.a + o.spin - (1 - e) * 2.1, R = mix(0.15, p.R, e), Y = mix(o.top - 0.15, y, e) + Math.sin(Math.PI * e) * 0.85 + Math.sin(o.time * 0.9 + p.w * 3) * 0.05 * e, X = Math.cos(a) * R, Z = Math.sin(a) * R, k = 8.5 / (8.5 - Z * CE - Y * SE); return { x: X * k, y: (-Y * CE + Z * SE) * k, k: k * Math.min(1, 0.25 + e * 1.6), front: Z > 0 && e > 0.3, z: Z }; }
   /** tilt أقل من 1: القطعة المسطحة تميل بالهوا */
   sprite(t, u, v, uw, vh, q, s, rot, a = 1, tilt = 1) { const w = s * q.k * this.o.hw, [X, Y] = this.pt(q.x, q.y), d = q.front ? 1 : 0.8 + 0.2 * clamp(1 + q.z * 0.6); this.gl.spr(t, X, Y, w, ((w * vh) / uw) * tilt, rot + this.o.rot, u, v, uw, vh, d, d, d, a); }
+  /** موجة بودرة: راسها الكثيف باتجاه الحركة وذيلها وراها، وتضيق وهي تلف من گدام لوره */
+  plume(t, n, q, s, a, al, rot) { const f = Math.sin(a), k = Math.max(0.74, Math.abs(f)), w = 1.22 * s * q.k * this.o.hw, [X, Y] = this.pt(q.x, q.y), d = q.front ? 1 : 0.84, m = f < 0, u = (n % 3) * 480, v = ((n / 3) | 0) * 480; this.gl.spr(t, X, Y, w * k, w, rot + this.o.rot, m ? u + 480 : u, v, m ? -480 : 480, 480, d, d, d, al * (0.55 + 0.45 * k)); }
   pieces(side) {
     const { o, gl } = this; if (o.q <= 0) return; const mine = (q) => q.front === side > 0, near = (q, s, a, lim = 1.2) => { if (side < 0 && q.front && Math.abs(q.x) < lim) this.blobs.push([q.x, q.y, s, a]); };
     o.parts.forEach((p, j) => {
       const t = ramp(o.q, j, j + 0.8); if (t <= 0) return; const A = clamp(t * 5), old = 1 - 0.62 * ease(ramp(o.q - j, 1, 1.8)); // المكوّن اللي قبله يصغر حتى يبين الجديد
-      if (p in DUST) { const im = gl.tex('i/' + DUST[p]), m = p === 'matcha'; if (im.ok) for (let i = 0; i < GRAINS.length; i += j > 1 && !m ? 2 : 1) { const g = GRAINS[i], tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + (m ? 0 : j * 2.1), R: g.R, w: g.w }, tt, m ? g.h - 0.35 + 0.72 * Math.sin(g.a + o.spin + 0.9) : g.h + 0.55 * Math.sin(g.a + o.spin + 0.9 + j * 2)); if (mine(q)) this.sprite(im, (g.n % 8) * 48, ((g.n / 8) | 0) * 48, 48, 48, q, g.s * (m ? 1 : 1.1), g.w + o.spin * 2, A * old); } }
-      if (p in BITS) { const im = gl.tex('i/bits'); if (im.ok) for (const g of CHIPS) { const tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + j * 1.7, R: g.R, w: g.w }, tt, g.h + 0.45 * Math.sin(g.a + o.spin + j)); if (g.s > 0.25) near(q, g.s * 1.3, 0.3 * t, 1); if (mine(q)) this.sprite(im, g.n * 132, BITS[p] * 132, 132, 132, q, g.s * 1.25 * (0.55 + 0.45 * old), g.w + o.spin * 1.6 + o.time * 0.25, A); } }
+      if (p in DUST) { const im = gl.tex('i/' + DUST[p]); if (im.ok) {
+        const ring = (x) => 0.5 * Math.sin(x + o.spin + 0.9 + j * 2);
+        for (const c of PLUMES) { const tt = ramp(t, c.d, c.d + 0.6); if (tt <= 0) continue; const e = { a: c.a + j * 1.9, R: c.R, w: c.w }, q = this.at(e, tt, c.y + ring(e.a)); if (mine(q)) this.plume(im, c.n, q, c.s * (0.45 + 0.55 * old), e.a + o.spin - (1 - ease(tt)) * 2.1, Math.min(1, tt * 2.6) * (0.35 + 0.65 * old), Math.sin(o.time * 0.4 + c.a) * 0.08); }
+        for (const g of GRAINS) { const tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + j * 2.1, R: g.R, w: g.w }, tt, g.h + 1.1 * ring(g.a + j * 0.1)); if (mine(q)) this.sprite(im, g.n * 64, 960, 64, 64, q, g.s, g.w + o.spin * 2, A * old); }
+      } }
+      if (p in BITS) { const im = gl.tex('i/bits'); if (im.ok) for (const g of CHIPS) { const tt = ramp(t, g.d, g.d + 0.55); if (tt <= 0) continue; const q = this.at({ a: g.a + j * 1.7, R: g.R, w: g.w }, tt, g.h + 0.45 * Math.sin(g.a + o.spin + j)); if (g.s > 0.25) near(q, g.s * 1.3, 0.3 * t, 1); if (mine(q)) this.sprite(im, g.n * 176, BITS[p] * 176, 176, 176, q, g.s * 1.25 * (0.55 + 0.45 * old), g.w + o.spin * 1.6 + o.time * 0.25, A); } }
       if (p in COOK) { const im = gl.tex('i/cookie'); if (im.ok) for (const [i, c] of DISCS.entries()) { const q = this.at({ a: c.a + j * 2.1, R: c.R, w: c.w }, t, c.y + (j - 1) * 0.35); if (i && old < 0.99) q.k *= old + 0.2; near(q, c.s, 0.4 * t); if (mine(q)) this.sprite(im, COOK[p] * 330, 0, 330, 330, q, c.s, c.a + o.spin * 0.9 * c.w + Math.sin(o.time * 0.5 + c.a) * 0.12, A); } }
       if (p in FRUIT) { const im = gl.tex('i/f/' + p), hi = o.top * 0.3; if (im.ok) FRUIT[p].forEach(([n, sz, disc], i) => {
         const c = SPOTS[i], q = this.at({ a: c.a + j * 1.25, R: c.R, w: c.w }, t, c.y * (o.top / 1.9) + hi), s = sz * (0.5 + 0.5 * old), tw = o.spin * 0.7 * c.w + Math.sin(o.time * 0.5 + c.a) * 0.13; near(q, s, 0.38 * t, 1.4);
@@ -101,8 +111,10 @@ export class Scene {
       if (p === 'dough') { const im = gl.tex('i/dump'), cut = o.id === 'dumpling_chicken' ? 5 : 4; if (im.ok) for (const c of DUMPS) { const n = c.n === 4 ? cut : c.n, q = this.at(c, t, c.y); near(q, c.s, 0.36 * t); if (mine(q)) this.sprite(im, (n % 3) * 480, ((n / 3) | 0) * 480, 480, 480, q, c.s, Math.sin(c.a + o.spin * 0.7) * 0.5 + Math.sin(o.time * 0.6 + c.a) * 0.1, A); } }
       if (p in SAUCE) { const im = gl.tex('i/sauce'), q = this.at({ a: 1.15 + SAUCE[p] * 0.95 - j * 0.35 - o.spin * 0.72, R: 1.42, w: 1.3 + SAUCE[p] }, t, -0.42 + SAUCE[p] * 0.12); if (im.ok && mine(q)) this.sprite(im, SAUCE[p] * im.h, 0, im.h, im.h, q, 0.62, Math.sin(o.time * 0.7 + j) * 0.08, A); }
       if (p === 'ice') { const im = gl.tex('i/cubes'); if (im.ok) for (const c of CUBES) { const q = this.at(c, t, o.top + c.y - 0.55 * ease(ramp(o.q - j, 1, 2))); if (mine(q)) this.sprite(im, c.n * im.h, 0, im.h, im.h, q, c.s, c.a + o.spin * 0.8 * c.w + Math.sin(o.time * 0.5 + c.a) * 0.12, A); } }
-      if (p in BALL) { const [n, s] = BALL[p], im = gl.tex('i/' + p); if (im.ok) for (let i = 0; i < n; i++) { const g = BALLS[i], d = p === 'sago' ? g.d * 0.6 : g.d, tt = ramp(t, d, d + 0.55); if (tt <= 0) continue; const q = this.at(g, tt, g.h + 0.2 - 0.7 * Math.sin(g.a + o.spin + 0.4)); if (p === 'sago') { const c = i % 3 === 0, z = (c ? 0.56 : s) * g.s; if (c) near(q, z * 0.9, 0.26, 1.1); if (mine(q)) this.sprite(im, ((i % 4) + (c ? 4 : 0)) * 160, 0, 160, 160, q, z, g.w + (c ? o.spin * 0.8 + o.time * 0.2 : 0), A); continue; }
-        near(q, s * 1.5, 0.32, 1.1); if (mine(q)) this.sprite(im, 0, 0, im.w, im.h, q, s * g.s, 0, A); } }
+      if (p in BALL) { const [n, s, C, wide] = BALL[p], im = gl.tex('i/' + p); if (im.ok) for (let i = 0; i < n; i++) {
+        const g = BALLS[i], sg = p === 'sago', d = sg ? g.d * 0.6 : g.d, tt = ramp(t, d, d + 0.55); if (tt <= 0) continue; const q = this.at(g, tt, g.h + 0.2 - 0.7 * Math.sin(g.a + o.spin + 0.4)), pack = sg ? i % 3 < 2 : i % 4 === 3, c = pack ? C + (i % (12 - C)) : i % C, z = s * g.s * (pack ? (sg && c > 7 ? 3.1 : wide) : 1);
+        near(q, z * (pack ? 0.8 : 1.4), sg ? 0.24 : 0.34, 1.1); if (mine(q)) this.sprite(im, (c % 6) * 240, ((c / 6) | 0) * 240, 240, 240, q, z, Math.sin(o.spin * 0.8 + o.time * 0.35 + g.w) * (pack ? 0.5 : 0.22), A); // تتمايل وما تدور، حتى لمعة الضوء تبقى من فوگ
+      } }
     });
   }
   /** الدخولية: الثلج والفراولة والماتشا توگع من فوك جوّا الكوب */
@@ -112,7 +124,7 @@ export class Scene {
       const t = ramp(o.rain, g.d, g.d + 0.44); if (t <= 0 || t >= 1) continue; const e = t * t, q = { x: g.x * (1 - e * 0.8), y: mix(-up, -o.top + 0.5, e), k: 1, front: true, z: 1 }, a = clamp((1 - t) * 30);
       if (g.k === 'berry') { if (F.ok) this.sprite(F, (g.n % 3) * F.h, 0, F.h, F.h, q, 0.8 + g.s * 0.3, g.w + t * 4, a); }
       else if (g.k === 'ice') { if (I.ok) this.sprite(I, (g.n % 6) * I.h, 0, I.h, I.h, q, 0.46 + g.s * 0.24, g.w + t * 5, a); }
-      else if (G.ok) this.sprite(G, (g.n % 8) * 48, 0, 48, 48, q, 0.08 + g.s * 0.12, g.w + t * 7, a);
+      else if (G.ok) this.sprite(G, (g.n % 12) * 64, 960, 64, 64, q, 0.09 + g.s * 0.13, g.w + t * 7, a);
     }
   }
 }

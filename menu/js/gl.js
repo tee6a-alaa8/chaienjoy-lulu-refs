@@ -51,9 +51,9 @@ float g=k.x*exp(-pow((e.x-e.y*.4-(k.y*2.4-1.2))/.2,2.));o=vec4(min(c*(1.+g*.5)+g
 // السائل: صورة وحدة وخريطة تگول كل نقطة منه وين تجي على طول الشريط، فينساب ويرجع بدون تقطيع
 const FR = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D t,w;uniform vec4 k;uniform vec4 b;
-void main(){vec2 u=vec2(v.x,(v.y+k.z)*.5);vec2 m=texture(w,u).rg;float T=k.w;u+=vec2(sin(m.x*19.-T*1.9),cos(m.x*15.-T*2.3))*vec2(.0022,.0014)*(1.-m.y*.5);vec4 q=texture(t,u,-.5);m=texture(w,u).rg;
-float hd=k.x-m.x-m.y*.055,tl=m.x-k.y-m.y*.04,A=smoothstep(0.,.012,hd)*smoothstep(0.,.012,tl),R=smoothstep(.0,.05,min(hd,tl));
-if(b.w>0.){o=vec4(b.rgb*b.w,b.w)*q.a*A;return;}
+void main(){vec2 u=vec2(v.x,(v.y+k.z)*.5);vec2 z=vec2(.0011,.0006),m=(texture(w,u+z).rg+texture(w,u-z).rg+texture(w,u+vec2(z.x,-z.y)).rg+texture(w,u+vec2(-z.x,z.y)).rg)*.25;float T=k.w;u+=vec2(sin(m.x*19.-T*1.9),cos(m.x*15.-T*2.3))*vec2(.0022,.0014)*(1.-m.y*.5);vec4 q=texture(t,u,-.5);
+float hd=k.x-m.x-m.y*.055,tl=m.x-k.y-m.y*.04,A=smoothstep(0.,.028,hd)*smoothstep(0.,.028,tl),R=smoothstep(.0,.05,min(hd,tl));
+if(b.w>0.){o=vec4(b.rgb*b.w,b.w)*textureLod(t,u,4.6).a*A;return;} // الظل ناعم
 vec3 c=q.rgb*(mix(.72,1.,R)+.07*sin(m.x*34.-T*2.6)*R);c+=q.a*.16*exp(-pow((min(hd,tl)-.03)/.012,2.))*(1.-m.y);o=vec4(min(c,vec3(q.a)),q.a)*A;}`;
 
 const un64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -87,14 +87,17 @@ export class GL {
     for (const [k, v] of [[g.TEXTURE_WRAP_S, W], [g.TEXTURE_WRAP_T, W], [g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v); this.bound = null;
   }
   /** صورة من img/. تنطلب مرة وحدة، وترجع مباشرة حتى لو بعدها ما جاهزة (ok) */
-  tex(n) { let x = this.T[n]; if (!x) { x = this.T[n] = { n, ok: false, repeat: n === 'i/dew' }; x.ready = new Promise((r) => { x.done = r; }); this.load(x); } x.used = this.tick; return x; }
-  async load(x) {
-    const im = new Image(); im.decoding = 'async'; im.src = url(x.n); const raw = x.n === 'l/map' || x.n === 'i/dew';
-    try { await im.decode(); x.w = im.naturalWidth; x.h = im.naturalHeight; let b = im; try { b = await createImageBitmap(im, { premultiplyAlpha: raw ? 'none' : 'premultiply', colorSpaceConversion: 'none' }); } catch { /* متصفح قديم: نرفع الصورة نفسها */ } x.b = b; this.queue.push(x); } catch { x.done(false); setTimeout(() => { if (this.T[x.n] === x) delete this.T[x.n]; }, 4000); }
+  tex(n) { let x = this.T[n]; if (!x) { x = this.T[n] = { n, ok: false, repeat: n === 'i/dew', late: n[0] === 'h' }; x.ready = new Promise((r) => { x.done = r; }); this.load(x); } x.used = this.tick; return x; }
+  async load(x) { // من الملف مباشرة: المتصفح يفتح الصورة على خيط ثاني. فتحها من <img> كان يوگف الحركة 100 مللي ثانية وأكثر بالموبايل الضعيف
+    const raw = x.n === 'l/map' || x.n === 'i/dew', o = { premultiplyAlpha: raw ? 'none' : 'premultiply', colorSpaceConversion: 'none' };
+    try {
+      let b; try { const r = await fetch(url(x.n)); if (!r.ok) throw 0; b = await createImageBitmap(await r.blob(), o); } catch { b = new Image(); b.decoding = 'async'; b.src = url(x.n); await b.decode(); } // متصفح قديم: نرفع الصورة نفسها
+      x.w = b.naturalWidth ?? b.width; x.h = b.naturalHeight ?? b.height; x.b = b; this.queue.push(x);
+    } catch { x.done(false); setTimeout(() => { if (this.T[x.n] === x) delete this.T[x.n]; }, 4000); }
   }
   /** صورة كبيرة وحدة بكل لقطة، والصغار سوة. وبنص الحركة ما ينرفع غير اللي ينرسم هسه، حتى ما تتقطع */
   pump() {
-    let px = 0; const Q = this.queue; while (Q.length && this.g) { const i = this.calm ? 0 : Q.findIndex((x) => x.used >= this.tick - 1 || x.w * x.h < 1.5e5), x = Q[i], n = x ? x.w * x.h : 0; if (!x || (px && px + n > 1.2e6)) break; Q.splice(i, 1); px += n; this.up(x, x.b); x.b.close?.(); x.b = null; x.ok = true; x.done(true); }
+    let px = 0; const Q = this.queue; while (Q.length && this.g) { const i = this.calm ? 0 : Q.findIndex((x) => !x.late && (x.used >= this.tick - 1 || x.w * x.h < 1.5e5)), x = Q[i], n = x ? x.w * x.h : 0; if (!x || (px && px + n > 1.2e6)) break; Q.splice(i, 1); px += n; this.up(x, x.b); x.b.close?.(); x.b = null; x.ok = true; x.done(true); }
   }
   /** يفرّغ الصور اللي ما انستعملت من زمان حتى ما تنترس ذاكرة الموبايل */
   trim() { const big = Object.values(this.T).filter((x) => x.ok); let sum = big.reduce((a, x) => a + x.w * x.h, 0); for (const x of big.sort((a, b) => a.used - b.used)) { if (sum < 24e6 || this.tick - x.used < 240) break; sum -= x.w * x.h; this.g.deleteTexture(x.t); delete this.T[x.n]; } }
@@ -114,7 +117,7 @@ export class GL {
   /** ورقة رسم جانبية بحواف ناعمة وعمق، حتى الكيكة تنرسم صح مهما دارت */
   paper(W, H) {
     const g = this.g, F = this.F, need = Math.max(W, H); if (F && F.w >= need) return F; if (F) { g.deleteFramebuffer(F.a); g.deleteFramebuffer(F.b); g.deleteRenderbuffer(F.c); g.deleteRenderbuffer(F.d); g.deleteTexture(F.t); }
-    const n = Math.min(1408, Math.ceil(need / 128) * 128), f = { w: n, h: n, ok: true, a: g.createFramebuffer(), b: g.createFramebuffer(), c: g.createRenderbuffer(), d: g.createRenderbuffer(), t: g.createTexture() }, k = Math.min(4, g.getParameter(g.MAX_SAMPLES));
+    const n = Math.min(1408, Math.ceil(Math.max(need, Math.min(this.W * 1.12, this.H * 1.4) * this.k) / 128) * 128), f = { w: n, h: n, ok: true, a: g.createFramebuffer(), b: g.createFramebuffer(), c: g.createRenderbuffer(), d: g.createRenderbuffer(), t: g.createTexture() }, k = Math.min(4, g.getParameter(g.MAX_SAMPLES));
     g.bindFramebuffer(g.FRAMEBUFFER, f.a); g.bindRenderbuffer(g.RENDERBUFFER, f.c); g.renderbufferStorageMultisample(g.RENDERBUFFER, k, g.RGBA8, n, n); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, f.c); g.bindRenderbuffer(g.RENDERBUFFER, f.d); g.renderbufferStorageMultisample(g.RENDERBUFFER, k, g.DEPTH_COMPONENT16, n, n); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, f.d);
     g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, f.t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, n, n); for (const [q, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, q, v); this.bound = null;
     g.bindFramebuffer(g.FRAMEBUFFER, f.b); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, f.t, 0); g.bindFramebuffer(g.FRAMEBUFFER, null); return this.F = f;
@@ -139,8 +142,8 @@ export class GL {
   use(p, t, w) { this.flush(); const g = this.g; if (this.prog !== p) { g.useProgram(p.p); this.prog = p; } g.bindVertexArray(this.vq); this.bind(t); if (w?.ok) this.bind(w, 1); }
   quad() { this.g.drawArrays(this.g.TRIANGLE_STRIP, 0, 4); }
   /** كوب حقيقي: h ارتفاع الصورة، a زاوية اللف، wet ندى مرسوم (الصور الجديدة نداها منها)، glint لمعة تعبر الكوب ومكانها time من 0 لـ 1 */
-  cup(id, x, y, h, rot, { a = 0, dim = 1, al = 1, wet = 0, glint = 0, time = 0 } = {}) {
-    const m = meta(id), t = this.tex('c/' + id), back = this.tex('k/' + id), dew = wet > 0 ? this.tex('i/dew') : null; if (!t.ok) return false; const g = this.g, p = this.pc, w = h * m.q; this.use(p, t, dew); this.bind(back.ok ? back : this.soft, 2); if (!dew?.ok) this.bind(this.soft, 1); this.mat(p.M, x, y, w, h, m.c * w, h / 2, rot);
+  cup(id, x, y, h, rot, { a = 0, dim = 1, al = 1, wet = 0, glint = 0, time = 0, hd = false } = {}) {
+    const m = meta(id), H = hd ? this.tex('h/' + id) : null, t = H?.ok ? H : this.tex('c/' + id), back = this.tex('k/' + id), dew = wet > 0 ? this.tex('i/dew') : null; if (!t.ok) return false; const g = this.g, p = this.pc, w = h * m.q; this.use(p, t, dew); this.bind(back.ok ? back : this.soft, 2); if (!dew?.ok) this.bind(this.soft, 1); this.mat(p.M, x, y, w, h, m.c * w, h / 2, rot);
     g.uniform2fv(p.e, m.E); g.uniform3fv(p.s, m.S); const l = m.l ?? [0, 0, 0, 0]; g.uniform4f(p.L, l[0], l[1], l[2], l[3]); g.uniform4f(p.g, a, m.k, m.r, m.q); g.uniform4f(p.k, dew?.ok ? wet : 0, glint, dim, time); g.uniform1f(p.al, al); this.quad(); return true;
   }
   /** أكل: w عرضه، a وb ميلانه، j رجفته، glint ضوء يعبر عليه ومكانه time من 0 لـ 1 */

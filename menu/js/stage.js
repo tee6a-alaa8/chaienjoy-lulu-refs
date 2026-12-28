@@ -5,6 +5,7 @@ import { GL, P, meta } from './gl.js';
 import { Scene } from './scene.js';
 import { CREAM, dusk } from './color.js';
 import { v } from './rev.js';
+import { HD } from './hd.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -37,7 +38,7 @@ const COLD = (d) => !d.food && d.cat !== 'hot' && d.cat !== 'hot_milk_tea';
 export class Stage {
   /** o: { reduced, hook(), name(d), slogan(d), ing(id), step(name), change(d, cat), play(on) } */
   constructor(o) {
-    Object.assign(this, { o, list: [], i: 0, pos: 0, p: 0, word: '', land: 1, big: 0, bigV: 0, drag: null, box: {}, intro: null, spin: 0, temp: {}, turn: null, gust: 0 });
+    Object.assign(this, { o, list: [], i: 0, pos: 0, p: 0, word: '', land: 1, big: 0, bigV: 0, drag: null, box: {}, intro: null, spin: 0, temp: {}, turn: null, gust: 0, fold: 0, foldTo: 0, leave: null, was: null });
     this.el = $('#stage'); this.pin = $('#pin'); this.gl = new GL($('#film')); this.scene = new Scene(this.gl);
     for (const k of ['steps', 'cafe', 'veil', 'fill', 'knob', 'flat']) this[k] = $('#' + k);
     this.wordEl = $('#word'); this.pen = document.createElement('canvas').getContext('2d');
@@ -64,8 +65,19 @@ export class Stage {
     this.list = l; this.i = this.pos = i; this.select();
   }
   /** يودّي لصنف معين، والصنف يطير من جوه لمكانه */
-  show(d) { this.stop(); this.p = 0; this.land = 0; this.open(secOf(d), keyOf(d)); }
-  go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; const far = n - this.pos; if (Math.abs(far) > 1.6) this.pos = n - Math.sign(far) * 1.6; this.i = n; this.turn = null; this.select(); } // البعيد يجي بسحبة قصيرة، ما يمر على كل اللي بالنص
+  show(d) { this.stop(); this.leave = null; this.p = this.fold = this.foldTo = 0; this.land = 0; this.open(secOf(d), keyOf(d)); }
+  go(i) { const n = clamp(i, 0, this.list.length - 1); if (n === this.i) return; const far = n - this.pos; if (Math.abs(far) > 1.6) this.pos = n - Math.sign(far) * 1.6; this.was = { i: this.i, v: this.bigV }; this.bigV = 0; this.i = n; this.turn = null; this.select(); } // البعيد يجي بسحبة قصيرة، ما يمر على كل اللي بالنص
+  /** يبدّل الصنف من أي مكان بالقصة: المكونات ترجع للكوب، والكوب يرجع لشكله الأول ويبدّل بنفس الحركة */
+  step(i) {
+    const n = clamp(i, 0, this.list.length - 1); this.stop(); if (n === this.i) { this.foldTo = 0; return; }
+    if (this.p <= 0.25) { this.home(); this.go(n); return; }
+    this.leave = n; this.foldTo = 1; this.wait = 0; this.whole();
+  }
+  /** المسرح ثابت على الشاشة، فالرجوع لأول القصة ما ينشاف قفزة */
+  home() { const y = this.top(); if (scrollY > y) scrollTo({ top: y, behavior: 'instant' }); }
+  /** إذا كان المسرح نصه طالع من الشاشة، يرجع كامل قبل ما يبدّل */
+  whole() { const y = this.top() + this.last * this.box.H; if (scrollY > y + 1) scrollTo({ top: y, behavior: 'smooth' }); }
+  settle() { const n = this.leave, w = this.word; this.leave = null; this.fold = this.foldTo = this.p = 0; this.home(); this.go(n); if (w === this.o.name(this.d)) this.setWord(w, 'shelf', true); } // اسمه طالع أصلاً، فما يطلع مرتين
   top() { return scrollY + this.el.getBoundingClientRect().top; }
   jump(p) { this.stop(); scrollTo({ top: this.top() + p * this.box.H, behavior: this.o.reduced ? 'auto' : 'smooth' }); }
   /** يعرض القصة كلها لحاله بسرعة هادية، وأي لمسة توگفه */
@@ -78,7 +90,8 @@ export class Stage {
     const d = this.d; this.el.style.height = this.o.reduced ? '100svh' : `${Math.round((this.last + 1) * 100)}svh`;
     if (d.xlImg) for (const x of ['c/', 'k/']) { this.gl.tex(x + d.xlImg); this.gl.tex(x + d.id); } // الكوبين جاهزين قبل ما يختار الحجم
     this.flat.src = cupImg({ id: this.id(d) }); this.flat.hidden = this.gl.ok; for (const k of [this.i, this.i + 1, this.i - 1]) { const e = this.item(k); if (!e) continue; this.gl.tex('c/' + this.id(e)); if (!e.food) this.gl.tex('k/' + this.id(e)); else if (SOLID(e)) this.gl.mesh?.(pic(e)); }
-    this.relabel(); this.o.change(d, this.cat); this.measure(); this.paint(dusk(d.tint));
+    const s = $('#soft'), y = this.o.reduced ? 0 : s.getBoundingClientRect().top; this.relabel(); this.o.change(d, this.cat); this.measure(); this.paint(dusk(d.tint));
+    if (y) { this.slide?.cancel(); const dy = y - s.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < 200) this.slide = s.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
   }
   /** بارد ↔ ساخن: نفس المشروب ونفس المكان، والكوب يلف ويطلع من الجهة الثانية بشكله الجديد. xl: الحجم المختار يبقى */
   swap(id, xl) {
@@ -94,7 +107,7 @@ export class Stage {
   /** نسب الصنف: q العرض÷الارتفاع، r نص عرض الجسم÷الارتفاع */
   shape(d) { if (!d.food) { const m = meta(this.id(d)); return { q: m.q, r: m.hw }; } const t = this.gl.T['c/' + pic(d)], q = t?.w ? t.w / t.h : 1.15; return { q, r: q / 2 }; }
   /** ارتفاع الصنف على الرف: الأكواب حسب قياسها، والأكل حسب عرضه حتى يبقى كله بالشاشة */
-  size(d) { const { cup, W, H, wide, low } = this.box; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : (cup * tall(d)) / (low ? 1.1 : 1); } // بالعرض المكان ضيّق: أكبر كوب (650 مل) هو القياس، حتى ما يغطي أسماء الأقسام
+  size(d, B = this.box) { const { cup, W, H, wide, low } = B; return d.food ? Math.min(cup * (low ? 0.94 : H < 700 ? 1.04 : 0.86), (W * (wide ? 0.32 : low ? 0.34 : 0.78)) / this.shape(d).q) : (cup * tall(d)) / (low ? 1.1 : 1); } // بالعرض المكان ضيّق: أكبر كوب (650 مل) هو القياس، حتى ما يغطي أسماء الأقسام
   /** مجسّم الحلوى إذا وصل. v من 0 لـ 1 حتى تبدي حركته بهدوء من نفس وگفة الصورة */
   solid(d, dt) { const m = SOLID(d) ? this.gl.mesh(pic(d)) : null; if (m) m.v = Math.min(1, (m.v ?? 0) + dt / 0.9); return m; }
   /** خط السكرول: الكوب أول، وبعده كل مكوّن بصورته */
@@ -111,7 +124,7 @@ export class Stage {
     this.box = { W, H, low, wide, top, head, floor, floor2, word, word2, cx: low ? W * (0.5 + 0.27 * this.rtl) : W / 2, wordEnd: head + 4 + (low || wide ? 10 : word2), cup: Math.max(low ? 90 : 120, Math.min(H * 0.62, floor - top - (low || wide ? 0 : word * 0.97))) };
     const q = W > H ? 1.25 : 960 / 2824, ch = Math.max(H * 1.5, (W * (W > H ? 1.04 : 1.1)) / q); // كتابة المحل عالحائط بـ 0.337 من ارتفاع صورة الشاشة و0.576 من صورة الموبايل، وتوگف جوّه الاسم
     this.cam = { h: ch, room: ch - H, y: clamp(ch * (W > H ? 0.337 : 0.576) - (low || wide ? top + H * 0.09 : top + word + H * 0.07), 0, ch - H), end: wide ? 0.06 : -0.16 }; this.cafe.style.height = ch + 'px'; this.cafe.style.width = ch * q + 'px';
-    { const y = this.box.wordEnd + 40, r = this.el.querySelector('.rail').style; r.top = wide || low ? '' : y + 'px'; r.height = wide || low ? '' : Math.min(H * 0.44, floor2 - y - 30) + 'px'; this.railH = this.steps.offsetHeight; this.rail = -1; } this.pin.style.setProperty('--mid', `${Math.round(floor - 10 - this.box.cup / 2)}px`); this.gl.size(W, H, Math.min(devicePixelRatio || 1, this.max ?? (W < 600 ? 2.5 : 2))); this.setWord(this.word, this.wmode, true);
+    { const y = this.box.wordEnd + 40, r = this.el.querySelector('.rail').style; r.top = wide || low ? '' : y + 'px'; r.height = wide || low ? '' : Math.min(H * 0.44, floor2 - y - 30) + 'px'; this.railH = this.steps.offsetHeight; this.rail = -1; } this.pin.style.setProperty('--mid', `${Math.round(floor - 10 - this.box.cup / 2)}px`); this.sharp(W, H); this.setWord(this.word, this.wmode, true);
   }
 
   /** أكبر حجم ممكن للكلام داخل المساحة */
@@ -139,86 +152,111 @@ export class Stage {
   }
   paint(bg) { if (this.bg === bg) return; this.bg = bg; for (const el of [this.pin, $('.top')]) { el.style.setProperty('--bg', bg); el.style.setProperty('--on', CREAM); } $('meta[name=theme-color]').content = bg; }
 
+  /** السحب يمين ويسار يشتغل بكل مكان: على الرف، وبنص القصة، وحتى إذا بدا الإصبع من فوگ زر. السحب لفوگ وجوّه يبقى للمتصفح */
   bindDrag() {
-    const p = this.pin;
-    p.addEventListener('pointerdown', (e) => { if (e.target.closest('button,a,input,nav,.strip') || this.intro || this.p > 0.25) return; this.drag = { x: e.clientX, pos: this.pos, on: false, t: performance.now(), id: e.pointerId }; });
+    const p = this.pin, unit = () => this.gap() * 1.05;
+    p.addEventListener('pointerdown', (e) => {
+      this.mute = false; if (e.button > 0 || !e.isPrimary || e.target.closest('nav,.strip') || this.intro) return; if (this.leave != null) this.settle();
+      this.drag = { x: e.clientX, y: e.clientY, pos: this.pos, on: false, v: 0, lx: e.clientX, lt: e.timeStamp, id: e.pointerId, deep: this.p > 0.25, free: !e.target.closest('button,a,input') };
+    });
     p.addEventListener('pointermove', (e) => {
-      const g = this.drag; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x; if (!g.on && Math.abs(dx) > 7) { g.on = true; g.x = e.clientX; p.setPointerCapture(e.pointerId); return; }
-      if (g.on) this.pos = clamp(g.pos - (this.rtl * dx) / (this.gap() * 1.05), -0.35, this.list.length - 0.65);
+      const g = this.drag; if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, a = Math.abs(dx), dt = e.timeStamp - g.lt;
+      if (dt > 0) { g.v = g.v * 0.4 + ((e.clientX - g.lx) / dt) * 0.6; g.lx = e.clientX; g.lt = e.timeStamp; }
+      if (!g.on) { if (a < (g.free ? 8 : 12) || a <= Math.abs(e.clientY - g.y)) return; g.on = true; g.x = e.clientX; g.pos = this.pos; p.setPointerCapture(e.pointerId); if (g.deep) this.whole(); return; }
+      this.pos = clamp(g.pos - (this.rtl * dx) / unit(), -0.35, this.list.length - 0.65); if (g.deep) this.foldTo = clamp(a / (this.gap() * 0.85));
     });
     const end = (e) => {
       const g = this.drag; if (!g || e.pointerId !== g.id) return; this.drag = null;
-      if (g.on) { const v = (this.pos - g.pos) / Math.max(60, performance.now() - g.t); this.go(Math.round(this.pos + clamp(v * 150, -0.6, 0.6))); return; }
-      if (e.type === 'pointerup' && Math.abs(e.clientX - this.box.cx) > this.gap() * 0.6 && e.clientY > this.box.top + (this.box.wide ? 0 : this.box.word)) this.go(this.i + Math.sign(e.clientX - this.box.cx) * this.rtl); // لمسة على كوب جاره
+      if (g.on) { // المتصفح أخذها سكرول؟ كلشي يرجع مكانه. والإصبع اللي وگف قبل ما يرتفع ما تنحسبله سرعة
+        this.mute = true; setTimeout(() => { this.mute = false; }, 80); if (e.type === 'pointercancel') { this.foldTo = 0; return; } const v = e.timeStamp - g.lt > 90 ? 0 : g.v, to = this.pos + clamp((-this.rtl * v * 160) / unit(), -0.65, 0.65), far = to - this.i, n = Math.abs(far) < 0.5 && Math.abs(far) > 0.28 ? this.i + Math.sign(far) : Math.round(to); // سحبة قصيرة تكفي
+        this.step(g.deep ? clamp(n, this.i - 1, this.i + 1) : n); return;
+      }
+      if (g.free && !g.deep && e.type === 'pointerup' && Math.abs(e.clientX - this.box.cx) > this.gap() * 0.6 && e.clientY > this.box.top + (this.box.wide ? 0 : this.box.word)) this.step(this.i + Math.sign(e.clientX - this.box.cx) * this.rtl); // لمسة على كوب جاره
     };
-    p.addEventListener('pointerup', end); p.addEventListener('pointercancel', end);
+    p.addEventListener('pointerup', end); p.addEventListener('pointercancel', end); p.addEventListener('dragstart', (e) => e.preventDefault());
+    p.addEventListener('click', (e) => { if (this.mute) { this.mute = false; e.preventDefault(); e.stopPropagation(); } }, true); // نهاية السحبة مو ضغطة على الزر اللي جوّاها
   }
-  /** موبايل بطيء؟ ننزل دقة الرسم خطوة خطوة حتى تبقى الحركة ناعمة. الصفحة المخفية ما تنحسب */
+  /** أعلى دقة تقدر عليها الشاشة: نبدي بـ 2.5، والموبايل المرتاح يصعد لحد 3 */
+  sharp(W, H) { const full = Math.min(devicePixelRatio || 1, Math.min(W, H) < 600 ? 3 : 2), Q = this.q ??= { res: Math.min(full, 2.5), top: 9, good: 0 }; Q.full = full; Q.min = Math.min(full, 1.5); Q.res = clamp(Q.res, Q.min, full); this.gl.size(W, H, Q.res); }
+  /** الجودة أولاً: الدقة تنزل درجة بس إذا نزولها فعلاً يسرّع هذا الموبايل، وترجع تصعد وحدها من يرتاح والمشهد هادي.
+      توفير البطارية يثبّت السرعة على النص، فما تنزل الدقة بسببه. والوگفة الوحدة (صورة وصلت، إشعار) ما تنحسب */
   pace(ms) {
-    if (!ms || ms > 400 || document.hidden) return; const c = this.pc ??= { n: 0, t: 0 }; c.n++; c.t += ms; if (c.t < 1200 || c.n < 8) return;
-    const avg = c.t / c.n, m = this.gl.k; this.pc = null; if (avg < 24 || m <= 1) return; this.max = Math.max(1, m - 0.5); this.gl.size(this.box.W, this.box.H, this.max);
+    if (!ms || ms > 250 || document.hidden) { this.pc = null; return; } const a = this.pc ??= []; a.push(ms); if (a.length < 45) return; this.pc = null;
+    const med = a.sort((x, y) => x - y)[22], Q = this.q, T = Q.test, set = (r, test) => { Q.test = test; Q.res = r; this.gl.size(this.box.W, this.box.H, r); }; Q.test = null;
+    if (T && Q.res < T.res && med > T.med * 0.88) { Q.keep = true; set(T.res); return; } // النزول ما فاده، فالجودة ترجع وتبقى
+    if (T && Q.res > T.res && med > T.med * 1.35) { Q.top = T.res; set(T.res); return; } // هذا حدّه
+    if (med > 22) { Q.good = 0; if (!Q.keep && Q.res > Q.min) set(Math.max(Q.min, Q.res - 0.5), { res: Q.res, med }); return; }
+    if (Q.res < Math.min(Q.full, Q.top) && ++Q.good >= 3 && this.idle > 0.3) { Q.good = 0; set(Math.min(Q.full, Q.top, Q.res + 0.25), { res: Q.res, med }); }
+  }
+  /** القياسات تتغير شوية بين صنف وصنف (أزرار الحجم والنكهة)، فالكوب ينتقل لها بهدوء بدل ما يقفز */
+  glide(dt) {
+    const b = this.box, e = this.eb; if (!e || e.W !== b.W || e.H !== b.H || this.intro || this.o.reduced || this.land < 1) return (this.eb = { ...b });
+    const k = 1 - Math.exp(-dt * 10); for (const n of ['floor', 'floor2', 'cup', 'wordEnd']) e[n] = Math.abs(b[n] - e[n]) < 0.3 ? b[n] : mix(e[n], b[n], k); return e;
   }
   gap() { const { W, wide } = this.box, F = this.d.food; return wide ? W * (F ? 0.47 : 0.41) : clamp(W * (F ? 0.8 : 0.46), 150, F ? 560 : 340); }
 
   frame(now) {
-    const { W, H, low, wide, floor, floor2, cup, wordEnd, head, cx } = this.box; if (!W) return; const ms = now - (this.prev || now), dt = Math.min(0.05, ms / 1000); this.prev = now;
+    if (!this.box.W) return; const ms = now - (this.prev || now), dt = Math.min(0.05, ms / 1000); this.prev = now; const B = this.glide(dt), { W, H, low, wide, floor, floor2, wordEnd, head, cx } = B;
     const R = this.run; if (R) { R.y += dt * H * 0.46; scrollTo({ top: R.y, behavior: 'instant' }); if (R.y >= R.end) this.stop(); }
     const r = this.el.getBoundingClientRect(); if (r.bottom < 0) return; this.pace(ms); const time = now / 1000, still = this.o.reduced, d = this.d, n = d.parts.length, tail = this.tail, goal = still ? 0 : clamp(-r.top / H, 0, this.last);
-    this.p += (goal - this.p) * (1 - Math.exp(-dt * 9)); if (Math.abs(goal - this.p) < 0.0006) this.p = goal; const p = this.p;
-    if (!this.drag?.on) { const q = this.i - this.pos; this.pos = Math.abs(q) < 0.0015 || still ? this.i : this.pos + q * (1 - Math.exp(-dt * 7.5)); }
+    this.p += (goal - this.p) * (1 - Math.exp(-dt * 9)); if (Math.abs(goal - this.p) < 0.0006) this.p = goal;
+    this.fold += (this.foldTo - this.fold) * (1 - Math.exp(-dt * (this.drag?.on ? 24 : 17))); if (Math.abs(this.foldTo - this.fold) < 0.002) this.fold = this.foldTo; if (this.leave != null && this.fold > 0.96 && (r.bottom >= H - 2 || (this.wait += dt) > 0.9)) { this.settle(); return; }
+    const p = this.p, f = ease(this.fold), un = 1 - f, P0 = f > 0.36 ? 0 : p; // f: شكد راجع الكوب لشكله الأول وهو بنص القصة
+    if (!this.drag?.on) { const to = this.leave ?? this.i, q = to - this.pos; this.pos = Math.abs(q) < 0.0015 || still ? to : this.pos + q * (1 - Math.exp(-dt * 7.5)); }
     const I = this.intro; if (I) { if (goal > 0.03) I.fast = I.go = true; if (I.go) I.u += dt / (I.fast ? 0.7 : 3.6); if (I.u >= 1) { this.intro = null; this.pin.classList.remove('intro'); } }
     const F = d.food, id = this.id(d), ready = this.gl.tex('c/' + id).ok, T = this.turn; if (T && ready && (this.gl.tex('k/' + id).ok || (T.w = (T.w ?? 0) + dt) > 0.5)) { T.t = Math.min(1, T.t + dt / 1.05); if (T.t >= 1) this.turn = null; } this.gust = Math.max(0, this.gust - dt / 2); if (this.land < 1 && ready) this.land = still ? 1 : Math.min(1, this.land + dt / 0.95);
-    const u = this.intro ? I.u : 1, shelf = (1 - ramp(p, 0.04, 0.26)) * ramp(u, 0.84, 1), deep = p > 0.18;
-    if (deep !== this.deep) { this.deep = deep; this.pin.classList.toggle('deep', deep); for (const id of ['#nav', '#soft']) $(id).inert = deep; this.steps.inert = !deep; }
-    const end = !still && p > tail + TAIL * 0.35; if (end !== this.wasEnd) { this.wasEnd = end; this.pin.classList.toggle('end', end); $('#after').inert = !end; }
+    const u = this.intro ? I.u : 1, shelf = Math.max(1 - ramp(p, 0.04, 0.26), ramp(f, 0.3, 1)) * ramp(u, 0.84, 1), deep = P0 > 0.18;
+    if (deep !== this.deep) { this.deep = deep; this.pin.classList.toggle('deep', deep); for (const id of ['#nav', '#soft']) $(id).inert = deep; this.steps.inert = $('#hop').inert = !deep; }
+    const end = !still && P0 > tail + TAIL * 0.35; if (end !== this.wasEnd) { this.wasEnd = end; this.pin.classList.toggle('end', end); $('#after').inert = !end; }
     if (shelf !== this.shelf) { this.shelf = shelf; for (const el of this.fades ??= this.pin.querySelectorAll('.nav,.arr,.soft,.hint')) el.style.opacity = shelf.toFixed(3); if (this.intro || !this.inDone) { this.inDone = !this.intro; this.pin.style.setProperty('--in', ramp(u, 0.84, 1).toFixed(3)); } }
 
     // القصة: الاسم، يقترب ويلف ويا الجملة، وبعدها كل مكوّن بكلمته ولونه، والنهاية بالاسم من جديد
-    const near = soft(ramp(p, 0.08, NEAR)) * (1 - soft(ramp(p, HOLD - 0.1, OPEN - 0.04))), D = ease(ramp(p, HOLD - 0.1, OPEN)), q = ramp(p, OPEN, tail) * n, k = p >= OPEN && p < tail ? Math.min(n - 1, Math.floor(q)) : -1, part = d.parts[k];
+    const near = soft(ramp(p, 0.08, NEAR)) * (1 - soft(ramp(p, HOLD - 0.1, OPEN - 0.04))) * un, D = ease(ramp(p, HOLD - 0.1, OPEN)) * un, q = ramp(p, OPEN, tail) * n, k = P0 >= OPEN && P0 < tail ? Math.min(n - 1, Math.floor(q)) : -1, part = d.parts[k];
     const railX = p < OPEN ? ramp(p, 0.3, OPEN) : Math.min(n, 1 + q), rail = railX / n; if (Math.abs(rail - (this.rail ?? -1)) > 0.0005) { this.rail = rail; this.fill.style.transform = `scaleY(${rail.toFixed(4)})`; this.knob.style.transform = `translate3d(0,${(rail * this.railH).toFixed(1)}px,0)`; }
     const veil = (wide || low ? 0 : near).toFixed(2); if (veil !== this.veilV) this.veil.style.opacity = this.veilV = veil;
     // بالدخولية الكاميرا تنزل من الخشب للكتابة والطاولات، ومن ينزل الزبون التركيز ينتقل للكوب والمحل يصير ناعم وراه
-    { const { room, y: base, end: to } = this.cam, s = ramp(p, 0, this.last), y = clamp(mix(0, base, ease(ramp(u, 0, 0.78))) + H * to * (ease(s) * 0.5 + s * 0.5), 0, room), far = (low ? 0.85 : Math.max(ramp(p, 0.06, 0.7), 0.75 * (1 - ramp(u, 0.35, 0.85)))).toFixed(2);
-      if (far !== this.farV) this.cafe.style.setProperty('--far', this.farV = far); const z = 1 + near * 0.14 + D * 0.05 + (1 - ease(ramp(u, 0, 0.8))) * 0.22, x = (this.pos - this.i) * this.rtl * -14; this.cafe.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px),${(-y).toFixed(1)}px,0) scale(${z.toFixed(4)})`; this.cafe.style.transformOrigin = `50% ${(y + H * 0.5 * ease(ramp(u, 0, 0.8))).toFixed(0)}px`; }
-    const mode = p < 0.2 || (p >= tail && !part) ? 'shelf' : part || p >= OPEN - 0.17 ? 'deep' : 'near'; this.setWord(u < 0.72 ? this.o.hook() : p < 0.2 || p >= tail ? this.o.name(d) : part ? this.o.ing(part) : p >= OPEN - 0.17 ? (d.parts[0] ? this.o.ing(d.parts[0]) : this.o.name(d)) : this.o.slogan(d), mode === 'shelf' && p >= tail ? 'deep' : mode);
-    if (k !== this.k) { this.k = k; [...this.steps.children].forEach((li, i) => { const b = li.firstChild; if (i === k + 1 && p < tail) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); li.classList.toggle('done', i <= k); }); }
+    { const { room, y: base, end: to } = this.cam, s = ramp(p, 0, this.last) * un, y = clamp(mix(0, base, ease(ramp(u, 0, 0.78))) + H * to * (ease(s) * 0.5 + s * 0.5), 0, room), far = (low ? 0.85 : Math.max(ramp(p, 0.06, 0.7) * un, 0.75 * (1 - ramp(u, 0.35, 0.85)))).toFixed(2);
+      if (far !== this.farV) { this.farV = far; for (const x of this.blur ??= this.cafe.querySelectorAll('.far')) x.style.opacity = far; } const z = 1 + near * 0.14 + D * 0.05 + (1 - ease(ramp(u, 0, 0.8))) * 0.22, x = Math.sin(this.pos * P * 2) * this.rtl * -5; this.cafe.style.transform = `translate3d(calc(-50% + ${x.toFixed(1)}px),${(-y).toFixed(1)}px,0) scale(${z.toFixed(4)})`; this.cafe.style.transformOrigin = `50% ${(y + H * 0.5 * ease(ramp(u, 0, 0.8))).toFixed(0)}px`; }
+    const mode = P0 < 0.2 || (P0 >= tail && !part) ? 'shelf' : part || P0 >= OPEN - 0.17 ? 'deep' : 'near', far = this.pos - this.i, called = (this.leave != null ? this.item(this.leave) : this.drag?.on && this.drag.deep && Math.abs(far) > 0.28 ? this.item(this.i + Math.sign(far)) : null) ?? d; this.setWord(u < 0.72 ? this.o.hook() : P0 < 0.2 || P0 >= tail ? this.o.name(called) : part ? this.o.ing(part) : P0 >= OPEN - 0.17 ? (d.parts[0] ? this.o.ing(d.parts[0]) : this.o.name(d)) : this.o.slogan(d), mode === 'shelf' && P0 >= tail ? 'deep' : mode);
+    if (k !== this.k) { this.k = k; [...this.steps.children].forEach((li, i) => { const b = li.firstChild; if (i === k + 1 && P0 < tail) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); li.classList.toggle('done', i <= k); }); }
 
-    const gl = this.gl; if (!gl.ok) { this.plain(near, D, shelf, u); return; } const busy = !!this.drag?.on || !!this.run || !!this.intro?.go || this.land < 1 || !!T || Math.abs(goal - p) > 0.002 || Math.abs(this.i - this.pos) > 0.002; this.idle = busy ? 0 : (this.idle ?? 0) + dt; gl.calm = this.idle > 0.12; gl.begin();
-    const bob = still ? 0 : Math.sin(time * 1.15), gap = this.gap();
+    const gl = this.gl; if (!gl.ok) { this.plain(near, D, shelf, u); return; } const busy = !!this.drag?.on || !!this.run || !!this.intro?.go || this.land < 1 || !!T || Math.abs(goal - p) > 0.002 || Math.abs(this.foldTo - this.fold) > 0.002 || this.leave != null || Math.abs(this.i - this.pos) > 0.002; this.idle = busy ? 0 : (this.idle ?? 0) + dt; gl.calm = this.idle > 0.12; gl.begin();
+    const beat = (i, w) => (still ? 0 : Math.sin(time * w + i * 1.7)), me = this.i, bob = beat(me, 1.15), gap = this.gap(), WAS = this.was; if (WAS && (WAS.v *= Math.exp(-dt * 8)) < 0.004) this.was = null;
+    // البارد ينزل منه هوا الثلج، والحار يطلع منه بخار. وهو يبتعد بخاره يخف وياه، ما ينگطع
+    const mist = (d, r, off, cur) => { const F = d.food, cold = COLD(d), hot = F ? d.hot : !cold, nr = cur ? near : 0, op = cur ? un : 0, gu = cur ? this.gust : 0, puff = still ? 0 : clamp(1 - off * 2.4) * ramp(u, 0.7, 1); if (puff <= 0) return null;
+      return hot ? { a: Math.min(1, (F ? 0.8 + 0.12 * nr : 0.8) + gu * 0.2) * (1 - ramp(p, HOLD + 0.3, OPEN + 0.5) * op) * puff, ...(F ? { y: 0.2, w: 2.1, h: 2.6 } : { back: true, y: -0.5 / r + 0.16, w: 1.5 + gu * 0.5, h: 2.1 + gu * 0.8 }) } : cold ? { a: Math.min(1, 0.16 + 0.4 * nr + 0.5 * gu) * (1 - ramp(p, HOLD, OPEN) * op) * puff, cold: true, y: -0.5 / r + 0.3, w: 2.5, h: 2.9 } : null; };
     // الجيران على الرف: يلفون وهم يتحركون، ويغمقون من يبعدون
     if (shelf > 0) for (let i = Math.max(0, Math.ceil(this.pos - 2.6)); i <= Math.min(this.list.length - 1, this.pos + 2.6); i++) {
-      if (i === this.i) continue; const e = this.item(i), o = (i - this.pos) * this.rtl, a = Math.abs(o), h = this.size(e) * (1 - Math.min(a, 2) * 0.25), x = cx + Math.sign(o) * gap * a ** 0.86 * (1 + (1 - ramp(u, 0.8, 1)) * 0.5), y = floor - a * a * 9 - 10 + (still ? 0 : Math.sin(time * 1.15 + i * 1.7) * 5) - h / 2, dim = mix(1, 0.44, Math.min(1, a)), al = low ? shelf * clamp(1 - a * 1.5) : shelf;
-      const m = this.solid(e, dt);
-      if (m) gl.cake(pic(e), x, y, h * this.shape(e).q, o * 0.05, { turn: still ? 0 : peekTurn(e, Math.sin(time * 0.5 + i * 1.7) * 0.2 - clamp(o * 0.75, -1.1, 1.1)) * m.v, dim, al }); else if (e.food) gl.food(pic(e), x, y, h * this.shape(e).q, o * 0.07, { a: clamp(o * 0.25, -0.2, 0.2), dim, al }); else gl.cup(this.id(e), x, y, h, o * 0.08, { a: clamp(-o * 0.6, -0.9, 0.9), dim, al });
+      if (i === this.i) continue; const e = this.item(i), o = (i - this.pos) * this.rtl, a = Math.abs(o), h = this.size(e, B) * (1 - Math.min(a, 2) * 0.25) * (WAS?.i === i ? 1 + WAS.v * (e.xlImg ? 0.12 : 0.1) : 1), x = cx + Math.sign(o) * gap * a ** 0.86 * (1 + (1 - ramp(u, 0.8, 1)) * 0.5), y = floor - a * a * 9 - 10 + beat(i, 1.15) * 5 - h / 2, rot = (beat(i, 0.75) * 1.3 + o * 6) * (Math.PI / 180), nod = beat(i, 0.47) * 0.03, sh = this.shape(e), mst = mist(e, sh.r, a, false), dim = mix(1, 0.44, Math.min(1, a)), al = low ? shelf * clamp(1 - a * 1.5) : shelf;
+      const m = this.solid(e, dt), fog = () => { if (mst) { mst.a *= al; this.scene.steam({ x, y, rot, hw: h * sh.r, time, steam: mst }); } }; if (mst?.back) fog();
+      if (m) gl.cake(pic(e), x, y, h * sh.q, rot * 0.7, { turn: still ? 0 : peekTurn(e, beat(i, 0.55) * 0.26 - clamp(o * 0.9, -1.2, 1.2)) * ease(m.v), b: nod * 0.8, dim, al }); else if (e.food) gl.food(pic(e), x, y, h * sh.q, rot, { a: clamp(beat(i, 0.6) * 0.05 + o * 0.25, -0.2, 0.2), b: nod, dim, al }); else gl.cup(this.id(e), x, y, h, rot, { a: clamp(-o * 0.6, -0.95, 0.95) + beat(i, 0.55) * 0.1, dim, al }); if (mst && !mst.back) fog();
     }
     if (!ready && !T) { gl.end(); return; }
 
-    const tc = T ? ease(T.t) : 1, tm = T ? meta(T.id) : null, g1 = this.shape(d), g = T ? { q: mix(tm.q, g1.q, tc), r: mix(tm.hw, g1.r, tc) } : g1, o = (this.i - this.pos) * this.rtl, off = Math.abs(o), h0 = T ? mix(this.size(T.d), this.size(d), tc) : this.size(d), y0 = wide ? head + 6 : wordEnd, room = floor2 - y0;
+    const tc = T ? ease(T.t) : 1, tm = T ? meta(T.id) : null, g1 = this.shape(d), g = T ? { q: mix(tm.q, g1.q, tc), r: mix(tm.hw, g1.r, tc) } : g1, o = (this.i - this.pos) * this.rtl, off = Math.abs(o), h0 = T ? mix(this.size(T.d, B), this.size(d, B), tc) : this.size(d, B), y0 = wide ? head + 6 : wordEnd, room = floor2 - y0;
     const hD = Math.min(room * (wide ? 0.82 : 0.9), (W * (F ? (wide ? 0.155 : low ? 0.17 : 0.33) : wide ? 0.2 : g.r > 0.31 ? 0.25 : 0.27)) / g.r, 900);
     const M = this.solid(d, dt), S = M ? { w: M.x[1] - M.x[0], h: M.x[3] - M.x[2], x: (M.x[0] + M.x[1]) / 2, y: (M.x[2] + M.x[3]) / 2 } : null; // المجسّم يحتاج مكان للفّته كلها
     const hN = S ? Math.min(((wide ? 0.5 : low ? 0.5 : 1) * W) / S.w, ((wide || low ? 0.84 : 0.66) * H) / S.h) / g.q : F ? (wide ? H * 0.92 : low ? H * 1.1 : (W * 1.22) / g.q) : wide || low ? H * (g.r > 0.31 ? 1.12 : 1.34) : Math.max((W * 0.97) / (2 * g.r), H * 0.8), up = Math.min(out(ramp(u, 0.03, 0.5)), out(this.land));
-    this.bigV += (this.big - this.bigV) * (1 - Math.exp(-dt * 8)); const h = mix(mix(h0, hD, D), hN, near) * (1 - Math.min(off, 1) * 0.25) * (1 + this.bigV * (d.xlImg ? 0.12 : 0.1)) * (wide || low ? 1 : 1 - (F ? 0.2 : 0.06) * ease(ramp(p, tail, tail + TAIL * 0.5))), hw = h * g.r;
+    this.bigV += (this.big - this.bigV) * (1 - Math.exp(-dt * 8)); const h = mix(mix(h0, hD, D), hN, near) * (1 - Math.min(off, 1) * 0.25) * (1 + this.bigV * (d.xlImg ? 0.12 : 0.1)) * (wide || low ? 1 : 1 - (F ? 0.2 : 0.06) * un * ease(ramp(p, tail, tail + TAIL * 0.5))), hw = h * g.r;
     // القريب: يبين فم الكوب أول، وبعدها الكاميرا تنزل عليه وهو يلف
     const rim = F ? 0 : meta(id).r, pan = ease(ramp(p, NEAR * 0.72, 1.36)), yN = F ? H * (wide || low ? 0.5 : 0.4) : mix(wide || low ? head + 10 + hN / 2 : Math.max(head + 12 + hN / 2, H * 0.44), SWAY.has(id) || (!F && meta(id).l) ? (wide || low ? H * 0.5 : Math.max(H * 0.42, floor2 - H * 0.16 - hN / 2)) : hN * (0.5 - rim) - 14, pan);
-    const close = ease(ramp(p, tail, tail + TAIL * 0.5)), y = mix(mix(floor - 10 - h0 / 2, y0 + room * (wide ? 0.5 : 0.54), D), yN, near) - off * off * 9 + bob * 5 * (1 - near * 0.4) + (1 - up) * H * 1.05, x = cx + Math.sign(o) * gap * off ** 0.86 + (wide || low ? 0 : this.rtl * W * (F ? 0.2 : 0.16) * close);
-    const rot = still ? 0 : (Math.sin(time * 0.75) * 1.3 * (1 - near * 0.5) - Math.sin(ramp(p, 0.1, OPEN) * Math.PI) * 3.4 + D * Math.sin(q * 1.15) * 3 + o * 6 + (1 - up) * 26 - Math.sin(ramp(u, 0.3, 0.84) * Math.PI) * 5) * (Math.PI / 180);
+    const close = ease(ramp(p, tail, tail + TAIL * 0.5)) * un, y = mix(mix(floor - 10 - (h0 * (1 - Math.min(off, 1) * 0.25)) / 2, y0 + room * (wide ? 0.5 : 0.54), D), yN, near) - off * off * 9 + bob * 5 * (1 - near * 0.4) + (1 - up) * H * 1.05, x = cx + Math.sign(o) * gap * off ** 0.86 + (wide || low ? 0 : this.rtl * W * (F ? 0.2 : 0.16) * close);
+    const rot = still ? 0 : (beat(me, 0.75) * 1.3 * (1 - near * 0.5) - Math.sin(ramp(p, 0.1, OPEN) * Math.PI) * 3.4 * un + D * Math.sin(q * 1.15) * 3 + o * 6 + (1 - up) * 26 - Math.sin(ramp(u, 0.3, 0.84) * Math.PI) * 5) * (Math.PI / 180);
     // اللف: يتمايل وهو جاي، يلف لفّة من شعار لشعار والكاميرا على جسمه، ويرجع يتمايل بهدوء ويا المكونات. كلها منحنى واحد بدون وگفات
-    const lead = ramp(p, 0.1, 1.14), orbit = ramp(p, 1.14, HOLD), turn = still ? 0 : (SWAY.has(id) ? 0.5 * Math.sin(ease(ramp(p, 0.1, HOLD + 0.2)) * P * 2) : -0.4 * Math.sin(lead * lead * (2 - lead) * P) + P * orbit * (0.42 + orbit * (2.16 - 1.58 * orbit))) + 0.36 * Math.sin(q * 1.7) * ramp(p, HOLD, OPEN + 0.2) + Math.sin(time * 0.55) * 0.1 * (1 - near) - o * 0.6 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 0.8;
+    const lead = ramp(p, 0.1, 1.14), orbit = ramp(p, 1.14, HOLD), face = (v, k) => v + (Math.round(v / k) * k - v) * f, turn = still ? 0 : (SWAY.has(id) ? 0.5 * un * Math.sin(ease(ramp(p, 0.1, HOLD + 0.2)) * P * 2) : face(-0.4 * Math.sin(lead * lead * (2 - lead) * P) + P * orbit * (0.42 + orbit * (2.16 - 1.58 * orbit)), P)) + 0.36 * Math.sin(q * 1.7) * ramp(p, HOLD, OPEN + 0.2) * un + beat(me, 0.55) * 0.1 * (1 - near) - o * 0.6 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 0.8;
     // الأكل: يميل بدل ما يلف، والكيك الصيني يرجف مثل ما يرجف بالحقيقة
     const jt = time % 3.4, jig = F && !still ? { chinese_cake: 0.06, san_sebastian: 0.03, cheesecake_pistachio: 0.012, cheesecake_chocolate: 0.012, cheesecake_lotus: 0.012 }[d.id] ?? 0 : 0, jelly = jig * Math.sin(jt * 15) * Math.exp(-jt * 2.1);
-    const sw = p * 1.9, lean = still ? 0 : clamp(Math.sin(time * 0.6) * 0.05 * (1 - near) - Math.sin(sw) * 0.16 * ramp(p, 0, 0.4) + o * 0.25, -0.2, 0.2), nod = still ? 0 : Math.sin(time * 0.47) * 0.03 + near * 0.08 - Math.sin(sw * 0.8) * 0.05 * D;
+    const sw = p * 1.9, lean = still ? 0 : clamp(beat(me, 0.6) * 0.05 * (1 - near) - Math.sin(sw) * 0.16 * ramp(p, 0, 0.4) * un + o * 0.25, -0.2, 0.2), nod = still ? 0 : beat(me, 0.47) * 0.03 + near * 0.08 - Math.sin(sw * 0.8) * 0.05 * D;
     // الحلوى تدور على مهلها دورة وحدة كاملة وترجع لوجهها، وبعدها تتمايل ويا المكونات
-    const peek = PEEK[d.id], lim = (v) => peekTurn(d, v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * Math.sin(ease(way) * P * 2) : P * 2 * ease(way)) + Math.sin(time * 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
-    this.at = { x, y, w: h * g.q, h }; if ((p > 0.02 || this.idle > 0.7) && this.warmed !== d) { this.warmed = d; this.scene.warm(d.parts); if (d.twin) for (const k of ['c/', 'k/']) gl.tex(k + d.twin); } // والكوب الثاني جاهز قبل ما يبدّل
-    const cold = COLD(d), hot = F ? d.hot : !cold, puff = still ? 0 : clamp(1 - off * 2.4) * ramp(u, 0.7, 1);
-    // البارد ينزل منه هوا الثلج، والحار يطلع منه بخار
-    const steam = hot ? { a: Math.min(1, (F ? 0.8 + 0.12 * near : 0.8) + this.gust * 0.2) * (1 - ramp(p, HOLD + 0.3, OPEN + 0.5)) * puff, ...(F ? { y: 0.2, w: 2.1, h: 2.6 } : { back: true, y: -0.5 / g.r + 0.16, w: 1.5 + this.gust * 0.5, h: 2.1 + this.gust * 0.8 }) } : cold ? { a: Math.min(1, 0.16 + 0.4 * near + 0.5 * this.gust) * (1 - ramp(p, HOLD, OPEN)) * puff, cold: true, y: -0.5 / g.r + 0.3, w: 2.5, h: 2.9 } : null;
+    const peek = PEEK[d.id], lim = (v) => peekTurn(d, v), way = ramp(p, 0.14, HOLD), spin = !M || still ? 0 : lim((peek ? 0.95 * un * Math.sin(ease(way) * P * 2) : face(P * 2 * ease(way), P * 2)) + beat(me, 0.55) * 0.26 * (1 - near) * (1 - D * 0.5) + 0.3 * Math.sin(q * 1.5) * D - o * 0.9 - (1 - out(ramp(u, 0.05, 0.86))) * 1.1 + (1 - out(this.land)) * 1.2) * ease(M.v);
+    this.at = { x, y, w: h * g.q, h }; if ((p > 0.02 || this.idle > 0.7) && this.warmed !== d) { this.warmed = d; this.scene.warm(d.parts); if (HD.has(id) && !navigator.connection?.saveData) gl.tex('h/' + id); for (const k of [me - 2, me + 2]) { const e = this.item(k); if (e) gl.tex((M ? 'm/' : 'c/') + this.id(e)); } if (d.twin) for (const k of ['c/', 'k/']) gl.tex(k + d.twin); } // والكوب الثاني جاهز قبل ما يبدّل
+    const cold = COLD(d), steam = mist(d, g.r, off, true);
     const tint = rgb(part ? ING[part].c : d.tint), G = this.glow ??= [...tint]; for (let i = 0; i < 3; i++) G[i] += (tint[i] - G[i]) * (still ? 1 : 1 - Math.exp(-dt * 4));
-    const gl0 = ramp(p, 0.3, NEAR + 0.1), wet = cold && !meta(id).n ? 0.85 : 0;
-    this.scene.draw({ id: d.id, steam, x, y, hw, top: 0.5 / g.r, rot, parts: d.parts, q: still ? 0 : q, spin: p * 1.25 + (still ? 0 : time * 0.12), time: still ? 0 : time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? ramp(u, 0.36, 0.98) : 0, glow: [...G, (0.2 + D * 0.14) * (1 - near * 0.5) * ramp(u, 0.5, 1)],
-      cup: () => (M ? gl.cake(pic(d), x - (S.x * h * g.q - (wide || low ? 0 : this.rtl * W * 0.045)) * near, y + S.y * h * g.q * near, h * g.q, rot * 0.7, { turn: spin, a: 0, b: nod * 0.8, j: jelly, glint: near * 0.3, time: ramp(p, 0.5, HOLD) }) : F ? gl.food(pic(d), x, y, h * g.q, rot, { a: lean, b: nod, j: jelly, glint: near * 0.34, time: ramp(p, 0.5, HOLD) }) : (() => { // وهو يتبدل: القديم يلف ويختفي، والجديد يكمّل نفس اللفّة ويوصل بوجهه
+    const dim = mix(1, 0.44, Math.min(1, off)), al = low ? clamp(1 - off * 1.5) : 1, gl0 = ramp(p, 0.3, NEAR + 0.1), wet = cold && !meta(id).n ? 0.85 : 0;
+    this.scene.draw({ id: d.id, steam, gx: Math.sign(o) * gap * off ** 0.86, x, y, hw, top: 0.5 / g.r, rot, parts: d.parts, q: still ? 0 : q * un, spin: p * 1.25 + (still ? 0 : time * 0.12), time: still ? 0 : time, rain: this.intro ? ramp(u, 0.03, 0.82) : 0, pour: this.intro ? ramp(u, 0.36, 0.98) : 0, glow: [...G, (0.2 + D * 0.14) * (1 - near * 0.5) * ramp(u, 0.5, 1)],
+      cup: () => (M ? gl.cake(pic(d), x - (S.x * h * g.q - (wide || low ? 0 : this.rtl * W * 0.045)) * near, y + S.y * h * g.q * near, h * g.q, rot * 0.7, { dim, al, turn: spin, a: 0, b: nod * 0.8, j: jelly, glint: near * 0.3, time: ramp(p, 0.5, HOLD) }) : F ? gl.food(pic(d), x, y, h * g.q, rot, { dim, al, a: lean, b: nod, j: jelly, glint: near * 0.34, time: ramp(p, 0.5, HOLD) }) : (() => { // وهو يتبدل: القديم يلف ويختفي، والجديد يكمّل نفس اللفّة ويوصل بوجهه
         if (T) gl.cup(T.id, x, y, h, rot, { a: turn + tc * 1.35, al: 1 - ramp(tc, 0.5, 0.72) });
-        if (ready) gl.cup(id, x, y, h, rot, { a: turn - (1 - tc) * 1.5, al: T ? ramp(tc, 0.3, 0.52) : 1, wet, glint: near * Math.sin(gl0 * Math.PI) * 0.9 + (T ? Math.sin(tc * Math.PI) * 0.5 : 0), time: T ? tc : gl0 });
+        if (ready) gl.cup(id, x, y, h, rot, { hd: this.warmed === d && HD.has(id) && !navigator.connection?.saveData, a: turn - (1 - tc) * 1.5, dim, al: T ? ramp(tc, 0.3, 0.52) : al, wet, glint: near * Math.sin(gl0 * Math.PI) * 0.9 + (T ? Math.sin(tc * Math.PI) * 0.5 : 0), time: T ? tc : gl0 });
       })()) });
     gl.end();
   }
