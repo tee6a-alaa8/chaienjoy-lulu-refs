@@ -1,7 +1,7 @@
 import { SHOP, MAKER, DEPTS, HOT_GROUPS, EXTRAS, SUGARS, SIZES, TEMPS, ING, byId, byKey, tempOf, mlOf, sizeOf, keyOf, pic, sized, face, facesOf, isOff, setOff, inCat, secOf, catsOf, deptOf, pickOf, fromPrice, allergensOf, partsOf, extraName, extraPrice, extrasOf } from './data.js';
 import * as O from './order.js';
 import { TXT, LANGS } from './i18n.js';
-import { SLOGAN } from './slogans.js';
+import { Spin } from './lines.js';
 import { Stage, cupImg, thumb, ingPic } from './stage.js';
 import { inkOn, dusk } from './color.js';
 import { MOODS, pairOf, forMood, forCart, swapsFor } from './taste.js';
@@ -32,7 +32,7 @@ let t = TXT[lang];
 const nm = (x) => x[lang] ?? x.ar;
 /** السعة: «350 مل»، والمشروب بحجمين «520 / 650 مل» بالقائمة */
 const vol = (d, size) => (d.food ? '' : `${!d.xl && sizeOf(d) ? `${nm(sizeOf(d)).replace(' ', '\u00a0')}\u00a0· ` : ''}${mlOf(d, size)}${d.xl && !size ? ` / ${mlOf(d, 'xl')}` : ''}\u00a0${t.ml}`);
-const slogan = (d) => SLOGAN[pic(d)][{ ar: 0, en: 1, ku: 2 }[lang]];
+const spin = new Spin(), slogan = (d) => spin.slogan(pic(d), lang);
 /** أقل سعر متوفر هسه: إذا القطعة خلصت، سعر القالب الصغير */
 const low = (d) => (!d.key && pickOf(d)?.price) || d.price;
 const price = (d) => `${fromPrice(d) ? `<small>${t.from}</small> ` : ''}${O.money(low(d))} <small>${t.cur}${d.unit ? ' ' + t.per[d.unit] : ''}</small>`;
@@ -55,8 +55,10 @@ const plus = (d) => `<button class="plus" type="button" ${d.opts?.must && !d.key
 /* ───── المسرح ───── */
 const mem = { drinks: 'fresh_milk', sweets: 'cake', dumplings: 'dumplings' }; let dept = ''; let xl = false; // آخر صنف بكل قسم حتى يرجعله، والحجم المختار على المسرح
 const hintText = (on) => { const b = $('#hint'); b.classList.toggle('on', on); };
-const stage = new Stage({ reduced, hook: () => t.hook, name: (d) => nm(d.word ?? d), slogan, ing: (i) => nm(ING[i]), step: (n) => t.step(n), change: deck, play: hintText });
+const stage = new Stage({ reduced, hook: () => spin.hook(lang), name: (d) => nm(d.word ?? d), slogan, ing: (i) => nm(ING[i]), step: (n) => t.step(n), change: deck, play: hintText });
+let front = null;
 function deck(d, cat) {
+  if (pic(d) !== front) spin.front(front = pic(d)); // رجع لنفس الكوب؟ جملة جديدة
   const l = stage.list, i = stage.i, dp = deptOf(cat); mem[dp] = cat; if (dp !== dept) { dept = dp; renderCats(); } if (stage.sized !== d) { const same = stage.sized?.twin === d.id; stage.sized = d; xl = !!d.xl && (stage.xlOf === d || (same && xl)); stage.grow(xl); }
   $('#hname').textContent = nm(d); $('#slog').textContent = slogan(d); $('#desc').textContent = d.food ? nm(d.desc) : ''; $('#hint').hidden = reduced;
   { const el = $('#temps'), T = temps(d), k = T.length ? lang + T[0].id : ''; el.hidden = !k; if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = k && `<legend class="sr">${t.temp}</legend>${T.map((x) => `<label class="${tempOf(x)}"><input type="radio" name="sttemp" value="${x.id}" ${x.soldOut ? 'disabled' : ''}><span>${ICO[tempOf(x)]}<b>${nm(TEMPS[tempOf(x)])}</b></span></label>`).join('')}`; } const r = $(`[value="${d.id}"]`, el); if (r) r.checked = true; }
@@ -94,13 +96,13 @@ function renderNav() {
   $('#depts').innerHTML = DEPTS.map((d) => `<button type="button" data-dept="${d.id}" class="${d.id}"><img src="${thumb({ id: FACE[d.id] })}" alt=""><span>${nm(d)}</span></button>${d.id === 'drinks' ? `<a href="#fit" class="prot"><img src="${thumb({ id: 'strawberry_protein' })}" alt=""><span>${t.prot}</span></a>` : ''}`).join('') + `<a href="#menu">${ICO.list}<span>${t.list}</span></a>`;
   renderCats(); gymbar();
 }
-/** شريط الأبطال: أول شي يشوفه اللي يفتح المنيو. ثلاث جمل تتبدل مرتين وبعدها توقف على الأولى، حتى ما تزعج اللي ديختار */
+/** شريط الأبطال: أول شي يشوفه اللي يفتح المنيو. خمس جمل من lines.js بكل زيارة، تدور مرة وتوقف على الأولى حتى ما تزعج اللي ديختار */
 let gbT;
 function gymbar() {
-  const el = $('#gymbar'), L = t.gymB; clearInterval(gbT); el.setAttribute('aria-label', `${t.gym}: ${L[0].join('، ')}`);
+  const el = $('#gymbar'), L = spin.gym(lang); clearInterval(gbT); el.setAttribute('aria-label', `${t.gym}: ${L[0].join('، ')}`);
   el.innerHTML = `<span class="gb-i" aria-hidden="true">${['o2', 'y2'].map((s) => `<img src="${v(`img/p/${s}_s.webp`)}" alt="" width="84" height="84">`).join('')}</span><span class="gb-t" aria-hidden="true">${L.map(([a, b], i) => `<span${i ? '' : ' class="now"'}><b>${a}</b><small>${b}</small></span>`).join('')}</span><i aria-hidden="true"></i>`;
   if (reduced || L.length < 2) return; let n = 0; const S = $$('#gymbar .gb-t>span');
-  gbT = setInterval(() => { if (document.hidden || stage.intro || scrollY > 40) return; S[n % S.length].classList.remove('now'); S[++n % S.length].classList.add('now'); if (n >= S.length * 2) clearInterval(gbT); }, 4200);
+  gbT = setInterval(() => { if (document.hidden || stage.intro || scrollY > 40) return; S[n % S.length].classList.remove('now'); S[++n % S.length].classList.add('now'); if (n >= S.length) clearInterval(gbT); }, 4200);
 }
 /** أصناف القسم المفتوح. الدامبلنغ صنفين بس، فنحطهم مباشرة */
 function renderCats() {
@@ -119,7 +121,7 @@ const group = (d) => `<li class="card fd grp${d.soldOut ? ' out' : ''}" style="$
 const cell = (d, i, l) => (d.opts?.faces ? group(d) : l[i + 1]?.opts?.faces && !(i % 2) ? card(d).replace('class="card', 'class="card row') : card(d)); // صنف وحيد قبل كرت النكهات ياخذ السطر كله
 let spy;
 /** قسم الأبطال: يبقى نفسه من تتجدد القائمة، حتى الفيديو ما يبدي من جديد */
-const fit = new Fit({ still: reduced || !!navigator.connection?.saveData, item: (id) => { const d = byId[id]; return { name: nm(d), price: `${O.money(d.price)} ${t.cur}`, thumb: thumb(d), img: cupImg(d), off: !!d.soldOut }; }, sum: (l) => `${O.money(l.reduce((s, id) => s + byId[id].price, 0))} ${t.cur}`, add: ([a, b], from) => put(lineOf(a), -1, from, b) });
+const fit = new Fit({ still: reduced || !!navigator.connection?.saveData, words: (l) => spin.champ(l), item: (id) => { const d = byId[id]; return { name: nm(d), price: `${O.money(d.price)} ${t.cur}`, thumb: thumb(d), img: cupImg(d), off: !!d.soldOut }; }, sum: (l) => `${O.money(l.reduce((s, id) => s + byId[id].price, 0))} ${t.cur}`, add: ([a, b], from) => put(lineOf(a), -1, from, b) });
 function renderList() {
   const body = (c) => (c.id === 'hot' ? HOT_GROUPS.map((g) => `<h5>${nm(g)}</h5><ul class="cards">${inCat('hot').filter((d) => d.g === g.id).map(cell).join('')}</ul>`).join('') : `<ul class="cards">${inCat(c.id).map(cell).join('')}</ul>`);
   const one = (dp) => catsOf(dp).length === 1; $('#jump').setAttribute('aria-label', t.jump);
@@ -262,7 +264,7 @@ function bill(del) {
 }
 function renderCart() {
   const n = O.cartCount(cart), x = `<button class="x" type="button" data-close aria-label="${t.close}"></button>`;
-  if (!n) { step = resume = 1; cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${t.emptyB}</p><div class="trio3">${forMood('best', new Date().getDate()).map((d) => `<button type="button" data-more="${d.id}" style="${tone(d)}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button>`).join('')}</div>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
+  if (!n) { step = resume = 1; cd.innerHTML = `${x}<div class="body"><h2 id="cname" tabindex="-1">${t.cart}</h2><div class="empty"><h3>${t.emptyT}</h3><p>${spin.empty(lang)}</p><div class="trio3">${forMood('best', new Date().getDate()).map((d) => `<button type="button" data-more="${d.id}" style="${tone(d)}" aria-label="${esc(t.quick(nm(d)))}"><img src="${thumb(d)}" alt=""><span>${nm(d)}</span><b>+ ${O.money(d.price)}</b></button>`).join('')}</div>${last.length ? `<button type="button" class="btn" id="reb2">${t.reorder}</button>` : ''}</div></div>`; $('#reb2')?.addEventListener('click', () => { cart = last; saveCart(); renderCart(); }); return; }
   const del = form.type === 'delivery', tab = form.type === 'table', sum = `${O.money(O.cartTotal(cart))} ${t.cur}`, wa = !(tab && direct()); ref ||= O.orderRef();
   const at = step, prog = `<ol class="prog">${t.prog.map((p, i) => `<li class="${i + 1 < at ? 'done' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1 < at ? `<button type="button" data-step="${i + 1}"><i>${num(i + 1)}</i>${p}</button>` : `<i>${num(i + 1)}</i>${p}`}</li>`).join('')}</ol>`;
   if (step === 1) {

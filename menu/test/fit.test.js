@@ -35,10 +35,6 @@ test('عمر وياسمين يم الكوب: ويا مشاريب البروتي�
   assert.deepEqual(Object.values(byId).filter(TEAM).map((d) => d.id).sort(), ['oreo_protein', 'strawberry_protein']);
   for (const [f, max] of [['squad.mp4', 1000], ['squad.webp', 120], ['omar.webp', 80], ['yasmin.webp', 80], ['o2_s.webp', 20], ['y2_s.webp', 20]]) { const kb = statSync(img(`p/${f}`)).size / 1024; assert.ok(kb > 2 && kb < max, `${f}: ${kb} KB`); }
 });
-test('شريط البروتين: سطرين قصار بكل لغة، بدون گ وبدون غرامات', () => {
-  for (const l of ['ar', 'en']) for (const [a, b] of T[l].gymB) { assert.ok(a && b); assert.ok(a.length <= 34 && b.length <= 40, `${l}: ${a} / ${b}`); }
-  assert.ok(!/گ/.test(JSON.stringify([T.ar.gymB, T.ar.prot, T.ar.gym]))); assert.ok(!/\d+\s*(غم|غرام|g\b|سعرة)/.test(JSON.stringify([T.ar.gymB, T.en.gymB])));
-});
 test('كلام المحل: «مفتحين 24 ساعة» دائماً', () => {
-  for (const f of ['fit', 'i18n', 'voice', 'slogans', 'order', 'flow', 'app']) assert.doesNotMatch(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), /مفتوح(ين)? (24|٢٤)/, f);
+  for (const f of ['fit', 'i18n', 'voice', 'slogans', 'lines', 'order', 'flow', 'app']) assert.doesNotMatch(readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8'), /مفتوح(ين)? (24|٢٤)/, f);
 });

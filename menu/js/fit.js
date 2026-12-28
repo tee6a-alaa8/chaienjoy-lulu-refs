@@ -7,7 +7,7 @@ const SHOTS = ['o1', 'o2', 'o3', 'y1', 'y2', 'y3'];
 const LAST = 4.96; // آخر اللقطة يطابق أولها
 const T = {
   ar: {
-    k: 'قسم الأبطال', h: 'تمرينكم يستاهل هالكوب', p: 'تتعبون بالنادي وتهتمون بأكلكم؟ كمّلوها بكوب بروتين بارد، بطعم تنتظروه بعد كل تمرين.',
+    k: 'قسم الأبطال',
     who: { o: ['عمر', 'كمال أجسام'], y: ['ياسمين', 'لياقة وقوام'] }, see: (n) => `شوف تمرين ${n}`,
     s: [
       ['ارفعوا', 'القوة تبدي من أول رفعة.'],
@@ -22,7 +22,7 @@ const T = {
     duo: 'كوب لكم وكوب لشريك التمرين', duoB: 'فراولة وأوريو سوا', note: 'البروتين يكمّل التمرين والأكل المتوازن، وما يعوّضهم.', stop: 'وقّف الحركة', play: 'شغّل الحركة', prev: 'اللقطة السابقة', next: 'اللقطة التالية',
   },
   en: {
-    k: 'Champions corner', h: 'Your workout earned this cup', p: 'You train hard and eat well. Finish it with a cold protein cup you will look forward to after every session.',
+    k: 'Champions corner',
     who: { o: ['Omar', 'Bodybuilding'], y: ['Yasmin', 'Tone & fitness'] }, see: (n) => `Watch ${n} train`,
     s: [
       ['Lift', 'Strength starts with the first rep.'],
@@ -40,7 +40,7 @@ const T = {
 const W = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M4 8v8M17 5v14M20 8v8M7 12h10"/></svg>';
 
 export class Fit {
-  /** o: { still, item(id) → {name, price, thumb, img, off}, add(ids, from) } */
+  /** o: { still, words(lang) → [عنوان, سطر], item(id) → {name, price, thumb, img, off}, add(ids, from) } */
   constructor(o) {
     this.o = o; this.n = 0; this.on = false; this.paused = o.still; this.k = 0;
     const el = this.el = document.createElement('div'); el.className = 'fit'; el.id = 'fit';
@@ -73,7 +73,7 @@ export class Fit {
   get who() { return SHOTS[this.n][0]; }
   /** النصوص والأسعار حسب اللغة والمتوفر */
   render(lang) {
-    const t = this.t = T[lang] ?? T.ar, $ = (s) => this.el.querySelector(s); $('.ft-k span').textContent = t.k; $('h5').textContent = t.h; $('.ft-p').textContent = t.p; this.box.setAttribute('aria-label', t.k);
+    const t = this.t = T[lang] ?? T.ar, $ = (s) => this.el.querySelector(s); $('.ft-k span').textContent = t.k; [$('h5').textContent, $('.ft-p').textContent] = this.o.words(lang); this.box.setAttribute('aria-label', t.k);
     this.el.querySelectorAll('[data-who]').forEach((b) => { const [n, s] = t.who[b.dataset.who]; b.querySelector('b').textContent = n; b.querySelector('small').textContent = s; b.setAttribute('aria-label', t.see(n)); });
     $('.prev').setAttribute('aria-label', t.prev); $('.next').setAttribute('aria-label', t.next);
     $('.ft-f').innerHTML = t.f.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join(''); $('.ft-n').textContent = t.note;
