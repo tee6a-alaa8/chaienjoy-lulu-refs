@@ -815,7 +815,7 @@ export async function giftReward(card, { staff = null, note = null, source = 'ow
 // يرسل رسالة لكارت واحد: يحفظها، يحدّث كارت Apple و Google، ويدز إشعار ويب، وواتساب من رقم المحل إذا مطلوب.
 // notify=false: يتحدث كارت Apple بصمت (بدون إشعار) وما ينرسل إشعار ويب.
 // whatsapp: true/false، أو بدون = حسب الإعدادات ونوع الرسالة (الكوب المجاني، الرتبة، الرسائل التلقائية)
-export async function sendToCard(card, kind, body, { setOffer = true, messageId = null, notify = true, whatsapp, ttl } = {}) {
+export async function sendToCard(card, kind, body, { setOffer = true, messageId = null, notify = true, whatsapp, ttl, title, url } = {}) {
   const db = getDb();
   const now = nowIso();
   let mid = messageId;
@@ -828,7 +828,7 @@ export async function sendToCard(card, kind, body, { setOffer = true, messageId 
   touch(card.id);
   const settings = getSettings();
   const fresh = getCardById(card.id);
-  const result = await deliver(fresh, { title: settings.program_name, body, kind }, { web: notify, ttl });
+  const result = await deliver(fresh, { title: title || settings.program_name, body, kind, ...(url && { url }) }, { web: notify, ttl });
   const wantWa = whatsapp === undefined ? waWanted(kind, settings) : Boolean(whatsapp);
   result.whatsapp = wantWa ? (await sendWhatsApp(fresh, { kind, body })).status : null;
   if (!messageId && reached(result)) db.prepare('UPDATE messages SET delivered = 1 WHERE id = ?').run(mid);
@@ -909,7 +909,8 @@ export function segmentCounts() {
 // رسالة جماعية: النص يقبل {name} {left} {reward} {tier} {next} {points} و [مذكر|مؤنث] ويتخصص لكل زبون.
 // whatsapp=true: تنرسل هم من واتساب المحل ويا صورة بطاقة كل زبون
 // gender: 'f' للبنات بس، 'm' للشباب بس (بدون = الكل)
-export async function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null } = {}) {
+// title و url: عنوان الإشعار والصفحة اللي ينفتح عليها (بدونهم: اسم البرنامج وكارت الزبون)
+export async function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null, title, url } = {}) {
   const body = cleanText(text, 300);
   if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
   const seg = SEGMENTS[segment] ? segment : 'all';
@@ -922,7 +923,7 @@ export async function broadcast(text, segment = 'all', kind = 'broadcast', { wha
   const BATCH = 10;
   for (let i = 0; i < cards.length; i += BATCH) {
     const results = await Promise.allSettled(
-      cards.slice(i, i + BATCH).map((c) => sendToCard(c, kind, renderText(body, textContext(c, settings)), { setOffer: true, messageId: mid, whatsapp: whatsapp && waWanted(kind, settings, { broadcast: true }) })),
+      cards.slice(i, i + BATCH).map((c) => sendToCard(c, kind, renderText(body, textContext(c, settings)), { setOffer: true, messageId: mid, title, url, whatsapp: whatsapp && waWanted(kind, settings, { broadcast: true }) })),
     );
     for (const r of results) {
       if (r.status !== 'fulfilled') continue;

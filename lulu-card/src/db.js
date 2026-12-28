@@ -398,6 +398,7 @@ export const DEFAULT_SETTINGS = {
   announce_updates: true, // إشعار «صار شي جديد» بعد كل تحديث
   announce_text: null, // نص «شنو الجديد» (بدونه ما ينرسل إشعار التحديث)
   announce_version: null, // آخر نسخة انرسل عنها إشعار
+  announce_menu: null, // آخر إشعار «المنيو تحدّث» انرسل (menu-news.js)
   stamps_per_reward: 10,
   reward_name: 'كوب مجاني من [اختيارك|اختيارچ]', // [للولد|للبنت]
   birthday_enabled: true,

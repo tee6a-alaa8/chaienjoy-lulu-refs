@@ -30,6 +30,7 @@ const server = {
   answer: (tk, data) => call(`/orders/${tk}/answer`, 'POST', data).then((r) => r.order),
   async notifyMe(tk) { const r = await subscribe(this.vapid); if (r.ok) await call(`/orders/${tk}/push`, 'POST', { subscription: r.sub }); return r; },
   card: (tk) => call(`/card/${encodeURIComponent(tk)}`).then((r) => r.card),
+  opinion: (tk, body) => call(`/card/${encodeURIComponent(tk)}/feedback`, 'POST', { kind: 'opinion', audience: 'owner', body }, 9000),
   me: () => call('/staff/me'),
   async notifyStaff(vapid) { const r = await subscribe(vapid); if (r.ok) await call('/staff/push', 'POST', { subscription: r.sub }); return r; },
   hush: (id) => call('/staff/orders/hush', 'POST', id ? { id } : {}), alarm: () => call('/staff/orders/alarm'), alarmTest: () => call('/staff/orders/alarm/test', 'POST', {}), alarmReset: () => call('/staff/orders/alarm/reset', 'POST', {}),

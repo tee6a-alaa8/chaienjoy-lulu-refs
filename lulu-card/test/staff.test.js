@@ -395,3 +395,28 @@ test('release announcement: existing customers are told on the first deploy, one
   assert.ok(v.whatsNew.items.length >= 3);
   assert.ok(Date.parse(v.whatsNew.since) > 0, 'وقت النسخة حتى نعرف منو الزبون القديم ونحتفل وياه');
 });
+
+test('menu announcement: every card holder once, at its hour only, and a tap opens the menu instead of the card', async () => {
+  const { announceMenu, MENU_NEWS } = await import('../src/menu-news.js');
+  const { saveSubscription, resetPushForTests } = await import('../src/push.js');
+  const got = []; resetPushForTests(async (sub, data) => { got.push({ to: sub.endpoint, ...JSON.parse(data) }); });
+  const c = L.createCard(person({ name: 'رؤى أحمد', gender: 'f' })); saveSubscription(c.id, { endpoint: 'https://push.test/ruaa', keys: { p256dh: 'a', auth: 'b' } });
+  const at = Date.parse(MENU_NEWS.at), told = () => db.getDb().prepare("SELECT COUNT(*) n FROM messages WHERE kind = 'update' AND body = ?").get(MENU_NEWS.body).n;
+  db.setSetting('announce_menu', null);
+  assert.deepEqual(await announceMenu({ now: at - 60000 }), { sent: false, reason: 'waiting', wait: 60000 }); assert.ok(!db.getSettings().announce_menu);
+  assert.equal((await announceMenu({ now: Date.parse(MENU_NEWS.until) + 1 })).reason, 'late'); // ما يوصل إشعار متأخر بالليل
+  db.setSetting('announce_updates', false); assert.equal((await announceMenu({ now: at })).reason, 'off'); db.setSetting('announce_updates', true);
+  assert.equal(got.length, 0); assert.equal(told(), 0);
+  const r = await announceMenu({ now: at }); assert.equal(r.sent, true); assert.ok(r.audience >= 1); assert.equal(r.whatsapp, 0);
+  const mine = got.filter((x) => x.to.endsWith('/ruaa')); assert.equal(mine.length, 1);
+  assert.equal(mine[0].title, MENU_NEWS.title); assert.equal(mine[0].url, '/menu/?new'); assert.match(mine[0].body, /^هلا رؤى! تحديث رهيب/); assert.ok(!/[{}\[\]|گ]/.test(mine[0].body));
+  assert.equal((await announceMenu({ now: at + 1000 })).reason, 'same'); assert.equal(told(), 1); assert.equal(got.filter((x) => x.to.endsWith('/ruaa')).length, 1); // ما يتكرر
+  assert.ok(MENU_NEWS.body.length <= 300);
+  // أي إشعار ثاني يبقى يفتح كارت الزبون مثل قبل
+  await L.sendToCard(L.getCardById(c.id), 'broadcast', 'عرض'); assert.match(got.at(-1).url, /^\/card\.html\?t=/); assert.notEqual(got.at(-1).title, MENU_NEWS.title);
+  // ورأيه من المنيو يوصل لصاحب المحل بس
+  const f = await fetch(`${base}/api/card/${c.token}/feedback`, json('POST', { kind: 'opinion', audience: 'owner', body: 'رأي بالمنيو الجديد\n😍 حبيته' })); assert.equal(f.status, 201);
+  assert.ok(L.feedbackList({ role: 'owner' }).some((x) => /حبيته/.test(x.body))); assert.ok(!L.feedbackList({ role: 'cashier' }).some((x) => /حبيته/.test(x.body)));
+  resetPushForTests();
+});
+

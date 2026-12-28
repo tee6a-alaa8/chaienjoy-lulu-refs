@@ -8,6 +8,7 @@ import { MOODS, pairOf, forMood, forCart, swapsFor } from './taste.js';
 import { Fit } from './fit.js';
 import { TEAM } from './squad.js';
 import { Account } from './account.js';
+import { News } from './news.js';
 import { mayRetry } from './shop.js';
 import { v, fresh, release } from './rev.js';
 
@@ -99,7 +100,7 @@ function renderNav() {
 /** شريط الأبطال: أول شي يشوفه اللي يفتح المنيو. خمس جمل من lines.js بكل زيارة، تدور مرة وتوقف على الأولى حتى ما تزعج اللي ديختار */
 let gbT;
 function gymbar() {
-  const el = $('#gymbar'), L = spin.gym(lang); clearInterval(gbT); el.setAttribute('aria-label', `${t.gym}: ${L[0].join('، ')}`);
+  const el = $('#gymbar'), ask = news.strip(), L = ask ? [ask] : spin.gym(lang); clearInterval(gbT); el.setAttribute('aria-label', ask ? ask.join('، ') : `${t.gym}: ${L[0].join('، ')}`);
   el.innerHTML = `<span class="gb-i" aria-hidden="true">${['o2', 'y2'].map((s) => `<img src="${v(`img/p/${s}_s.webp`)}" alt="" width="84" height="84">`).join('')}</span><span class="gb-t" aria-hidden="true">${L.map(([a, b], i) => `<span${i ? '' : ' class="now"'}><b>${a}</b><small>${b}</small></span>`).join('')}</span><i aria-hidden="true"></i>`;
   if (reduced || L.length < 2) return; let n = 0; const S = $$('#gymbar .gb-t>span');
   gbT = setInterval(() => { if (document.hidden || stage.intro || scrollY > 40) return; S[n % S.length].classList.remove('now'); S[++n % S.length].classList.add('now'); if (n >= S.length) clearInterval(gbT); }, 4200);
@@ -218,6 +219,7 @@ function seen() { try { const s = sessionStorage.getItem('chai.seen'); sessionSt
 const cd = $('#cart-dlg'); let sent = null; let errs = []; let busy = false;
 const saveForm = () => db.set('form', { ...form, table: '', type: form.type === 'table' ? 'delivery' : form.type });
 const acc = new Account({ db, form, lang: () => lang, nm, toast, saveForm, reorder: (items) => { cart = asCart(items); saveCart(); openCart(); }, landed, refused });
+const news = new News({ dlg: $('#news'), lang: () => lang, shop: () => acc.shop, onStrip: gymbar });
 let step = 1; let ref = ''; let resume = 1; // السلة ثلاث خطوات: 1 الطلب، 2 المعلومات، 3 المراجعة والإرسال. resume: ضغط «ضيف بعد» من المراجعة، فالسلة ترجعه إلها
 function openCart(k = resume) { errs = []; sent = null; step = !cart.length || cart.some(O.isOut) ? 1 : k === 3 && O.checkForm(form).length ? 2 : k; renderCart(); if (!cd.open) cd.showModal(); cd.scrollTop = 0; }
 const optsOf = (l) => { const d = byId[l.id], k = pickOf(d, l.pick); return [tempOf(d) === 'cold' ? nm(TEMPS.cold) : '', sizeOf(d, l.size) ? nm(sizeOf(d, l.size)) : '', k ? nm(k.full ?? k) : '', d.food ? '' : nm(SUGARS.find((s) => s.id === l.sugar)), ...EXTRAS.filter((e) => l.extras.includes(e.id)).map((e) => extraName(e, d, lang))].filter(Boolean); };
@@ -331,7 +333,7 @@ function render() {
   t = TXT[lang]; const R = document.documentElement; R.lang = lang === 'ku' ? 'ckb' : lang; R.dir = lang === 'en' ? 'ltr' : 'rtl'; document.title = t.title;
   $$('[data-t]').forEach((e) => { e.textContent = t[e.dataset.t]; });
   $('#langs').innerHTML = LANGS.filter((l) => l[0] !== lang).map(([k, s, n]) => `<button type="button" data-lang="${k}" aria-label="${n}" lang="${k === 'ku' ? 'ckb' : k}">${s}</button>`).join('');
-  $('#foot').innerHTML = `<b dir="ltr">CHA i ENJOY</b><p>${t.addressText}</p><p>${t.open24}</p><p><a href="tel:+${SHOP.wa}" dir="ltr">${SHOP.phone}</a> <a href="${SHOP.map}" target="_blank" rel="noopener">${t.map}</a> <a href="https://www.instagram.com/${SHOP.instagram}" target="_blank" rel="noopener" dir="ltr">@${SHOP.instagram}</a></p>${maker()}`;
+  $('#foot').innerHTML = `<b dir="ltr">CHA i ENJOY</b><p>${t.addressText}</p><p>${t.open24}</p><p><a href="tel:+${SHOP.wa}" dir="ltr">${SHOP.phone}</a> <a href="${SHOP.map}" target="_blank" rel="noopener">${t.map}</a> <a href="https://www.instagram.com/${SHOP.instagram}" target="_blank" rel="noopener" dir="ltr">@${SHOP.instagram}</a></p><p><button type="button" class="btn ghost" data-say>${news.t.say}</button></p>${maker()}`;
   renderNav(); renderList(); renderBar(); acc.label();
 }
 document.addEventListener('click', (e) => {
@@ -345,6 +347,7 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-item]'))) stage.step(stage.list.indexOf(byId[b.dataset.item]));
   else if ((b = x('[data-dept]'))) { if (b.dataset.dept !== dept) stage.show(inCat(mem[b.dataset.dept])[0]); }
   else if ((b = x('[data-show]'))) show(b.dataset.show);
+  else if (x('[data-say]') || (x('#gymbar') && news.strip())) { e.preventDefault(); news.open('say'); }
   else if (x('#unsure')) openMood();
   else if ((b = x('[data-mood]'))) openMood(b.dataset.mood, +b.dataset.p || 0);
   else if (x('#prev') || x('#back')) stage.step(stage.i - 1);
@@ -358,4 +361,4 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (!/^Arrow(Left|Right)$/.test(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !onStage || $('dialog[open]') || e.target.closest?.('input,textarea,select')) return; e.preventDefault(); stage.step(stage.i + (e.key === 'ArrowRight' ? 1 : -1) * stage.rtl); });
 $$('dialog').forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 render(); stage.open('fresh_milk', FIRST); if (!scrollY && !seen()) stage.enter(); where(); addEventListener('scroll', where, { passive: true }); addEventListener('resize', where);
-acc.ready.then(() => { stock(acc.shop?.off ?? []); setInterval(look, 25000); document.addEventListener('visibilitychange', look); }); fresh(() => !$('dialog[open]'));
+acc.ready.then(() => { stock(acc.shop?.off ?? []); setInterval(look, 25000); document.addEventListener('visibilitychange', look); }); fresh(() => !$('dialog[open]')); news.start();
