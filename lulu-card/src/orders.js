@@ -87,8 +87,9 @@ function save(row, o) {
 }
 
 /** إشعار للزبون بنفس الجملة اللي تطلع بشاشته */
-function tellCustomer(row, o) {
-  const [title, body] = V.say(o, o.lang); const payload = { title: `${title} · ${o.ref}`, body, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` };
+function tellCustomer(row, o, priced = false) {
+  const [title, text] = V.say(o, o.lang), n = priced ? o.fee.amount.toLocaleString('en-US') : '', all = F.total(o).toLocaleString('en-US');
+  const body = !priced ? text : o.lang === 'en' ? `Delivery ${n} IQD, total ${all} IQD. ${text}` : `أجرة التوصيل ${n} د.ع، والكلي ${all} د.ع. ${text}`; const payload = { title: `${title} · ${o.ref}`, body, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` };
   if (['done'].includes(o.status)) return;
   Promise.all([pushOrder(row.id, payload), row.card_id ? sendWebPush(row.card_id, payload) : 0]).catch((e) => console.warn('[orders] customer', e.message));
 }
@@ -103,7 +104,7 @@ export function staffAct(id, action, data, user) {
   D.setOff(offKeys()); const was = parse(row), o = save(row, guard(() => F.act(was, action, data, { who: user.name })));
   if (gift) audit(user.name, 'delivery_gift', row.card_id ? getCardById(row.card_id) : null, `${o.ref} · ${o.name} · ${o.address}`);
   if (['edit', 'answer'].includes(action)) audit(user.name, 'order_edit', null, `${o.ref} · ${was.sum.toLocaleString('en-US')} ← ${o.sum.toLocaleString('en-US')} د.ع`);
-  if (o.status !== was.status || action === 'offer') tellCustomer(row, o);
+  if (o.status !== was.status || action === 'offer') tellCustomer(row, o, action === 'accept' && o.fee?.mode === 'fee'); // الأجرة انحددت قبل الموافقة: الزبون يعرفها بنفس الإشعار
   else if (['edit', 'answer'].includes(action)) Promise.resolve(pushOrder(row.id, { title: `عدّلنا طلبك · ${o.ref}`, body: `شوف التعديل. الكلي هسه ${F.total(o).toLocaleString('en-US')} د.ع`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});
   else if (action === 'fee' && o.status !== 'new') {
     const n = o.fee.amount; Promise.resolve(pushOrder(row.id, { title: n ? `أجرة التوصيل ${n.toLocaleString('en-US')} د.ع · ${o.ref}` : `التوصيل هدية منا إلك · ${o.ref}`, body: `الكلي ${F.total(o).toLocaleString('en-US')} د.ع، ${F.byTransfer(o) ? 'افتح الطلب وشوف رقم الحساب' : 'كاش عند الاستلام'}`, kind: 'order', tag: `order-${o.ref}`, url: `/menu/?order=${row.token}` })).catch(() => {});

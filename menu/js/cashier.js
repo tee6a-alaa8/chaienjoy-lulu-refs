@@ -24,11 +24,15 @@ const items = (o) => `<ul class="it">${o.lines.map((l) => `<li><b>${l.qty}</b><d
 const place = (o) => (o.address ? `<p class="adr"><small>العنوان</small>${esc(o.address)}</p>` : '');
 const sum = (o) => `<p class="sum"><span>${o.type === 'table' ? (o.status === 'pay' ? 'يدفع عند الكاشير' : 'المجموع') : F.byTransfer(o) ? (o.at.paid ? 'واصل تحويل، لا تستلمون كاش' : 'تحويل على حساب المحل') : 'كاش عند الاستلام'}${o.fee?.amount ? `<br><small>وياه توصيل ${money(o.fee.amount)}</small>` : ''}</span><b>${iqd(F.total(o))}</b></p>`;
 
-function ship(o) {
-  if (!o.fee || o.status === 'new') return '';
+/** أجرة التوصيل: خانتها تطلع من أول ما يوصل الطلب، على شاشة الرنين وعلى البطاقة، لكل الحسابات */
+const lacks = (o) => o.fee?.mode === 'ask', pricing = (o) => lacks(o) || (!!o.fee && draft[o.id] !== undefined);
+/** «3» أو «2.5» يعني بالآلاف، لأن ماكو أجرة جوّه الـ 100 دينار */
+const dinar = (s) => { const t = String(s ?? '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/[^\d.]/g, ''); if (!/\d/.test(t)) return ''; const n = parseFloat(t); return Math.round(n > 0 && n < 100 ? n * 1000 : n); };
+function ship(o, k = 'fee') {
+  if (!o.fee) return '';
   if (o.fee.mode !== 'ask' && draft[o.id] === undefined) return `<div class="box ok"><span>${o.fee.mode === 'gift' ? 'التوصيل هدية من المحل' : o.fee.mode === 'free' ? 'التوصيل مجاني' : `أجرة التوصيل ${iqd(o.fee.amount)}`}</span>${o.status === 'ready' || (o.at.paid && !o.fee.late) ? '' : `<button type="button" class="lk" data-refee="${o.id}">تغيير</button>`}</div>`;
-  return `<div class="box"><h4>أجرة التوصيل بعد ما تتأكدون من العنوان</h4>${o.fee.lost ? `<p>الطلب صار بيه ${countFree(o.lines)} من ${SHOP.freeFrom} مشاريب، فالتوصيل مو مجاني.${o.at.paid ? ' الفرق ويا الزبون يطلع بعد ما تحددون الأجرة.' : ''}</p>` : ''}<div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
-    <form class="fee" data-fee-form="${o.id}"><input inputmode="numeric" id="fee-${o.id}" aria-label="أجرة ثانية بالدينار" placeholder="مبلغ ثاني" value="${esc(draft[o.id] ?? '')}"><button class="btn">ثبّت</button></form>
+  return `<div class="box need"><h4>أجرة التوصيل لهذا العنوان</h4>${o.fee.lost ? `<p>الطلب صار بيه ${countFree(o.lines)} من ${SHOP.freeFrom} مشاريب، فالتوصيل مو مجاني.${o.at.paid ? ' الفرق ويا الزبون يطلع بعد ما تحددون الأجرة.' : ''}</p>` : ''}<div class="chips">${[2000, 3000, 4000, 5000].map((n) => `<button type="button" data-fee="${n}" data-id="${o.id}">${money(n)}</button>`).join('')}</div>
+    <form class="fee" data-fee-form="${o.id}"><input inputmode="decimal" autocomplete="off" id="${k}-${o.id}" aria-label="أجرة ثانية بالدينار" placeholder="مبلغ ثاني" value="${esc(draft[o.id] ?? '')}"><button class="btn">ثبّت</button></form>
     ${B.mayGift ? `<button type="button" class="btn gift" data-gift="${o.id}">هدية: توصيل مجاني</button>` : '<p>هدية التوصيل يحددها صاحب المحل.</p>'}</div>`;
 }
 const eta = (o) => `<div class="box"><h4>يجهز خلال كم دقيقة؟</h4><div class="chips">${[5, 10, 15, 20].map((n) => `<button type="button" data-eta="${n}" data-id="${o.id}" aria-pressed="${o.eta === n}">${n}</button>`).join('')}</div></div>`;
@@ -55,7 +59,7 @@ function acts(o) {
 }
 const loyal = (o) => (o.card ? `<p class="loy"><span>كارت وفاء: ${o.card.stamps} من ${o.card.per}${o.card.rewards ? `، ومجاني ${o.card.rewards}` : ''}</span>${o.type === 'delivery' ? '<span>التوصيل بدون ختم</span>' : `<a class="lk" href="/staff.html#card=${encodeURIComponent(o.card.code)}&order=${encodeURIComponent(o.ref)}&cups=${o.cups}">ضيف أختام الكارت</a>`}</p>` : ''); // الختم للمقهى والاستلام بس
 const ticket = (o, isNew) => `<article class="tk${isNew ? ' in' : ''}" id="tk-${o.id}" aria-label="${esc(TYPE(o))} ${esc(o.ref)}"><div><header><h3>${TYPE(o)}</h3><span class="ref">${esc(o.ref)}</span><p class="nm">${esc(o.name)}${o.phone ? ` <a class="num" href="tel:${o.phone}">${o.phone}</a>` : ''}</p>${clock(o)}</header>
-  <div class="in2">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${items(o)}${sum(o)}${waitFor(o)}${settle(o)}${ship(o)}${['pay', 'making'].includes(o.status) && !F.asking(o) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}${tools(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
+  <div class="in2">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${pricing(o) ? ship(o) : ''}${items(o)}${sum(o)}${waitFor(o)}${settle(o)}${pricing(o) ? '' : ship(o)}${['pay', 'making'].includes(o.status) && !F.asking(o) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}${tools(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
 
 function draw() {
   const by = Object.fromEntries(LANES.map(([k]) => [k, B.open.filter((o) => o.status === k)])), n = by.new.filter((o) => !F.asking(o)).length, focus = document.activeElement?.id, pos = document.activeElement?.selectionStart;
@@ -63,7 +67,8 @@ function draw() {
   $('#tabs').innerHTML = LANES.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}" style="--k:var(--${k})"><b>${by[k].length}</b>${t}</button>`).join('');
   const off = Object.keys(B.stock ?? {}).length; $('#n-off').hidden = !off; $('#n-off').textContent = off; $('#n-off').setAttribute('aria-label', `${off} غير متوفر`); if (view === 'stock') desk.drawStock($('#stock'));
   const was = $('#past')?.open;
-  $('#board').innerHTML = LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
+  const owe = B.open.filter((o) => lacks(o) && o.status !== 'new' && !F.asking(o)), hid = owe.find((o) => o.status !== tab || by[tab][0] !== o);
+  $('#board').innerHTML = (hid ? `<button type="button" class="owe" data-goto="${hid.id}"><span>${owe.length > 1 ? `${owe.length} طلبات توصيل بعدها بدون أجرة` : `طلب ${esc(hid.name)} بعده بدون أجرة توصيل`}</span><b>حددوها</b></button>` : '') + LANES.map(([k, t, a, b]) => `<section class="lane${k === tab ? ' on' : ''}" style="--k:var(--${k})" aria-label="${t}"><h2>${t}<b>${by[k].length}</b></h2>${by[k].map((o) => ticket(o, seen && seen[o.id] !== o.status)).join('') || `<p class="none"><b>${a}</b>${b}</p>`}</section>`).join('')
     + (B.closed.length ? `<details class="past" id="past" ${was ? 'open' : ''}><summary>خلصت بآخر 12 ساعة: ${B.closed.length}</summary><ul>${B.closed.map((o) => `<li><span>${esc(o.ref)} · ${TYPE(o)} · ${esc(o.name)}</span><span>${o.status === 'done' ? iqd(F.total(o)) : o.status === 'rejected' ? `اعتذرنا${o.reason ? `: ${esc(o.reason)}` : ''}` : 'ألغاه الزبون'}${o.at.paid && F.owed(o) ? ` <button type="button" class="lk" data-act="settle" data-id="${o.id}">${F.owed(o) > 0 ? `استلمنا ${iqd(F.owed(o))}` : `رجّعنا للزبون ${iqd(-F.owed(o))}`}</button>` : ''}</span></li>`).join('')}</ul></details>` : '');
   seen = Object.fromEntries(B.open.map((o) => [o.id, o.status]));
   if (focus) { const f = document.getElementById(focus); f?.focus({ preventScroll: true }); if (pos != null) try { f?.setSelectionRange(pos, pos); } catch { /* مو حقل كتابة */ } }
@@ -77,10 +82,10 @@ function drawRing() {
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.img ?? l.id))].slice(0, 3), more = L.length - 1;
-  const had = ring.contains(document.activeElement); ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span><div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div></div>
-    <div class="mid">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${items(o)}${sum(o)}</div>
+  const el = document.activeElement, had = ring.contains(el), at = had && el.id.startsWith('call-') ? [el.id, el.selectionStart] : null; ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span>${pricing(o) ? '' : `<div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div>`}</div>
+    <div class="mid">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${pricing(o) ? ship(o, 'call') : ''}${items(o)}${sum(o)}${pricing(o) ? '' : ship(o, 'call')}</div>
     <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" data-miss="${o.id}">صنف غير متوفر</button></div><div class="two"><button type="button" class="btn line" data-hush="${o.id}">وقّف التنبيه</button><button type="button" class="btn line" id="mini">باقي الطلبات</button></div></footer></div>`;
-  if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; } else if (had) $('#ring-t').focus({ preventScroll: true });
+  if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; } else if (had) { const f = at && document.getElementById(at[0]); (f ?? $('#ring-t')).focus({ preventScroll: true }); if (f) try { f.setSelectionRange(at[1], at[1]); } catch { /* مو حقل كتابة */ } }
 }
 ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
 bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; mode = ''; drawRing(); } }));
@@ -102,10 +107,13 @@ const DONE = { fee: (o) => (o.fee.mode === 'gift' ? `انسجلت هدية ال�
 async function act(id, action, data, b) {
   if (b) b.disabled = true;
   try {
-    const was = B.open.find((x) => x.id === id)?.status; const o = await shop.act(id, action, data); if (was === 'new' && o.status !== 'new') still(); delete draft[id]; if (F.isOpen(o) && !['fee', 'eta', 'settle'].includes(action)) tab = o.status; await pull(true);
-    const L = LANES.find((l) => l[0] === o.status); toast(DONE[action] ? DONE[action](o) : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
+    const old = B.open.find((x) => x.id === id), was = old?.status, typed = action === 'accept' && old && pricing(old) ? dinar(draft[id]) : ''; if (typed !== '') await shop.act(id, 'fee', { amount: typed }); // كتب الأجرة ووافق بدون «ثبّت»
+    const o = await shop.act(id, action, data); if (was === 'new' && o.status !== 'new') still(); delete draft[id]; if (F.isOpen(o) && !['fee', 'eta', 'settle'].includes(action)) tab = o.status; await pull(true); if (o.status !== was && F.isOpen(o)) seek(id);
+    const L = LANES.find((l) => l[0] === o.status); toast(DONE[action] ? DONE[action](o) : L && lacks(o) ? `${o.ref}: وافقنا، حددوا أجرة التوصيل` : L ? `${o.ref}: ${L[1]}` : o.status === 'done' ? `${o.ref} خلص، بالعافية` : `اعتذرنا عن ${o.ref}`);
   } catch (e) { toast(e.message, true); if (b) b.disabled = false; if (e.status === 409) await pull(true); return e; }
 }
+/** بعد الموافقة الشاشة تروح لنفس الطلب، مو لأقدم واحد بالقائمة */
+function seek(id) { const t = document.getElementById(`tk-${id}`); if (!t) return; t.scrollIntoView({ block: 'start' }); t.classList.add('here'); setTimeout(() => t.classList.remove('here'), 2400); }
 /** غير متوفر أو رجع متوفر، على المنيو كله */
 async function stock(keys, off, quiet) {
   try { B.stock = await shop.stock(keys, off); } catch (e) { toast(e.message, true); throw e; }
@@ -184,7 +192,8 @@ document.addEventListener('click', (e) => {
   else if ((b = x('[data-view]'))) { e.preventDefault(); show(b.dataset.view); }
   else if ((b = x('[data-fee]'))) act(+b.dataset.id, 'fee', { amount: +b.dataset.fee }, b);
   else if ((b = x('[data-gift]'))) act(+b.dataset.gift, 'fee', { gift: true }, b);
-  else if ((b = x('[data-refee]'))) { draft[b.dataset.refee] = ''; draw(); }
+  else if ((b = x('[data-refee]'))) { draft[b.dataset.refee] = ''; draw(); drawRing(); }
+  else if ((b = x('[data-goto]'))) { const id = +b.dataset.goto; tab = B.open.find((o) => o.id === id)?.status ?? tab; draw(); seek(id); }
   else if ((b = x('[data-eta]'))) act(+b.dataset.id, 'eta', { minutes: +b.dataset.eta }, b);
   else if ((b = x('[data-no]'))) refuse(b.dataset.no);
   else if ((b = x('[data-why]'))) { sheet.close(); act(+b.dataset.id, 'reject', { reason: b.dataset.why }); }
@@ -204,9 +213,9 @@ document.addEventListener('click', (e) => {
   else if (x('[data-close]')) sheet.close();
 });
 document.addEventListener('change', (e) => { if (e.target.id === 's-open') shop.settings({ open: e.target.checked }).then(() => { toast(e.target.checked ? 'المنيو يستقبل طلبات' : 'استقبال الطلبات متوقف'); pull(true).then(badge); }, (er) => { e.target.checked = !e.target.checked; toast(er.message, true); }); });
-document.addEventListener('input', (e) => { const m = /^fee-(\d+)$/.exec(e.target.id); if (m) draft[m[1]] = e.target.value; });
+document.addEventListener('input', (e) => { const m = /^(?:fee|call)-(\d+)$/.exec(e.target.id); if (m) draft[m[1]] = e.target.value; });
 document.addEventListener('submit', (e) => { if (e.target.id !== 'bank') return; e.preventDefault(); shop.settings({ transfer: Object.fromEntries(new FormData(e.target)) }).then((S) => { toast(S.transfer?.number ? 'انحفظ حساب التحويل' : 'انشال حساب التحويل'); pull(true); }, (er) => toast(er.message, true)); });
-document.addEventListener('submit', (e) => { const f = e.target.closest('[data-fee-form]'); if (!f) return; e.preventDefault(); act(+f.dataset.feeForm, 'fee', { amount: $('input', f).value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d]/g, '') }); });
+document.addEventListener('submit', (e) => { const f = e.target.closest('[data-fee-form]'); if (!f) return; e.preventDefault(); act(+f.dataset.feeForm, 'fee', { amount: dinar($('input', f).value) }); });
 
 /* ───── الدخول، وتشغيل الصوت (المتصفح يحتاج ضغطة) ───── */
 const gate = $('#gate');

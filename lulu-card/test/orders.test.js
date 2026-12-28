@@ -31,6 +31,16 @@ test('the price comes from the menu, never from the phone, and a double tap is o
   assert.equal((await call('GET', '/staff/orders')).status, 401);
 });
 
+test('the owner and the cashier both price the delivery before accepting, and the customer hears it once', async () => {
+  for (const [who, lang, say] of [[owner, 'ar', /أجرة التوصيل 3,000 د\.ع، والكلي 21,000 د\.ع/], [cashier, 'en', /Delivery 3,000 IQD, total 21,000 IQD/]]) {
+    const ref = lang === 'ar' ? 'F1001' : 'F1002', { body } = await place({ type: 'delivery', address: 'حي الزهور' }, { ref, lang }); await call('POST', `/orders/${body.order.token}/push`, { subscription: sub(ref) }); await tick();
+    const o = await find(ref, who); sent.length = 0; const set = await act(o.id, 'fee', { amount: 3000 }, who); await tick();
+    assert.equal(set.status, 200); assert.equal(set.body.order.status, 'new'); assert.equal(set.body.order.fee.amount, 3000); assert.equal(sent.filter((x) => x.to.endsWith(ref)).length, 0);
+    assert.equal((await act(o.id, 'accept', {}, who)).body.order.status, 'making'); await tick(); const got = sent.filter((x) => x.to.endsWith(ref)); assert.equal(got.length, 1); assert.match(got[0].body, say);
+    await act(o.id, 'ready', {}, who); await act(o.id, 'done', {}, who);
+  }
+});
+
 test('a new order rings every staff device, again and again, and stops on accept', async () => {
   await call('POST', '/staff/push', { subscription: sub('till') }, cashier); sent.length = 0;
   const { body } = await place({ type: 'pickup' }, { ref: 'P1001' }); await tick();
