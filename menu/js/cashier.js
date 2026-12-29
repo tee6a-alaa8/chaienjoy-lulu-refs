@@ -6,7 +6,7 @@ import { Desk } from './desk.js';
 import { setOff, unitOf, SHOP } from './data.js';
 import { v } from './rev.js';
 import * as F from './flow.js';
-import { money, countFree } from './order.js';
+import { money, countFree, isOutside, tableAr } from './order.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), iqd = (n) => `${money(n)} د.ع`;
@@ -16,7 +16,9 @@ const LATE = { new: 2, pay: 10, making: 15, ready: 10 };
 let me = null, B = null, tab = 'new', shape = '', skew = 0, small = false, seen = null, lost = 0, view = 'board'; const draft = {};
 const bell = new Bell();
 
-const TYPE = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام');
+const TYPE = (o) => (o.type === 'table' ? tableAr(o.table) : o.type === 'delivery' ? 'توصيل' : 'استلام');
+// الطاولة: علامة ملوّنة قبل الرقم. الداخل بلون الخشب والخارج أخضر، حتى تنعرف من بعيد
+const PLACE = (o) => (o.type === 'table' ? `<i class="zone ${isOutside(o.table) ? 'out' : 'ins'}">${isOutside(o.table) ? 'خارج' : 'داخل'}</i> <span class="nb">طاولة ${o.table}</span>` : TYPE(o));
 const mins = (o) => Math.max(0, Math.floor((Date.now() + skew - (o.at[o.status] ?? o.at.new)) / 60000));
 const ago = (m) => (m < 1 ? 'هسه' : m === 1 ? 'قبل دقيقة' : m === 2 ? 'قبل دقيقتين' : m < 11 ? `قبل ${m} دقايق` : m < 60 ? `قبل ${m} دقيقة` : `قبل ${Math.floor(m / 60)} س و${m % 60} د`);
 const clock = (o) => { const m = mins(o); return `<time data-id="${o.id}" class="${m >= LATE[o.status] ? 'late' : ''}">${ago(m)}</time>`; };
@@ -58,7 +60,7 @@ function acts(o) {
   return go(o, 'done', o.type === 'delivery' ? 'وصل للزبون' : 'استلمه الزبون') + wa(o, 'خبّر الزبون بالواتساب');
 }
 const loyal = (o) => (o.card ? `<p class="loy"><span>كارت وفاء: ${o.card.stamps} من ${o.card.per}${o.card.rewards ? `، ومجاني ${o.card.rewards}` : ''}</span>${o.type === 'delivery' ? '<span>التوصيل بدون ختم</span>' : `<a class="lk" href="/staff.html#card=${encodeURIComponent(o.card.code)}&order=${encodeURIComponent(o.ref)}&cups=${o.cups}">ضيف أختام الكارت</a>`}</p>` : ''); // الختم للمقهى والاستلام بس
-const ticket = (o, isNew) => `<article class="tk${isNew ? ' in' : ''}" id="tk-${o.id}" aria-label="${esc(TYPE(o))} ${esc(o.ref)}"><div><header><h3>${TYPE(o)}</h3><span class="ref">${esc(o.ref)}</span><p class="nm">${esc(o.name)}${o.phone ? ` <a class="num" href="tel:${o.phone}">${o.phone}</a>` : ''}</p>${clock(o)}</header>
+const ticket = (o, isNew) => `<article class="tk${isNew ? ' in' : ''}" id="tk-${o.id}" aria-label="${esc(TYPE(o))} ${esc(o.ref)}"><div><header><h3>${PLACE(o)}</h3><span class="ref">${esc(o.ref)}</span><p class="nm">${esc(o.name)}${o.phone ? ` <a class="num" href="tel:${o.phone}">${o.phone}</a>` : ''}</p>${clock(o)}</header>
   <div class="in2">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${pricing(o) ? ship(o) : ''}${items(o)}${sum(o)}${waitFor(o)}${settle(o)}${pricing(o) ? '' : ship(o)}${['pay', 'making'].includes(o.status) && !F.asking(o) ? eta(o) : ''}${loyal(o)}<div class="acts">${acts(o)}${tools(o)}</div>${o.status === 'ready' ? '' : `<button type="button" class="lk" data-no="${o.id}">ما نكدر ناخذه</button>`}</div></div></article>`;
 
 function draw() {
@@ -82,7 +84,7 @@ function drawRing() {
   if (!o) { bell.stop(); small = false; if (ring.open) ring.close(); return; }
   bell.start(); if (small) { if (ring.open) ring.close(); return; }
   const pics = [...new Set(o.lines.map((l) => l.img ?? l.id))].slice(0, 3), more = L.length - 1;
-  const el = document.activeElement, had = ring.contains(el), at = had && el.id.startsWith('call-') ? [el.id, el.selectionStart] : null; ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${TYPE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span>${pricing(o) ? '' : `<div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div>`}</div>
+  const el = document.activeElement, had = ring.contains(el), at = had && el.id.startsWith('call-') ? [el.id, el.selectionStart] : null; ring.innerHTML = `<div class="in3"><div class="call"><p>${o.said ? 'الزبون جاوب' : 'طلب جديد'}${more ? `، و${more === 1 ? 'واحد' : more} غيره ينتظر` : ''}</p><h2 id="ring-t" tabindex="-1">${PLACE(o)}</h2><span>${esc(o.name)}${o.phone ? ` · <span class="num">${o.phone}</span>` : ''} · <span class="num">${esc(o.ref)}</span></span>${pricing(o) ? '' : `<div class="pics">${pics.map((id) => `<img src="${v(`img/c/${id}.webp`)}" alt="">`).join('')}</div>`}</div>
     <div class="mid">${o.said ? `<p class="said">الزبون ${esc(o.said.ar)}</p>` : ''}${place(o)}${pricing(o) ? ship(o, 'call') : ''}${items(o)}${sum(o)}${pricing(o) ? '' : ship(o, 'call')}</div>
     <footer><button type="button" class="btn yes" data-act="accept" data-id="${o.id}">أوافق على الطلب</button><div class="two"><button type="button" data-no="${o.id}">ما نكدر ناخذه</button><button type="button" data-miss="${o.id}">صنف غير متوفر</button></div><div class="two"><button type="button" class="btn line" data-hush="${o.id}">وقّف التنبيه</button><button type="button" class="btn line" id="mini">باقي الطلبات</button></div></footer></div>`;
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; } else if (had) { const f = at && document.getElementById(at[0]); (f ?? $('#ring-t')).focus({ preventScroll: true }); if (f) try { f.setSelectionRange(at[1], at[1]); } catch { /* مو حقل كتابة */ } }

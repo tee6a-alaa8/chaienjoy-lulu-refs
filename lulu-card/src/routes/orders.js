@@ -50,6 +50,6 @@ orders.post('/staff/orders/:id', staff, small, run((req) => ({ order: Q.staffAct
 
 // QR كل طاولة: دائماً على عنوان هذا السيرفر، فيبقى صحيح إذا تغيّر الرابط
 orders.get('/qr/table/:n.svg', (req, res, next) => {
-  const n = Number(req.params.n); if (!(n >= 1 && n <= Q.TABLES)) return res.sendStatus(404);
+  const n = Number(req.params.n); if (!Q.TABLES.includes(n)) return res.sendStatus(404);
   QRCode.toString(`${config.baseUrl}/menu/#table-${n}`, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#1b100a', light: '#0000' } }).then((s) => res.type('image/svg+xml').send(s)).catch(next);
 });

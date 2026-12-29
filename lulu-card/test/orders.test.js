@@ -76,6 +76,12 @@ test('tables pay first, then collect it, or the staff brings it', async () => {
   assert.equal((await act(o.id, 'done')).body.order.status, 'done');
 });
 
+test('outside tables 11 to 14 reach the cashier with their own number; numbers that do not exist are refused', async () => {
+  await place({ type: 'table', table: 12, phone: '' }, { ref: 'T1212' }); const o = await find('T1212'); assert.equal(o.table, 12);
+  for (const table of [6, 9, 10, 15]) { const r = await place({ type: 'table', table, phone: '' }, { ref: 'T6666' }); assert.equal(r.status, 400, String(table)); }
+  await act(o.id, 'reject', { reason: 'صنف خلص اليوم' });
+});
+
 test('delivery by transfer: only the owner writes the account, and the customer sees it when it is time to pay', async () => {
   const set = (transfer, who) => call('PUT', '/staff/orders/settings', { transfer }, who); assert.notEqual((await set({ number: '07700000000' }, cashier)).status, 200);
   assert.equal((await set({ number: '12' }, owner)).status, 400); assert.deepEqual((await set({ label: ' زين  كاش ', number: '0770 000 0000', name: 'المحل', junk: 1 }, owner)).body.settings.transfer, { label: 'زين كاش', number: '0770 000 0000', name: 'المحل' });
@@ -152,6 +158,6 @@ test('when ordering is paused the menu is told so, and the menu and table codes 
   const cc = async (u) => (await fetch(base + u)).headers.get('cache-control');
   assert.match(await cc(`/menu/img/t/london_cake.webp?v=${rev}`), /immutable/); for (const u of ['/menu/', '/menu/cashier.html', '/menu/css/menu.css', '/menu/js/app.js', '/menu/img/t/london_cake.webp']) assert.equal(await cc(u), 'no-cache', u);
   assert.ok((await (await fetch(`${base}/menu/css/menu.css`)).text()).includes(`img/i/th.webp?v=${rev}`));
-  assert.match(await (await fetch(`${base}/api/qr/table/3.svg`)).text(), /<svg/); assert.equal((await fetch(`${base}/api/qr/table/9.svg`)).status, 404);
+  assert.match(await (await fetch(`${base}/api/qr/table/3.svg`)).text(), /<svg/); assert.match(await (await fetch(`${base}/api/qr/table/12.svg`)).text(), /<svg/); for (const n of [0, 6, 9, 10, 15]) assert.equal((await fetch(`${base}/api/qr/table/${n}.svg`)).status, 404, String(n));
   assert.ok(db.getSetting('orders_open'));
 });

@@ -10,7 +10,8 @@ export const SHOP = {
   instagram: 'chaienjoy_mosul',
   map: 'https://maps.app.goo.gl/XVxUKbdBfa3AGNrH6',
   freeFrom: 5, // من 5 مشاريب التوصيل مجاني. الحلويات والدامبلنغ والإسبريسو (noFree) ما تنحسب
-  tables: 5, // طاولات الطابق الثاني، من 1 إلى 5
+  tables: [1, 2, 3, 4, 5], // داخل، الطابق الثاني
+  outside: [11, 12, 13, 14], // خارج، الجلسة الخارجية. أرقامها من 11 حتى الرقم وحده يبيّن إنها برّه
 };
 
 export const DEPTS = [

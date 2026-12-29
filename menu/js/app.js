@@ -235,7 +235,7 @@ function fld(k, label, type = 'text', extra = '') {
 /** الطاولة: يختار رقمها، ويشوف بثلاث خطوات شلون يوصله طلبه والدفع وين */
 function tableView(sum) {
   const bad = errs.includes('table');
-  return `<fieldset class="tb${bad ? ' bad' : ''}"><legend>${t.tableNo}</legend><div class="opts">${Array.from({ length: SHOP.tables }, (_, i) => `<label class="opt"><input type="radio" name="table" ${i ? '' : 'id="f-table"'} value="${i + 1}" ${O.tableNo(form.table) === i + 1 ? 'checked' : ''} ${bad ? 'aria-describedby="e-table"' : ''}><span>${i + 1}</span></label>`).join('')}</div>${bad ? `<p class="er" id="e-table">${t.err.table}</p>` : ''}</fieldset>
+  return `<fieldset class="tb${bad ? ' bad' : ''}"><legend>${t.tableNo}</legend>${[SHOP.tables, SHOP.outside].map((L, z) => `<p class="zn" id="zn-${z}">${t.zones[z]}</p><div class="opts" role="group" aria-labelledby="zn-${z}">${L.map((n, i) => `<label class="opt"><input type="radio" name="table" ${z || i ? '' : 'id="f-table"'} value="${n}" ${O.tableNo(form.table) === n ? 'checked' : ''} ${bad ? 'aria-describedby="e-table"' : ''}><span>${n}</span></label>`).join('')}</div>`).join('')}${bad ? `<p class="er" id="e-table">${t.err.table}</p>` : ''}</fieldset>
     <div class="pay"><b>${t.payT}</b><ol>${t.pay(sum).map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
 }
 /** التوصيل يندفع كاش أو تحويل. رقم الحساب يوصل بعد ما تتحدد الأجرة، حتى يحوّل المبلغ الكامل مرة وحدة */
@@ -246,7 +246,7 @@ function payView() {
 function reviewView(del) {
   const h = (k, a) => `<div class="rh"><h3>${k}</h3>${a}</div>`, tab = form.type === 'table', tr = O.payOf(form) === 'transfer', note = String(form.note ?? '').trim();
   return `${sent ? '' : `<p class="small">${t.revB}</p>`}<section class="rev">${h(t.yours, `<span class="small">${t.items(O.cartCount(cart), cart.some((l) => byId[l.id].food))}</span>`)}<div class="lines">${cart.map(lineView).join('')}</div><button type="button" class="btn ghost wide" id="addm">${t.more2}</button>${del && !O.freeDelivery(cart) ? `<p class="small near">${t.toFree(O.toFree(cart))}</p>` : ''}</section>
-    <section class="recap">${h(t.infoS, `<button type="button" class="lk" data-step="2">${t.edit}</button>`)}<div class="who"><p><b>${acc.t.type[form.type]}${tab ? ` ${num(O.tableNo(form.table))}` : ''}</b></p>${del ? `<p>${esc(form.address)}</p>` : ''}<p>${esc(form.name)}${tab ? '' : ` · <bdi dir="ltr">${esc(form.phone)}</bdi>`}</p>${del ? `<p>${(tr ? [t.trT, t.trS] : [t.cashT, t.cashS]).join(sep())}</p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>${bill(del)}</section>`;
+    <section class="recap">${h(t.infoS, `<button type="button" class="lk" data-step="2">${t.edit}</button>`)}<div class="who"><p><b>${tab ? acc.t.seat(O.tableNo(form.table), O.isOutside(form.table)) : acc.t.type[form.type]}</b></p>${del ? `<p>${esc(form.address)}</p>` : ''}<p>${esc(form.name)}${tab ? '' : ` · <bdi dir="ltr">${esc(form.phone)}</bdi>`}</p>${del ? `<p>${(tr ? [t.trT, t.trS] : [t.cashT, t.cashS]).join(sep())}</p>` : ''}${note ? `<p>${esc(note)}</p>` : ''}</div>${bill(del)}</section>`;
 }
 /** الطلب يروح لشاشة الكاشير. لا = الواتساب بس: صاحب المحل طفّى الاستقبال، أو ماكو سيرفر */
 const direct = () => !!acc.shop && acc.shop.open !== false;

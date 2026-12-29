@@ -13,7 +13,7 @@ const F = MENU_DIR ? await load('flow.js') : null;
 const V = MENU_DIR ? await load('voice.js') : null;
 const D = MENU_DIR ? await load('data.js') : null;
 export const ordersReady = Boolean(F);
-export const TABLES = F?.shopTables ?? 0;
+export const TABLES = F?.shopTables ?? []; // 1 إلى 5 داخل، و11 إلى 14 خارج
 
 const RANK = { cashier: 1, manager: 2, owner: 3 };
 const RING_EVERY = 30000, RING_MAX = 20, HUSH = 5 * 60000; // يرن الموبايل المقفول كل نص دقيقة، لحد 10 دقايق. «وقّف التنبيه» يسكّت هذا الطلب 5 دقايق
@@ -50,7 +50,7 @@ export function setOrderSettings(b = {}, user = {}) {
   return settings();
 }
 
-const where = (o) => (o.type === 'table' ? `طاولة ${o.table}` : o.type === 'delivery' ? 'توصيل' : 'استلام من المحل');
+const where = (o) => (o.type === 'table' ? F.tableAr(o.table) : o.type === 'delivery' ? 'توصيل' : 'استلام من المحل');
 // المنبّه يگول النوع والعدد والمبلغ بس: شاشة الموبايل المقفول ما يطلع عليها اسم الزبون ولا رقمه
 if (F) alarm.describe((row) => { const o = parse(row), n = o.lines.reduce((s, l) => s + l.qty, 0); return { title: `🔔 ${o.said ? 'الزبون جاوب' : 'طلب جديد'}: ${where(o)}`, message: `${o.ref} · ${n === 1 ? 'صنف واحد' : n === 2 ? 'صنفين' : `${n} ${n < 11 ? 'أصناف' : 'صنف'}`} · ${F.total(o).toLocaleString('en-US')} د.ع.` }; });
 if (F) alarm.onHush((id) => hush(id));

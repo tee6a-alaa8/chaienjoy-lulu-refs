@@ -184,5 +184,6 @@ export function reply(o, acct, link) {
 }
 /** رابط واتساب لموبايل الزبون */
 export const replyLink = (o, acct, link) => (o.phone ? `https://wa.me/964${o.phone.slice(1)}?text=${encodeURIComponent(reply(o, acct, link))}` : '');
-export const shopTables = SHOP.tables;
+export const shopTables = O.TABLES;
+export const tableAr = O.tableAr;
 export const phoneOk = (p) => !!O.iraqPhone(p);

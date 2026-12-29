@@ -221,7 +221,7 @@ test('الحقول المطلوبة حسب نوع الطلب', () => {
   assert.deepEqual(O.checkForm({ type: 'delivery' }), ['name', 'phone', 'address']);
   assert.deepEqual(O.checkForm({ type: 'pickup', name: 'نور', phone: '07775997700' }), []);
   assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: '٥' }), []);
-  for (const n of ['1', '2', '3', '4', '5']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), []); for (const n of ['', '0', '6', '55', '-1', '1.5']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), ['table'], n); assert.equal(SHOP.tables, 5);
+  for (const n of ['1', '2', '3', '4', '5', '11', '14', '١٢']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), []); for (const n of ['', '0', '6', '10', '15', '55', '-1', '1.5']) assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: n }), ['table'], n); assert.deepEqual(SHOP.tables, [1, 2, 3, 4, 5]); assert.deepEqual(SHOP.outside, [11, 12, 13, 14]);
   assert.deepEqual(O.checkForm({ type: 'table', name: 'نور', table: 'x' }), ['table']);
 });
 
@@ -261,7 +261,7 @@ ${rule}
 📍 ارسل موقعك (اللوكيشن) بعد هاي الرسالة، ويوصلك طلبك أسرع.
 
 ${V.bye('A1230', now)}`);
-  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.ok(tb.includes('🪑 *داخل المحل، الطابق الثاني، طاولة 5*\nالاسم: نور')); assert.ok(tb.includes('مجموع الطلب: *16,500 د.ع*\nالدفع: عند الكاشير قبل التحضير')); assert.ok(!t.includes('الكاشير')); assert.ok(!/توصيل/.test(tb));
+  const tb = O.waText(c, { type: 'table', name: 'نور', table: '٥' }, { ref: 'A' }); assert.ok(tb.includes('🪑 *داخل المحل، الطابق الثاني، طاولة 5*\nالاسم: نور')); const ot = O.waText(c, { type: 'table', name: 'نور', table: '12' }, { ref: 'A' }); assert.ok(ot.includes('🌿 *خارج المحل، الجلسة الخارجية، طاولة 12*\nالاسم: نور')); assert.ok(!ot.includes('داخل المحل')); assert.equal(O.tableAr(12), 'خارج، طاولة 12'); assert.equal(O.tableAr(3), 'داخل، طاولة 3'); assert.ok(tb.includes('مجموع الطلب: *16,500 د.ع*\nالدفع: عند الكاشير قبل التحضير')); assert.ok(!t.includes('الكاشير')); assert.ok(!/توصيل/.test(tb));
   assert.match(O.waText([line({ id: 'yellow_peach_four_seasons', size: 'xl' })], { type: 'pickup' }, { ref: 'A' }), /ربيع الخوخ\* \(كبير جداً\)\n[^]*السعر: \*6,500 د\.ع\*[^]*🛍️ \*استلام من المحل\*/);
   assert.match(O.waText([line({ id: 'americano', qty: 5 })], { type: 'delivery' }, { ref: 'A' }), /سعر التوصيل: \*مجاني\*/);
   assert.equal(new URL(O.waLink(t)).searchParams.get('text'), t);

@@ -72,8 +72,12 @@ export function iraqPhone(s) {
   return /^7[3-9]\d{8}$/.test(n) ? '0' + n : '';
 }
 
-/** رقم طاولة موجودة بالمحل (1 إلى 5)، أو 0 */
-export const tableNo = (v) => { const n = /^\d{1,2}$/.test(latinDigits(v).trim()) ? +latinDigits(v) : 0; return n <= SHOP.tables ? n : 0; };
+/** رقم طاولة موجودة (داخل لو خارج)، أو 0 */
+export const TABLES = [...SHOP.tables, ...SHOP.outside];
+export const tableNo = (v) => { const n = /^\d{1,2}$/.test(latinDigits(v).trim()) ? +latinDigits(v) : 0; return TABLES.includes(n) ? n : 0; };
+export const isOutside = (n) => SHOP.outside.includes(Number(n));
+/** اسم الطاولة للكاشير والإشعار: الكلمة قبل الرقم حتى ما يتخربط داخل ويا خارج */
+export const tableAr = (n) => `${isOutside(n) ? 'خارج' : 'داخل'}، طاولة ${n}`;
 
 /** يرجع أسماء الحقول الناقصة أو الغلط */
 /** طريقة الدفع: التحويل للتوصيل بس. الطاولات تدفع عند الكاشير، والاستلام كاش */
@@ -117,7 +121,7 @@ export function waText(cart, form, { lang = 'ar', ref = orderRef(), now = new Da
   out.push(rule, '💰 *الحساب*', `العدد: ${DEPTS.map((d) => [d.id, deptCount(cart, d.id)]).filter(([, n]) => n).map(([k, n]) => COUNT[k](n)).join(' + ')}`, `مجموع الطلب: *${iqd(cartTotal(cart))}*`);
   if (del) out.push(...(freeDelivery(cart) ? ['سعر التوصيل: *مجاني*، هدية طلبك'] : ['سعر التوصيل: *ينضاف بعد ما نتأكد من منطقتك*', 'حتى تدفع حسب منطقتك وبس، ونبلغك بالسعر قبل ما يطلع الطلب.']));
   out.push(`الدفع: ${{ counter: 'عند الكاشير قبل التحضير', cash: 'كاش عند الاستلام', transfer: '*تحويل على حساب المحل*، نرسلك رقم الحساب ويا المبلغ الكامل' }[payOf(form)]}`, rule);
-  out.push(tab ? `🪑 *داخل المحل، الطابق الثاني، طاولة ${tableNo(form.table)}*` : del ? '🛵 *توصيل*' : '🛍️ *استلام من المحل*', `الاسم: ${one(form.name)}`);
+  out.push(tab ? `${isOutside(tableNo(form.table)) ? '🌿 *خارج المحل، الجلسة الخارجية' : '🪑 *داخل المحل، الطابق الثاني'}، طاولة ${tableNo(form.table)}*` : del ? '🛵 *توصيل*' : '🛍️ *استلام من المحل*', `الاسم: ${one(form.name)}`);
   if (iraqPhone(form.phone)) out.push(`الموبايل: ${iraqPhone(form.phone)}`);
   if (del) out.push(`العنوان: ${one(form.address)}`);
   if (one(form.note)) out.push(`ملاحظات: ${one(form.note)}`);
