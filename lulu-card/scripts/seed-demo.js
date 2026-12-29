@@ -1,7 +1,7 @@
 // بيانات تجريبية للتجربة المحلية فقط (أسماء وأرقام وهمية). التشغيل: npm run seed
 // لا تشغّله على سيرفر الزبائن الحقيقي.
 import { openDb, getDb, getSettings, setSetting } from '../src/db.js';
-import { createCard } from '../src/loyalty.js';
+import { createCard, setExtras } from '../src/loyalty.js';
 import { tierInfo } from '../src/shared/program.js';
 import { localParts } from '../src/time.js';
 import { samplePlay } from '../demo/play-seed.js';
@@ -40,6 +40,7 @@ people.forEach(([name, gender], i) => {
   const bday = rnd() < 0.7 ? `${year}-${1 + Math.floor(rnd() * 12)}-${1 + Math.floor(rnd() * 28)}` : null;
   rnd(); const phone = `0730${String(i + 1).padStart(7, '0')}`; // أرقام عرض متسلسلة، حتى زر الواتساب ما يوصل لشخص حقيقي
   const c = createCard({ name, birthday: bday, phone, gender, consent: true, avatar: `char:${AVATARS[gender][i % AVATARS[gender].length]}` });
+  if (i % 3 === 1) setExtras(c, { occupation: 'student' }); // طلاب، حتى تبين رسائل الامتحانات
   const visits = visitPlan[i];
   const joined = visits > 40 ? 300 + Math.floor(rnd() * 60) : visits > 12 ? 90 + Math.floor(rnd() * 90) : Math.floor(rnd() * 60);
   db.prepare('UPDATE cards SET created_at = ? WHERE id = ?').run(iso(joined, 18), c.id);

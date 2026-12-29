@@ -39,7 +39,16 @@
   #gameForm .input{width:100%;min-width:0}
   @media (min-width:900px){.grid2{grid-template-columns:1.4fr 1fr}}
   .templates{display:flex;flex-wrap:wrap;gap:8px}
-  .templates button{border:1px dashed var(--soft);background:transparent;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px}
+  .templates button{border:1px dashed var(--soft);background:transparent;color:var(--ink);border-radius:999px;padding:8px 13px;min-height:42px;cursor:pointer;font-size:14px;font-family:inherit}
+  .templates button i{font-style:normal;font-size:12px;color:var(--soft)}
+  .templates button[aria-pressed="true"]{border:1.5px solid var(--gold);background:color-mix(in srgb,var(--gold) 18%,transparent);font-weight:700}
+  .ideas{display:grid;gap:10px}.ideabar{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)}
+  .ideago{display:flex;gap:8px}.ideago .btn{flex:0 1 auto;white-space:nowrap}.ideago [data-i="next"]{flex:1 1 auto}.ideago [data-i="prev"]{min-width:46px;padding-inline:0}
+  .idealook{margin:0;font-size:16px;line-height:1.6;overflow-wrap:anywhere}.idealist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:min(46vh,380px);overflow:auto;overscroll-behavior:contain}
+  .idealist button{width:100%;text-align:start;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;padding:10px 12px;min-height:44px;font:inherit;font-size:15px;line-height:1.55;cursor:pointer}
+  .idealist button[aria-current="true"]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent)}
+  .idealist small{display:block;color:var(--soft);font-size:12px;margin-top:2px}
+  .counter.long{color:var(--rust);font-weight:700}
   .seg{display:grid;gap:8px}
   .seg label{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
   .seg input{accent-color:var(--rust);width:18px;height:18px}
@@ -213,25 +222,18 @@
     <div class="grid2">
       <form class="card stack" id="sendForm">
         <h2>رسالة لزبائن الكارت</h2>
+        <div id="ideas"></div>
         <div class="field">
           <label for="msg">نص الرسالة</label>
-          <textarea class="input" id="msg" maxlength="200" placeholder="مثلاً: {name}، عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، [مر|مري] علينا!"></textarea>
+          <textarea class="input" id="msg" maxlength="400" placeholder="مثلاً: {name}، عرض اليوم ☕ البوبل كراميل بـ 4,000 بس، [مر|مري] علينا!"></textarea>
           <div class="row between"><div class="hintcodes" aria-label="كلمات تتبدل لكل زبون">
             <button type="button" data-ins="{name}">{name} الاسم</button>
             <button type="button" data-ins="{left}">{left} الباقي للكوب</button>
             <button type="button" data-ins="{reward}">{reward} الهدية</button>
             <button type="button" data-ins="{tier}">{tier} الرتبة</button>
             <button type="button" data-ins="[تعال|تعالي]">[ولد|بنت]</button>
-          </div><div class="counter"><span id="count">0</span>/200</div></div>
+          </div><div class="counter" id="count" aria-live="polite">0 حرف</div></div>
           <small class="muted">الكلام بين [ ] يتبدل حسب الزبون: اللي قبل | للولد واللي بعده للبنت.</small>
-        </div>
-        <div class="templates" aria-label="أفكار جاهزة">
-          <button type="button" data-t="☔ {name}، جو المطر يريدله هوت چوكليت. لولو [تنتظرك|تنتظرچ]">☔ جو المطر</button>
-          <button type="button" data-t="🆕 نزل مشروب جديد! [تعال جرّبه|تعالي جرّبيه] قبل الكل">🆕 مشروب جديد</button>
-          <button type="button" data-t="🌙 [سهران|سهرانة]؟ إحنا مفتحين 24 ساعة، [مر|مري] علينا">🌙 السهرانين</button>
-          <button type="button" data-t="📚 أيام الامتحانات: [ركّز|ركّزي] ويا مشروب[ك|چ] من CHA i ENJOY">📚 الامتحانات</button>
-          <button type="button" data-t="🎯 {name}، باقي {left} بس وبعدها {reward} 🎁">🎯 قرّب على الكوب</button>
-          <button type="button" data-t="🏆 سحب هذا الشهر بين كل اللي يزورونا! كل زيارة = فرصة. [تعال|تعالي] وخلي اسم[ك|چ] بالسحب">🏆 إعلان سحب</button>
         </div>
         <div class="field">
           <label for="seg">منو يوصله؟</label>

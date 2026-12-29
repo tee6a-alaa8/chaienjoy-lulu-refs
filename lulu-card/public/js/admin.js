@@ -4,6 +4,7 @@ import { loadGame } from './admin-game.js';
 import { loadSeasons } from './admin-seasons.js';
 import { loadClaims } from './review-claims.js';
 import { openCustomerFile } from './customer-file.js';
+import { mountIdeas } from './ideas.js';
 import { ensureRole, logout, myAccount } from './login.js';
 import {
   DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
@@ -39,7 +40,7 @@ function showTab(name) {
   $$('section.tab').forEach((s) => { s.hidden = s.id !== `tab-${name}`; });
   if (name === 'people') loadPeople();
   if (name === 'settings') loadSettings();
-  if (name === 'send') { loadMessages(); loadWaLog(); preview(); loadWaGroups(); }
+  if (name === 'send') { loadMessages(); loadWaLog(); startIdeas(); preview(); loadWaGroups(); }
   if (name === 'contest') { loadBoard(); loadDraws(); }
   if (name === 'wallet') loadWallet();
   if (name === 'team') loadTeam();
@@ -160,7 +161,7 @@ function renderHome() {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-msgseg]'); if (!b) return;
-  $('#seg').value = b.dataset.msgseg; segHint();
+  $('#seg').value = b.dataset.msgseg; segMine = true; segHint();
 });
 
 async function loadStats() {
@@ -269,7 +270,9 @@ function segHint() {
 }
 $('#seg').addEventListener('change', segHint);
 function preview() {
-  $('#count').textContent = msg.value.length;
+  const seen = Math.max(...[1, 2].map((k) => msg.value.replace(/\[([^\]|]*)\|([^\]]*)\]/g, `$${k}`).trim().length)); // شكد يشوف الزبون، بدون الأقواس
+  $('#count').textContent = `${seen} حرف${seen > 200 ? ' · طويلة على الإشعار' : ''}`; $('#count').classList.toggle('long', seen > 200);
+  msg.style.height = 'auto'; msg.style.height = `${msg.scrollHeight + 4}px`;
   clearTimeout(pvTimer);
   const text = msg.value.trim();
   if (!text) { $('#pvM').textContent = '…'; $('#pvF').textContent = '…'; $('#pvBody').textContent = 'اكتبوا الرسالة وشوفوها هنا'; return; }
@@ -281,7 +284,13 @@ function preview() {
   }, 250);
 }
 msg.addEventListener('input', preview);
-$('.templates').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { msg.value = b.dataset.t; preview(); msg.focus(); } });
+// الجمل الجاهزة: كل موضوع بيه قائمة، وزر يبدّل. الموضوع يختار ناسه (الامتحانات ← الطلاب) إلا إذا اخترتوا إنتوا
+let segMine = false; let ideas = null;
+$('#seg').addEventListener('change', () => { segMine = true; });
+async function startIdeas() {
+  if (ideas) return ideas.refresh();
+  ideas = await mountIdeas($('#ideas'), msg, { onTopic: (t) => { if (segMine) return; $('#seg').value = (t.seg || []).find((k) => data?.segments[k]) || t.seg?.[0] || 'all'; segHint(); } });
+}
 $('.hintcodes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ins]'); if (!b) return;
   const t = b.dataset.ins; const at = msg.selectionStart ?? msg.value.length;
@@ -312,7 +321,7 @@ $('#sendForm').addEventListener('submit', async (e) => {
   try {
     const r = await api('/admin/broadcast', { method: 'POST', body: { text, segment: seg, whatsapp: wa } });
     $('#sendResult').innerHTML = `<div class="note gold">✅ انرسلت لـ <b>${esc(customersN(r.audience))}</b>. وصلهم إشعار على الموبايل: <b>${r.delivered}</b>${wa ? ` · وصلهم واتساب: <b>${r.whatsapp || 0}</b>` : ''}. الباقين يشوفونها أول ما يفتحون الكارت.</div>`;
-    loadMessages(); loadWaLog();
+    loadMessages(); loadWaLog(); ideas?.refresh();
   } catch (err) { toast(err.message, 'err'); }
   btn.disabled = false; btn.textContent = '💌 إرسال إشعار للكارت';
 });
@@ -557,7 +566,7 @@ $('#q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTime
 $('#pSeg').addEventListener('change', loadPeople);
 $('#pSort').addEventListener('change', loadPeople);
 // حوار صغير بحقول (نقاط أو رسالة واتساب لزبون واحد)
-function formDialog(title, fields, okText) {
+function formDialog(title, fields, okText, onOpen) {
   return new Promise((resolve) => {
     const d = document.createElement('dialog');
     d.innerHTML = `<form method="dialog" class="stack"><h2>${esc(title)}</h2>${fields}
@@ -567,9 +576,11 @@ function formDialog(title, fields, okText) {
       const out = d.returnValue === 'ok' ? Object.fromEntries(new FormData(d.querySelector('form'))) : null;
       d.remove(); resolve(out);
     });
-    d.showModal();
+    d.showModal(); onOpen?.(d);
   });
 }
+// زر الجمل الجاهزة داخل رسالة لزبون واحد
+const withIdeas = (gender) => (d) => { const area = $('textarea', d); area.blur(); mountIdeas($('[data-ideas]', d), area, { one: gender === 'f' ? 'f' : 'm', skip: ['draw'] }); };
 
 $('#people').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-gift],[data-pts],[data-wa1],[data-manage]'); if (!b) return;
@@ -591,7 +602,7 @@ $('#people').addEventListener('click', async (e) => {
     } catch (err) { toast(err.message, 'err'); }
   }
   if (b.dataset.wa1) {
-    const f = await formDialog(`💬 واتساب لـ ${who}`, `<div class="field"><label for="wa1T">الرسالة (تطلع ويا صورة كارته)</label><textarea class="input" id="wa1T" name="text" maxlength="600" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا اليوم"></textarea><small>${genderHint}</small></div>`, 'أرسل من رقم المحل');
+    const f = await formDialog(`💬 واتساب لـ ${who}`, `<div data-ideas></div><div class="field"><label for="wa1T">الرسالة (تطلع ويا صورة كارته)</label><textarea class="input" id="wa1T" name="text" maxlength="600" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا اليوم"></textarea><small>${genderHint}</small></div>`, 'أرسل من رقم المحل', withIdeas(b.dataset.g));
     if (!f) return;
     try {
       const r = await api(`/admin/card/${b.dataset.wa1}/whatsapp`, { method: 'POST', body: { text: f.text } });
@@ -1286,7 +1297,7 @@ $('#tab-team').addEventListener('click', async (e) => {
 });
 
 // ---------- 📇 ملف الزبون: الرابط، المعلومات، الهدايا، التصحيح، السجل، والإيقاف ----------
-const manageCard = (code) => openCustomerFile(code, { formDialog, staffAvatar, tierLabel, genderHint, waReady: () => Boolean(data?.channels.whatsapp), pointsOn: () => Boolean(data?.stats.pointsEnabled), refresh: loadPeople });
+const manageCard = (code) => openCustomerFile(code, { formDialog, withIdeas, staffAvatar, tierLabel, genderHint, waReady: () => Boolean(data?.channels.whatsapp), pointsOn: () => Boolean(data?.stats.pointsEnabled), refresh: loadPeople });
 
 // ---------- 🔔 تنبيه الرسائل لصاحب المحل (إشعار + صوت) ----------
 document.addEventListener('pointerdown', () => primeAudio(), { once: true });

@@ -59,7 +59,7 @@ export async function openCustomerFile(code, ctx) {
       if (!f) return; const g = await api(path('/points'), { method: 'POST', body: { points: Number(f.points), reason: f.reason } }); await again(g.stamps ? '⭐ انضافت النقاط، وتعبّى كوب: ختم هدية ☕' : '⭐ انضافت النقاط');
     },
     msg: async () => {
-      const f = await ctx.formDialog('🔔 إشعار خاص', `<div class="field"><label for="pmT">النص (يوصل إشعار على كارته)</label><textarea class="input" id="pmT" name="text" maxlength="300" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا"></textarea><small>${ctx.genderHint}</small></div>`, 'أرسل');
+      const f = await ctx.formDialog('🔔 إشعار خاص', `<div data-ideas></div><div class="field"><label for="pmT">النص (يوصل إشعار على كارته)</label><textarea class="input" id="pmT" name="text" maxlength="400" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا"></textarea><small>${ctx.genderHint}</small></div>`, 'أرسل', ctx.withIdeas(r.card.gender));
       if (!f) return; const g = await api(path('/notify'), { method: 'POST', body: { text: f.text } });
       if (!g.delivered) return toast('ما وصل: الإشعارات مو مفعّلة على موبايله. الرسالة تطلعله من يفتح كارته', 'err'); await again('🔔 وصل الإشعار');
     },

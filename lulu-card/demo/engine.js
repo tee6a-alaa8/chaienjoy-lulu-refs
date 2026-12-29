@@ -10,6 +10,7 @@ import {
 } from '../src/shared/program.js';
 import { stampMessage, birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, redeemLine, referralLine, BIRTHDAY_TEXTS_M } from '../src/shared/messages.js';
 import * as O from '../src/shared/occasions.js';
+import { ideasView, IDEA_MAX } from '../src/shared/ideas.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
 import { createShilla } from '../src/shared/shilla-core.js';
@@ -63,6 +64,8 @@ const SEGMENTS = {
   points_near: '⭐ نقاطهم قربت تعبّي الكوب',
   no_notify: '🔕 ما فعّلوا الإشعارات',
   no_review: '✍️ ما قيّمونا على Google بعد',
+  students: '🎓 الطلاب',
+  staff: '🧑‍🍳 الموظفين',
 };
 
 // واتساب المحل بالتجربة: الرسائل تنحفظ بالسجل وتطلع كإشعار أخضر، وما تنرسل فعلاً
@@ -946,6 +949,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       case 'points_near': { const pp = Number(settings().points_per_stamp) || 100; return rows.filter((r) => (r.card.points || 0) >= pp * 0.7); }
       case 'no_notify': return rows.filter((r) => !r.card.notify_ok && !r.card.push);
       case 'no_review': return rows.filter((r) => !r.card.review_at && r.card.visits >= 1);
+      case 'students': return rows.filter((r) => r.card.occupation === 'student');
+      case 'staff': return rows.filter((r) => r.card.is_staff);
       default:
         if (seg.startsWith('tier:')) return rows.filter((r) => r.tierKey === seg.slice(5));
         return rows.filter((r) => r.statusKey === seg);
@@ -955,7 +960,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   const ofGender = (cards, gender) => (gender === 'f' || gender === 'm' ? cards.filter((c) => (gender === 'f' ? c.gender === 'f' : c.gender !== 'f')) : cards);
   function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null } = {}) {
-    const body = cleanText(text, 300);
+    const body = cleanText(text, IDEA_MAX);
     if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
     const seg = SEGMENTS[segment] ? segment : 'all';
     const cards = ofGender(segmentRows(seg).map((r) => r.card), gender);
@@ -1349,9 +1354,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   function preview(text) {
-    const s = settings(); const t = cleanLine(text, 500);
-    const sample = (gender, name) => renderText(t, textContext({ name, gender, stamps: perOf(s) - 3, cards_done: 1 }, s));
-    return { m: sample('m', 'علي'), f: sample('f', 'سارة') };
+    const t = cleanLine(text, 500); return { m: sampleText(t, 'm'), f: sampleText(t, 'f') };
+  }
+  const sampleText = (text, gender, s = settings()) => renderText(text, textContext({ name: gender === 'f' ? 'سارة' : 'علي', gender, stamps: perOf(s) - 3, cards_done: 1 }, s));
+  function messageIdeas() {
+    const s = settings(); const sent = {}; for (const m of S.messages) if (m.kind === 'broadcast' && m.audience > 0 && !(sent[m.body] > m.at)) sent[m.body] = m.at;
+    return ideasView(s, (t, g) => sampleText(t, g, s), sent);
   }
 
   const RANK = { cashier: 1, owner: 2 };
@@ -1583,6 +1591,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/settings' && M === 'GET') return [200, { settings: publicSettings() }];
       if (p === '/admin/settings' && M === 'PUT') return putSettings(body);
       if (p === '/admin/preview') return [200, preview(body?.text)];
+      if (p === '/admin/ideas') return [200, { topics: messageIdeas() }];
       if (seg[1] === 'seasons') { const x = seasonRoute(seg, M, body || {}); if (x) return x; }
       if (p === '/admin/kitchen') return [200, kitchen.stats()];
       if (p === '/admin/shillas') return [200, shilla.admin()];

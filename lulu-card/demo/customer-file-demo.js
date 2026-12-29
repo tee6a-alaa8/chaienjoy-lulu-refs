@@ -58,7 +58,7 @@ export function createCustomerFile({ S, linkOf, staffCard, updateProfile, addSta
     }
     if (action === 'stamps') { const r = addStamps(card, b); return [200, { card: staffCard(card), earned: r.earned }]; }
     if (action === 'story') { const points = storyAward(card); return [200, { card: staffCard(card), points }]; }
-    if (action === 'notify') { const t = cleanText(b.text, 300); if (!t) throw new Err('empty', 'اكتب الرسالة أول'); const r = sendToCard(card, 'direct', renderFor(card, t), { whatsapp: false }); return [200, { delivered: r.web || r.apple || r.google }]; }
+    if (action === 'notify') { const t = cleanText(b.text, 400); if (!t) throw new Err('empty', 'اكتب الرسالة أول'); const r = sendToCard(card, 'direct', renderFor(card, t), { whatsapp: false }); return [200, { delivered: r.web || r.apple || r.google }]; }
     return null;
   };
 }

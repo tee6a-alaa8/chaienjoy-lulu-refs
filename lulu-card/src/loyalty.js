@@ -16,6 +16,7 @@ import {
 import { stampMessage, redeemLine, referralLine } from './shared/messages.js';
 import { linkWhatsApp, PAUSED_CASHIER } from './shared/customer-file.js';
 import { seasonFor } from './shared/occasions.js';
+import { ideasView, IDEA_MAX } from './shared/ideas.js';
 import { kitchen as Kit } from './kitchen.js';
 import { shilla as Sh } from './shilla.js';
 
@@ -923,7 +924,7 @@ export function segmentCounts() {
 // gender: 'f' للبنات بس، 'm' للشباب بس (بدون = الكل)
 // title و url: عنوان الإشعار والصفحة اللي ينفتح عليها (بدونهم: اسم البرنامج وكارت الزبون)
 export async function broadcast(text, segment = 'all', kind = 'broadcast', { whatsapp = false, gender = null, title, url } = {}) {
-  const body = cleanText(text, 300);
+  const body = cleanText(text, IDEA_MAX);
   if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
   const seg = SEGMENTS[segment] ? segment : 'all';
   const cards = ofGender(segmentCards(seg), gender).filter((c) => !c.paused_at);
@@ -1236,6 +1237,13 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
   }));
 }
 
+// الجمل الجاهزة لرسالة صاحب المحل، وكل جملة إمتى انرسلت آخر مرة
+export function messageIdeas() {
+  const s = getSettings(); const sent = Object.fromEntries(getDb().prepare("SELECT body, MAX(at) at FROM messages WHERE kind = 'broadcast' AND audience > 0 GROUP BY body").all().map((r) => [r.body, r.at]));
+  return ideasView(s, (t, g) => sampleText(t, g, s), sent);
+}
+// شكل الرسالة عند زبون نموذجي (باقيله 3 أختام)
+export const sampleText = (text, gender, s = getSettings()) => renderText(text, textContext({ name: gender === 'f' ? 'سارة' : 'علي', gender, stamps: Number(s.stamps_per_reward) - 3, cards_done: 1 }, s));
 export function listMessages(limit = 30) {
   return getDb().prepare(
     "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','ramadan','occasion','exam','pride','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
@@ -1349,7 +1357,7 @@ export async function ownerGiftStamps(card, { count = 1, note = '', by = 'owner'
 }
 // رسالة أو إشعار خاص لزبون واحد من صاحب المحل
 export async function notifyOne(card, text, { whatsapp = false } = {}) {
-  const body = cleanText(text, 300);
+  const body = cleanText(text, IDEA_MAX);
   if (!body) throw new LoyaltyError('empty', 'اكتب الرسالة أول');
   const fresh = getCardById(card.id);
   const rendered = renderText(body, textContext(fresh, getSettings()));

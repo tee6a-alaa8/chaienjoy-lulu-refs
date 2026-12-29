@@ -59,6 +59,7 @@ export const FRIDAY_DUAS_F = [
 ];
 const byWeek = (list, w) => (list.length ? list[((w % list.length) + list.length) % list.length] : '');
 const listOf = (s, key, gender, m, f) => { const own = s?.[`${key}_${gender === 'f' ? 'f' : 'm'}`]; const l = (Array.isArray(own) ? own : []).filter((x) => String(x).trim()); return l.length ? l : gender === 'f' ? f : m; };
+export const FRIDAY_LISTS = { texts: [FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F], duas: [FRIDAY_DUAS_M, FRIDAY_DUAS_F] };
 export function fridayMessage(s, gender, ymd) {
   const w = weekNo(ymd); const hi = byWeek(listOf(s, 'friday_texts', gender, FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F), w);
   const dua = byWeek(listOf(s, 'friday_duas', gender, FRIDAY_DUAS_M, FRIDAY_DUAS_F), w);
@@ -87,10 +88,12 @@ export function examStep(s, ymd) {
   return v.on && v.day > 1 && (v.day - 1) % clamp(s.exam_every, 1, 14, 4) === 0 ? 'mid' : null;
 }
 const EMOJI_END = /\p{Extended_Pictographic}\uFE0F?\s*$/u;
+// كلمة + دعاء بجملة وحدة
+export const withDua = (say, dua) => `${say}${EMOJI_END.test(say) || /[.!؟]$/.test(say) ? '' : '.'} ${dua}${EMOJI_END.test(dua) ? '' : ' 🤲'}`;
 export function examMessage(s, step, card, nth = 0) {
   const id = card.id || card.code; const say = T.turnPhrase(examList(s, step, card.gender), id, nth);
   const dua = T.turnPhrase(examList(s, step === 'end' ? 'end_duas' : 'duas', card.gender), id, nth, 'd');
-  return `${say}${EMOJI_END.test(say) || /[.!؟]$/.test(say) ? '' : '.'} ${dua}${EMOJI_END.test(dua) ? '' : ' 🤲'}`;
+  return withDua(say, dua);
 }
 
 // ================= رمضان =================

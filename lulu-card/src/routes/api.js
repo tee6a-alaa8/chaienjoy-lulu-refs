@@ -815,11 +815,10 @@ api.delete('/admin/wallet/google', owner, setupRoute(() => WS.removeGoogle()));
 
 // معاينة نص رسالة بالصيغتين (للولد وللبنت) قبل الإرسال
 api.post('/admin/preview', owner, small, (req, res) => {
-  const s = getSettings();
   const text = cleanLine(req.body?.text, 500);
-  const sample = (gender, name) => renderText(text, textContext({ name, gender, stamps: Number(s.stamps_per_reward) - 3, cards_done: 1 }, s));
-  res.json({ m: sample('m', 'علي'), f: sample('f', 'سارة') });
+  res.json({ m: L.sampleText(text, 'm'), f: L.sampleText(text, 'f') });
 });
+api.get('/admin/ideas', owner, (req, res) => res.json({ topics: L.messageIdeas() }));
 
 api.post('/admin/automations/run', owner, wrap(async (req, res) => res.json(await runAutomations({ force: true }))));
 
