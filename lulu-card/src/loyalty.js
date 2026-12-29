@@ -1,18 +1,20 @@
 // منطق كارت الوفاء: التسجيل، الأختام، الكوب المجاني، الرتب، التصنيفات، الدعوات، السحوبات، والرسائل.
 import { cardUrl } from './home.js';
+import { config } from './config.js';
 import crypto from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { getDb, getSettings, nowIso, randomToken, activeGiftCupRows } from './db.js';
+import { getDb, getSettings, nowIso, randomToken, activeGiftCupRows, sentCount } from './db.js';
 import { deliver } from './notify.js';
 import { sendWhatsApp, waWanted } from './whatsapp.js';
 import { daysAgoIso, normalizeBirthday, localParts } from './time.js';
 import {
-  CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
-  textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
+  CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine,   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, cupsWord, rewardName, genderize, fillPerk,
   tierView, defaultChar, pointsInfo, pointRule, POINT_RULES, hoursLabel, characterLines, stampsWord, birthYearOf, ageOf,
   birthdayGiftOf, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, ymdPlus,
   pointsN,
 } from './shared/program.js';
+import { stampMessage, redeemLine, referralLine } from './shared/messages.js';
+import { linkWhatsApp, PAUSED_CASHIER } from './shared/customer-file.js';
 import { seasonFor } from './shared/occasions.js';
 import { kitchen as Kit } from './kitchen.js';
 import { shilla as Sh } from './shilla.js';
@@ -86,6 +88,9 @@ function claimOrder(type) {
   }
   return no;
 }
+
+// الكارت الموقوف من المالك: ما ينضاف عليه ولا ينصرف منه شي
+function mustBeOpen(card) { if (getCardById(card.id)?.paused_at) throw new LoyaltyError('paused', PAUSED_CASHIER, 423); }
 
 // ---------- القراءة ----------
 export const getCardById = (id) => getDb().prepare('SELECT * FROM cards WHERE id = ?').get(id) || null;
@@ -220,7 +225,8 @@ export function publicCard(card, settings = getSettings()) {
     // آخر النقاط اللي ربحها، حتى تطلعله لحظة النجمة ويا السبب أول ما يفتح
     gains: getDb().prepare("SELECT id, amount, staff why FROM events WHERE card_id = ? AND type = 'points' AND amount > 0 AND at >= ? ORDER BY id DESC LIMIT 12").all(card.id, daysAgoIso(14)),
     perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
-    requirePerms: settings.require_perms !== false,
+    requirePerms: settings.require_perms !== false && !card.perms_free,
+    paused: Boolean(card.paused_at),
     reviewUrl: settings.review_url || null,
     character: characterBlock(card, settings),
     whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -290,6 +296,7 @@ export function staffCard(card, settings = getSettings()) {
     occupation: card.occupation || null,
     instagram: card.instagram || null,
     permsMissing: missingPerms(card, settings),
+    paused: Boolean(card.paused_at),
     isStaff: Boolean(card.is_staff),
     staffCup: staffCupState(card, settings),
     orderRequired: settings.require_order_no !== false,
@@ -425,6 +432,7 @@ function applyStamps(cardId, count, type, staff) {
 export async function addStamps(card, { count = 1, staff = null, force = false, drink = null } = {}) {
   const n = Math.trunc(Number(count));
   if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
+  mustBeOpen(card);
   const miss = missingPerms(card);
   if (miss.length) throw permsError(card, miss);
   const db = getDb();
@@ -470,7 +478,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
   const updated = getCardById(card.id);
   const body = stampMessage({
     name: updated.name, gender: updated.gender, left: perOf(settings) - updated.stamps, reward: rewardName(settings, updated.gender),
-    earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil,
+    earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil, id: updated.id, turn: updated.visits,
   }) + pointsSuffix(updated, visitPoints, settings) + (sticker?.fresh ? ` · ملصق جديد ${updated.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '');
   const kind = rankUp ? 'rankup' : earned ? 'reward' : 'stamp';
   const delivery = await sendToCard(updated, kind, body, { setOffer: false });
@@ -489,10 +497,10 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
       const who = updated.name ? `${fr} ${firstName(updated.name)}` : fr;
       const visited = updated.gender === 'f' ? 'زارتنا' : 'زارنا';
       const rBody = r1.rankUp
-        ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(settings, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift), giftUntil: r1.rankUp.giftUntil })
+        ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(settings, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift), giftUntil: r1.rankUp.giftUntil, id: r.id, turn: r.visits })
         : r1.earned
           ? `${who} ${visited} لأول مرة 💛 وصار ${rf ? 'عندچ' : 'عندك'} ${rewardName(settings, r.gender)}!`
-          : `${who} ${visited} لأول مرة 💛 عائلة لولو ${rf ? 'ضافتلچ' : 'ضافتلك'} ختم هدية`;
+          : `${who} ${visited} لأول مرة 💛 ${referralLine(r, sentCount(r.id, 'referral'))}`;
       await sendToCard(r, 'referral', rBody, { setOffer: false });
       referral = { referrerCode: r.code };
     }
@@ -587,7 +595,7 @@ export function pointsBody(card, { points, reason, stamps, earned, rankUp, gift 
   // سطر الهدية: «زينب، انضافتلچ +50 نقطة ⭐ · السبب: …»
   const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${pointsN(points)} ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
   if (rankUp) {
-    const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(settings, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
+    const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(settings, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil, id: card.id, turn: card.visits });
     return gift ? `${giftHead}. ${msg}` : msg;
   }
   if (earned) {
@@ -621,7 +629,7 @@ export async function sendWelcome(card) {
 
 // شنو ناقص حتى يشتغل الحساب: الإشعارات والموقع (الموظفين معفيين)
 export function missingPerms(card, settings = getSettings()) {
-  if (settings.require_perms === false || card.is_staff) return [];
+  if (settings.require_perms === false || card.is_staff || card.perms_free) return [];
   const hasShop = Boolean(settings.latitude && settings.longitude);
   return [!card.notify_ok ? 'notify' : '', hasShop && !card.location_ok ? 'location' : ''].filter(Boolean);
 }
@@ -706,6 +714,7 @@ export async function decideReviewClaim(id, found, by = 'cashier') {
 // تقييم Google: الزبون يورّي الكاشير تقييمه المنشور، والكاشير يضيف النقاط (مرة وحدة لكل زبون)
 // النقاط على كتابة التقييم نفسه، مو على إنه يكون إيجابي
 export async function reviewPoints(card) {
+  mustBeOpen(card);
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
   if (!(Number(settings.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
@@ -727,6 +736,7 @@ export async function awardPoints(cardId, points, reason) {
 }
 
 export async function giftPoints(card, { points, reason = '', staff = null } = {}) {
+  mustBeOpen(card);
   const n = Math.trunc(Number(points));
   if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
   const settings = getSettings();
@@ -738,6 +748,7 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
 }
 
 export async function redeem(card, { staff = null } = {}) {
+  mustBeOpen(card);
   claimOrder('redeem');
   expireGiftCups({ cardId: card.id });
   const current = getCardById(card.id);
@@ -751,7 +762,7 @@ export async function redeem(card, { staff = null } = {}) {
     .run(Date.now(), card.id);
   logEvent(card.id, 'redeem', 1, staff);
   const updated = getCardById(card.id);
-  const body = updated.gender === 'f' ? 'بالعافية 💛 استمتعي بكوبچ المجاني من عائلة لولو' : 'بالعافية 💛 استمتع بكوبك المجاني من عائلة لولو';
+  const body = redeemLine(updated, updated.total_redeemed);
   await sendToCard(updated, 'redeem', body, { setOffer: false, notify: false });
   return { card: updated, giftCup: gift ? giftCupView(gift, today, updated.gender) : null };
 }
@@ -788,6 +799,7 @@ export function expireGiftCups({ cardId = null, today = localParts().ymd } = {})
 
 // الكاشير ينطي هدية الميلاد (خصم أو مشروب أو هدية) قبل ما تنتهي
 export async function useBirthdayGift(card, { staff = null } = {}) {
+  mustBeOpen(card);
   const gift = birthdayGiftOf(card, localParts().ymd);
   if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
   claimOrder('bday_used');
@@ -914,7 +926,7 @@ export async function broadcast(text, segment = 'all', kind = 'broadcast', { wha
   const body = cleanText(text, 300);
   if (!body) throw new LoyaltyError('empty', 'اكتب نص العرض أول');
   const seg = SEGMENTS[segment] ? segment : 'all';
-  const cards = ofGender(segmentCards(seg), gender);
+  const cards = ofGender(segmentCards(seg), gender).filter((c) => !c.paused_at);
   const db = getDb();
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)')
     .run(kind, body, seg, cards.length, nowIso()).lastInsertRowid);
@@ -986,18 +998,14 @@ export function logGroupSend(segment, gender, text) {
 }
 
 // رابط الكارت على الواتساب (الكاشير يرسله لزبون مسح الكارت أو بدّل موبايله)
-export function cardLinkMessage(card) {
-  const f = card.gender === 'f';
-  const text = `أهلاً ${firstName(card.name) || ''} 💛 هذا رابط ${getSettings().program_name} مالت${f ? 'چ' : 'ك'} من CHA i ENJOY: ${cardUrl(card)}`;
-  return waLink(card.phone, text.replace(/\s+/g, ' '));
-}
+export const cardLinkMessage = (card) => linkWhatsApp(card, `${config.baseUrl}/c/${card.token}`);
 
 // ---------- السحوبات والمسابقات ----------
 export async function runDraw({ segment = 'month_visitors', winners = 1, gift = false, title = '', note = '' } = {}) {
   const seg = SEGMENTS[segment] ? segment : 'month_visitors';
   const n = Math.trunc(Number(winners));
   if (!(n >= 1 && n <= 50)) throw new LoyaltyError('bad_winners', 'عدد الفائزين لازم يكون من 1 إلى 50');
-  const pool = segmentCards(seg);
+  const pool = segmentCards(seg).filter((c) => !c.paused_at);
   if (!pool.length) throw new LoyaltyError('empty_pool', 'ماكو زبائن بهذا التصنيف حالياً');
   // خلط عشوائي آمن (Fisher–Yates ويا crypto)
   const arr = pool.slice();
@@ -1064,7 +1072,7 @@ export function stats() {
     // اللي ورّوا تقييمهم للكاشير وأخذوا النقاط
     reviewsDone: one("SELECT COUNT(DISTINCT card_id) n FROM events WHERE type = 'points' AND staff = 'review'").n,
     waSent: one("SELECT COUNT(*) n FROM wa_messages WHERE status IN ('sent','delivered','read') AND at >= ?", week).n,
-    waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').n,
+    waOptOut: one('SELECT COUNT(*) n FROM cards WHERE wa_opt_out > 0').n,
     nameRequests: one("SELECT COUNT(*) n FROM name_requests WHERE status = 'pending'").n,
     feedbackNew: one("SELECT COUNT(*) n FROM feedback WHERE status = 'new'").n,
     statuses: Object.entries(STATUSES).map(([key, s]) => ({ key, ...s, n: count(key, 'statusKey') })),
@@ -1206,9 +1214,9 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
   let rows = segmentCards(segment);
   if (term) {
     const code = normalizeCode(term);
-    const digits = term.replace(/\D/g, '');
-    const phoneTail = digits.length >= 4 ? digits.replace(/^0/, '') : '';
-    rows = rows.filter((c) => (c.name || '').includes(term) || (phoneTail && (c.phone || '').includes(phoneTail)) || (code && c.code.includes(code)));
+    const digits = term.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+    const phoneTail = digits.length >= 4 ? digits.replace(/^(00964|964|0)/, '') : '';
+    rows = rows.filter((c) => (c.name || '').includes(term) || (phoneTail && (c.phone || '').includes(phoneTail)) || (code && c.code.includes(code)) || (term.length >= 3 && (c.instagram || '').toLowerCase().includes(term.replace(/^@/, '').toLowerCase())));
   }
   const by = {
     recent: (a, b) => (b.last_visit_at || b.created_at).localeCompare(a.last_visit_at || a.created_at),
@@ -1224,7 +1232,7 @@ export function listCustomers({ q = '', limit = 50, all = false, segment = 'all'
     visits: c.visits, visits30: c.visits30, lastVisitAt: c.last_visit_at, createdAt: c.created_at, totalRedeemed: c.total_redeemed,
     tier: c.tierKey, tierIndex: c.tierIndex, status: c.statusKey, wallet: wallet.has(c.id), push: push.has(c.id),
     points: c.points, totalPoints: c.total_points, review: Boolean(c.review_at), location: Boolean(c.location_ok), waOptOut: Boolean(c.wa_opt_out),
-    occupation: c.occupation || null, instagram: c.instagram || null, isStaff: Boolean(c.is_staff), notify: Boolean(c.notify_ok), hasPhoto: Boolean(c.photo_v),
+    paused: Boolean(c.paused_at), occupation: c.occupation || null, instagram: c.instagram || null, isStaff: Boolean(c.is_staff), notify: Boolean(c.notify_ok), hasPhoto: Boolean(c.photo_v),
   }));
 }
 
@@ -1289,6 +1297,7 @@ export function staffCupState(card, settings = getSettings()) {
 }
 export function useStaffCup(card, { staff = null } = {}) {
   const fresh = getCardById(card.id);
+  mustBeOpen(card);
   if (!fresh?.is_staff) throw new LoyaltyError('not_staff', 'هذا الكارت مو كارت موظف', 403);
   const st = staffCupState(fresh);
   if (!st.available) throw new LoyaltyError('staff_cup_used', 'هذا الموظف سحب كوبه اليوم من قبل', 409);
@@ -1351,6 +1360,7 @@ export async function notifyOne(card, text, { whatsapp = false } = {}) {
 // نقاط ستوري الانستا: صاحب المحل أو الكاشير يشوف الستوري ويمنح النقاط (مرة كل 3 أيام)
 export const STORY_POINTS = 5;
 export async function storyPoints(card, { staff = null } = {}) {
+  mustBeOpen(card);
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
   if (!card.instagram) throw new LoyaltyError('no_instagram', 'هذا الزبون ما ضاف حساب الانستا');
@@ -1368,7 +1378,7 @@ export async function storyPoints(card, { staff = null } = {}) {
 
 // ---------- سجل الأختام والأكواب المجانية (للمراجعة) ----------
 const REVIEW_TYPES = {
-  stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', bonus: 'ختم/كوب هدية', points: 'نقاط',
+  stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', bonus: 'ختم/كوب هدية', points: 'نقاط', fix_stamp: 'تصحيح أختام', fix_points: 'تصحيح نقاط', fix_cup: 'تصحيح كوب',
 };
 export function reviewList({ type = 'all', staffId = null, from = null, to = null, q = '', limit = 200, core = false } = {}) {
   const kinds = core ? ['stamp', 'redeem', 'staff_cup', 'bday_used'] : Object.keys(REVIEW_TYPES); // core: عمليات الكاشير فقط (بدون النقاط والهدايا)

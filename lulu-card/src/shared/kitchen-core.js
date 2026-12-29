@@ -85,6 +85,7 @@ export function createKitchen(store) {
   function start(card, drinkId, { duel = null } = {}) {
     const s = store.settings(); const g = K.gameSettings(s);
     if (!g.enabled) throw err(card, 'game_off', 'المطبخ مسكر هسه. [جرب|جربي] بعدين', 409);
+    if (card.paused_at) throw err(card, 'paused', '[كارتك|كارتچ] موقوف مؤقتاً. [تواصل|تواصلي] ويا المحل', 423);
     const st = state(card, s);
     const turn = duel ? st.duels.find((x) => x.id === Number(duel)) : null;
     if (duel && !turn) throw err(card, 'duel_gone', 'هذا التحدي خلص، أو [لعبت|لعبتي] [دورك|دورچ] بيه', 409);

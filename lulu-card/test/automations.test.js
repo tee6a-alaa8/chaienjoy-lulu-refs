@@ -6,7 +6,7 @@ const db = await setup();
 const L = await import('../src/loyalty.js');
 const { runAutomations } = await import('../src/automations.js');
 const { localParts } = await import('../src/time.js');
-const P = await import('../src/shared/program.js');
+const P = { ...await import('../src/shared/program.js'), ...await import('../src/shared/messages.js') };
 
 const exec = (sql, ...a) => db.getDb().prepare(sql).run(...a);
 const daysAgo = (d) => new Date(Date.now() - d * 86400000).toISOString();
@@ -42,7 +42,7 @@ test('birthday greetings vary between customers and between years', () => {
   const seen = new Set(Array.from({ length: 30 }, (_, i) => P.birthdayPhrase(s, { id: `card-${i}`, gender: 'f' }, 2026)));
   assert.ok(seen.size >= 4, `only ${seen.size} different greetings`);
   const years = new Set([2026, 2027, 2028, 2029].map((y) => P.birthdayPhrase(s, { id: 'card-x', gender: 'm' }, y)));
-  assert.ok(years.size >= 2);
+  assert.equal(years.size, 4); // كل سنة جملة جديدة
 });
 
 test('birthday gift: the owner picks a discount with a time limit; the customer sees the last day, the cashier uses it once', async () => {
@@ -127,7 +127,7 @@ test('nudge: "almost there" for customers 1–2 cups away who have not come for 
   let r = await runAutomations({ force: true });
   assert.equal(r.nudge.audience, 1);
   const got = L.getCardById(close.id);
-  const options = [...P.NUDGE_TEXTS_M, ...P.DRINK_PRAISE_M].map((t) => P.renderText(t, P.textContext(got, db.getSettings())));
+  const options = P.NUDGE_TEXTS_M.map((t) => P.renderText(t, P.textContext(got, db.getSettings())));
   assert.ok(options.includes(got.offer_text), got.offer_text);
   assert.match(got.offer_text, /ختم واحد/);
   r = await runAutomations({ force: true });

@@ -4,20 +4,22 @@
 //  ⏳ تذكير «اليوم آخر يوم» لهدايا إلها مدة، وشيل الأكواب اللي خلص وقتها
 // كل رسالة تتخصص لكل زبون: اسمه، كم باقيله، وصيغة الكلام (مؤنث للبنات ومذكر للولد).
 import { config } from './config.js';
-import { getDb, getSettings, setSetting, nowIso } from './db.js';
+import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
 import { crownChampion } from './kitchen.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
-  renderText, textContext, tierInfo, birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
-  winbackPhrase, nudgePhrase, BIRTHDAY_TEXTS_M, giftCupDays, giftValidLine, giftCupLabel,
+  renderText, textContext, tierInfo, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
+  giftCupDays, giftValidLine, giftCupLabel,
 } from './shared/program.js';
+import { birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, BIRTHDAY_TEXTS_M } from './shared/messages.js';
 import { runSeasonal, greetedToday } from './occasions.js';
 import { beforeIftar, quietRamadan, prideDay, prideMessage, PRIDE_QUIET } from './shared/occasions.js';
 
 // template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
-async function sendMany(cards, kind, template, prepare, logBody) {
+async function sendMany(list, kind, template, prepare, logBody) {
+  const cards = list.filter((c) => !c.paused_at); // الكارت الموقوف ما نراسله
   if (!cards.length) return { audience: 0, delivered: 0 };
   const db = getDb();
   const settings = getSettings();
@@ -115,7 +117,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
                        AND m.at >= COALESCE(c.last_visit_at, c.created_at))`,
     ).all(daysAgoIso(days, now.getTime())).filter((c) => !done.has(c.id) && !greeted.has(c.id));
     cards.forEach((c) => done.add(c.id));
-    result.winback = await sendMany(cards, 'winback', (card) => winbackPhrase(s, card, card.last_visit_at || card.created_at), null, '🥺 اشتقنالك (جمل متعددة)');
+    result.winback = await sendMany(cards, 'winback', (card) => winbackPhrase(s, card, sentCount(card.id, 'winback')), null, '🥺 اشتقنالك (جمل متعددة)');
   }
 
   // 🎯 قربت: باقيله كوبين أو أقل وما زارنا من nudge_days (مرة وحدة لكل زيارة)
@@ -126,7 +128,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
        AND NOT EXISTS (SELECT 1 FROM card_messages m WHERE m.card_id = c.id AND m.kind = 'nudge' AND m.at >= c.last_visit_at)`,
     ).all(per - 2, daysAgoIso(days, now.getTime())).filter((c) => !done.has(c.id) && !greeted.has(c.id));
     cards.forEach((c) => done.add(c.id));
-    result.nudge = await sendMany(cards, 'nudge', (card) => nudgePhrase(s, card, card.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
+    result.nudge = await sendMany(cards, 'nudge', (card) => nudgePhrase(s, card, sentCount(card.id, 'nudge')), null, '🎯 قرّبت على الكوب (جمل متعددة)');
   }
 
   // ⏳ اليوم آخر يوم لهدية (كوب هدية أو هدية الميلاد): تذكير وحدة لكل زبون
@@ -143,7 +145,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
       return list.join(' و');
     };
     result.lastday = await sendMany(cards, 'gift_lastday',
-      (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. [مر|مري] علينا قبل 12 بالليل [وخذها|وخذيها] ☕ مفتحين 24 ساعة`,
+      (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. ${lastDayLine(c, sentCount(c.id, 'gift_lastday'))}`,
       (c) => { done.add(c.id); db.prepare('UPDATE gift_cups SET reminded_at = ? WHERE card_id = ? AND until = ? AND reminded_at IS NULL').run(nowIso(), c.id, lp.ymd); },
       '⏳ اليوم آخر يوم للهدية');
   }
@@ -156,7 +158,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
        ((m.kind = 'pride' AND m.at >= ?) OR (m.kind IN (${PRIDE_QUIET.map(() => '?').join(',')}) AND m.at >= ?)))`,
     ).all(daysAgoIso(7, now.getTime()), daysAgoIso(gap, now.getTime()), ...PRIDE_QUIET, daysAgoIso(2, now.getTime()))
       .filter((c) => !done.has(c.id) && !greeted.has(c.id) && prideDay(c, now.getTime()));
-    result.pride = await sendMany(cards, 'pride', (c) => prideMessage(s, c, lp.ymd), null, '💛 فخورين بيك (جمل متعددة)');
+    result.pride = await sendMany(cards, 'pride', (c) => prideMessage(s, c, sentCount(c.id, 'pride')), null, '💛 فخورين بيك (جمل متعددة)');
   }
 
   // 🏮 عبارة القرب تتبدل (قائمة للولد وقائمة للبنات، كل nearby_rotate_days يوم): نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة

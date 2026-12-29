@@ -3,10 +3,12 @@ import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, con
 import { loadGame } from './admin-game.js';
 import { loadSeasons } from './admin-seasons.js';
 import { loadClaims } from './review-claims.js';
+import { openCustomerFile } from './customer-file.js';
 import { ensureRole, logout, myAccount } from './login.js';
 import {
-  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, birthdayMessage, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
+  DEFAULT_TIERS, STATUSES, nearbyPhrase, nearVerdict, nearRadius, POINT_RULES, defaultChar, ymdPlus, giftDays, GROUP_GENDER_LABEL, stampsWord, characterByKey,
 } from '/shared/program.js';
+import { birthdayMessage } from '/shared/messages.js';
 
 const KIND = { friday: '🕌 رسالة الجمعة', ramadan: '🌙 رمضان', occasion: '🎉 مناسبة', exam: '📚 امتحانات', pride: '💛 فخورين بيك', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
@@ -531,7 +533,7 @@ async function loadPeople() {
   $('#csv').href = `/api/admin/export.csv?segment=${encodeURIComponent(seg)}`;
   const r = await api(`/admin/customers?q=${encodeURIComponent($('#q').value.trim())}&segment=${encodeURIComponent(seg)}&sort=${sort}&limit=300`);
   $('#people').innerHTML = r.customers.length ? r.customers.map((c) => `<tr>
-    <td><div class="who2">${staffAvatar(c, 36)}<div><b>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</b><div class="muted num" style="font-size:12px">${esc(c.code)} · ${c.gender === 'f' ? '👧' : '👦'}${c.isStaff ? ' · 🧑‍🍳 موظف' : ''}${c.occupation === 'student' ? ' · 🎓' : ''}${c.instagram ? ` · @${esc(c.instagram)}` : ''}</div></div></div></td>
+    <td><button type="button" class="who2 whobtn" data-manage="${esc(c.code)}" aria-label="افتح ملف ${esc(c.name || c.code)}">${staffAvatar(c, 36)}<div><b>${c.name ? esc(c.name) : '<span class="muted">بدون اسم</span>'}</b>${c.paused ? ' <span class="ptag">⏸️ موقوف</span>' : ''}<div class="muted num" style="font-size:12px">${esc(c.code)} · ${c.gender === 'f' ? '👧' : '👦'}${c.isStaff ? ' · 🧑‍🍳 موظف' : ''}${c.occupation === 'student' ? ' · 🎓' : ''}${c.instagram ? ` · @${esc(c.instagram)}` : ''}</div></div></button></td>
     <td>${tierLabel(c.tier, c.gender)}</td>
     <td>${statusLabel(c.status)}</td>
     <td class="tnum">${c.cardsDone}</td>
@@ -546,7 +548,7 @@ async function loadPeople() {
     <td><div class="row" style="gap:6px;flex-wrap:nowrap">
       <button class="btn small ghost" data-gift="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">🎁 كوب</button>
       ${data.stats.pointsEnabled ? `<button class="btn small ghost" data-pts="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">⭐ نقاط</button>` : ''}
-      <button class="btn small ghost" data-manage="${esc(c.code)}">⚙️ إدارة</button>
+      <button class="btn small ghost" data-manage="${esc(c.code)}">📇 الملف والرابط</button>
       ${data.channels.whatsapp && c.phone && !c.waOptOut ? `<button class="btn small ghost" data-wa1="${esc(c.code)}" data-name="${esc(c.name || '')}" data-g="${c.gender}">💬</button>` : ''}
     </div></td>
   </tr>`).join('') : '<tr><td colspan="13" class="muted" style="text-align:center;padding:24px">ماكو زبائن هنا. بوستر الكاونتر هو أسرع طريقة حتى يسجلون 💛</td></tr>';
@@ -1155,7 +1157,7 @@ await loadStats();
 
 // ---------- 👥 الفريق والمراجعة ----------
 const ROLE_NAME = { manager: 'مسؤول المحل', cashier: 'موظف' };
-const AUDIT_NAME = { face_on: '🙂 سجّل بصمة وجهه', face_off: '🙂 انحذفت بصمة وجه', phone_on: '📱 سمح لموبايل محل', phone_off: '📱 شال موبايل محل', rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب' };
+const AUDIT_NAME = { face_on: '🙂 سجّل بصمة وجهه', face_off: '🙂 انحذفت بصمة وجه', phone_on: '📱 سمح لموبايل محل', phone_off: '📱 شال موبايل محل', rename: '✏️ تغيير اسم', photo_removed: '🗑 حذف صورة', delete: '🚫 حذف حساب', staff_on: '🧑‍🍳 صار موظف', staff_off: '🧑‍🍳 انشال من الموظفين', gift_stamps: '🎁 أختام هدية', story_points: '📸 نقاط ستوري', direct_message: '🔔 رسالة خاصة', delivery_gift: '🛵 توصيل هدية', transfer_account: '💳 حساب التحويل', item_off: '⏸ صنف غير متوفر', item_on: '▶️ صنف رجع متوفر', order_edit: '✏️ تعديل طلب', card_link: '🔗 رابط كارت', edit_customer: '✏️ تعديل معلومات', fix: '🛠️ تصحيح', paused: '⏸️ إيقاف كارت', resumed: '▶️ رجّع كارت', perms_waived: '🔓 بدون شرط التفعيل', perms_required: '🔒 رجع شرط التفعيل', mute: '🔕 أوقف رسائل', unmute: '🔔 رجّع رسائل' };
 let teamBusy = false;
 async function loadTeam() {
   const el = $('#tab-team');
@@ -1283,77 +1285,8 @@ $('#tab-team').addEventListener('click', async (e) => {
   } catch (err) { toast(err.message, 'err'); }
 });
 
-// ---------- ⚙️ إدارة حساب زبون (اسم، صورة، موظف، رسالة خاصة، حذف) ----------
-async function manageCard(code) {
-  let r;
-  try { r = await api(`/admin/card/${code}`); } catch (err) { return toast(err.message, 'err'); }
-  const c = r.card;
-  const d = document.createElement('dialog');
-  d.className = 'wide';
-  const occ = (v) => `<option value="${v[0]}" ${c.occupation === v[0] ? 'selected' : ''}>${v[1]}</option>`;
-  d.innerHTML = `<div class="stack">
-    <div class="between"><h2 style="margin:0">⚙️ ${esc(c.name || 'بدون اسم')} <small class="muted num">${esc(c.code)}</small></h2><button class="btn small ghost" data-x>✕</button></div>
-    <div class="row" style="align-items:flex-start;gap:12px">
-      ${r.hasPhoto ? `<div class="stack" style="align-items:center"><img src="/api/admin/card/${esc(c.code)}/photo.jpg" alt="صورة الزبون" width="96" height="96" style="border-radius:16px;object-fit:cover;background:#eee"><button class="btn small ghost" data-rmphoto>🗑 حذف الصورة</button></div>` : `<div class="stack" style="align-items:center;width:110px">${figureHtml(c.avatar?.key || defaultChar(c.gender), c.avatar?.stage || c.tierIndex || 0, { h: 150 })}<span class="muted small" style="text-align:center">${esc(characterByKey(c.avatar?.key || defaultChar(c.gender))?.name || '')} · ماكو صورة شخصية</span></div>`}
-      <div class="stack" style="flex:1;min-width:200px">
-        <div class="field"><label>الاسم</label><input class="input" id="mgName" maxlength="40" value="${esc(c.name || '')}"></div>
-        <div class="two">
-          <div class="field"><label>الشغل</label><select class="input" id="mgOcc"><option value="">—</option>${[['student', 'طالب/ة 🎓'], ['employee', 'موظف/ة'], ['self', 'عمل حر'], ['other', 'غير ذلك']].map(occ).join('')}</select></div>
-          <div class="field"><label>انستغرام</label><input class="input" id="mgIg" maxlength="30" dir="ltr" value="${esc(c.instagram || '')}" placeholder="بدون @"></div>
-        </div>
-        <label class="check"><input type="checkbox" id="mgStaff" ${c.isStaff ? 'checked' : ''}> 🧑‍🍳 هذا الشخص موظف (يستحق كوب الموظف بالسعر المخفّض)</label>
-        <button class="btn" data-save>💾 احفظ التعديل</button>
-      </div>
-    </div>
-    <hr>
-    <div class="row" style="flex-wrap:wrap">
-      <button class="btn ghost" data-gstamps>🎁 أختام هدية</button>
-      <button class="btn ghost" data-msg>🔔 رسالة خاصة له</button>
-      ${c.instagram ? '<button class="btn ghost" data-story>📸 ستوري حلو واحترافي (+5)</button>' : ''}
-    </div>
-    <hr>
-    <details><summary style="color:var(--danger,#b3261e);cursor:pointer">🚫 حذف الحساب (مخالفة)</summary>
-      <div class="stack" style="margin-top:8px">
-        <small class="muted">يتحذف الكارت وكل نقاطه وأختامه وصورته ويصير ما يرجع. اكتبوا الكود <b class="num">${esc(c.code)}</b> للتأكيد.</small>
-        <div class="two"><input class="input num" id="mgConfirm" placeholder="الكود" dir="ltr" autocomplete="off"><input class="input" id="mgWhy" maxlength="80" placeholder="السبب (يبقى بالسجل)"></div>
-        <button class="btn" style="background:var(--danger,#b3261e)" data-del>حذف نهائي</button>
-      </div></details>
-  </div>`;
-  document.body.append(d);
-  d.addEventListener('close', () => d.remove());
-  d.addEventListener('click', async (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    try {
-      if (b.hasAttribute('data-x')) return d.close();
-      if (b.hasAttribute('data-save')) {
-        await api(`/admin/card/${code}`, { method: 'PATCH', body: { name: $('#mgName', d).value, occupation: $('#mgOcc', d).value, instagram: $('#mgIg', d).value, isStaff: $('#mgStaff', d).checked } });
-        toast('انحفظ ✅', 'ok'); d.close(); loadPeople();
-      } else if (b.hasAttribute('data-rmphoto')) {
-        if (!(await confirmDialog('حذف الصورة', 'نحذف الصورة الشخصية لهذا الزبون؟', { ok: 'إي، احذف', cancel: 'لا' }))) return;
-        await api(`/admin/card/${code}/photo`, { method: 'DELETE' }); toast('انحذفت الصورة', 'ok'); d.close(); manageCard(code);
-      } else if (b.hasAttribute('data-gstamps')) {
-        const f = await formDialog('🎁 أختام هدية', `<div class="field"><label for="gsN">كم ختم؟</label><input class="input tnum" id="gsN" name="count" type="number" min="1" max="10" value="1" required inputmode="numeric"></div><div class="field"><label for="gsT">ملاحظة (تبقى بالسجل)</label><input class="input" id="gsT" name="note" maxlength="80" placeholder="مثلاً: تعويض عن طلب متأخر"></div>`, 'أضف');
-        if (!f) return;
-        const r2 = await api(`/admin/card/${code}/stamps`, { method: 'POST', body: { count: Number(f.count), note: f.note } });
-        toast(`انضافت الأختام 🎁${r2.earned ? ' وتعبّى كوب مجاني' : ''}`, 'ok'); loadPeople();
-      } else if (b.hasAttribute('data-msg')) {
-        const f = await formDialog('🔔 رسالة خاصة', `<div class="field"><label for="pmT">النص (يوصله إشعار على كارته)</label><textarea class="input" id="pmT" name="text" maxlength="300" required placeholder="{name}، [وحشتنا|وحشتينا] 💛 [مر|مري] علينا"></textarea><small>${genderHint}</small></div>`, 'أرسل');
-        if (!f) return;
-        const r2 = await api(`/admin/card/${code}/notify`, { method: 'POST', body: { text: f.text } });
-        toast(r2.delivered ? '🔔 وصله الإشعار' : 'ما كدرنا نوصله: ما فعّل الإشعارات', r2.delivered ? 'ok' : 'err');
-      } else if (b.hasAttribute('data-story')) {
-        if (!(await confirmDialog('📸 ستوري (+5)', 'شفتوا الستوري وهو حلو واحترافي ويذكر CHA i ENJOY؟ إذا عادي، لا تضيفون.', { ok: 'إي +5', cancel: 'لا' }))) return;
-        const r2 = await api(`/admin/card/${code}/story`, { method: 'POST', body: {} });
-        toast(`📸 انضافت +${r2.points || 5} نقاط ستوري ⭐`, 'ok'); loadPeople();
-      } else if (b.hasAttribute('data-del')) {
-        if ($('#mgConfirm', d).value.trim().toUpperCase() !== c.code) return toast('اكتبوا الكود بالضبط للتأكيد', 'err');
-        await api(`/admin/card/${code}`, { method: 'DELETE', body: { confirm: $('#mgConfirm', d).value.trim(), reason: $('#mgWhy', d).value } });
-        toast('انحذف الحساب', 'ok'); d.close(); loadPeople();
-      }
-    } catch (err) { toast(err.message, 'err'); }
-  });
-  d.showModal();
-}
+// ---------- 📇 ملف الزبون: الرابط، المعلومات، الهدايا، التصحيح، السجل، والإيقاف ----------
+const manageCard = (code) => openCustomerFile(code, { formDialog, staffAvatar, tierLabel, genderHint, waReady: () => Boolean(data?.channels.whatsapp), pointsOn: () => Boolean(data?.stats.pointsEnabled), refresh: loadPeople });
 
 // ---------- 🔔 تنبيه الرسائل لصاحب المحل (إشعار + صوت) ----------
 document.addEventListener('pointerdown', () => primeAudio(), { once: true });

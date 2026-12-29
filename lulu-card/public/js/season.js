@@ -1,6 +1,6 @@
 // مواسم الزبون: بانر الجمعة ورمضان والمناسبات فوق الكارت، وعداد الفطور، وزر إطفاء التهاني
 import { $, api, esc, toast } from './common.js';
-import { leftWord } from '/shared/occasions.js';
+import { leftWord } from '/shared/program.js';
 
 const ART = { lantern: 'img/season/lantern.webp', crescent: 'img/season/crescent.webp', gift: 'img/season/gift.webp', star: 'img/star.webp' };
 // العداد يمشي على ساعة السيرفر (الباقي وقت الجلب)، حتى لو ساعة الموبايل غلط

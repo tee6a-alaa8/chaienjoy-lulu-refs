@@ -2,7 +2,7 @@
 // [للولد|للبنت]. كل موقف إله أكثر من صيغة وتتبدل كل يوم، حتى ما يمل.
 import { hash, drinkById, DRINKS } from './kitchen.js';
 import { stampsWord } from './program.js';
-import { leftWord } from './occasions.js';
+import { leftWord } from './program.js';
 
 // العدد ويا المعدود: نقطة، نقطتين، 3 نقاط، 11 نقطة
 const count = (one, two, few, many) => (n) => (n === 1 ? one : n === 2 ? two : n >= 3 && n <= 10 ? `${n} ${few}` : `${n} ${many}`);

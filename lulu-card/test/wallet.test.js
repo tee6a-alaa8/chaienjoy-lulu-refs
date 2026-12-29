@@ -138,7 +138,7 @@ test('PassKit web service: register, list updates, download, 304, unregister', a
   assert.equal(dl.headers.get('content-type'), 'application/vnd.apple.pkpass');
   const pj = JSON.parse(fs.readFileSync(path.join(unzip(Buffer.from(await dl.arrayBuffer())), 'pass.json'), 'utf8'));
   assert.equal(field(pj, 'secondaryFields', 'stamps').value, '1 من 10');
-  assert.match(field(pj, 'backFields', 'notice').value, /باقي 9 أختام وبعدها/);
+  assert.match(field(pj, 'backFields', 'notice').value, /باقي 9 أختام/);
   const nm = await fetch(passUrl, { headers: { ...auth, 'if-modified-since': dl.headers.get('last-modified') } });
   assert.equal(nm.status, 304);
   assert.equal((await fetch(passUrl, { headers: { authorization: 'ApplePass nope' } })).status, 401);
@@ -223,7 +223,7 @@ test('Google Wallet: every stamp updates the card and sends the message as a not
   assert.equal(gCalls[1].method, 'POST');
   assert.ok(gCalls[1].url.endsWith('/addMessage'));
   assert.equal(gCalls[1].body.message.messageType, 'TEXT_AND_NOTIFY');
-  assert.match(gCalls[1].body.message.body, /إلچ/);
+  assert.match(gCalls[1].body.message.body, /باقي ختم واحد[^]*اختيارچ/);
   // كارت ما انحفظ بـ Google: ولا طلب
   const other = L.createCard(person());
   gCalls.length = 0;

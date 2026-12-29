@@ -401,6 +401,8 @@ async function qrFor(src) {
   if (m) { const [, data] = await ask(`/api/card/${m[1]}/photo/${m[2]}.jpg`); return data?.dataUrl || null; }
   m = src.match(/api\/staff\/card\/([^/]+)\/photo\.jpg/);
   if (m) { const [, data] = await ask(`/api/staff/card/${m[1]}/photo.jpg`, roleForPage(window.name, page)); return data?.dataUrl || null; }
+  m = src.match(/api\/admin\/card\/([^/]+)\/(link\.svg|photo\.jpg)/);
+  if (m) { const [, data] = await ask(`/api/admin/card/${m[1]}/${m[2]}`, 'owner'); return data?.link ? QRCode.toDataURL(data.link, QR_OPTS) : data?.dataUrl || null; }
   if (/api\/qr\/join\.svg/.test(src)) return QRCode.toDataURL(new URL('index.html', location.href).href, QR_OPTS);
   m = src.match(/api\/card\/([^/?#]+)\/share\.jpg(?:\?v=(\d+))?/);
   if (m) { const [, data] = await ask(`/api/card/${m[1]}/share.svg?v=${m[2] || 0}`); return svgImage(data?.svg); }

@@ -1,7 +1,10 @@
 // المواسم والمناسبات: الجمعة ودعاؤها، رمضان والفطور، الأعياد، امتحانات الطلاب، و«فخورين بيك».
 // ملف مشترك: نفس الجمل ونفس الحسابات بالسيرفر وبالنسخة التجريبية وبلوحة المالك.
 // القاعدة: رمضان والمناسبات والامتحانات ما يطلع منها شي إلا إذا صاحب المحل حدد اليوم ووافق عليه.
-import { genderize, pickPhrase, firstName, ymdPlus, ymdDiff, dayLabel, ramadanDay } from './program.js';
+import { genderize, pickPhrase, firstName, leftWord, ymdPlus, ymdDiff, dayLabel, ramadanDay } from './program.js';
+import * as T from './lines.js';
+
+export { leftWord };
 
 const pad = (n) => String(n).padStart(2, '0');
 const isYmd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
@@ -29,11 +32,6 @@ export function maghribMinutes(ymd, lat = 36.385, lng = 43.153, adjust = 0) {
 export const clock = (min) => `${((Math.floor(min / 60) + 11) % 12) + 1}:${pad(min % 60)}`;
 // اللحظة نفسها (بغداد +3 بدون توقيت صيفي)
 const atMinute = (ymd, min) => Date.parse(`${ymd}T00:00:00+03:00`) + min * 60000;
-export function leftWord(min) {
-  const h = Math.floor(min / 60); const m = min % 60;
-  const mm = m === 1 ? 'دقيقة' : m === 2 ? 'دقيقتين' : m <= 10 ? `${m} دقايق` : `${m} دقيقة`; const hh = h === 1 ? 'ساعة' : h === 2 ? 'ساعتين' : h <= 10 ? `${h} ساعات` : `${h} ساعة`;
-  return !h ? mm : !m ? hh : `${hh} و${mm}`;
-}
 
 // ================= جمل الجمعة =================
 // كل جمعة: تهنئة + دعاء. القائمتين مختلفات بالطول، فالتركيبة ما تنعاد إلا بعد سنين.
@@ -64,34 +62,19 @@ const listOf = (s, key, gender, m, f) => { const own = s?.[`${key}_${gender === 
 export function fridayMessage(s, gender, ymd) {
   const w = weekNo(ymd); const hi = byWeek(listOf(s, 'friday_texts', gender, FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F), w);
   const dua = byWeek(listOf(s, 'friday_duas', gender, FRIDAY_DUAS_M, FRIDAY_DUAS_F), w);
-  return s?.friday_dua === false ? hi : `${hi}${/\p{Extended_Pictographic}\uFE0F?\s*$/u.test(hi) ? '' : '.'} ${dua} 🤲`;
+  return s?.friday_dua === false ? hi : `${hi}${EMOJI_END.test(hi) ? '' : '.'} ${dua} 🤲`;
 }
 
 // ================= فخورين بيك =================
-export const PRIDE_TEXTS_M = [
-  'يا {name}، إحنا فخورين إنك واحد من عائلة CHA i ENJOY 💛', 'المكان يحلى بناسه يا {name}، وانت من أحلى ناسه 🌟', '{name}، زبون مثلك وسام على صدرنا 🏅 شكراً لأنك ويانا',
-  'كل مرة تدخل من الباب يا {name}، اليوم يصير أحلى إلنا ✨', 'يا {name}، ثقتك بينا أغلى من أي شي. فخورين بيك 💛', 'لو المحل يحچي يا {name}، چان گال: هذا من أهل البيت 🏮',
-  '{name}، اسمك بعائلة لولو مكتوب بالذهب ✨ نعتز بيك', 'إحنا نكبر بناس مثلك يا {name} 🌱 شكراً على كل زيارة', 'يا {name}، تعبنا يهون من نشوفك راضي 💛 فخورين إنك اخترتنا', 'بين كل الأماكن اخترتنا يا {name}، وهذا شرف إلنا 🏮',
-];
-export const PRIDE_TEXTS_F = [
-  'يا {name}، إحنا فخورين إنچ وحدة من عائلة CHA i ENJOY 💛', 'المكان يحلى بناسه يا {name}، وانتِ من أحلى ناسه 🌟', '{name}، زبونة مثلچ وسام على صدرنا 🏅 شكراً لأنچ ويانا',
-  'كل مرة تدخلين من الباب يا {name}، اليوم يصير أحلى إلنا ✨', 'يا {name}، ثقتچ بينا أغلى من أي شي. فخورين بيچ 💛', 'لو المحل يحچي يا {name}، چان گال: هاي من أهل البيت 🏮',
-  '{name}، اسمچ بعائلة لولو مكتوب بالذهب ✨ نعتز بيچ', 'إحنا نكبر بناس مثلچ يا {name} 🌱 شكراً على كل زيارة', 'يا {name}، تعبنا يهون من نشوفچ راضية 💛 فخورين إنچ اخترتينا', 'بين كل الأماكن اخترتينا يا {name}، وهذا شرف إلنا 🏮',
-];
+export { PRIDE_TEXTS_M, PRIDE_TEXTS_F } from './lines.js';
 
 // ================= الامتحانات (للطلاب بس) =================
-export const EXAM_START = {
-  m: ['{name}، وصلت الامتحانات 📚 الله يوفّقك ويفتح عليك، وإحنا واثقين بيك 💛', 'يا {name}، تعبك ما يضيع. اللهم لا سهل إلا ما جعلته سهلاً 🤲 بالتوفيق من كل عائلة لولو', '{name}، توكّل على الله وادخل امتحاناتك بقلب قوي 💪 إحنا وياك بالدعاء'],
-  f: ['{name}، وصلت الامتحانات 📚 الله يوفّقچ ويفتح عليچ، وإحنا واثقين بيچ 💛', 'يا {name}، تعبچ ما يضيع. اللهم لا سهل إلا ما جعلته سهلاً 🤲 بالتوفيق من كل عائلة لولو', '{name}، توكّلي على الله وادخلي امتحاناتچ بقلب قوي 💪 إحنا وياچ بالدعاء'],
+// كلمة من القلب + دعاء. كل وحدة إلها قائمة، وصاحب المحل يكدر يعدلها. الطالب يمشي بيها بالدور فما تتكرر عليه.
+export const EXAM_LISTS = {
+  start: [T.EXAM_START_M, T.EXAM_START_F], mid: [T.EXAM_MID_M, T.EXAM_MID_F], duas: [T.EXAM_DUAS_M, T.EXAM_DUAS_F],
+  end: [T.EXAM_END_M, T.EXAM_END_F], end_duas: [T.EXAM_END_DUAS_M, T.EXAM_END_DUAS_F],
 };
-export const EXAM_MID = {
-  m: ['الله يثبّت كل معلومة بقلبك يا {name} 🤲 كمّل، وإحنا وياك', '{name}، خذ نفس وارتاح شوية ☕ واللهم ذكّره ما نسي وعلّمه ما جهل', 'يا {name}، كل سؤال تحله يقرّبك من حلمك 🌟 الله وياك', 'سهرك اليوم فرحة باچر يا {name} 📚 الله يقوّيك وييسّرلك', '{name}، عائلة لولو كلها تدعيلك 🤲 شد حيلك يا بطل', 'يا {name}، انت گدها وأكثر 💪 الله يسهّل عليك كل امتحان', 'نام زين واتوكل على الله يا {name} 🌙 باچر يومك إن شاء الله'],
-  f: ['الله يثبّت كل معلومة بقلبچ يا {name} 🤲 كمّلي، وإحنا وياچ', '{name}، خذي نفس وارتاحي شوية ☕ واللهم ذكّرها ما نسيت وعلّمها ما جهلت', 'يا {name}، كل سؤال تحلينه يقرّبچ من حلمچ 🌟 الله وياچ', 'سهرچ اليوم فرحة باچر يا {name} 📚 الله يقوّيچ وييسّرلچ', '{name}، عائلة لولو كلها تدعيلچ 🤲 شدي حيلچ يا بطلة', 'يا {name}، انتِ گدها وأكثر 💪 الله يسهّل عليچ كل امتحان', 'نامي زين واتوكلي على الله يا {name} 🌙 باچر يومچ إن شاء الله'],
-};
-export const EXAM_END = {
-  m: ['خلصت الامتحانات يا {name} 🎉 تعبت وتستاهل ترتاح. الله يبشّرك بأحلى نتيجة، وكوب الراحة ينتظرك بـ CHA i ENJOY', '{name}، سويت اللي عليك والباقي على الله 🤲 فخورين بيك. تعال نحتفل بآخر امتحان 🥳'],
-  f: ['خلصت الامتحانات يا {name} 🎉 تعبتي وتستاهلين ترتاحين. الله يبشّرچ بأحلى نتيجة، وكوب الراحة ينتظرچ بـ CHA i ENJOY', '{name}، سويتي اللي عليچ والباقي على الله 🤲 فخورين بيچ. تعالي نحتفل بآخر امتحان 🥳'],
-};
+const examList = (s, key, gender) => listOf(s, `exam_${key}`, gender, ...EXAM_LISTS[key]);
 export function examView(s, ymd) {
   const ok = s?.exam_ok === true && isYmd(s.exam_from) && isYmd(s.exam_to) && s.exam_to >= s.exam_from;
   return { ok, on: ok && ymd >= s.exam_from && ymd <= s.exam_to, day: ok ? ymdDiff(ymd, s.exam_from) + 1 : 0 };
@@ -103,7 +86,12 @@ export function examStep(s, ymd) {
   if (ymd === ymdPlus(s.exam_to, 1)) return 'end';
   return v.on && v.day > 1 && (v.day - 1) % clamp(s.exam_every, 1, 14, 4) === 0 ? 'mid' : null;
 }
-export const examMessage = (step, gender, seed) => pickPhrase((step === 'start' ? EXAM_START : step === 'end' ? EXAM_END : EXAM_MID)[gender === 'f' ? 'f' : 'm'], seed);
+const EMOJI_END = /\p{Extended_Pictographic}\uFE0F?\s*$/u;
+export function examMessage(s, step, card, nth = 0) {
+  const id = card.id || card.code; const say = T.turnPhrase(examList(s, step, card.gender), id, nth);
+  const dua = T.turnPhrase(examList(s, step === 'end' ? 'end_duas' : 'duas', card.gender), id, nth, 'd');
+  return `${say}${EMOJI_END.test(say) || /[.!؟]$/.test(say) ? '' : '.'} ${dua}${EMOJI_END.test(dua) ? '' : ' 🤲'}`;
+}
 
 // ================= رمضان =================
 // {left} هنا مو الأختام: نستخدم {iftar} وقت المغرب و{iftarleft} كم باقي
@@ -324,9 +312,10 @@ export const SEASON_DEFAULTS = {
   // 🕌 الجمعة
   friday_hour: 10, friday_dua: true, friday_duas_m: FRIDAY_DUAS_M, friday_duas_f: FRIDAY_DUAS_F, last_friday_run: '',
   // 💛 فخورين بيك: كل كم يوم، وبس للي ما وصله شي من يومين
-  pride_enabled: true, pride_days: 21, pride_texts_m: PRIDE_TEXTS_M, pride_texts_f: PRIDE_TEXTS_F,
+  pride_enabled: true, pride_days: 21, pride_texts_m: T.PRIDE_TEXTS_M, pride_texts_f: T.PRIDE_TEXTS_F,
   // 📚 الامتحانات (بموافقة صاحب المحل)
   exam_ok: false, exam_every: 4, last_exam_run: '',
+  ...Object.fromEntries(Object.entries(EXAM_LISTS).flatMap(([k, [m, f]]) => [[`exam_${k}_m`, m], [`exam_${k}_f`, f]])),
   // 🌙 رمضان (بموافقة صاحب المحل)
   ramadan_ok: false, ramadan_from: '', ramadan_times: [], ramadan_hours: '', ramadan_days: 30, ramadan_adjust: 3, ramadan_every: 2, ramadan_mode: 'both', ramadan_before: 60, ramadan_after: 90,
   ramadan_before_texts_m: RAMADAN_BEFORE_M, ramadan_before_texts_f: RAMADAN_BEFORE_F, ramadan_after_texts_m: RAMADAN_AFTER_M, ramadan_after_texts_f: RAMADAN_AFTER_F,
@@ -407,6 +396,7 @@ export function examPatch(s, body = {}, today) {
   if (body.from !== undefined && body.from !== s.exam_from) { if (body.from && !isYmd(body.from)) throw new SeasonError('تاريخ البداية مو صحيح'); out.exam_from = body.from; out.exam_ok = false; out.last_exam_run = ''; }
   if (body.to !== undefined && body.to !== s.exam_to) { if (body.to && !isYmd(body.to)) throw new SeasonError('تاريخ النهاية مو صحيح'); out.exam_to = body.to; out.exam_ok = false; }
   if (body.every !== undefined) out.exam_every = clamp(body.every, 1, 14, 4);
+  for (const k of Object.keys(EXAM_LISTS).flatMap((x) => [`${x}_m`, `${x}_f`])) if (body[k] !== undefined) { const l = (Array.isArray(body[k]) ? body[k] : String(body[k]).split('\n')).map((x) => line(x, 220)).filter(Boolean).slice(0, 40); if (l.length) out[`exam_${k}`] = l; }
   const n = { ...s, ...out };
   if (body.ok === true) {
     if (!isYmd(n.exam_from) || !isYmd(n.exam_to)) throw new SeasonError('حددوا أول يوم وآخر يوم للامتحانات');
@@ -428,7 +418,7 @@ export function seasonsAdmin(s, today) {
       own: Array.isArray(s.ramadan_times) && s.ramadan_times.length > 0, table: from ? iftarTable(v, from, clamp(s.ramadan_days, 29, 30, 30)) : [],
       texts: { before_texts_m: s.ramadan_before_texts_m, before_texts_f: s.ramadan_before_texts_f, after_texts_m: s.ramadan_after_texts_m, after_texts_f: s.ramadan_after_texts_f } },
     friday: { enabled: s.friday_enabled !== false, hour: s.friday_hour, dua: s.friday_dua !== false, next: fr, texts: { friday_texts_m: s.friday_texts_m, friday_texts_f: s.friday_texts_f, friday_duas_m: s.friday_duas_m, friday_duas_f: s.friday_duas_f } },
-    exam: { from: s.exam_from || '', to: s.exam_to || '', every: s.exam_every, ok: examView(s, today).ok && s.exam_to >= today, start: EXAM_START, mid: EXAM_MID, end: EXAM_END },
+    exam: { from: s.exam_from || '', to: s.exam_to || '', every: s.exam_every, ok: examView(s, today).ok && s.exam_to >= today, texts: Object.fromEntries(Object.keys(EXAM_LISTS).map((k) => [k, { m: examList(s, k, 'm'), f: examList(s, k, 'f') }])) },
     pride: { enabled: s.pride_enabled !== false, days: s.pride_days, texts: { pride_texts_m: s.pride_texts_m, pride_texts_f: s.pride_texts_f } },
   };
 }
@@ -437,8 +427,8 @@ export function testMessage(s, { kind, key, gender }, today, now = Date.now()) {
   const g = gender === 'f' ? 'f' : 'm'; const card = { id: 'test', name: g === 'f' ? 'سارة' : 'علي', gender: g };
   let t = '';
   if (kind === 'friday') t = fridayMessage(s, g, nextFriday(today));
-  else if (kind === 'exam') t = examMessage(['start', 'mid', 'end'].includes(key) ? key : 'start', g, now);
-  else if (kind === 'pride') t = pickPhrase(listOf(s, 'pride_texts', g, PRIDE_TEXTS_M, PRIDE_TEXTS_F), now);
+  else if (kind === 'exam') t = examMessage(s, ['start', 'mid', 'end'].includes(key) ? key : 'start', card, Math.floor(now / 1000));
+  else if (kind === 'pride') t = prideMessage(s, card, Math.floor(now / 1000));
   else if (kind === 'ramadan') {
     const at = s.ramadan_from || suggestRamadan(today); const view = { left: clamp(s.ramadan_before, 15, 180, 60), iftar: clock(iftarMinutes({ ...s, ramadan_from: at }, at)), day: 2 };
     t = key === 'hello' ? pickPhrase(RAMADAN_HELLO[g], now) : fillIftar(pickPhrase(key === 'after' ? listOf(s, 'ramadan_after_texts', g, RAMADAN_AFTER_M, RAMADAN_AFTER_F) : listOf(s, 'ramadan_before_texts', g, RAMADAN_BEFORE_M, RAMADAN_BEFORE_F), now), view);
@@ -477,7 +467,7 @@ export function planSeason(s, { lp, now, force = false }) {
   const ex = examStep(s, ymd);
   if (ex && s.last_exam_run !== ymd && from(s.send_hour)) {
     put.last_exam_run = ymd;
-    sends.push({ name: 'exam', kind: 'exam', step: ex, to: (c) => c.occupation === 'student', text: (c) => examMessage(ex, c.gender, `${c.id}:${ymd}`), log: { start: '📚 دعاء بداية الامتحانات', mid: '📚 تشجيع ودعاء للطلاب', end: '🎉 خلصت الامتحانات' }[ex] });
+    sends.push({ name: 'exam', kind: 'exam', step: ex, to: (c) => c.occupation === 'student', text: (c, nth) => examMessage(s, ex, c, nth), log: { start: '📚 دعاء بداية الامتحانات', mid: '📚 تشجيع ودعاء للطلاب', end: '🎉 خلصت الامتحانات' }[ex] });
   }
   let nudge = [];
   if (s.last_owner_nudge !== ymd && lp.hour >= 12 && !force) { put.last_owner_nudge = ymd; nudge = waiting(s, ymd, 14).filter((x) => [0, 1, 3, 7, 14].includes(x.inDays)); }
@@ -485,7 +475,7 @@ export function planSeason(s, { lp, now, force = false }) {
 }
 // 💛 فخورين بيك: كلمة شكر بلا عرض، موزعة على أيام الأسبوع حتى ما توصل للكل سوية
 export const prideDay = (card, now) => [...String(card.code)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7 === Math.floor(now / 86400000) % 7;
-export const prideMessage = (s, card, ymd) => pickPhrase(listOf(s, 'pride_texts', card.gender, PRIDE_TEXTS_M, PRIDE_TEXTS_F), `${card.id}:${ymd}`);
+export const prideMessage = (s, card, nth = 0) => T.turnPhrase(listOf(s, 'pride_texts', card.gender, T.PRIDE_TEXTS_M, T.PRIDE_TEXTS_F), card.id || card.code, nth);
 export const PRIDE_QUIET = ['winback', 'nudge', 'broadcast', 'friday', 'ramadan', 'occasion', 'exam', 'birthday', 'direct']; // إذا وصله شي من هذني بآخر يومين ننتظر
 export const GREETINGS = ['friday', 'ramadan', 'occasion', 'exam'];
 export const beforeIftar = (s, ymd, now) => Boolean(ramadanDay(s, ymd)) && now < atMinute(ymd, iftarMinutes(s, ymd) + 30);

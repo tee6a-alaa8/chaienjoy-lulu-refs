@@ -58,7 +58,8 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${rankUp ? `<div class="note gold"><b>🎊 ${h('صار', 'صارت')} ${rankUp.emoji} ${esc(rankUp.name)}!</b> ${h('باركله', 'باركلها')}، و${h('شخصيته', 'شخصيتها')} تطورت ✨${rankUp.gift ? ` · و${h('انضافله', 'انضافلها')} كوب هدية 🎁` : ''}</div>` : ''}
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
-    ${c.permsMissing?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
+    ${c.paused ? `<div class="note rust permsneed"><b>⏸️ هذا الكارت موقوف مؤقتاً من المالك.</b><br><span style="font-size:14px">ما ينضاف عليه ولا ينصرف منه شي. ${h('خلّيه يتواصل', 'خلّيها تتواصل')} ويا المالك.</span></div>` : ''}
+    ${!c.paused && c.permsMissing?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
       <span style="font-size:14px">${h('خلّيه يفتح كارته ويضغط', 'خلّيها تفتح كارتها وتضغط')} «فعّل وافتح الكود» ويوافق على السماح. بعدها افتح الكارت مرة ثانية وضيف الختم.</span></div>` : ''}
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
@@ -87,7 +88,7 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
       <div class="stepper"><button type="button" data-q="-1" aria-label="أقل">−</button><output id="qty" class="tnum">${qty}</output><button type="button" data-q="1" aria-label="أكثر">+</button></div>
     </div>
     <div class="actions">
-      <button class="btn" id="stamp" ${c.permsMissing?.length ? 'disabled title="الحساب مو مفعّل"' : ''}>☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
+      <button class="btn" id="stamp" ${c.paused ? 'disabled title="الكارت موقوف"' : c.permsMissing?.length ? 'disabled title="الحساب مو مفعّل"' : ''}>☕ ضيف ${qty > 1 ? stampsWord(qty) : 'ختم'}</button>
       <button class="btn gold" id="redeem" ${c.rewards ? '' : 'disabled'}>🎁 اصرف ${esc(c.rewardName)}${c.rewards > 1 ? ` (${h('عنده', 'عندها')} ${c.rewards})` : ''}</button>
       ${c.phone && !c.waOptOut ? `<button class="btn wa" id="wa">💬 ${h('ارسله', 'ارسلها')} رابط الكارت على الواتساب</button>` : ''}
       ${!c.waOptOut ? `<a class="btn ghost" id="waImg" href="${esc(apiImg(`/api/staff/card/${encodeURIComponent(c.code)}/wa-image.jpg?kind=${lastKind}&v=${Date.now() % 5}`))}" target="_blank" rel="noopener">🖼️ صورة ${h('كارته', 'كارتها')} للواتساب</a>` : ''}

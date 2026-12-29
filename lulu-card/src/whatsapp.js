@@ -261,6 +261,6 @@ export function waStats() {
   return {
     configured: waReady(),
     last30: Object.fromEntries(rows.map((r) => [r.status, r.n])),
-    optOut: db.prepare('SELECT COUNT(*) n FROM cards WHERE wa_opt_out = 1').get().n,
+    optOut: db.prepare('SELECT COUNT(*) n FROM cards WHERE wa_opt_out > 0').get().n,
   };
 }

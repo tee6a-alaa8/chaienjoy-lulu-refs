@@ -3,13 +3,12 @@
 // النصوص والرتب والتصنيفات والصيغ (ولد/بنت) تجي من نفس الملف المشترك src/shared/program.js.
 // إذا تغيّر منطق السيرفر، لازم يتغير هنا هم حتى تبقى التجربة مطابقة.
 import {
-  CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine, stampMessage,
-  textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, rewardName, genderize, fillPerk, DEFAULT_TIERS,
+  CHARACTERS, characterByKey, tierInfo, tiersFrom, activityStatus, STATUSES, progressLine, tierLine,   textContext, renderText, normalizePhone, prettyPhone, waLink, firstName, rewardName, genderize, fillPerk, DEFAULT_TIERS,
   nearbyPhrase, nearRadius, tierView, defaultChar, pointsInfo, POINT_RULES, hoursLabel, characterLines, stampsWord, MAKER, charImgPath, birthYearOf, ageOf,
-  birthdayMessage, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus, birthdayGiftOf, winbackPhrase, nudgePhrase,
-  BIRTHDAY_TEXTS_M, GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, giftCupLabel, dayLabel,
+  birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus, birthdayGiftOf,   GROUP_SEGMENTS, groupTexts, vcardEntry, giftSource, giftCupDays, giftCupView, giftValidLine, giftCupLabel, dayLabel,
   pointsN,
 } from '../src/shared/program.js';
+import { stampMessage, birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, redeemLine, referralLine, BIRTHDAY_TEXTS_M } from '../src/shared/messages.js';
 import * as O from '../src/shared/occasions.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
@@ -18,6 +17,8 @@ import { SHILLA_DEFAULTS } from '../src/shared/shilla.js';
 import { shillaStore, sampleShilla, shillaBot } from './shilla-demo.js';
 import { samplePlay } from './play-seed.js';
 import { createOrders } from './orders-demo.js';
+import { createCustomerFile } from './customer-file-demo.js';
+import { linkWhatsApp, PAUSED_CASHIER } from '../src/shared/customer-file.js';
 import { GAME_DEFAULTS, drinkByKey } from '../src/shared/kitchen.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679';
@@ -340,7 +341,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       points: s.points_enabled ? pointsBlock(card, s) : null,
       perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
       gains: eventsOf(card.id, ['points']).filter((e) => e.amount > 0 && e.at >= daysAgoIso(14)).slice(-12).reverse().map((e) => ({ id: e.id, amount: e.amount, why: e.staff })),
-      requirePerms: s.require_perms !== false,
+      requirePerms: s.require_perms !== false && !card.perms_free, paused: Boolean(card.paused_at),
       reviewUrl: s.review_url || null,
       character: characterBlock(card, s),
       whatsapp: { optOut: Boolean(card.wa_opt_out) },
@@ -378,7 +379,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
       occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
-      permsMissing: permsMissing(card, s),
+      permsMissing: permsMissing(card, s), paused: Boolean(card.paused_at),
       orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
   }
@@ -656,9 +657,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { earned, rankUp };
   }
 
+  // الكارت الموقوف من المالك: ما ينضاف عليه ولا ينصرف منه شي
+  const mustBeOpen = (card) => { if (card.paused_at) throw new LoyaltyError('paused', PAUSED_CASHIER, 423); };
   function addStamps(card, { count = 1, staff = null, force = false, drink = null } = {}) {
     const n = Math.trunc(Number(count));
     if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
+    mustBeOpen(card);
     const last = lastStamp(card.id);
     if (last && !force) {
       const secs = Math.round((Date.now() - Date.parse(last)) / 1000);
@@ -694,7 +698,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const sticker = drink ? kitchen.giveSticker(card.id, drink) : null;
     const body = stampMessage({
       name: card.name, gender: card.gender, left: perOf(s) - card.stamps, reward: rewardName(s, card.gender),
-      earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil,
+      earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil, id: card.id, turn: card.visits,
     }) + pointsSuffix(card, visitPoints, s) + (sticker?.fresh ? ` · ملصق جديد ${card.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '');
     sendToCard(card, rankUp ? 'rankup' : earned ? 'reward' : 'stamp', body, { setOffer: false });
     let referral = null;
@@ -708,10 +712,10 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         const who = card.name ? `${fr} ${firstName(card.name)}` : fr;
         const visited = card.gender === 'f' ? 'زارتنا' : 'زارنا';
         const rBody = r1.rankUp
-          ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(s, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift), giftUntil: r1.rankUp.giftUntil })
+          ? stampMessage({ name: r.name, gender: r.gender, reward: rewardName(s, r.gender), rankUp: r1.rankUp, rankGift: Boolean(r1.rankUp.gift), giftUntil: r1.rankUp.giftUntil, id: r.id, turn: r.visits })
           : r1.earned
             ? `${who} ${visited} لأول مرة 💛 وصار ${rf ? 'عندچ' : 'عندك'} ${rewardName(s, r.gender)}!`
-            : `${who} ${visited} لأول مرة 💛 عائلة لولو ${rf ? 'ضافتلچ' : 'ضافتلك'} ختم هدية`;
+            : `${who} ${visited} لأول مرة 💛 ${referralLine(r, sentCount(r, 'referral'))}`;
         sendToCard(r, 'referral', rBody, { setOffer: false });
         referral = { referrerCode: r.code };
       }
@@ -738,7 +742,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (!s.points_enabled || value <= 0 || pointsDone(card.id).has(key)) return null;
     return { key, points: value, ...addPointsRaw(card, value, key, null, s) };
   }
-  const permsMissing = (card, s) => ((s.require_perms === false || card.is_staff) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean));
+  const permsMissing = (card, s) => ((s.require_perms === false || card.is_staff || card.perms_free) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean));
   // هدية الانضمام: لما يكتمل التسجيل فعلاً
   const joinGift = (card, s = settings()) => (permsMissing(card, s).length ? null : awardOnce(card, 'welcome', s));
   function finishJoin(card) { const gift = joinGift(card); if (gift) announcePoints(card, { ...gift, reason: 'welcome' }); return gift; }
@@ -771,7 +775,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const giftHead = `${name ? `${name}، ` : ''}${f ? 'انضافتلچ' : 'انضافتلك'} +${pointsN(points)} ⭐${why ? ` · السبب: ${why}` : ' هدية من CHA i ENJOY 🎁'}`;
     let body;
     if (rankUp) {
-      const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(s, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil });
+      const msg = stampMessage({ name: card.name, gender: card.gender, reward: rewardName(s, card.gender), rankUp, rankGift: Boolean(rankUp.gift), giftUntil: rankUp.giftUntil, id: card.id, turn: card.visits });
       body = gift ? `${giftHead}. ${msg}` : msg;
     } else if (earned) {
       const msg = `النقاط عبّت الكوب وكمّل ${f ? 'كارتچ' : 'كارتك'}! ${f ? 'صار عندچ' : 'صار عندك'} ${rewardName(s, card.gender)} 🎁`;
@@ -833,6 +837,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return n;
   }
   function reviewPoints(card) {
+    mustBeOpen(card);
     const s = settings();
     if (!s.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
     if (!(Number(s.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
@@ -843,6 +848,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { card, award };
   }
   function giftPoints(card, { points, reason = '', staff = null } = {}) {
+    mustBeOpen(card);
     const n = Math.trunc(Number(points));
     if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
     const s = settings();
@@ -854,6 +860,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   function redeem(card, { staff = null } = {}) {
+    mustBeOpen(card);
     expireGiftCups({ cardId: card.id });
     if (card.rewards < 1) throw new LoyaltyError('no_reward', 'ما عنده كوب مجاني حالياً');
     const today = localParts().ymd;
@@ -863,7 +870,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (gift) gift.used_at = nowIso();
     card.rewards -= 1; card.total_redeemed += 1;
     logEvent(card.id, 'redeem', 1, staff);
-    const body = card.gender === 'f' ? 'بالعافية 💛 استمتعي بكوبچ المجاني من عائلة لولو' : 'بالعافية 💛 استمتع بكوبك المجاني من عائلة لولو';
+    const body = redeemLine(card, card.total_redeemed);
     sendToCard(card, 'redeem', body, { setOffer: false, notify: false });
     return { card, giftCup };
   }
@@ -895,6 +902,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   // الكاشير ينطي هدية الميلاد قبل ما تنتهي (مرة وحدة)
   function useBirthdayGift(card, { staff = null } = {}) {
+    mustBeOpen(card);
     const gift = birthdayGiftOf(card, localParts().ymd);
     if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
     card.bday_gift_used_at = nowIso();
@@ -1003,12 +1011,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { audience: n };
   }
 
-  function cardLinkMessage(card) {
-    const f = card.gender === 'f';
-    const link = `${baseUrl}card.html?t=${card.token}`;
-    const text = `أهلاً ${firstName(card.name) || ''} 💛 هذا رابط ${settings().program_name} مالت${f ? 'چ' : 'ك'} من CHA i ENJOY: ${link}`;
-    return waLink(card.phone, text.replace(/\s+/g, ' '));
-  }
+  const linkOf = (card) => `${baseUrl}card.html?t=${card.token}`;
+  const cardLinkMessage = (card) => linkWhatsApp(card, linkOf(card));
 
   // ---------- السحوبات ----------
   const drawWinner = (c) => ({ code: c.code, name: c.name, phone: prettyPhone(c.phone), link: c.phone ? waLink(c.phone) : null, avatar: avatarOf(c) });
@@ -1050,6 +1054,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { audience: cards.length, delivered };
   }
   const giftOne = (c, why, today) => { addGiftCup(c, why, today); logEvent(c.id, 'bonus', 1, why); };
+  // كم رسالة من هذا النوع وصلت الزبون (حتى تجيه الجملة اللي بعدها كل مرة)
+  function sentCount(c, kind) { return S.cardMessages.filter((m) => m.card_id === c.id && m.kind === kind).length; }
   const sentSince = (c, kind, since) => S.cardMessages.some((m) => m.card_id === c.id && m.kind === kind && m.at >= since);
 
   // الجمعة ورمضان والمناسبات والامتحانات: نفس قرار السيرفر (planSeason)
@@ -1058,7 +1064,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     for (const x of plan.sends) {
       const cards = S.cards.filter(x.to); let delivered = 0; if (!cards.length) { out[x.name] = { audience: 0, delivered: 0 }; continue; }
       const msg = addMessage({ kind: x.kind, body: x.log, segment: 'auto', audience: cards.length });
-      for (const c of cards) if (reached(sendToCard(c, x.kind, renderText(x.text(c), textContext(c, s)), { setOffer: false, messageId: msg.id, whatsapp: false }))) delivered++;
+      for (const c of cards) if (reached(sendToCard(c, x.kind, renderText(x.text(c, sentCount(c, x.kind)), textContext(c, s)), { setOffer: false, messageId: msg.id, whatsapp: false }))) delivered++;
       msg.delivered = delivered; out[x.name] = { ...(x.key ? { key: x.key } : {}), ...(x.step ? { step: x.step } : {}), audience: cards.length, delivered };
     }
     return out;
@@ -1122,14 +1128,14 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return ref <= cutoff && !done.has(c.id) && !greeted.has(c.id) && !sentSince(c, 'winback', ref);
       });
       cards.forEach((c) => done.add(c.id));
-      result.winback = sendMany(cards, 'winback', (c) => winbackPhrase(s, c, c.last_visit_at || c.created_at), null, '🥺 اشتقنالك (جمل متعددة)');
+      result.winback = sendMany(cards, 'winback', (c) => winbackPhrase(s, c, sentCount(c, 'winback')), null, '🥺 اشتقنالك (جمل متعددة)');
     }
     if (s.nudge_enabled) {
       const cutoff = daysAgoIso(Math.max(2, Number(s.nudge_days) || 5));
       const cards = S.cards.filter((c) => c.stamps > 0 && c.stamps >= per - 2 && c.last_visit_at && c.last_visit_at <= cutoff
         && !done.has(c.id) && !greeted.has(c.id) && !sentSince(c, 'nudge', c.last_visit_at));
       cards.forEach((c) => done.add(c.id));
-      result.nudge = sendMany(cards, 'nudge', (c) => nudgePhrase(s, c, c.last_visit_at), null, '🎯 قرّبت على الكوب (جمل متعددة)');
+      result.nudge = sendMany(cards, 'nudge', (c) => nudgePhrase(s, c, sentCount(c, 'nudge')), null, '🎯 قرّبت على الكوب (جمل متعددة)');
     }
     // ⏳ اليوم آخر يوم لهدية (كوب هدية أو هدية الميلاد): تذكير وحدة لكل زبون
     if (s.gift_lastday_enabled) {
@@ -1146,14 +1152,14 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return list.join(' و');
       };
       result.lastday = sendMany(cards, 'gift_lastday',
-        (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. [مر|مري] علينا قبل 12 بالليل [وخذها|وخذيها] ☕ مفتحين 24 ساعة`,
+        (c) => `⏳ {name}، اليوم آخر يوم [لهديتك|لهديتچ]: ${itemsOf(c)}. ${lastDayLine(c, sentCount(c, 'gift_lastday'))}`,
         (c) => { done.add(c.id); for (const g of cups) if (g.card_id === c.id) g.reminded_at = nowIso(); },
         '⏳ اليوم آخر يوم للهدية');
     }
     if (s.pride_enabled !== false) {
       const gap = daysAgoIso(Math.max(7, Number(s.pride_days) || 21)); const quiet = daysAgoIso(2);
       const cards = S.cards.filter((c) => c.visits >= 2 && c.created_at <= daysAgoIso(7) && !done.has(c.id) && !greeted.has(c.id) && O.prideDay(c, Date.now()) && !sentSince(c, 'pride', gap) && !O.PRIDE_QUIET.some((k) => sentSince(c, k, quiet)));
-      result.pride = sendMany(cards, 'pride', (c) => O.prideMessage(s, c, lp.ymd), null, '💛 فخورين بيك (جمل متعددة)');
+      result.pride = sendMany(cards, 'pride', (c) => O.prideMessage(s, c, sentCount(c, 'pride')), null, '💛 فخورين بيك (جمل متعددة)');
     }
     const idx = Math.floor(Date.now() / DAY / Math.max(1, Number(s.nearby_rotate_days) || 3));
     if (s.nearby_enabled && idx !== Number(s.nearby_phrase_index)) { s.nearby_phrase_index = idx; result.nearby.rotated = true; }
@@ -1213,9 +1219,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     let rows = segmentRows(segment);
     if (term) {
       const code = normalizeCode(term);
-      const digits = term.replace(/\D/g, '');
-      const tail = digits.length >= 4 ? digits.replace(/^0/, '') : '';
-      rows = rows.filter(({ card: c }) => (c.name || '').includes(term) || (tail && (c.phone || '').includes(tail)) || (code && c.code.includes(code)));
+      const digits = term.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '');
+      const tail = digits.length >= 4 ? digits.replace(/^(00964|964|0)/, '') : '';
+      rows = rows.filter(({ card: c }) => (c.name || '').includes(term) || (tail && (c.phone || '').includes(tail)) || (code && c.code.includes(code)) || (term.length >= 3 && (c.instagram || '').toLowerCase().includes(term.replace(/^@/, '').toLowerCase())));
     }
     const by = {
       recent: (a, b) => (b.card.last_visit_at || b.card.created_at).localeCompare(a.card.last_visit_at || a.card.created_at),
@@ -1224,6 +1230,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     }[sort] || (() => 0);
     rows.sort(by);
     return rows.slice(0, lim).map(({ card: c, visits30, tierKey, statusKey }) => ({
+      paused: Boolean(c.paused_at), occupation: c.occupation || null, instagram: c.instagram || null, isStaff: Boolean(c.is_staff),
       code: c.code, name: c.name, gender: c.gender, birthday: c.birthday, birthYear: c.birth_year || null, age: ageOf(c.birth_year, c.birthday), phone: prettyPhone(c.phone), phoneIntl: c.phone,
       avatar: avatarOf(c), stamps: c.stamps, rewards: c.rewards, cardsDone: c.cards_done, totalStamps: c.total_stamps,
       visits: c.visits, visits30, lastVisitAt: c.last_visit_at, createdAt: c.created_at, totalRedeemed: c.total_redeemed,
@@ -1349,6 +1356,22 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   const RANK = { cashier: 1, owner: 2 };
   const notFound = (message) => [404, { error: 'not_found', message }];
+  function removeCard(card) {
+    shilla.forget(card.id); orders.unlink(card.id);
+    S.cards = S.cards.filter((c) => c.id !== card.id);
+    S.events = S.events.filter((e) => e.card_id !== card.id);
+    S.cardMessages = S.cardMessages.filter((m) => m.card_id !== card.id);
+    S.giftCups = S.giftCups.filter((g) => g.card_id !== card.id);
+    S.nameRequests = S.nameRequests.filter((r) => r.card_id !== card.id);
+    S.feedback = S.feedback.filter((f) => f.card_id !== card.id);
+    S.reviewClaims = S.reviewClaims.filter((r) => r.card_id !== card.id);
+    for (const k of Object.keys(P)) P[k] = P[k].filter((x) => x.card_id !== card.id);
+  }
+  const customerFile = createCustomerFile({
+    S, linkOf, staffCard, updateProfile, sendToCard, expireGiftCups, cleanText, removeCard, nowIso, Err: LoyaltyError, renderFor: (card, t) => renderText(t, textContext(card, settings())),
+    addStamps: (card, b) => { const n = Math.trunc(Number(b.count)); if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10'); mustBeOpen(card); const r = applyStamps(card, n, 'bonus', 'owner'); S.events.filter((e) => e.card_id === card.id && e.type === 'bonus').at(-1).note = cleanText(b.note, 80) || null; sendToCard(card, 'gift', `${firstName(card.name)}، وصلتك هدية من CHA i ENJOY: ${stampsWord(n)} 🎁`.replace('وصلتك', card.gender === 'f' ? 'وصلتچ' : 'وصلتك')); return r; },
+    storyAward: (card) => { const n = Number(settings().points_values?.story) || 5; giftPoints(card, { points: n, reason: '📸 ستوري', staff: 'story' }); return n; },
+  });
   const photoOf = (card, kind) => (kind === 'styled' ? card.styled_data : card.photo_data) || null;
 
   // يرجع [status, body] (أو Promise لتحويل الصورة). role = دور الصفحة اللي طلبت (الكاشير أو صاحب المحل)
@@ -1402,15 +1425,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (seg[2] === 'look' && M === 'PUT') return [200, { card: publicCard(kitchen.setLook(card, body || {})) }];
       if (seg[2] === 'feedback' && seg.length === 3 && M === 'POST') return [201, { card: publicCard(sendFeedback(card, { kind: body?.kind, audience: body?.audience, body: body?.body })) }];
       if (seg.length === 2 && M === 'DELETE') {
-        shilla.forget(card.id); orders.unlink(card.id);
-        S.cards = S.cards.filter((c) => c.id !== card.id);
-        S.events = S.events.filter((e) => e.card_id !== card.id);
-        S.cardMessages = S.cardMessages.filter((m) => m.card_id !== card.id);
-        S.giftCups = S.giftCups.filter((g) => g.card_id !== card.id);
-        S.nameRequests = S.nameRequests.filter((r) => r.card_id !== card.id);
-        S.feedback = S.feedback.filter((f) => f.card_id !== card.id);
-        S.reviewClaims = S.reviewClaims.filter((r) => r.card_id !== card.id);
-        for (const k of Object.keys(P)) P[k] = P[k].filter((x) => x.card_id !== card.id);
+        removeCard(card);
         return [200, { ok: true }];
       }
       if (seg[2] === 'photo' && seg.length === 3 && M === 'POST') return [200, { card: publicCard(savePhoto(card, body?.photo)) }];
@@ -1548,6 +1563,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       if (p === '/admin/whatsapp') return [200, { list: whatsappList(body?.segment || 'all', body?.text || '', genderOf(body?.gender)) }];
       if (p === '/admin/draw') return [200, runDraw({ ...body, gift: Boolean(body?.gift) })];
       if (p === '/admin/draws') return [200, { draws: listDraws(10) }];
+      if (seg[1] === 'card' && seg.length <= 4) { const card = byCode(seg[2]); if (!card) return notFound('ما لكينا كارت بهذا الكود'); const x = customerFile(card, seg[3], M, body || {}); if (x) return x; }
       if (seg[1] === 'card' && seg[3] === 'whatsapp') {
         const card = byCode(seg[2]); if (!card) return notFound('ما لكينا كارت بهذا الكود');
         const text = cleanLine(body?.text, 600);

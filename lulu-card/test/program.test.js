@@ -1,7 +1,10 @@
 // قواعد البرنامج المشتركة بين السيرفر والصفحات: الرتب، التصنيفات، صيغة الكلام، والأرقام.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as P from '../src/shared/program.js';
+import * as PR from '../src/shared/program.js';
+import * as M from '../src/shared/messages.js';
+
+const P = { ...PR, ...M };
 
 const settings = { stamps_per_reward: 10, reward_name: 'كوب مجاني من اختيارك', nearby_phrases: ['أ', 'ب', 'ج'], nearby_rotate_days: 3 };
 
@@ -77,9 +80,13 @@ test('progress and tier lines speak to her as a girl and to him as a boy', () =>
 
 test('stamp messages are gendered too', () => {
   const reward = 'كوب مجاني';
-  assert.match(P.stampMessage({ gender: 'f', left: 1, reward }), /إلچ/);
-  assert.match(P.stampMessage({ gender: 'm', left: 1, reward }), /إلك/);
-  assert.match(P.stampMessage({ gender: 'f', name: 'نور', earned: 1, reward }), /اختاري مشروبچ/);
+  for (let turn = 0; turn < 40; turn++) {
+    const one = (gender, x) => P.stampMessage({ gender, name: 'نور', id: 'c1', turn, reward, ...x });
+    assert.match(one('f', { left: 1 }), /چ|تكمّلين|وصلتي/); assert.doesNotMatch(one('m', { left: 1 }), /چ|تكمّلين/);
+    for (const g of ['m', 'f']) { assert.match(one(g, { left: 1 }), /باقي ختم واحد .*كوب مجاني/); assert.match(one(g, { left: 2 }), /باقي ختمين .*كوب مجاني/); assert.match(one(g, { left: 7 }), /باقي 7 أختام .*كوب مجاني/); }
+    assert.match(one('f', { earned: 1 }), /مبروك يا نور.*كوب مجاني.*(جاهز|ينتظرچ).*ورّي الكارت للكاشير/s);
+  }
+  assert.doesNotMatch(P.stampMessage({ gender: 'm', earned: 1, reward }), /يا |\{|صديقنا/); // بدون اسم
   const jade = P.tierInfo(3, 0, 10, settings, 'f');
   const msg = P.stampMessage({ gender: 'f', name: 'نور', rankUp: jade, rankGift: true, reward });
   assert.match(msg, /صرتي 💎 أميرة اليشم/);

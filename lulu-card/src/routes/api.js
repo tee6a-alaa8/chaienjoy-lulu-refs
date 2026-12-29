@@ -1,4 +1,5 @@
 // واجهة البرمجة (API): الزبون، الكاشير، وصاحب المحل.
+import * as C from '../customers.js';
 import { siteOf, homeOf, oldHomeFor, siteId, cardPath, menuFor } from '../home.js';
 import { newBackupLink, useBackupLink, sendBackup, backupName } from '../backup.js';
 import express from 'express';
@@ -641,9 +642,25 @@ const adminCard = (req, res) => {
   if (!card) res.status(404).json({ error: 'not_found', message: 'ما لكينا كارت بهذا الكود' });
   return card;
 };
+// ملف الزبون: كل معلوماته ورابط كارته والسجل (للمالك بس)
+const customerView = (card) => ({ card: L.staffCard(card), ...C.customerFile(card) });
 api.get('/admin/card/:code', owner, (req, res) => {
   const card = adminCard(req, res); if (!card) return;
-  res.json({ card: L.staffCard(card), hasPhoto: Boolean(card.photo_v), birthday: card.birthday, birthYear: card.birth_year || null, createdAt: card.created_at });
+  res.set('Cache-Control', 'private, no-store').json(customerView(card));
+});
+// نسخ الرابط أو إرساله ينكتب بالسجل، والكود QR حتى الزبون يمسحه بموبايله من شاشة المالك
+api.post('/admin/card/:code/link', owner, small, (req, res) => { const card = adminCard(req, res); if (!card) return; C.logLink(card, req.body?.how); res.status(204).end(); });
+api.get('/admin/card/:code/link.svg', owner, wrap(async (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  res.type('image/svg+xml').set('Cache-Control', 'private, no-store').send(await QRCode.toString(C.cardLink(card), { type: 'svg', margin: 2, errorCorrectionLevel: 'M', color: { dark: '#4A2A17', light: '#FFFFFF' } }));
+}));
+api.post('/admin/card/:code/fix', owner, small, wrap(async (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  const r = await C.fixCard(card, req.body || {}); refreshWallets(r.card).catch(() => {}); res.json({ taken: r.taken, ...customerView(r.card) });
+}));
+api.post('/admin/card/:code/pause', owner, small, (req, res) => {
+  const card = adminCard(req, res); if (!card) return;
+  res.json(customerView(C.pauseCard(card, req.body?.on === true, req.body?.why)));
 });
 api.get('/admin/card/:code/photo.jpg', owner, (req, res) => {
   const card = adminCard(req, res); if (!card) return;
@@ -654,12 +671,10 @@ api.get('/admin/card/:code/photo.jpg', owner, (req, res) => {
 });
 api.patch('/admin/card/:code', owner, small, (req, res) => {
   const card = adminCard(req, res); if (!card) return;
-  let c = card;
-  if (req.body?.name !== undefined) c = L.adminSetName(c, req.body.name);
-  if (req.body?.occupation !== undefined || req.body?.instagram !== undefined) c = L.setExtras(c, { occupation: req.body.occupation, instagram: req.body.instagram });
-  if (req.body?.isStaff !== undefined) c = L.setStaffFlag(c, Boolean(req.body.isStaff));
+  let c = C.editCustomer(card, req.body || {});
+  if (req.body?.permsFree !== undefined) c = C.waivePerms(c, req.body.permsFree);
   refreshWallets(c).catch(() => {});
-  res.json({ card: L.staffCard(c) });
+  res.json(customerView(c));
 });
 api.delete('/admin/card/:code/photo', owner, (req, res) => {
   const card = adminCard(req, res); if (!card) return;
@@ -768,7 +783,7 @@ const seasonRoute = (fn) => wrap(async (req, res) => {
 });
 api.get('/admin/seasons', owner, seasonRoute(() => SE.seasons()));
 api.put('/admin/seasons/ramadan', owner, settingsBody, seasonRoute((req) => SE.saveRamadan(req.body || {})));
-api.put('/admin/seasons/exam', owner, small, seasonRoute((req) => SE.saveExam(req.body || {})));
+api.put('/admin/seasons/exam', owner, settingsBody, seasonRoute((req) => SE.saveExam(req.body || {})));
 api.put('/admin/seasons/occasion/:key', owner, small, seasonRoute((req) => SE.saveOccasion(req.params.key, req.body || {})));
 api.post('/admin/seasons/own', owner, small, seasonRoute((req) => SE.addOccasion(req.body || {})));
 api.delete('/admin/seasons/own/:id', owner, seasonRoute((req) => SE.removeOccasion(req.params.id)));

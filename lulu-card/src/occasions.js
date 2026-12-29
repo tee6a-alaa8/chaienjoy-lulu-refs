@@ -1,7 +1,7 @@
 // المواسم بالسيرفر: يقرر شنو يوصل للزبائن اليوم (الجمعة، رمضان، المناسبات، الامتحانات) ومتى.
 // الجمل والقواعد بملف src/shared/occasions.js (نفسها بالنسخة التجريبية). هنا بس القاعدة والإرسال.
 // تهنئة وحدة باليوم لكل زبون: المناسبة أول، بعدها رمضان، بعدها الجمعة. والرسائل ما تروح واتساب.
-import { getDb, getSettings, setSetting, nowIso } from './db.js';
+import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached } from './loyalty.js';
 import { notifyStaff } from './push.js';
 import { refreshAllWallets } from './automations.js';
@@ -15,7 +15,7 @@ async function sendAll(cards, kind, textFor, logBody, ttl) {
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)').run(kind, logBody, 'auto', cards.length, nowIso()).lastInsertRowid);
   let delivered = 0;
   for (const card of cards) {
-    const text = textFor(card); if (!text) continue;
+    const text = textFor(card, sentCount(card.id, kind)); if (!text) continue;
     if (reached(await sendToCard(card, kind, renderText(text, textContext(card, settings)), { setOffer: false, messageId: mid, whatsapp: false, ttl }))) delivered++;
   }
   db.prepare('UPDATE messages SET delivered = ? WHERE id = ?').run(delivered, mid);
@@ -28,7 +28,7 @@ export async function runSeasonal({ force = false, now = new Date() } = {}) {
   syncNear(s, localParts(now).ymd);
   for (const [k, v] of Object.entries(plan.put)) setSetting(k, v);
   for (const x of plan.sends) {
-    const cards = getDb().prepare('SELECT * FROM cards').all().filter(x.to);
+    const cards = getDb().prepare('SELECT * FROM cards WHERE paused_at IS NULL').all().filter(x.to);
     out[x.name] = { ...(x.key ? { key: x.key } : {}), ...(x.step ? { step: x.step } : {}), ...await sendAll(cards, x.kind, x.text, x.log, x.ttl) };
   }
   if (plan.nudge.length) out.owner = await notifyStaff(['owner'], { title: '🗓️ مناسبة تنتظر موافقتكم', body: O.reminderText(plan.nudge), tag: 'season', kind: 'season', url: '/admin#seasons' });

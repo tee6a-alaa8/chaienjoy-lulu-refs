@@ -46,7 +46,8 @@ test('the same card opens on both addresses with the same stamps', async () => {
 test('customers from before the move keep the old address, new ones get the new domain', async () => {
   const before = L.createCard(person({ name: 'علي', gender: 'm' })); // home فارغ، مثل كل الكروت اللي قبل
   assert.equal(H.cardUrl(before), `https://old.test/c/${before.token}`);
-  assert.ok(decodeURIComponent(L.cardLinkMessage(before)).includes(`https://old.test/c/${before.token}`));
+  // اللي ضيّع رابطه ينطوه الرابط بالدومين الرسمي، والقديم يبقى يشتغل
+  assert.ok(decodeURIComponent(L.cardLinkMessage(before)).includes(`${config.baseUrl}/c/${before.token}`));
 
   const j = await call('POST', '/api/join', { body: person({ name: 'نور', gender: 'f' }) });
   assert.equal(j.status, 201);

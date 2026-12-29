@@ -124,6 +124,45 @@
   .phrasenow{border:1px dashed var(--gold2);border-radius:12px;padding:10px 12px;background:color-mix(in srgb,var(--gold) 10%,var(--card))}
   .topbar .t{white-space:nowrap}
   @media (max-width:420px){.topbar .sub{display:none}}
+  /* 📇 ملف الزبون بلوحة المالك */
+  .whobtn{background:none;border:0;padding:4px 0;color:inherit;font:inherit;text-align:start;cursor:pointer;min-height:44px}
+  .whobtn:hover b,.whobtn:focus-visible b{text-decoration:underline;text-underline-offset:4px}
+  .ptag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:light-dark(#fde3d6,#4b2010);color:light-dark(#8E3B15,#ffc9ad)}
+  dialog.cfile{width:min(620px,100vw);max-width:none;max-height:94dvh;overflow:auto;padding:0 18px 18px;overscroll-behavior:contain}
+  dialog.cfile[open]{display:grid;gap:14px;align-content:start}
+  dialog.cfile>*{min-width:0}
+  .cf-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -18px;padding:12px 18px;background:var(--card);border-bottom:1px solid var(--line)}
+  .cf-top h2{margin:0;font-size:21px;line-height:1.35;overflow-wrap:anywhere}.cf-top .btn{min-width:44px;min-height:44px}
+  .cf-hero{display:flex;gap:14px;align-items:center}
+  .cf-ph{width:96px;height:96px;flex:none;border-radius:20px;object-fit:cover;background:var(--field);border:1.5px solid var(--gold)}
+  .cf-fig{flex:none;width:96px;height:128px;display:grid;place-items:end center;overflow:hidden}
+  .cf-id{min-width:0;display:grid;gap:4px;font-weight:700}.cf-line{font-weight:400;font-size:14px;color:var(--soft)}
+  .cf-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.cf-chip{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+  .cf-chip.on{background:light-dark(#e6f4e4,#1d3420);border-color:transparent;color:light-dark(#22572a,#b9e6bd)}
+  .cf-id .linkbtn{justify-self:start;min-height:32px}
+  .cf-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:8px;margin:0}
+  .cf-nums div{display:flex;flex-direction:column-reverse;align-items:center;padding:10px 4px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+  .cf-nums dt{font-size:13px;color:var(--soft)}.cf-nums dd{margin:0;font-size:22px;font-weight:800;line-height:1.2}
+  .cf-link{display:grid;gap:10px;padding:14px;border-radius:18px;border:1.5px solid var(--gold);background:light-dark(#FFF7E8,#2b1a0c)}
+  .cf-link h3{margin:0;font-size:18px}.cf-link p{margin:0;line-height:1.6}.cf-link small{color:var(--soft);line-height:1.6}
+  .cf-link .input{font-size:15px;text-align:left;background:light-dark(#fff,#1a0f08);text-overflow:ellipsis}
+  .cf-lb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cf-lb .btn{min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;padding-inline:10px}
+  .cf-lb .btn:first-child{grid-column:1/-1}.cf-lb .btn:last-child:nth-child(2){grid-column:1/-1}
+  .cf-acts{display:flex;flex-wrap:wrap;gap:8px}
+  .cf-acts button{flex:1 1 74px;display:grid;justify-items:center;gap:4px;padding:10px 6px;min-height:72px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:border-color .16s,transform .16s}
+  .cf-acts button:active{transform:scale(.97)}.cf-acts button:hover{border-color:var(--rust)}.cf-acts i{font-style:normal;font-size:22px;line-height:1}
+  .cf-sec{border:1px solid var(--line);border-radius:16px;background:var(--card)}
+  .cf-sec>summary{cursor:pointer;padding:12px 14px;min-height:48px;font-weight:700;display:flex;align-items:center;gap:6px;list-style:none}.cf-sec>summary::-webkit-details-marker{display:none}
+  .cf-sec>summary::after{content:"";margin-inline-start:auto;width:9px;height:9px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s}.cf-sec[open]>summary::after{transform:rotate(-135deg)}
+  .cf-sec summary small{color:var(--soft);font-weight:400}.cf-body{display:grid;gap:12px;padding:2px 14px 14px}.cf-body p{margin:0;line-height:1.65}
+  .cf-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}.cf-two .input{width:100%;min-width:0}
+  .cf-sw{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}.cf-sw span{display:grid;gap:2px}.cf-sw small{color:var(--soft)}.cf-sw input{width:24px;height:24px;flex:none;accent-color:var(--rust)}
+  .cf-hist{list-style:none;margin:0;padding:0;display:grid;max-height:360px;overflow:auto}.cf-hist li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.cf-hist li:last-child{border:0}
+  .cf-hist i{font-style:normal;font-size:18px;line-height:1.4;flex:none;width:26px;text-align:center}.cf-hist p{font-size:14px;color:var(--soft);overflow-wrap:anywhere}.cf-hist small{display:block;color:var(--soft);font-size:13px}.cf-no{font-size:13px;color:var(--soft)}
+  .cf-sec.danger>summary{color:light-dark(#b3261e,#ffb4ab)}.cf-danger{background:#b3261e;color:#fff}
+  dialog.cfqr{text-align:center;background:#fff;color:#3b1d0e;width:min(340px,92vw)}dialog.cfqr img{display:block;width:min(260px,70vw);height:auto;margin:6px auto}dialog.cfqr p{margin:4px 0 14px;color:#6b4a36}
+  @media (max-width:640px){dialog.cfile{width:100vw;max-height:100dvh;height:100dvh;margin:0;border-radius:0}}
+  @media (prefers-reduced-motion:reduce){.cf-acts button,.cf-sec>summary::after{transition:none}}
 </style>
 </head>
 <body>
@@ -244,7 +283,7 @@
 
   <section class="tab" id="tab-people" hidden>
     <div class="row" style="flex-wrap:wrap;gap:8px">
-      <input class="input" id="q" placeholder="دوّر بالاسم أو الكود أو الرقم" style="max-width:320px" type="search">
+      <input class="input" id="q" placeholder="دوّر بالاسم، الرقم، الكود، أو الانستا" style="max-width:320px" type="search">
       <select class="input" id="pSeg" style="max-width:260px" aria-label="التصنيف"></select>
       <select class="input" id="pSort" style="max-width:200px" aria-label="الترتيب">
         <option value="recent">آخر زيارة</option><option value="top">الأوفى أول</option><option value="away">الأطول غياب</option>
@@ -261,6 +300,7 @@
       <div class="err" id="bkErr" role="alert"></div>
       <div class="row"><button class="btn" id="bkGo" type="submit">نزّل النسخة</button></div>
     </form>
+    <p class="muted" style="margin:0">اضغطوا اسم الزبون حتى يفتح ملفه: نسخ رابط كارته، تعديل معلوماته، هداياه، وسجله.</p>
     <div class="tablewrap"><table><thead><tr><th>الزبون</th><th>الرتبة</th><th>الحالة</th><th>كروت مكتملة</th><th>الأختام</th><th>مجاني</th><th>نقاط</th><th>زيارات 30 يوم</th><th>آخر زيارة</th><th>واتساب</th><th>الميلاد</th><th title="فعّل الموقع / تقييم Google">📍 ✍️</th><th><span class="sr-only">إجراءات</span></th></tr></thead><tbody id="people"></tbody></table></div>
   </section>
 

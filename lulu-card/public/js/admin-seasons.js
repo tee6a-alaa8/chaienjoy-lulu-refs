@@ -63,11 +63,13 @@ function prideCard() {
   return `<div class="card stack" id="sPride"><h3>💛 «فخورين بيك»</h3><p class="muted" style="margin:0">كلمة شكر بلا عرض ولا طلب، توصل للي زاركم مرتين أو أكثر وما وصلته رسالة من يومين.</p>${sw('pOn', 'شغّالة', p.enabled)}${num('pDays', 'كل كم يوم لنفس الزبون؟', p.days, 7, 90)}
     <details><summary>✍️ الجمل</summary><div class="stack" style="margin-top:10px">${area('pM', '👦 للولد', p.texts.pride_texts_m, HINT)}${area('pF', '👧 للبنت', p.texts.pride_texts_f)}</div></details>${testBtns('pride')}<button type="button" class="btn" data-pride>حفظ</button></div>`;
 }
+const EXAM_AREAS = [['start', '🌙 ليلة أول امتحان'], ['mid', '💪 تشجيع بأيام الامتحانات'], ['duas', '🤲 أدعية الامتحانات'], ['end', '🎉 من يخلصون'], ['end_duas', '🤲 دعاء بعد الامتحانات']];
 function examCard() {
   const e = d.exam;
   return `<div class="card stack" id="sExam"><div class="row between"><h3>📚 امتحانات الطلاب</h3>${e.ok ? chip('ok', '✓ مفعّلة') : chip('off', 'مطفية')}</div><p class="muted" style="margin:0">توصل بس للي شغلهم «طالب»: دعاء ليلة أول امتحان، وتشجيع كل كم يوم، وتهنئة من يخلصون. والشخصية هم تدعيلهم على الكارت.</p>
     <div class="two"><div class="field"><label for="eFrom">أول يوم امتحان</label><input class="input" type="date" id="eFrom" value="${esc(e.from)}"></div><div class="field"><label for="eTo">آخر يوم امتحان</label><input class="input" type="date" id="eTo" value="${esc(e.to)}"></div></div>${num('eEvery', 'التشجيع كل كم يوم؟', e.every, 1, 14)}
     <div class="row"><button type="button" class="btn small ghost" data-test="exam" data-key="start" data-g="m">🧪 ليلة الامتحان</button><button type="button" class="btn small ghost" data-test="exam" data-key="mid" data-g="f">🧪 تشجيع</button><button type="button" class="btn small ghost" data-test="exam" data-key="end" data-g="m">🧪 خلصت</button></div>
+    <details><summary>✍️ جمل الامتحانات (${EXAM_AREAS.reduce((n, [k]) => n + e.texts[k].m.length, 0)} جملة لكل صيغة)</summary><div class="stack" style="margin-top:10px"><p class="muted" style="margin:0">كل رسالة = جملة + دعاء من القائمتين، فكل طالب توصله رسالة جديدة كل مرة. ${HINT}</p>${EXAM_AREAS.map(([k, t]) => `<b>${t}</b>${area(`ex-${k}-m`, '👦 للولد', e.texts[k].m)}${area(`ex-${k}-f`, '👧 للبنت', e.texts[k].f)}`).join('')}<button type="button" class="btn ghost" data-exam="texts">احفظوا الجمل</button></div></details>
     <div class="row">${e.ok ? '<button type="button" class="btn" data-exam="ok">احفظوا التعديل</button><button type="button" class="btn ghost" data-exam="stop">أوقفوها</button>' : '<button type="button" class="btn green" data-exam="ok">✓ موافقين، فعّلوها</button>'}</div></div>`;
 }
 
@@ -127,6 +129,7 @@ $('#tab-seasons').addEventListener('click', async (e) => {
     }
     save(b, '/admin/seasons/ramadan', body, body.ok ? 'تم ✅ رمضان مفعّل' : 'انحفظ، وبعده ما مفعّل'); return;
   }
+  if (x.exam === 'texts') { const body = {}; for (const [k] of EXAM_AREAS) { body[`${k}_m`] = lines(`ex-${k}-m`); body[`${k}_f`] = lines(`ex-${k}-f`); } save(b, '/admin/seasons/exam', body, 'انحفظت الجمل ✅'); return; }
   if (x.exam) { save(b, '/admin/seasons/exam', x.exam === 'stop' ? { ok: false } : { from: val('eFrom'), to: val('eTo'), every: Number(val('eEvery')), ok: true }, x.exam === 'stop' ? 'توقفت رسائل الامتحانات' : 'تم ✅ بالتوفيق للطلاب'); return; }
   if ('fri' in x) return settings(b, { friday_enabled: $('#fOn').checked, friday_dua: $('#fDua').checked, friday_hour: Number(val('fHour')), friday_texts_m: lines('fTm'), friday_texts_f: lines('fTf'), friday_duas_m: lines('fDm'), friday_duas_f: lines('fDf') });
   if ('pride' in x) return settings(b, { pride_enabled: $('#pOn').checked, pride_days: Number(val('pDays')), pride_texts_m: lines('pM'), pride_texts_f: lines('pF') });

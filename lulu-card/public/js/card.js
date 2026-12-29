@@ -8,7 +8,7 @@ import {
   pushSupported, geoState, howToHtml, howToSteps, askNotify, notifyState, takePhoto, cameraSupported, EDITABLE, typingIn, keepTyping,
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
-import { stampsWord, pointsN, birthYearRange, shopVcard, nearVerdict } from '/shared/program.js';
+import { stampsWord, pointsN, birthYearRange, shopVcard, nearVerdict, waLink } from '/shared/program.js';
 import { unlockBox } from './unlock.js';
 import { iconOffer, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
@@ -368,7 +368,7 @@ function gateState(card) {
   const on = card.requirePerms !== false && !card.isStaff;
   const canPush = Boolean(ch.vapidPublicKey) && (pushSupported() || iosNoPush);
   const needN = on && !card.perms.notify; const needL = on && Boolean(state.brand.shop) && !card.perms.location;
-  return { needN, needL, iosNoPush, canPush, canNotifyNow: needN && canPush && !iosNoPush && notifPerm !== 'denied', locked: needN || needL };
+  return { needN, needL, iosNoPush, canPush, canNotifyNow: needN && canPush && !iosNoPush && notifPerm !== 'denied', locked: Boolean(card.paused) || needN || needL };
 }
 let justUnlocked = false;
 let gateTries = 0;
@@ -376,7 +376,9 @@ const lockView = (card, id) => {
   const st = gateState(card);
   return unlockBox(card, st, { id, tries: gateTries, noShop: !state.brand.shop, denied: { notify: st.needN && !st.iosNoPush && notifPerm === 'denied', location: st.needL && geoPerm === 'denied' } });
 };
-const codeGate = (card) => (gateState(card).locked ? `<section class="unl" id="codeGate" aria-labelledby="gateT">${lockView(card, 'gateT')}</section>` : '');
+// المالك وقّف الكارت مؤقتاً: ماكو كود، ونودّي الزبون لواتساب المحل
+const pausedBox = (card) => { const g = gx(card.gender); return `<section class="unl paused" id="codeGate" aria-labelledby="gateT"><h2 id="gateT">⏸️ ${g('كارتك موقوف مؤقتاً', 'كارتچ موقوف مؤقتاً')}</h2><p>${g('أختامك ونقاطك محفوظة. تواصل ويا المحل حتى يرجع يشتغل.', 'أختامچ ونقاطچ محفوظة. تواصلي ويا المحل حتى يرجع يشتغل.')}</p><a class="btn gold" href="${esc(waLink(state.brand.whatsapp || '9647775997700', `هلا، كارتي ${card.code} موقوف وأريد أعرف السبب.`))}" target="_blank" rel="noopener">💬 ${g('راسل المحل', 'راسلي المحل')}</a></section>`; };
+const codeGate = (card) => (card.paused ? pausedBox(card) : gateState(card).locked ? `<section class="unl" id="codeGate" aria-labelledby="gateT">${lockView(card, 'gateT')}</section>` : '');
 // ضغطة «أوافق وأفتح كودي»: الموبايل يسأل عن الإشعارات والموقع، وبعدها الكود ينفتح
 async function unlock(btn) {
   const g = gx(state.card.gender); const st = gateState(state.card);
