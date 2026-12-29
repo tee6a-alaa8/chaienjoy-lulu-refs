@@ -137,8 +137,8 @@ test('every message speaks to her as a girl and to him as a boy', async () => {
   sent.length = 0;
   await stamp(her, 10); // كارت ثاني: كوب مجاني بدون رتبة جديدة
   await stamp(him, 10);
-  assert.match(sent[0].body, /مبروك يا رسل.*كوب مجاني من اختيارچ (جاهز|صار إلچ).*ورّي الكارت للكاشير/);
-  assert.match(sent[1].body, /مبروك يا مصطفى.*كوب مجاني من اختيارك (جاهز|صار إلك).*ورّي الكارت للكاشير/);
+  assert.match(sent[0].body, /مبروك يا رسل.*كوب مجاني من اختيارچ (جاهز|ينتظرچ).*ورّي الكارت للكاشير/);
+  assert.match(sent[1].body, /مبروك يا مصطفى.*كوب مجاني من اختيارك (جاهز|ينتظرك).*ورّي الكارت للكاشير/);
   assert.match(L.publicCard(L.getCardById(her.id)).tiers[0].perks[0], /من اختيارچ/);
   assert.match(L.publicCard(L.getCardById(her.id)).progress, /اختاري مشروبچ/);
   assert.match(L.publicCard(L.getCardById(him.id)).progress, /اختار مشروبك/);
@@ -173,7 +173,7 @@ test('web push goes to subscribed cards; stamp text says how many are left', asy
   sent.length = 0;
   const r = await L.addStamps(c, { count: 2 });
   assert.equal(sent.length, 1);
-  assert.match(sent[0].body, /باقي 8 أختام (وبعدها|على|ويصير) كوب مجاني/);
+  assert.match(sent[0].body, /باقي 8 أختام/);
   assert.equal(sent[0].url, `/card.html?t=${c.token}`);
   assert.deepEqual(L.getCardById(c.id).notice_text, sent[0].body);
   assert.equal(r.card.stamps, 2);

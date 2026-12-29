@@ -80,14 +80,15 @@ const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i +
 // أفلام لونا وبندق: الحركة الهادية للاثنين بملف (تنزل أول شي)، وحركات كل واحد بملف
 for (const [name, re] of [['idle', /-idle\.mp4$/], ['luna-moves', /^luna-(?!idle|moves).*\.mp4$/], ['bunduq-moves', /^bunduq-(?!idle|moves).*\.mp4$/]]) pack(`clips/pets/${name}.mp4`, inDir('clips/pets', re));
 
-// صور المنيو: كل كوبين متجاورين ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
-const MENU_SKIP = /^(share\.jpg|b\/orders-)/;
+// صور المنيو: كل خمس أكواب متجاورة ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
+const MENU_SKIP = /^(share\.jpg|b\/orders-|tables(\/|$))/; // كروت الطاولات للطباعة، مو للتجربة
 fs.cpSync(path.join(menuDir, 'img'), path.join(out, 'menu/img'), { recursive: true, filter: (p) => !MENU_SKIP.test(path.relative(path.join(menuDir, 'img'), p)) });
 const has = (f) => fs.existsSync(path.join(out, f));
-for (let i = 0; i < ITEMS.length; i += 2) pack(`menu/img/cups-${i / 2}.webp`, ITEMS.slice(i, i + 2).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
-pack('menu/img/thumbs.webp', inDir('menu/img/t', /\.webp$/)); pack('menu/img/fruit.webp', inDir('menu/img/i/f', /\.webp$/)); pack('menu/img/liquid.webp', inDir('menu/img/l', /\.webp$/));
+const CUPS = 5; for (let i = 0; i < ITEMS.length; i += CUPS) pack(`menu/img/cups-${i / CUPS}.webp`, ITEMS.slice(i, i + CUPS).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
+pack('menu/img/thumbs.webp', inDir('menu/img/t', /\.webp$/)); pack('menu/img/fruit.webp', [...inDir('menu/img/i/f', /\.webp$/), 'menu/img/p/squad.webp']); pack('menu/img/liquid.webp', inDir('menu/img/l', /\.webp$/));
 pack('menu/img/flavours.webp', inDir('menu/img/c', /\.webp$/)); // نكهات الحلويات اللي مو أصناف وحدها
-const cakes = inDir('menu/img/m', /\.bin$/); for (let i = 0; i < cakes.length; i += 2) pack(`menu/img/cakes-${i / 2}.bin`, cakes.slice(i, i + 2).flatMap((f) => [f, f.replace('.bin', '.webp')]).filter(has)); // المجسّم وصورته سوة
+const sharp = inDir('menu/img/h', /\.webp$/); for (let i = 0; i < sharp.length; i += 8) pack(`menu/img/sharp-${i / 8}.webp`, sharp.slice(i, i + 8)); // الأكواب بالدقة العالية (تنطلب وقت التقريب بس)
+const cakes = inDir('menu/img/m', /\.bin$/); for (let i = 0; i < cakes.length; i += 4) pack(`menu/img/cakes-${i / 4}.bin`, cakes.slice(i, i + 4).flatMap((f) => [f, f.replace('.bin', '.webp')]).filter(has)); // المجسّم وصورته سوة
 pack('menu/img/bits.webp', inDir('menu/img/i', /^(?!th\.).*\.webp$/)); // th تستعملها الألوان (CSS)
 
 // 2) المحرك + البديل عن fetch
@@ -163,7 +164,7 @@ const menuPlugin = {
   setup(build) {
     build.onLoad({ filter: /menu\/js\/gl\.js$/ }, ({ path: p }) => {
       let c = read(p);
-      c = swap(c, 'new URL(`../img/${n}.webp`, import.meta.url).href', '`menu/img/${n}.webp`'); c = swap(c, 'im.src = url(x.n);', ''); c = swap(c, 'try { await im.decode();', 'try { await window.LULU_SRC(im, url(x.n)); await im.decode();');
+      c = swap(c, 'new URL(`../img/${n}.webp`, import.meta.url).href', '`menu/img/${n}.webp`'); // الصور تنطلب بـ fetch، والبديل (mock.js) يلگاها بالملفات الملزوقة
       c = swap(c, 'new URL(`../img/m/${id}.bin`, import.meta.url).href', '`menu/img/m/${id}.bin`');
       return { contents: c, loader: 'js' };
     });

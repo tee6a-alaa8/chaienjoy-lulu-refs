@@ -1,9 +1,8 @@
 // ملف الزبون بلوحة المالك داخل النسخة التجريبية: نفس قواعد src/customers.js بدون سيرفر
-import { normalizeBirthday } from '../src/time.js';
 import { birthYearOf, prettyPhone } from '../src/shared/program.js';
 import { historyRows, linkWhatsApp, checkFix, fixNotice } from '../src/shared/customer-file.js';
 
-export function createCustomerFile({ S, linkOf, staffCard, updateProfile, addStamps, storyAward, sendToCard, expireGiftCups, cleanText, renderFor, removeCard, nowIso, Err }) {
+export function createCustomerFile({ S, linkOf, staffCard, updateProfile, addStamps, storyAward, sendToCard, expireGiftCups, cleanText, renderFor, removeCard, nowIso, normalizeBirthday, Err }) {
   const view = (card) => {
     const url = linkOf(card);
     const messages = S.cardMessages.filter((m) => m.card_id === card.id).slice(-40).map((m) => { const x = S.messages.find((y) => y.id === m.message_id); return { kind: m.kind, at: m.at, body: x?.segment === 'auto' ? null : x?.body }; });

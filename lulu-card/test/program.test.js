@@ -82,7 +82,7 @@ test('stamp messages are gendered too', () => {
   const reward = 'كوب مجاني';
   for (let turn = 0; turn < 40; turn++) {
     const one = (gender, x) => P.stampMessage({ gender, name: 'نور', id: 'c1', turn, reward, ...x });
-    assert.match(one('f', { left: 1 }), /چ|تكمّلين|وصلتي/); assert.doesNotMatch(one('m', { left: 1 }), /چ|تكمّلين/);
+    assert.doesNotMatch(one('f', { left: 1 }), /[يو]?كارتك|ختمك|يوصلك|إلك|بيك|وصلت لباب|تكمّل كارتك/); assert.doesNotMatch(one('m', { left: 1 }), /چ|تكمّلين/);
     for (const g of ['m', 'f']) { assert.match(one(g, { left: 1 }), /باقي ختم واحد .*كوب مجاني/); assert.match(one(g, { left: 2 }), /باقي ختمين .*كوب مجاني/); assert.match(one(g, { left: 7 }), /باقي 7 أختام .*كوب مجاني/); }
     assert.match(one('f', { earned: 1 }), /مبروك يا نور.*كوب مجاني.*(جاهز|ينتظرچ).*ورّي الكارت للكاشير/s);
   }

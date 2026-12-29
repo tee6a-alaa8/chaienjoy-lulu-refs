@@ -1368,7 +1368,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     for (const k of Object.keys(P)) P[k] = P[k].filter((x) => x.card_id !== card.id);
   }
   const customerFile = createCustomerFile({
-    S, linkOf, staffCard, updateProfile, sendToCard, expireGiftCups, cleanText, removeCard, nowIso, Err: LoyaltyError, renderFor: (card, t) => renderText(t, textContext(card, settings())),
+    S, linkOf, staffCard, updateProfile, sendToCard, expireGiftCups, cleanText, removeCard, nowIso, normalizeBirthday, Err: LoyaltyError, renderFor: (card, t) => renderText(t, textContext(card, settings())),
     addStamps: (card, b) => { const n = Math.trunc(Number(b.count)); if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10'); mustBeOpen(card); const r = applyStamps(card, n, 'bonus', 'owner'); S.events.filter((e) => e.card_id === card.id && e.type === 'bonus').at(-1).note = cleanText(b.note, 80) || null; sendToCard(card, 'gift', `${firstName(card.name)}، وصلتك هدية من CHA i ENJOY: ${stampsWord(n)} 🎁`.replace('وصلتك', card.gender === 'f' ? 'وصلتچ' : 'وصلتك')); return r; },
     storyAward: (card) => { const n = Number(settings().points_values?.story) || 5; giftPoints(card, { points: n, reason: '📸 ستوري', staff: 'story' }); return n; },
   });
