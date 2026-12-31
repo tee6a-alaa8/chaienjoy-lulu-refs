@@ -297,15 +297,15 @@ html.lx #lx{display:block;position:fixed;inset:0;z-index:80;cursor:pointer;-webk
 #lx .fz{position:absolute;left:50%;top:50%;width:max(min(100vw,760px),56.72vh);width:max(min(100vw,760px),56.72lvh);aspect-ratio:900/1587;translate:-50% -50%;transform-origin:38.73% 70.06%;transform:scale(1.05);will-change:transform;box-shadow:0 0 0 100vmax #0b0a14;animation:lxIn 1.7s cubic-bezier(.2,.7,.2,1) both}
 #lx .fz>img{position:relative;width:100%;height:100%;display:block}
 #lx .fz i{position:absolute;display:block}
-#lx .bh{left:13.21%;top:59.44%;width:54.89%;height:23.35%;background:url(/img/room/bar.webp) 0 0/100% 100%;clip-path:inset(10% 24% 14% 30%)}
+#lx .bh{left:13.21%;top:59.44%;width:54.89%;height:23.35%;background:url(../img/room/bar.webp) 0 0/100% 100%;clip-path:inset(10% 24% 14% 30%)}
 #lx .lxd{left:31%;top:62.65%;width:15%;height:16.15%;perspective:520px;perspective-origin:50% 45%}
-#lx .lxd b{position:absolute;top:0;width:50%;height:100%;background:url(/img/room/door.webp) 0 0/200% 100%;transform-origin:0 50%;transition:transform .85s cubic-bezier(.45,.05,.4,1);backface-visibility:visible}
+#lx .lxd b{position:absolute;top:0;width:50%;height:100%;background:url(../img/room/door.webp) 0 0/200% 100%;transform-origin:0 50%;transition:transform .85s cubic-bezier(.45,.05,.4,1);backface-visibility:visible}
 #lx .lxd b+b{right:0;background-position:100% 0;transform-origin:100% 50%}
 html.lx.in #lx .lxd b{transform:rotateY(118deg)}html.lx.in #lx .lxd b+b{transform:rotateY(-118deg)}
 /* شاشة الواجهة 1.6 إلى 1: لقطات من فيلم الهولوگرام وتتبدل، وبعدها اسم الزبون */
 #lx .ho{left:25.34%;top:33.26%;width:49.31%;height:17.48%;overflow:hidden;background:#060507;container-type:inline-size}
 #lx .ho b,#lx .ho em{position:absolute;inset:0}
-#lx .ho>b{background:url(/img/room/holo.webp) var(--h0,0% 0%)/200% 400%}
+#lx .ho>b{background:url(../img/room/holo.webp) var(--h0,0% 0%)/200% 400%}
 #lx .ho>b+b{background-position:var(--h1,100% 0%);opacity:0;animation:lxHo .45s .72s ease both}
 #lx .ho em{display:grid;place-content:center;justify-items:center;gap:1cqw;font-style:normal;text-align:center;opacity:0;background:radial-gradient(70% 90% at 50% 60%,#3a0f12,#0a0507 75%);transition:opacity .4s ease}
 #lx .ho em.on{opacity:1}
