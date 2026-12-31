@@ -294,6 +294,7 @@ window.LuluDemo = {
     }
     const c = engine.state.cards.filter((x) => !x.is_staff).slice(0, 12).find((x) => x.gender === gender); if (!c) return null;
     if (gender === 'm') c.avatar = 'char:omar';
+    if (!c.look) c.look = JSON.stringify({ outfit: 0 }); // الزي الأول هو اللي يتحرك مثل الأفلام، ويبقى يبدّله من «غيّر ملابسي»
     c.notify_ok = 1; c.location_ok = 1; // مفعّلة، حتى الكود يبين
     try { ls.setItem('lulu_card', c.token); ls.setItem('lulu_demo_perm', 'granted'); ls.setItem('lulu_demo_geo', 'granted'); } catch { /* ignore */ }
     saveState(); return `card.html?t=${encodeURIComponent(c.token)}`;
