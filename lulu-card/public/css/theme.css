@@ -364,6 +364,7 @@ footer.site .latin{color:var(--ink)}
 .perm-list>li.done{background:color-mix(in srgb,var(--ok) 8%,var(--card));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}
 .nearby{display:flex;gap:12px;align-items:center;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .nearby .big{font-size:30px}
+.prizenote{display:flex;gap:12px;align-items:center}.prizenote .big{font-size:34px;line-height:1;flex:none}
 
 /* ----- صورة الكارت للمشاركة ----- */
 .shareimg{display:grid;gap:12px}
@@ -715,3 +716,6 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 :where(button,a,summary,label,[role=button],select){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 :where(.card button,.tabbar button,#tabs a,#tabs button,dialog button,a.card,button.card,.morelink):active{scale:.975}
 @media(prefers-reduced-motion:reduce){:where(button,a):active{scale:none}}
+
+/* شريط سقف الجوائز */
+.meter{height:12px;border-radius:7px;background:var(--line);overflow:hidden;margin:0 0 14px}.meter i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#E9B44C,#A4471B)}

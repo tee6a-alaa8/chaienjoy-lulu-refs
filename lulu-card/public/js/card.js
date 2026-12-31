@@ -14,7 +14,7 @@ import { iconOffer, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
 import { launching, runLaunch, cancelLaunch } from './launch.js';
 import { maybeParty } from './party.js';
-import { mountHome, updateHome, enter, kitchenCard, shillaCard, closeWardrobe, ICON } from './home.js';
+import { mountHome, updateHome, enter, kitchenCard, shillaCard, leagueCard, closeWardrobe, ICON } from './home.js';
 import { petsCard, updatePets, petsClicks } from './pets.js';
 import { showGains, holdPoints, pointsBusy } from './points-moment.js';
 import { doorsCard, todayCard, cheerDay, openPicker, openTour, tourSeen } from './explore.js';
@@ -58,7 +58,7 @@ function histText(h, g, tiers) {
 }
 
 // سبب النقاط بسجل الزيارات
-const POINT_WHY = { play: 'مطبخ لولو', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', shilla_cup: 'امتلى كوب الشلّة 🧋', shilla_meet: 'لمّة الشلّة بالمحل 👯', story: 'ستوري على الانستا 📸', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
+const POINT_WHY = { play: 'مطبخ لولو', league: 'جائزة دوري لولو 🏆', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', shilla_cup: 'امتلى كوب الشلّة 🧋', shilla_meet: 'لمّة الشلّة بالمحل 👯', story: 'ستوري على الانستا 📸', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
 
 // السبب المكتوب يطلع مثل ما هو، ومفتاح داخلي مثل shilla_cup ما يطلع للزبون أبداً
 const pointWhy = (k) => POINT_WHY[k] || (k && !/^[a-z0-9_]+$/i.test(k) ? k : 'هدية من CHA i ENJOY');
@@ -87,6 +87,15 @@ function rankSection(card, g) {
       <ul class="perks2 locked">${t.next.perks.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
     <p class="muted" style="font-size:13px;margin:12px 0 0">${g('كل ما تكمل', 'كل ما تكملين')} ${stampsWord(card.perReward)} ${g('ترتفع رتبتك أكثر، والمميزات تكبر ويا كل رتبة.', 'ترتفع رتبتچ أكثر، والمميزات تكبر ويا كل رتبة.')}</p>
   </section>`;
+}
+
+// جوائز الدوري (تنصرف ويا شراء) وختم البداية
+function prizeNotes(card, g) {
+  const st = card.startStamp; const l = card.league?.prizes || [];
+  const note = (icon, title, text, last) => `<div class="note gold reward prizenote${last ? ' lastday' : ''}" role="status"><span class="big" aria-hidden="true">${icon}</span><div><b>${title}</b><br><span class="muted">${text}</span></div></div>`;
+  return `${st ? note('🌱', g('ختمك الأول هدية', 'ختمچ الأول هدية'), `${g('اشتر أول مشروب', 'اشتري أول مشروب')} لحد <b>${esc(st.untilLabel)}</b> ${g('وخذ', 'وخذي')} ختمين بدل واحد.`) : ''}${l.map((p) => (p.kind === 'points'
+    ? note('⭐', `${esc(p.text)} ${g('ربحتها', 'ربحتيها')} بدوري لولو`, `تنضاف وحدها ويا ${g('شراءك', 'شراءچ')} الجاي، لحد <b>${esc(p.untilLabel)}</b>.`, p.lastDay)
+    : note(p.kind === 'cup' ? '🏆' : '🧋', `${g('ربحت', 'ربحتي')} ${p.kind === 'cup' ? 'كوب مجاني' : 'إضافة مجانية'} ${({ league: 'بدوري لولو', champion: g('لأنك بطل المطبخ', 'لأنچ بطلة المطبخ'), month: g('لأنك زبون الشهر', 'لأنچ زبونة الشهر') })[p.source] || ''}`, `${p.kind === 'addon' ? `${esc(p.addons)}. ` : ''}${g('خذها ويا', 'خذيها ويا')} ${p.kind === 'cup' ? 'مشروب مدفوع' : g('مشروبك', 'مشروبچ')} لحد <b>${esc(p.untilLabel)}</b>. ${g('ورّي', 'ورّي')} الكود للكاشير.`.replace('خذها', p.kind === 'cup' ? 'خذه' : 'خذها').replace('خذيها', p.kind === 'cup' ? 'خذيه' : 'خذيها'), p.lastDay))).join('')}`;
 }
 
 function boardSection(card, g) {
@@ -695,10 +704,13 @@ function draw({ pop = -1 } = {}) {
       <ul>${card.giftCups.map((x) => `<li>${esc(x.label)}: <span class="until">⏳ صالح لحد <b>${esc(x.untilLabel)}</b> · <b>${esc(x.left)}</b></span></li>`).join('')}</ul>
       <span class="muted">${g('ورّي الكود للكاشير وخذه قبل ما يخلص وقته', 'ورّي الكود للكاشير وخذيه قبل ما يخلص وقته')} ☕</span></div></div>` : ''}
 
+    ${prizeNotes(card, g)}
+
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     ${codeGate(card, g)}
     ${unlockedNote(g)}
+    ${leagueCard(card, g)}
     ${gateState(card).locked ? '' : walletStrip(card, channels)}
     ${doorsCard(card, brand, g)}
     ${todayCard(card, token, g)}
@@ -784,7 +796,7 @@ let opening = null; // الدخولية، إذا شغالة
 // بطاقات الاحتفال: كل وحدة تودّي لمكانها
 const partyGo = (to) => {
   const tk = encodeURIComponent(token); const k = state.card.kitchen?.enabled; const sh = state.card.shilla?.enabled;
-  if ((to === 'play' || to === 'champ') && k) location.href = `/kitchen.html?t=${tk}`; else if (to === 'shilla' && sh) location.href = `/shilla.html?t=${tk}`;
+  if ((to === 'league' || to === 'prize') && state.card.league?.enabled) location.href = `/league.html?t=${tk}`; else if (to === 'play' && k) location.href = `/kitchen.html?t=${tk}`; else if (to === 'shilla' && sh) location.href = `/shilla.html?t=${tk}`;
   else { setTab('home'); if (to === 'pets') setTimeout(() => $('.pc-sc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); }
 };
 initSeason();
@@ -918,6 +930,7 @@ async function load({ quiet = false } = {}) {
       || sk(prev) !== sk(c) || JSON.stringify(prev.points) !== JSON.stringify(c.points) || JSON.stringify(prev.perms) !== JSON.stringify(c.perms)
       || prev.name !== c.name || JSON.stringify(prev.nameRequest) !== JSON.stringify(c.nameRequest) || JSON.stringify(prev.feedback) !== JSON.stringify(c.feedback)
       || JSON.stringify(prev.kitchen) !== JSON.stringify(c.kitchen) || JSON.stringify(prev.look) !== JSON.stringify(c.look) || JSON.stringify(prev.talk) !== JSON.stringify(c.talk)
+      || JSON.stringify(prev.league) !== JSON.stringify(c.league) || JSON.stringify(prev.startStamp) !== JSON.stringify(c.startStamp)
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet) render({ pop }); else if (changed) softRender({ pop });
     // النقاط الجديدة والرتبة تطلع ورا الدخولية مو فوكها

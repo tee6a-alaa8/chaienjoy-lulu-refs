@@ -3,12 +3,12 @@ import { firstName, stampsWord, pointsN, cupsWord, waLink, genderize } from './p
 
 export const POINTS_WHY = {
   welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع', quiet: 'زيارة بساعات الهدوء', review: 'تقييم Google',
-  review_old: 'تقييم Google', review_void: 'سحب نقاط التقييم', story: 'ستوري انستا', play: 'مطبخ لولو', shilla_meet: 'لمّة الشلّة', shilla_cup: 'كوب الشلّة', gift: 'هدية',
+  review_old: 'تقييم Google', review_void: 'سحب نقاط التقييم', story: 'ستوري انستا', play: 'مطبخ لولو', shilla_meet: 'لمّة الشلّة', shilla_cup: 'كوب الشلّة', league: 'جائزة دوري لولو', gift: 'هدية',
 };
-const BONUS_WHY = { gift: 'هدية', referral: 'دعا صديق', points: 'تعبّت النقاط', rankup: 'ترقية الرتبة', monthly: 'هدية أول الشهر', champion: 'بطل مطبخ لولو', draw: 'فاز بالسحب', owner: 'هدية المالك', birthday: 'هدية الميلاد' };
+const BONUS_WHY = { gift: 'هدية', referral: 'دعا صديق', points: 'تعبّت النقاط', rankup: 'ترقية الرتبة', monthly: 'هدية أول الشهر', champion: 'بطل مطبخ لولو', start: 'ختم البداية', draw: 'فاز بالسحب', owner: 'هدية المالك', birthday: 'هدية الميلاد' };
 const MESSAGE_KIND = {
   stamp: 'خبر الختم', reward: 'الكوب المجاني جاهز', rankup: 'رتبة جديدة', points: 'خبر النقاط', gift: 'هدية', referral: 'دعوة صديق', redeem: 'بالعافية', welcome: 'الترحيب', birthday: 'تهنئة الميلاد', winback: '«اشتقنالك»',
-  nudge: '«قرّبت»', pride: '«فخورين بيك»', gift_lastday: 'آخر يوم للهدية', monthly: 'هدية أول الشهر', champion: 'بطل المطبخ', broadcast: 'عرض للكل', direct: 'رسالة خاصة', friday: 'تهنئة الجمعة', ramadan: 'رمضان', occasion: 'تهنئة مناسبة', exam: 'دعاء الامتحانات', shilla: 'الشلّة', feedback: 'رد على رسالته', name: 'الاسم', fix: 'تصحيح', update: 'خبر التحديث الجديد',
+  nudge: '«قرّبت»', pride: '«فخورين بيك»', gift_lastday: 'آخر يوم للهدية', monthly: 'هدية أول الشهر', champion: 'بطل المطبخ', broadcast: 'عرض للكل', direct: 'رسالة خاصة', friday: 'تهنئة الجمعة', ramadan: 'رمضان', occasion: 'تهنئة مناسبة', exam: 'دعاء الامتحانات', shilla: 'الشلّة', league: 'دوري لولو', start: 'ختم البداية', feedback: 'رد على رسالته', name: 'الاسم', fix: 'تصحيح', update: 'خبر التحديث الجديد',
 };
 // كل سطر بالسجل: أيقونة، شنو صار، ومنو سوّاه. الأحدث أول
 export function historyRows(events = [], messages = [], card = {}, limit = 60) {
@@ -22,6 +22,7 @@ export function historyRows(events = [], messages = [], card = {}, limit = 60) {
       case 'stamp': return ['☕', stampsWord(n)];
       case 'bonus': return ['🎁', `${/^(rankup|monthly|champion|owner|draw)$/.test(e.staff) ? 'كوب هدية' : `${stampsWord(n)} هدية`}${BONUS_WHY[e.staff] ? `: ${BONUS_WHY[e.staff]}` : ''}`];
       case 'reward': return ['🏆', `كمّل الكارت: ${cupsWord(n)} مجاني`.replace('أكواب مجاني', 'أكواب مجانية')];
+      case 'prize': return ['🏅', 'استلم جائزته ويا شراء'];
       case 'redeem': return ['🥤', 'استلم كوبه المجاني'];
       case 'points': return [e.amount < 0 ? '➖' : '⭐', `${e.amount < 0 ? 'انسحبت' : 'انضافت'} ${pointsN(n)}: ${POINTS_WHY[e.staff] || e.staff || 'هدية'}`];
       case 'rankup': return ['👑', 'ارتفعت رتبته'];

@@ -2,6 +2,7 @@
 import { $, $$, api, esc, gx, confetti, fullCharImg, charImg } from './common.js';
 import { DRINKS, INGREDIENTS, CATEGORIES, MOVES, drinkById, stepsOf, amountSteps, accuracy, scoreRound, ingName, callName, ROUND_MS, hash, GUESTS, levelOf, starsNeeded, unlockOrder, minMs } from '/shared/kitchen.js';
 import { genderize } from '/shared/program.js';
+import { posName } from '/shared/league.js';
 import { createStage, stageArt, inTub } from './kitchen-stage.js';
 import { drawCup, fullLayers, loadCup, art, HEARTS } from './cup.js';
 import { pointsMoment } from './points-moment.js';
@@ -351,6 +352,7 @@ function result(R) {
   else if (R.stars) notes.push(`<div class="knote">${I.gift}<div>نقاط اليوم تنحسب من أحسن محاولة ${g('إلك', 'إلچ')}، وهاي ما غيرتها.</div></div>`);
   if (R.duel) { const o = R.duel; const f = o.gender === 'f'; const won = o.theirs != null && o.mine > o.theirs; const tie = o.mine === o.theirs;
     notes.unshift(`<a class="knote duel" href="${esc(crewUrl())}"><span class="big">${o.theirs == null ? '🎯' : won ? '👑' : tie ? '🤝' : '💪'}</span><div><b>${o.theirs == null ? `نتيجتك وصلت لـ${esc(o.name)}`.replace('نتيجتك', g('نتيجتك', 'نتيجتچ')) : won ? `${g('فزت', 'فزتي')} على ${esc(o.name)}!` : tie ? `تعادل ويا ${esc(o.name)}` : `${esc(o.name)} ${f ? 'فازت' : 'فاز'} هالمرة`}</b>${o.theirs == null ? `ننتظر ${f ? 'دورها' : 'دوره'}` : `<bdi dir="ltr">${o.mine} : ${o.theirs}</bdi>`} · ${g('شوف', 'شوفي')} الشلّة</div></a>`); }
+  if (R.race && !R.practice) notes.unshift(`<a class="knote duel" href="/league.html?t=${encodeURIComponent(token)}"><span class="big">${R.race.pos === 1 ? '👑' : '🏅'}</span><div><b>${R.race.pos === 1 ? g('إنت الأول بدوري لولو', 'إنتِ الأولى بدوري لولو') : `المركز ${posName(R.race.pos)} بدوري لولو`}</b>${R.race.line ? esc(R.race.line) : `${g('عندك', 'عندچ')} ${starsN(R.race.stars)} هذا الأسبوع. ${g('شوف المنصة', 'شوفي المنصة')}`}</div></a>`);
   const news = [...(R.opened || []).slice(0, 2).map((x) => `مشروب جديد: ${esc(drinkById(x).name)}`), ...(R.wear || []).slice(0, 2).map((x) => `${x.kind === 'color' ? 'لون ملابس جديد' : 'إكسسوار جديد'}: ${esc(x.name)}`)]; if (news.length) notes.push(`<div class="knote">${I.gift}<div><b>انفتح ${g('إلك', 'إلچ')}</b>${news.join(' · ')}</div></div>`);
   show(`<div class="khud" data-top><button class="kic out" data-a="card" aria-label="${outText()}">${I.back}<span>${toCrew() ? 'الشلّة' : 'الكارت'}</span></button><span style="flex:1"></span>${R.stars ? `<button class="kic" data-a="share" aria-label="${g('شارك', 'شاركي')} النتيجة">${I.share}</button>` : ''}${soundBtn()}</div>
     <div class="kduo res"><span style="width:44%"></span><button class="who" data-a="tap" aria-label="الضيف"></button></div>
@@ -390,7 +392,7 @@ function howto() {
 function rules() {
   const [a, b, c] = st.pointsFor; show(`${head('النقاط والقوانين')}<div class="kbody2"><div class="kbox"><h2>النقاط</h2><ul class="krules"><li>نجمة = ${pts(a)}، نجمتين = ${pts(b)}، 3 نجوم = ${pts(c)}.</li><li>${st.tries.total} محاولات باليوم، وتنحسب أحسن وحدة.</li><li>إذا انقطعت الجولة قبل ما تكمل، ما تنحسب محاولة (لحد مرتين باليوم).</li><li>تحدي الشلّة إله دوره، وما ياخذ من المحاولات ولا ينطي نقاط.</li><li>النقاط تنتظر ${st.pendingDays} أيام، وتنضاف من ${g('تشتري', 'تشترين')} والكاشير يحط الختم.</li><li>الحد ${st.month.cap} نقطة بالشهر، و100 نقطة = ختم.</li></ul></div>
     <div class="kbox"><h2>الدرجة من 100</h2><ul class="krules"><li>40 للترتيب، وكل غلطة تنقص 5.</li><li>40 للكمية المضبوطة.</li><li>20 للسرعة.</li><li>من 40 نجمة، من 65 نجمتين، ومن 85 ثلاث نجوم.</li></ul></div>
-    ${st.week.on ? '<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم.</li><li>الأول ياخذ كوب مجاني. إذا تعادلوا، يفوز اللي وصل أول.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>' : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو وترتيب تحضيرها بس. أرقام الميزان للعب وتتغير كل مرة، والمقادير الحقيقية سر المحل.</p></div>`);
+    ${st.week.on ? `<div class="kbox"><h2>بطل الأسبوع</h2><ul class="krules"><li>من السبت للجمعة، نجمع أحسن درجة من كل يوم${st.week.days < 7 ? `، وتنحسب أحسن ${st.week.days} أيام بس` : ''}.</li><li>الأول ياخذ كوب مجاني${st.week.buy ? ' ويا مشروب مدفوع' : ''}. إذا تعادلوا، يفوز ${st.week.days < 7 ? 'الأسرع' : 'اللي وصل أول'}.</li><li>موظفين المحل ما يدخلون بالترتيب.</li></ul></div>` : ''}<p class="muted" style="margin:0">اللعبة بيها مشروبات من المنيو وترتيب تحضيرها بس. أرقام الميزان للعب وتتغير كل مرة، والمقادير الحقيقية سر المحل.</p></div>`);
 }
 function drinks(cat = 'all') {
   const list = DRINKS.filter((d) => cat === 'all' || d.cat === cat); const map = new Map(st.drinks.map((x) => [x.id, x])); const day = drinkById(st.daily);

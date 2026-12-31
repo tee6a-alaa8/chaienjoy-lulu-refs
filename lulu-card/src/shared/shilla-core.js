@@ -108,6 +108,12 @@ export function createShilla(store, kitchen) {
     return store.all().map((s) => { const m = store.members(s.id); const c = m.length > 1 ? cupOf(s, m, week) : null; return c && c.have > 0 ? { id: s.id, name: s.name, emblem: s.emblem, avg: Math.round(c.avg * 10) / 10, members: m.length } : null; })
       .filter(Boolean).sort((a, b) => b.avg - a.avg || a.id - b.id).map((x, i) => ({ ...x, position: i + 1 }));
   }
+  // تبويب «الشلّة» بصفحة الدوري: أول ثلاث شلل، ومكان شلّته
+  function weekTop(card) {
+    if (!cfg().enabled) return { enabled: false }; const t = board(); const me = store.memberOf(card.id); const s = me && store.shilla(me.shilla_id); const v = (x) => ({ position: x.position, name: x.name, emblem: x.emblem, avg: x.avg, members: x.members, me: x.id === s?.id });
+    const mine = s ? t.find((x) => x.id === s.id) : null; const up = mine && t[mine.position - 2];
+    return { enabled: true, joined: Boolean(s), alone: Boolean(s) && store.members(s.id).length < 2, name: s?.name || null, emblem: s?.emblem || null, of: t.length, top: t.slice(0, 3).map(v), me: mine ? v(mine) : null, need: up ? Math.round((up.avg - mine.avg) * 10) / 10 : 0 };
+  }
   const lastWinner = () => { const b = board(ymdPlus(weekStart(today()), -7))[0]; return b || null; };
 
   // ---------- العرض ----------
@@ -240,6 +246,6 @@ export function createShilla(store, kitchen) {
   };
   function act(card, name, body) { if (!Object.hasOwn(ACTS, name)) throw err(card, 'bad_act', 'هالطلب مو موجود', 404); return ACTS[name](card, body && typeof body === 'object' ? body : {}); }
 
-  return { act, view, brief, preview, create, join, leave, remove, edit, post, heart, rsvp, duel, seen, mute, report, onStamp, onRound, takePending, duelTurns, admin, adminDelete, adminReportDone, forget, cupOf, board };
+  return { act, view, brief, weekTop, preview, create, join, leave, remove, edit, post, heart, rsvp, duel, seen, mute, report, onStamp, onRound, takePending, duelTurns, admin, adminDelete, adminReportDone, forget, cupOf, board };
 }
 export const DUEL_DRINKS = DRINKS.length;

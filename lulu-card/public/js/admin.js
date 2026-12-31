@@ -1,6 +1,7 @@
 // لوحة تحكم صاحب المحل: الأرقام، الرتب والتصنيفات، الرسائل (إشعار + واتساب)، الأوفياء والسحوبات، الإعدادات
 import { $, $$, api, esc, toast, relTime, fmtDate, fmtDateTime, fmtBirthday, confirmDialog, confetti, customersN, visitsN, charImg, figureHtml, apiImg, moonHtml, cardsWord, mountMaker, chime, primeAudio, enableStaffPush, keepTyping } from './common.js';
 import { loadGame } from './admin-game.js';
+import { loadLeague } from './admin-league.js';
 import { loadSeasons } from './admin-seasons.js';
 import { loadClaims } from './review-claims.js';
 import { openCustomerFile } from './customer-file.js';
@@ -45,6 +46,7 @@ function showTab(name) {
   if (name === 'wallet') loadWallet();
   if (name === 'team') loadTeam();
   if (name === 'game') loadGame();
+  if (name === 'league') loadLeague();
   if (name === 'seasons') loadSeasons();
   history.replaceState(null, '', `#${name}`);
 }
@@ -700,7 +702,7 @@ async function loadSettings() {
           <div class="stack" id="tiersBox">${tiersEditor(s.tiers)}</div>
           ${sw('rankup_gift', 'كوب هدية لما يوصل الزبون لرتبة 💚 يشم وفوك', s.rankup_gift)}
           ${sw('emperor_monthly', 'كوب مجاني كل شهر لرتبة 👑 الإمبراطور', s.emperor_monthly)}
-          ${sw('leaderboard_public', 'الزبائن يشوفون لوحة الأوفياء (الاسم الأول بس)', s.leaderboard_public)}
+          ${sw('leaderboard_public', 'لوحة الأوفياء القديمة (لحد ما يبدي الدوري)', s.leaderboard_public)}
           <button type="button" class="btn ghost small" id="resetTiers">رجوع للرتب الأصلية</button>
         </div>
         <div class="card stack"><h3>⏳ مدة الهدايا</h3>

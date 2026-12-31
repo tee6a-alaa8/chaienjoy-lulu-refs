@@ -19,6 +19,7 @@ import { seasonFor } from './shared/occasions.js';
 import { ideasView, IDEA_MAX } from './shared/ideas.js';
 import { kitchen as Kit } from './kitchen.js';
 import { shilla as Sh } from './shilla.js';
+import { league as Lg } from './league.js';
 
 const CODE_ALPHABET = 'ACDEFHJKMNPRTUVWXY34679'; // بدون حروف تتشابه (O/0، I/1، B/8...)
 const RECENT_STAMP_SECONDS = 45;
@@ -199,8 +200,9 @@ export function publicCard(card, settings = getSettings()) {
     "SELECT type, amount, staff, at FROM events WHERE card_id = ? AND type IN ('stamp','redeem','bonus','reward','rankup','points','gift_expired','name') ORDER BY id DESC LIMIT 15",
   ).all(card.id);
   const status = statusOf(card);
-  const friends = Sh.brief(card); const kitchen = Kit.brief(card, settings);
-  const board = settings.leaderboard_public
+  const friends = Sh.brief(card); const kitchen = Kit.brief(card, settings); const race = Lg.brief(card);
+  // لوحة الأوفياء القديمة تبقى لحد ما يبدي الدوري، وبعدها «زبون الشهر» بصفحة الدوري
+  const board = settings.leaderboard_public && !(race && !race.soon)
     ? leaderboard({ limit: 5 }).map((r) => ({ position: r.position, firstName: r.firstName || 'صديق لولو', avatar: r.avatar.kind === 'char' ? r.avatar : { kind: 'initial' }, tier: r.tier, cardsDone: r.cardsDone, me: r.code === card.code }))
     : [];
   return {
@@ -256,6 +258,8 @@ export function publicCard(card, settings = getSettings()) {
     kitchen,
     look: kitchen.look || Kit.lookOf(card, settings),
     shilla: friends,
+    league: race,
+    startStamp: Lg.startOf(card.id),
     talk: Kit.talk(card, settings, kitchen, friends),
     history,
   };
@@ -297,6 +301,7 @@ export function staffCard(card, settings = getSettings()) {
     occupation: card.occupation || null,
     instagram: card.instagram || null,
     permsMissing: missingPerms(card, settings),
+    prizes: Lg.activePrizes(card.id).map((p) => Lg.prizeView(p, card)), startStamp: Lg.startOf(card.id),
     paused: Boolean(card.paused_at),
     isStaff: Boolean(card.is_staff),
     staffCup: staffCupState(card, settings),
@@ -393,7 +398,7 @@ export function setAvatarChoice(card, avatar) {
 export function deleteCard(card) {
   const db = getDb();
   Sh.forget(card.id); // يطلع من شلته أول
-  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions', 'shilla_points', 'shilla_reports']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
+  for (const t of ['events', 'card_messages', 'push_subs', 'apple_regs', 'google_objects', 'wa_messages', 'gift_cups', 'name_requests', 'review_claims', 'feedback', 'surveys', 'play_rounds', 'play_points', 'play_stickers', 'play_missions', 'play_champions', 'shilla_points', 'shilla_reports', 'league_members', 'league_results', 'league_months', 'prizes', 'start_stamps']) db.prepare(`DELETE FROM ${t} WHERE card_id = ?`).run(card.id);
   db.prepare('UPDATE orders SET card_id = NULL WHERE card_id = ?').run(card.id); // الطلب يبقى للحسابات، بدون ربطه بالكارت
   db.prepare('DELETE FROM cards WHERE id = ?').run(card.id);
 }
@@ -445,12 +450,15 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
       throw new LoyaltyError('recent_stamp', `انضاف ختم لهذا الكارت قبل ${secs} ثانية. متأكد تريد تضيف مرة ثانية؟`, 409, { seconds: secs });
     }
   }
-  const firstEver = card.total_stamps === 0;
+  const firstEver = card.total_stamps === 0; const place = Lg.mark(card.id); // مكانه بالدوري قبل هاي الزيارة
   let { earned, rankUp } = applyStamps(card.id, n, 'stamp', staff);
   db.prepare('UPDATE cards SET visits = visits + 1, last_visit_at = ? WHERE id = ?').run(nowIso(), card.id);
 
   const settings = getSettings();
   // نقاط الزيارة: ساعات الهدوء، والحماس (عدة زيارات بأسبوع)
+  // ختم البداية: هدية أول شراء (المالك أرسلها للي سجل وما اشترى)
+  const started = Lg.takeStart(card.id, n);
+  if (started) { const r = applyStamps(card.id, 1, 'bonus', 'start'); earned += r.earned; rankUp = rankUp || r.rankUp; }
   const visitPoints = settings.points_enabled ? visitBonuses(card.id, settings) : [];
   for (const vp of visitPoints) {
     const r = addPointsRaw(card.id, vp.points, vp.reason, staff, settings);
@@ -467,7 +475,7 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
   }
   // الشلّة: 3 أصدقاء اشتروا بنفس اليوم، ونقاط الكوب الكبير المعلقة
   if (settings.points_enabled) {
-    for (const [reason, points] of [['shilla_meet', Sh.onStamp(card.id)], ['shilla_cup', Sh.takePending(card.id)]]) {
+    for (const [reason, points] of [['shilla_meet', Sh.onStamp(card.id)], ['shilla_cup', Sh.takePending(card.id)], ['league', Lg.takePoints(card.id)]]) {
       if (!points) continue;
       const r = addPointsRaw(card.id, points, reason, staff, settings);
       visitPoints.push({ reason, points });
@@ -476,11 +484,11 @@ export async function addStamps(card, { count = 1, staff = null, force = false, 
     }
   }
   const sticker = drink ? Kit.giveSticker(card.id, drink) : null;
-  const updated = getCardById(card.id);
+  const updated = getCardById(card.id); const race = Lg.onStars(card.id, place);
   const body = stampMessage({
     name: updated.name, gender: updated.gender, left: perOf(settings) - updated.stamps, reward: rewardName(settings, updated.gender),
     earned, rankUp, rankGift: Boolean(rankUp?.gift), giftUntil: rankUp?.giftUntil, id: updated.id, turn: updated.visits,
-  }) + pointsSuffix(updated, visitPoints, settings) + (sticker?.fresh ? ` · ملصق جديد ${updated.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '');
+  }) + pointsSuffix(updated, visitPoints, settings) + (sticker?.fresh ? ` · ملصق جديد ${updated.gender === 'f' ? 'بألبومچ' : 'بألبومك'}: ${sticker.name} 🧋` : '') + (started ? ` · 🌱 ختم البداية: ختم ثاني هدية` : '') + (race?.line && !rankUp && !earned ? ` · ${race.line}` : '');
   const kind = rankUp ? 'rankup' : earned ? 'reward' : 'stamp';
   const delivery = await sendToCard(updated, kind, body, { setOffer: false });
 
@@ -568,7 +576,7 @@ function visitBonuses(cardId, settings) {
   return out;
 }
 
-const VISIT_WHY = { play: '🧋 نقاط اللعب', shilla_meet: '👯 لمّة الشلّة', shilla_cup: '🧋 كوب الشلّة' };
+const VISIT_WHY = { play: '🧋 نقاط اللعب', shilla_meet: '👯 لمّة الشلّة', shilla_cup: '🧋 كوب الشلّة', league: '🏆 دوري لولو' };
 function pointsSuffix(card, visitPoints, settings) {
   if (!visitPoints.length) return '';
   const f = card.gender === 'f';
@@ -577,7 +585,7 @@ function pointsSuffix(card, visitPoints, settings) {
   return ` · ${why}: +${pointsN(sum)} ⭐ (${f ? 'عندچ' : 'عندك'} ${card.points} من ${Number(settings.points_per_stamp) || 100})`;
 }
 
-const POINT_REASON = { play: '🧋 مطبخ لولو', shilla_meet: '👯 تلاقيتوا بالمحل', shilla_cup: '🧋 امتلى كوب الشلّة', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
+const POINT_REASON = { play: '🧋 مطبخ لولو', shilla_meet: '👯 تلاقيتوا بالمحل', shilla_cup: '🧋 امتلى كوب الشلّة', league: '🏆 دوري لولو', welcome: '🎉 هدية الانضمام', notify: '🔔 تفعيل الإشعارات', location: '📍 تفعيل الموقع', birthday: '🎂 يوم الميلاد', streak: '🔥 زيارات الأسبوع', quiet: '🌙 زيارة بساعات الهدوء', review: '✍️ التقييم على Google' };
 
 // يرسل خبر النقاط للزبون (ويا الختم الهدية إذا تعبى الكوب)
 // gift: نقاط هدية من الكاشير أو صاحب المحل. توصل إشعار دائماً، ويا السبب إذا انكتب (why)
@@ -810,6 +818,20 @@ export async function useBirthdayGift(card, { staff = null } = {}) {
   const body = updated.gender === 'f' ? `بالعافية 💛 استمتعي بهدية ميلادچ: ${gift.text} 🎂` : `بالعافية 💛 استمتع بهدية ميلادك: ${gift.text} 🎂`;
   await sendToCard(updated, 'redeem', body, { setOffer: false, notify: false });
   return { card: updated, gift };
+}
+
+// الكاشير ينطي جائزة الدوري (إضافة مجانية أو كوب) ويا شراء
+export async function usePrize(card, prizeId, { staff = null } = {}) {
+  mustBeOpen(card); const a = actorNow();
+  Lg.checkPrize(card, prizeId);
+  const no = a.strict ? cleanOrderNo(a.orderNo) : null; // جائزة وحدة بكل طلب، حتى كل جائزة تجيب شراء
+  if (no && getDb().prepare("SELECT 1 FROM events WHERE order_no = ? AND type = 'prize' AND at >= ?").get(no, daysAgoIso(1))) throw new LoyaltyError('one_prize', 'جائزة وحدة بكل طلب. الثانية تبقى بالكارت للطلب الجاي', 409);
+  claimOrder('prize');
+  const p = Lg.handOver(card, prizeId, { staff, staffId: a.id > 0 ? a.id : null, orderNo: a.orderNo || null });
+  logEvent(card.id, 'prize', 1, staff);
+  const fresh = getCardById(card.id); touch(card.id);
+  await sendToCard(fresh, 'redeem', genderize(`بالعافية 💛 [استمتع|استمتعي] بجائزة ${p.label}: ${p.text}`, fresh.gender), { setOffer: false, notify: false });
+  return { card: fresh, prize: p };
 }
 
 // هدية من صاحب المحل (تعويض، مسابقة، سحب)
@@ -1386,7 +1408,7 @@ export async function storyPoints(card, { staff = null } = {}) {
 
 // ---------- سجل الأختام والأكواب المجانية (للمراجعة) ----------
 const REVIEW_TYPES = {
-  stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', bonus: 'ختم/كوب هدية', points: 'نقاط', fix_stamp: 'تصحيح أختام', fix_points: 'تصحيح نقاط', fix_cup: 'تصحيح كوب',
+  stamp: 'ختم', redeem: 'كوب مجاني', bday_used: 'هدية ميلاد', staff_cup: 'كوب موظف', prize: 'جائزة الدوري', bonus: 'ختم/كوب هدية', points: 'نقاط', fix_stamp: 'تصحيح أختام', fix_points: 'تصحيح نقاط', fix_cup: 'تصحيح كوب',
 };
 export function reviewList({ type = 'all', staffId = null, from = null, to = null, q = '', limit = 200, core = false } = {}) {
   const kinds = core ? ['stamp', 'redeem', 'staff_cup', 'bday_used'] : Object.keys(REVIEW_TYPES); // core: عمليات الكاشير فقط (بدون النقاط والهدايا)

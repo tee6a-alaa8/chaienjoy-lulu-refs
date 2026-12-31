@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
 import { GAME_DEFAULTS } from './shared/kitchen.js';
 import { SHILLA_DEFAULTS } from './shared/shilla.js';
+import { LEAGUE_DEFAULTS } from './shared/league.js';
 import { BIRTHDAY_TEXTS_M, BIRTHDAY_TEXTS_F, WINBACK_TEXTS_M, WINBACK_TEXTS_F, NUDGE_TEXTS_M, NUDGE_TEXTS_F, NEARBY_M, NEARBY_F } from './shared/lines.js';
 import { SEASON_DEFAULTS, FRIDAY_GREETINGS_M, FRIDAY_GREETINGS_F } from './shared/occasions.js';
 import { RETIRED_LINES, PAST_DEFAULTS } from './retired-lines.js';
@@ -61,6 +62,9 @@ CREATE TABLE IF NOT EXISTS cards (
   perms_free INTEGER NOT NULL DEFAULT 0, -- 1 = المالك أعفاه من شرط الإشعارات والموقع
   paused_at TEXT,                   -- متى المالك وقّف الكارت مؤقتاً (null = شغّال)
   paused_why TEXT,
+  league_nick TEXT,                 -- الدوري: لقب جاهز بدل الاسم (src/shared/league.js)
+  league_hide INTEGER NOT NULL DEFAULT 0,
+  league_mute INTEGER NOT NULL DEFAULT 0,
   home TEXT,
   look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
@@ -245,6 +249,24 @@ CREATE TABLE IF NOT EXISTS play_champions (
   score INTEGER NOT NULL,
   at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS league_groups (  -- دوري لولو: مجموعة الأسبوع (20 زبون). prizes: الجائزة انحجزت من سقف الشهر
+  id INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT NOT NULL, grp INTEGER NOT NULL, level INTEGER NOT NULL DEFAULT 0, band INTEGER NOT NULL DEFAULT 0,
+  prizes INTEGER NOT NULL DEFAULT 1, closed_at TEXT, UNIQUE (week, grp)
+);
+CREATE TABLE IF NOT EXISTS league_members (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT NOT NULL, grp INTEGER NOT NULL, level INTEGER NOT NULL DEFAULT 0, card_id TEXT NOT NULL, joined_at TEXT NOT NULL, UNIQUE (week, card_id)
+);
+CREATE TABLE IF NOT EXISTS league_results (  -- نتيجة الأسبوع: المركز، والدوري الجاي، والجائزة
+  id INTEGER PRIMARY KEY AUTOINCREMENT, week TEXT NOT NULL, card_id TEXT NOT NULL, grp INTEGER NOT NULL, level INTEGER NOT NULL, pos INTEGER NOT NULL, n INTEGER NOT NULL, stars INTEGER NOT NULL,
+  move INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL DEFAULT 0, prize_id INTEGER, seen_at TEXT, told_at TEXT, at TEXT NOT NULL, UNIQUE (week, card_id)
+);
+CREATE TABLE IF NOT EXISTS league_months (month TEXT PRIMARY KEY, card_id TEXT NOT NULL, stars INTEGER NOT NULL, prize_id INTEGER, told_at TEXT, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS prizes (  -- جوائز ما تنصرف إلا ويا شراء: إضافة مجانية، كوب، أو نقاط. cups: كم كوب مدفوع وياها
+  id INTEGER PRIMARY KEY AUTOINCREMENT, card_id TEXT NOT NULL, source TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL DEFAULT 1, day TEXT NOT NULL, until TEXT NOT NULL,
+  used_at TEXT, staff TEXT, staff_id INTEGER, order_no TEXT, cups INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS prizes_card ON prizes(card_id, until);
+CREATE TABLE IF NOT EXISTS start_stamps (card_id TEXT PRIMARY KEY, until TEXT NOT NULL, sent_at TEXT NOT NULL, used_at TEXT, cups INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS draws (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT,
@@ -477,6 +499,7 @@ export const DEFAULT_SETTINGS = {
   rankup_gift: true, // كوب هدية لما يوصل لرتبة جديدة من "يشم" وفوك
   emperor_monthly: true, // كوب مجاني كل شهر لأعلى رتبة
   ...SHILLA_DEFAULTS, // شلّة لولو: نقاط الكوب الكبير ونتلاقى بالمحل
+  ...LEAGUE_DEFAULTS, // دوري لولو: الجوائز والسقف بالشهر وساعات النجوم الدبل
   ...GAME_DEFAULTS, // مطبخ لولو: المحاولات والنقاط والحد الشهري وصنف اليوم
   exam_from: '', exam_to: '', // فترة امتحانات الطلاب (YYYY-MM-DD)، الشخصية تشجعهم بيها
   leaderboard_public: true, // الزبون يشوف لوحة الأوفياء (الاسم الأول بس)
@@ -523,6 +546,7 @@ const V3_COLUMNS = {
 const V4_COLUMNS = {
   is_staff: 'INTEGER NOT NULL DEFAULT 0', staff_at: 'TEXT', occupation: 'TEXT', instagram: 'TEXT', profile_at: 'TEXT', survey_at: 'TEXT', look: 'TEXT', greet_off: 'INTEGER NOT NULL DEFAULT 0',
   perms_free: 'INTEGER NOT NULL DEFAULT 0', paused_at: 'TEXT', paused_why: 'TEXT', // المالك: أعفاه من شرط التفعيل، أو وقّف كارته مؤقتاً
+  league_nick: 'TEXT', league_hide: 'INTEGER NOT NULL DEFAULT 0', league_mute: 'INTEGER NOT NULL DEFAULT 0', // الدوري: لقب جاهز، إخفاء الاسم، وإيقاف إشعاراته
   home: 'TEXT', // الرابط اللي الزبون سجل منه (src/home.js)
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };

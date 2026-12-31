@@ -9,6 +9,7 @@ import { hearts } from './pets.js';
 import { roomHtml, fitRoom, launching } from './launch.js';
 import { drinkById, STYLES } from '/shared/kitchen.js';
 import { dropsN } from '/shared/shilla.js';
+import { starsN, posName } from '/shared/league.js';
 import { characterByKey, MAKER } from '/shared/program.js';
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -204,6 +205,17 @@ async function onSheet(e) {
 async function save(o) { try { const r = await api(`/card/${encodeURIComponent(ctx.token)}/look`, { method: 'PUT', body: o }); ctx.setCard(r.card); await dress(); } catch (err) { toast(err.message, 'err'); } }
 
 // ---------- شلّة لولو ----------
+// ---------- دوري لولو: مكانه، وشگد باقي، وخطوة وحدة ----------
+export function leagueCard(c, g) {
+  const l = c.league; if (!l?.enabled) return ''; const url = `/league.html?t=${encodeURIComponent(ctx.token)}`;
+  const pic = (p) => `<i class="${p.me ? 'me' : ''}"><img src="${esc(p.char ? charImg(p.char, p.stage || 0) : 'img/live/luna-0.webp')}" alt=""><small class="tnum">${p.pos}</small></i>`;
+  const box = (cls, img, small, title, text, btn, side = '') => `<section class="lgc ${cls}" aria-labelledby="lgT"><a href="${esc(url)}"><img class="bd" src="${img}" alt="" width="259" height="280"><span class="tx"><small>${small}</small><b id="lgT">${title}</b><span>${text}</span></span>${side}<em>${btn}</em></a></section>`;
+  if (l.result) return box('won', 'img/league/trophy.webp', 'دوري لولو', 'نتيجة الأسبوع طلعت!', g('شوف مركزك والمنصة', 'شوفي مركزچ والمنصة'), g('شوف النتيجة', 'شوفي النتيجة'));
+  if (l.soon) return box('', l.level.img, 'جديد', 'دوري لولو', `يبدي ${esc(l.fromLabel)}. كل كوب وكل جولة نجوم، والفايزين يربحون كل سبت.`, 'شنو هذا؟');
+  if (!l.in) return box('', l.level.img, `الدوري ${l.level.name}`, g('ادخل سباق الأسبوع', 'ادخلي سباق الأسبوع'), `أول كوب أو جولة بالمطبخ ${g('تدخلك', 'تدخلچ')}. الجائزة ${g('تنتظرك', 'تنتظرچ')} السبت.`, g('شوف الدوري', 'شوفي الدوري'));
+  const n = l.next; return box('in', l.level.img, `الدوري ${l.level.name}`, l.me.pos === 1 ? `${g('إنت', 'إنتِ')} ${posName(1, c.gender)} 👑` : `المركز ${posName(l.me.pos)}`, n ? `باقي ${starsN(n.need)} ${g('وتعبر', 'وتعبرين')} ${esc(n.name)}. ${esc(n.step)}.` : l.n < 2 ? 'الباقين ينضمون ويا أول كوب أو جولة إلهم.' : `${g('خليك', 'خليچ')} فوق لحد الجمعة بالليل.`, g('شوف المنصة', 'شوفي المنصة'), `<span class="tp" aria-hidden="true">${l.top.map(pic).join('')}</span>`);
+}
+
 export function shillaCard(c, g) {
   const s = c.shilla; if (!s?.enabled) return ''; const f = (m) => `<img src="${esc(m.char ? fullCharImg(m.char, m.stage || 0) : 'img/live/luna-0.webp')}" alt="" loading="lazy">`;
   if (!s.joined) return `<section class="shc new" aria-labelledby="shT"><a href="${esc(shillaUrl())}"><span class="crew" aria-hidden="true"><img src="img/stickers/leo-top.webp" alt=""><img src="img/stickers/lulu-cheer.webp" alt=""><img src="img/stickers/bunduq-toast.webp" alt=""></span>
@@ -224,7 +236,7 @@ export function kitchenCard(c, g) {
       <em>${left ? `${g('العب هسه', 'العبي هسه')}<i>${left === 1 ? 'آخر محاولة' : left === 2 ? 'محاولتين' : `${left} محاولات`}</i>` : g('تدرب بدون نقاط', 'تدربي بدون نقاط')}</em></span></a>
     ${p.points ? `<div class="kc-p${p.lastDay ? ' last' : ''}">${ICON.gift}<span><b>${ptsN(p.points)} ${g('تنتظر زيارتك', 'تنتظر زيارتچ')}</b><small>${p.lastDay ? `${ptsN(p.lastDay)} تنتهي اليوم` : `${g('اشترِ أي مشروب', 'اشتري أي مشروب')} لحد ${dayLabel(p.until)} وتنضاف`}</small></span></div>` : ''}
     <div class="kc-t">
-      <a href="${esc(kitchenUrl('week'))}">${ICON.cupwin}<b>${k.week?.me ? `المركز ${k.week.me.position}` : 'بطولة الأسبوع'}</b><small>${k.week?.me ? `من ${k.week.players}` : 'الفوز كوب مجاني'}</small></a>
+      <a href="${esc(kitchenUrl('week'))}">${ICON.cupwin}<b>${k.week?.me ? `المركز ${k.week.me.position}` : 'بطل المطبخ'}</b><small>${k.week?.me ? `من ${k.week.players}` : 'الفوز كوب مجاني'}</small></a>
       <a href="${esc(kitchenUrl('album'))}">${ICON.book}<b>${k.album.have} من ${k.album.total}</b><small>ألبوم المنيو</small><i style="--v:${pct(k.album.have, k.album.total)}%"></i></a>
       ${m ? `<div>${m.done ? ICON.check : ICON.flag}<b>${m.done ? 'كملت المهمة' : `${m.have} من ${m.goal}`}</b><small>${esc(m.text)}</small><i style="--v:${pct(m.have, m.goal)}%"></i></div>` : ''}
     </div>

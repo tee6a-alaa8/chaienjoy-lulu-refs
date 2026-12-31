@@ -20,7 +20,12 @@
   .hero h1{margin:14px 0 6px}
   .hero p.tag{font-size:17px;margin:0 0 14px;color:var(--gold-light);font-weight:700}
   .shop{position:relative;margin:0 -16px;border-radius:22px 22px 0 0;overflow:hidden;border:1px solid rgba(255,217,138,.35);border-bottom:0}
-  .shop img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+  /* المحل بقياسه، وفيلم الشاشة فوق شاشته بالضبط (نسبها من نفس الرسمة) */
+  .shop .fr{position:relative;width:100%;aspect-ratio:1600/1067}
+  .shop img{position:absolute;inset:0;width:100%;height:100%}
+  .shop video{position:absolute;left:37.9%;top:25.54%;width:24.2%;height:22.69%;object-fit:cover;opacity:0;transition:opacity .6s}
+  .shop video.on{opacity:1}
+  @media (max-width:560px){.shop .fr{width:auto;margin-inline:-18%}}
   .perks{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
   .perks .pill{font-size:14px}
   .note{margin-top:12px}
@@ -49,7 +54,7 @@
     <div id="logo"></div>
     <h1 id="title">كارت الوفاء</h1>
     <p class="tag" id="tag">اجمع 10 أختام وبعدها الكوب المجاني علينا 🎁</p>
-    <div class="shop"><img src="/img/shop.webp" alt="رسمة واجهة CHA i ENJOY بالموصل بالليل، بفوانيسها الحمرا" width="1600" height="1067"></div>
+    <div class="shop"><div class="fr"><img src="/img/shop.webp" alt="واجهة CHA i ENJOY بالموصل بالليل، وعائلة لولو تستقبلكم بالباب" width="1600" height="1067"><video id="holo" src="/img/room/holo.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
   </div>
 </header>
 

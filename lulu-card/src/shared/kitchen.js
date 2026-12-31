@@ -223,15 +223,20 @@ export const unlockOrder = () => ORDER.slice();
 export const weekStart = (ymd) => ymdPlus(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 1) % 7));
 export const weekEnd = (ymd) => ymdPlus(weekStart(ymd), 6);
 // days: [{ card_id, ymd, best, at }] لأسبوع واحد. المجموع = أحسن درجة بكل يوم، والتعادل يفوز بيه اللي وصل للمجموع أول
-export function weekBoard(days) {
+// top: كم يوم ينحسب من الأسبوع. ويا الدوري: أحسن 4 أيام بس، حتى اللي فاته يوم بعده يگدر يفوز، والتعادل للأسرع
+export const BEST_DAYS = 4;
+export function weekBoard(days, top = 7) {
   const m = new Map();
   for (const r of days) {
     if (!(r.best > 0)) continue;
-    const x = m.get(r.card_id) || { cardId: r.card_id, total: 0, days: 0, at: '' };
-    x.total += r.best; x.days++; if (r.at > x.at) x.at = r.at;
+    const x = m.get(r.card_id) || { cardId: r.card_id, list: [], at: '' };
+    x.list.push(r); if (r.at > x.at) x.at = r.at;
     m.set(r.card_id, x);
   }
-  return [...m.values()].sort((a, b) => b.total - a.total || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((x, i) => ({ ...x, position: i + 1 }));
+  return [...m.values()].map(({ list, ...x }) => {
+    const l = list.sort((a, b) => b.best - a.best || (a.ms || 0) - (b.ms || 0)).slice(0, top);
+    return { ...x, total: l.reduce((a, r) => a + r.best, 0), days: list.length, ms: l.reduce((a, r) => a + (r.ms || 0), 0) };
+  }).sort((a, b) => b.total - a.total || (top < 7 ? a.ms - b.ms : 0) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)).map((x, i) => ({ ...x, position: i + 1 }));
 }
 export function streakOf(days, today) {
   const set = new Set(days.map((r) => r.ymd));

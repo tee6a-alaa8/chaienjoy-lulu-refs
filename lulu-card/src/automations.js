@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
 import { crownChampion } from './kitchen.js';
+import { league, ensureLeagueStart } from './league.js';
 import { refreshWallets } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
@@ -136,12 +137,14 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
     const cups = db.prepare('SELECT * FROM gift_cups WHERE until = ? AND used_at IS NULL AND expired_at IS NULL AND reminded_at IS NULL ORDER BY id').all(lp.ymd);
     const bdays = db.prepare('SELECT id FROM cards WHERE bday_gift IS NOT NULL AND bday_gift_used_at IS NULL AND bday_gift_until = ?').all(lp.ymd);
     const since = daysAgoIso(0.8, now.getTime());
-    const ids = [...new Set([...cups.map((c) => c.card_id), ...bdays.map((r) => r.id)])].filter((id) => !done.has(id));
+    const prizes = db.prepare('SELECT * FROM prizes WHERE until = ? AND used_at IS NULL ORDER BY id').all(lp.ymd); // جوائز الدوري اللي تنتهي اليوم
+    const ids = [...new Set([...cups.map((c) => c.card_id), ...prizes.map((p) => p.card_id), ...bdays.map((r) => r.id)])].filter((id) => !done.has(id));
     const cards = ids.map((id) => db.prepare('SELECT * FROM cards WHERE id = ?').get(id)).filter((c) => c
       && !db.prepare("SELECT 1 FROM card_messages WHERE card_id = ? AND kind = 'gift_lastday' AND at >= ?").get(c.id, since));
     const itemsOf = (c) => {
       const list = cups.filter((x) => x.card_id === c.id).map((x) => giftCupLabel(x.source, c.gender));
       if (c.bday_gift && !c.bday_gift_used_at && c.bday_gift_until === lp.ymd) list.push(`🎂 ${c.gender === 'f' ? 'هدية ميلادچ' : 'هدية ميلادك'} (${c.bday_gift})`);
+      for (const p of prizes.filter((x) => x.card_id === c.id)) { const v = league.prizeView(p, c); list.push(`${v.label}: ${v.text}`); }
       return list.join(' و');
     };
     result.lastday = await sendMany(cards, 'gift_lastday',
@@ -186,10 +189,15 @@ export async function refreshAllWallets() {
   return refreshed;
 }
 
+// دوري لولو: أول تشغيل يحدد السبت اللي يبدي بيه، ويوم السبت يقفل الأسبوع ويرسل النتائج، والجمعة المسا «آخر ساعات»
+export function leagueTick(now = new Date()) { ensureLeagueStart(now); return league.timed(); }
+
 export function startScheduler() {
   if (!config.automationsEnabled) return;
+  try { ensureLeagueStart(); } catch (e) { console.error('[league] failed', e); }
   const tick = () => sweepGiftCups().catch((e) => console.error('[gifts] failed', e))
     .then(() => runAutomations()).then((r) => { if (!r.skipped) console.log('[auto]', JSON.stringify(r)); })
+    .then(() => leagueTick())
     .catch((e) => console.error('[auto] failed', e));
   setTimeout(tick, 5000).unref();
   setInterval(tick, 10 * 60 * 1000).unref();

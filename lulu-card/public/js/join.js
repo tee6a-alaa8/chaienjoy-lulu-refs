@@ -224,3 +224,10 @@ if (invite) {
       <p>${s.full ? 'الشلّة كملت، بس تكدرون تسوون شلّة ثانية بعد التسجيل.' : `بيها ${esc(who)}. نسولف ونلعب سوية، ونربح نقاط لمشروب مجاني.`}</p>${s.full ? '' : saved ? `<a class="btn block" href="/shilla.html?t=${encodeURIComponent(saved)}&join=${invite}">ادخل الشلّة</a>` : '<small>سجّلوا الكارت تحت، وتدخلون الشلّة مباشرة. الأصدقاء يشوفون الاسم الأول والشخصية والنتيجة بس.</small>'}`;
   }).catch(() => toast('رمز دعوة الشلّة انتهى. اطلبوا دعوة جديدة من صديقكم.', 'err'));
 }
+
+// فيلم شاشة الواجهة: يشتغل بس لمن المحل ظاهر، ويبقى مكانه الرسمة إذا الموبايل ما يريد حركة أو يوفّر بيانات
+const holo = $('#holo');
+if (holo && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData && 'IntersectionObserver' in window) {
+  holo.addEventListener('playing', () => holo.classList.add('on'), { once: true });
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) holo.play().catch(() => {}); else holo.pause(); }, { threshold: .15 }).observe(holo.parentElement);
+}

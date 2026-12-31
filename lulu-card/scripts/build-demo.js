@@ -65,6 +65,7 @@ const sharedPlugin = {
 // الصور والأصوات. صفحة التجربة تتحمل 512 ملف، فالملفات اللي يطلبها الكود بس (مو الـ HTML) تنلزق ورا بعض بملفات أقل،
 // والبديل (mock.js) يقص كل وحدة من مكانها: [الملف، البداية، الطول]
 for (const dir of ['img', 'icons', 'snd', 'clips']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
+for (const f of ['icon-512.png', 'maskable-512.png', 'wallet-logo.png', 'wallet-wide.png']) fs.rmSync(path.join(out, 'icons', f)); // للتنصيب والمحفظة بس، التجربة ما تطلبها
 const PACK = {};
 function pack(target, files) {
   const parts = []; let at = 0;
@@ -76,19 +77,19 @@ pack('snd/all.mp3', inDir('snd', /\.mp3$/));
 // الشخصيات من رتبة 1 لـ 4 تنطلب من محرك الحركة بس، فصورتها تنزل ويا خرائطها بملف واحد (رتبة 0 والكريسمس يستعملها الـ HTML هم)
 for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.replace('.m.webp', '.webp')] : []), m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f))));
 for (const [name, re] of [['bits', /^bit-/], ['pours', /^(pour|sauce)-/], ['top', /^(g|e|hc)-|^(lid|film|clid|cpaper|print)\.webp$/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re)); // الصحون والأباريق يطلبها الـ HTML، فتبقى ملفات
-const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 5) pack(`img/kitchen/fill-${i / 5}.webp`, fills.slice(i, i + 5));
+const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 7) pack(`img/kitchen/fill-${i / 7}.webp`, fills.slice(i, i + 7));
 // أفلام لونا وبندق: الحركة الهادية للاثنين بملف (تنزل أول شي)، وحركات كل واحد بملف
 for (const [name, re] of [['idle', /-idle\.mp4$/], ['luna-moves', /^luna-(?!idle|moves).*\.mp4$/], ['bunduq-moves', /^bunduq-(?!idle|moves).*\.mp4$/]]) pack(`clips/pets/${name}.mp4`, inDir('clips/pets', re));
 
-// صور المنيو: كل خمس أكواب متجاورة ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
+// صور المنيو: كل ثمن أكواب متجاورة ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
 const MENU_SKIP = /^(share\.jpg|b\/orders-|tables(\/|$))/; // كروت الطاولات للطباعة، مو للتجربة
 fs.cpSync(path.join(menuDir, 'img'), path.join(out, 'menu/img'), { recursive: true, filter: (p) => !MENU_SKIP.test(path.relative(path.join(menuDir, 'img'), p)) });
 const has = (f) => fs.existsSync(path.join(out, f));
-const CUPS = 5; for (let i = 0; i < ITEMS.length; i += CUPS) pack(`menu/img/cups-${i / CUPS}.webp`, ITEMS.slice(i, i + CUPS).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
+const CUPS = 8; for (let i = 0; i < ITEMS.length; i += CUPS) pack(`menu/img/cups-${i / CUPS}.webp`, ITEMS.slice(i, i + CUPS).flatMap(({ id }) => [`menu/img/c/${id}.webp`, `menu/img/k/${id}.webp`]).filter(has));
 pack('menu/img/thumbs.webp', inDir('menu/img/t', /\.webp$/)); pack('menu/img/fruit.webp', [...inDir('menu/img/i/f', /\.webp$/), 'menu/img/p/squad.webp']); pack('menu/img/liquid.webp', inDir('menu/img/l', /\.webp$/));
 pack('menu/img/flavours.webp', inDir('menu/img/c', /\.webp$/)); // نكهات الحلويات اللي مو أصناف وحدها
-const sharp = inDir('menu/img/h', /\.webp$/); for (let i = 0; i < sharp.length; i += 8) pack(`menu/img/sharp-${i / 8}.webp`, sharp.slice(i, i + 8)); // الأكواب بالدقة العالية (تنطلب وقت التقريب بس)
-const cakes = inDir('menu/img/m', /\.bin$/); for (let i = 0; i < cakes.length; i += 4) pack(`menu/img/cakes-${i / 4}.bin`, cakes.slice(i, i + 4).flatMap((f) => [f, f.replace('.bin', '.webp')]).filter(has)); // المجسّم وصورته سوة
+const sharp = inDir('menu/img/h', /\.webp$/); for (let i = 0; i < sharp.length; i += 20) pack(`menu/img/sharp-${i / 20}.webp`, sharp.slice(i, i + 20)); // الأكواب بالدقة العالية (تنطلب وقت التقريب بس)
+const cakes = inDir('menu/img/m', /\.bin$/); for (let i = 0; i < cakes.length; i += 9) pack(`menu/img/cakes-${i / 9}.bin`, cakes.slice(i, i + 9).flatMap((f) => [f, f.replace('.bin', '.webp')]).filter(has)); // المجسّم وصورته سوة
 pack('menu/img/bits.webp', inDir('menu/img/i', /^(?!th\.).*\.webp$/)); // th تستعملها الألوان (CSS)
 
 // 2) المحرك + البديل عن fetch
@@ -101,7 +102,7 @@ await buildMock(out, false);
 
 // 3) الصور، والـ CSS مع الخطوط داخله (حتى ما تحتاج طلبات خطوط من مصدر ثاني)
 fs.mkdirSync(path.join(out, 'css'));
-for (const f of ['kitchen.css', 'home.css', 'shilla.css', 'wallet.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
+for (const f of ['kitchen.css', 'home.css', 'shilla.css', 'league.css', 'wallet.css']) fs.copyFileSync(path.join(pub, 'css', f), path.join(out, 'css', f));
 fs.writeFileSync(path.join(out, 'css/theme.css'), read(path.join(pub, 'css/theme.css'))
   .replace(/url\(\.\.\/fonts\/([^)]+)\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(pub, 'fonts', f)).toString('base64')})`));
 
@@ -114,19 +115,19 @@ function relativize(code) {
     .replace(/(location\.(?:href\s*=\s*|replace\())(['"`])\/\2/g, '$1$2join.html$2')
     .replace(/href=(\\?["'])\/\1/g, 'href=$1join.html$1')
     .replace(/(["'`])\/(?:menu\/cashier\.html|cashier(?=\1))/g, '$1orders.html')
-    .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen|shilla)\.html/g, '$1$2.html')
+    .replace(/(["'`(=])\/(card|staff|admin|poster|kitchen|shilla|league)\.html/g, '$1$2.html')
     .replace(/(["'`])\/(img|icons|css)\//g, '$1$2/');
 }
 
 // حارس: رابط مطلق يبقى بالكود ينفتح بالتجربة «not found»، فالبناء يوگف ويگول وين
 function noAbsolute(name, code) {
-  const bad = code.match(/.{0,50}["'`(=]\/(?:\$\{[^}]*\}\.html|(?:card|staff|admin|poster|kitchen|shilla|index)\.html|(?:snd|img|css|icons)\/).{0,40}/g);
+  const bad = code.match(/.{0,50}["'`(=]\/(?:\$\{[^}]*\}\.html|(?:card|staff|admin|poster|kitchen|shilla|league|index)\.html|(?:snd|img|css|icons)\/).{0,40}/g);
   if (bad) throw new Error(`build-demo: رابط مطلق بـ ${name}:\n${bad.slice(0, 5).join('\n')}`);
   return code;
 }
 
 const MOCK = '<script src="js/demo-mock.js"></script>';
-const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html', 'shilla.html': 'shilla.html' };
+const pages = { 'index.html': 'join.html', 'card.html': 'card.html', 'staff.html': 'staff.html', 'admin.html': 'admin.html', 'poster.html': 'poster.html', 'kitchen.html': 'kitchen.html', 'shilla.html': 'shilla.html', 'league.html': 'league.html' };
 
 for (const [src, dest] of Object.entries(pages)) {
   let html = read(path.join(pub, src));

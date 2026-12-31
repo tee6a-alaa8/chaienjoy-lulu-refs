@@ -4,6 +4,7 @@ import * as K from './kitchen.js';
 import { characterTalk } from './talk.js';
 import { seasonFor, examView } from './occasions.js';
 import { ymdPlus, ymdDiff, tierInfo, genderize } from './program.js';
+import { publicName } from './league.js';
 
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 const readLook = (card) => { try { return typeof card.look === 'string' ? JSON.parse(card.look) : card.look || null; } catch { return null; } };
@@ -22,6 +23,7 @@ export function createKitchen(store) {
     return { ...p, gift: K.STYLES.find((x) => x.key === readLook(card)?.style)?.color || null };
   }
   const weekRows = (from) => store.weekRows(from, ymdPlus(from, 6));
+  const bestDays = (from) => { const s = store.settings(); return s.league_enabled !== false && s.league_from && from >= s.league_from ? K.BEST_DAYS : 7; }; // القاعدة الجديدة تبدي ويا الدوري
 
   function petOf(card, rounds, day) {
     const last = card.last_visit_at ? ymdDiff(day, store.lp(new Date(card.last_visit_at)).ymd) : null;
@@ -40,7 +42,7 @@ export function createKitchen(store) {
     const card = store.card(cardIn.id); const g = K.gameSettings(settings); const day = today();
     const rounds = store.rounds(card.id); const points = store.points(card.id); const stickers = store.stickers(card.id);
     const p = progress(card, { rounds, stickers, day });
-    const from = K.weekStart(day); const board = K.weekBoard(weekRows(from));
+    const from = K.weekStart(day); const board = K.weekBoard(weekRows(from), bestDays(from));
     const mine = board.find((x) => x.cardId === card.id) || null;
     const { started, ...tries } = K.triesOf(rounds, day, g.tries);
     const best = K.dailyBest(rounds).get(day) || null;
@@ -49,7 +51,7 @@ export function createKitchen(store) {
     const guest = K.guestOfDay(day, card.code, started);
     const mission = K.missionState({ rounds, visits: store.visitDays(card.id, from), today: day, week: mine?.total || 0 });
     if (mission.done && store.addMission(card.id, mission.week, mission.key)) { p.missions++; mission.fresh = true; }
-    const top = board.slice(0, 5).map((x) => { const c = store.card(x.cardId); return { position: x.position, name: firstName(c?.name) || 'صديق لولو', char: /^char:/.test(c?.avatar || '') ? c.avatar.slice(5) : null, total: x.total, me: x.cardId === card.id }; });
+    const top = board.slice(0, 5).map((x) => { const c = store.card(x.cardId); return { position: x.position, name: publicName(c), char: !c?.league_hide && /^char:/.test(c?.avatar || '') ? c.avatar.slice(5) : null, total: x.total, me: x.cardId === card.id }; });
     const last = store.champions()[0]; const lc = last && store.card(last.card_id);
     const st = new Map(stickers.map((x) => [x.drink, x]));
     const rank = rankIndexOf(card, settings);
@@ -67,8 +69,8 @@ export function createKitchen(store) {
       drinks: K.DRINKS.map((x) => ({ id: x.id, stars: p.best.get(x.id) || 0, open: x.id === daily.id || p.stars >= K.starsNeeded(x.id), need: K.starsNeeded(x.id), sticker: st.get(x.id)?.n || 0 })),
       album: { have: stickers.length, total: K.DRINKS.length },
       mission: { ...mission, text: genderize(mission.text, card.gender) },
-      week: { from, to: ymdPlus(from, 6), top, players: board.length, me: mine ? { position: mine.position, total: mine.total, gap: mine.position > 1 ? board[mine.position - 2].total - mine.total : 0 } : null, on: g.champion, staff: Boolean(card.is_staff) },
-      champion: lc ? { name: firstName(lc.name) || 'صديق لولو', gender: lc.gender, score: last.score, week: last.week, me: last.card_id === card.id } : null,
+      week: { from, to: ymdPlus(from, 6), top, players: board.length, me: mine ? { position: mine.position, total: mine.total, gap: mine.position > 1 ? board[mine.position - 2].total - mine.total : 0 } : null, on: g.champion, staff: Boolean(card.is_staff), days: bestDays(from), buy: Boolean(store.settings().prize_with_purchase !== false && store.settings().league_from && from >= store.settings().league_from) }, // days: كم يوم ينحسب. buy: الكوب ينصرف ويا مشروب مدفوع
+      champion: lc ? { name: publicName(lc), gender: lc.gender, score: last.score, week: last.week, me: last.card_id === card.id } : null,
       pet: petOf(card, rounds, day),
       wardrobe: K.wardrobe(p, rank), look: { ...K.cleanLook(readLook(card), p, rank), rank },
     };
@@ -78,7 +80,14 @@ export function createKitchen(store) {
   function brief(card, settings = store.settings()) {
     if (!K.gameSettings(settings).enabled) return { enabled: false };
     const s = state(card, settings);
-    return { enabled: true, today: s.today, tries: s.tries, best: s.best, pending: { points: s.pending.points, until: s.pending.until, lastDay: s.pending.lastDay }, daily: s.daily, guest: s.guest, stars: s.stars, streak: s.streak, album: s.album, mission: s.mission, week: { me: s.week.me, players: s.week.players, to: s.week.to, on: s.week.on }, champion: s.champion, pet: s.pet, wardrobe: s.wardrobe, look: s.look };
+    return { enabled: true, today: s.today, tries: s.tries, best: s.best, pending: { points: s.pending.points, until: s.pending.until, lastDay: s.pending.lastDay }, daily: s.daily, guest: s.guest, stars: s.stars, streak: s.streak, album: s.album, mission: s.mission, week: { me: s.week.me, players: s.week.players, to: s.week.to, on: s.week.on, days: s.week.days, buy: s.week.buy }, champion: s.champion, pet: s.pet, wardrobe: s.wardrobe, look: s.look };
+  }
+
+  // تبويب «المطبخ» بصفحة الدوري
+  function weekView(card, settings = store.settings()) {
+    if (!K.gameSettings(settings).enabled) return { enabled: false };
+    const s = state(card, settings); const mine = store.rounds(card.id).filter((r) => r.done_at && !r.duel && r.ymd >= s.week.from); const days = [...K.dailyBest(mine).values()].map((x) => x.best).sort((a, b) => b - a);
+    return { enabled: true, week: s.week, champion: s.champion, tries: s.tries.left, best: s.best?.score || 0, daily: s.daily, days };
   }
 
   // duel: رقم التحدي. إله دوره حتى لو خلصت المحاولات أو المشروب مقفول، وإذا انقطع يرجعله
@@ -113,6 +122,7 @@ export function createKitchen(store) {
     const res = K.scoreRound(drink, log || {}, time, win);
     if (res.complete && time < K.minMs(drink)) throw err(card, 'round_time', 'ما گدرنا نحسب هاي الجولة. [جرب|جربي] مرة ثانية', 409);
     const before = state(card, settings);
+    const place = store.leagueMark?.(card.id) || null;
     store.saveRound(row, { ms: time, score: res.score, stars: res.stars });
     // نقاط اليوم: أحسن محاولة بس، وتبقى معلقة لحد ما يشتري
     const rounds = store.rounds(card.id); const points = store.points(card.id);
@@ -124,6 +134,7 @@ export function createKitchen(store) {
       if (gained) store.putPoints({ card_id: card.id, ymd: row.ymd, points: want, until: ymdPlus(row.ymd, g.pendingDays - 1) });
     }
     const duel = store.afterRound?.(card.id, { drink: drink.id, score: res.score, duel: row.duel || null }) || null;
+    const race = !row.duel && res.stars > 0 ? store.leagueAfter?.(card.id, place) || null : null; // مكانه بدوري لولو بعد هاي الجولة
     const now = state(card, settings);
     const opened = now.drinks.filter((x) => x.open && !before.drinks.find((y) => y.id === x.id).open).map((x) => x.id);
     const w0 = before.wardrobe; const w1 = now.wardrobe;
@@ -132,7 +143,7 @@ export function createKitchen(store) {
       ...w1.props.filter((x, i) => x.open && !w0.props[i].open).map((x) => ({ kind: 'prop', key: x.key, name: x.name })),
     ];
     const result = {
-      ...res, drink: drink.id, ms: time, gained, opened, wear, duel, challenge: Boolean(row.duel),
+      ...res, drink: drink.id, ms: time, gained, opened, wear, duel, race, challenge: Boolean(row.duel),
       bestToday: !row.duel && res.score >= (now.best?.score || 0), newRecord: res.stars > before.drinks.find((x) => x.id === drink.id).stars,
       capped: !row.duel && gained === 0 && !before.best?.points && K.pointsForStars(res.stars, g) > 0 && now.month.used >= now.month.cap,
     };
@@ -192,7 +203,7 @@ export function createKitchen(store) {
   function pickChampion(now = new Date()) {
     const g = K.gameSettings(store.settings()); const week = ymdPlus(K.weekStart(store.lp(now).ymd), -7);
     if (!g.enabled || !g.champion || store.champions().some((x) => x.week === week)) return null;
-    const top = K.weekBoard(weekRows(week))[0];
+    const top = K.weekBoard(weekRows(week), bestDays(week))[0];
     if (!top) return null;
     store.addChampion({ week, card_id: top.cardId, score: top.total });
     return { week, cardId: top.cardId, score: top.total };
@@ -202,7 +213,7 @@ export function createKitchen(store) {
   function stats() {
     const day = today(); const from = K.weekStart(day); const since = ymdPlus(day, -29); const g = K.gameSettings(store.settings());
     const rounds = store.allRounds(since); const done = rounds.filter((r) => r.done_at); const pts = store.allPoints(since);
-    const board = K.weekBoard(weekRows(from));
+    const board = K.weekBoard(weekRows(from), bestDays(from));
     const uniq = (l) => new Set(l.map((r) => r.card_id)).size; const sum = (l) => l.reduce((a, x) => a + x.points, 0);
     // السؤال الأهم: اللي يلعبون يزورون أكثر؟ (زيارات آخر 30 يوم)
     const set = new Set(done.map((r) => r.card_id)); const visits = store.visitCounts(since);
@@ -219,5 +230,5 @@ export function createKitchen(store) {
       champions: store.champions().slice(0, 6).map((x) => { const c = store.card(x.card_id); return { week: x.week, score: x.score, name: c?.name, code: c?.code }; }),
     };
   }
-  return { state, brief, start, finish, takePending, giveSticker, setLook, carePets, lookOf, talk, pickChampion, stats, weekRows, openDrinks };
+  return { state, brief, weekView, start, finish, takePending, giveSticker, setLook, carePets, lookOf, talk, pickChampion, stats, weekRows, openDrinks };
 }

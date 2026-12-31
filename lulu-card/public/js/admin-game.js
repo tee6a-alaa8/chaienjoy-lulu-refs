@@ -33,7 +33,7 @@ const drinksCard = (list) => `<div class="card stack"><h3>أكثر المشرو�
 const boardCard = (top) => `<div class="card stack"><h3>ترتيب هالأسبوع</h3>${top.length
   ? `<div class="tablewrap"><table style="min-width:0"><thead><tr><th>#</th><th>الاسم</th><th>المجموع</th><th>لعب</th></tr></thead><tbody>${top.map((x) => `<tr><td class="tnum">${x.position}</td><td><b>${esc(x.name || '—')}</b></td><td class="tnum">${x.total}</td><td>${daysAr(x.days)}</td></tr>`).join('')}</tbody></table></div>`
   : '<p class="muted">بعد محد لعب هالأسبوع.</p>'}
-  <small class="muted">الأول ياخذ كوب مجاني واحد يوم السبت تلقائياً، ويوصله إشعار. الموظفين ما يدخلون بالمسابقة.</small></div>`;
+  <small class="muted">الأول ياخذ كوب مجاني واحد يوم السبت تلقائياً، ويوصله إشعار. إعداداته بتبويب الدوري. الموظفين ما يدخلون بالمسابقة.</small></div>`;
 
 const championsCard = (list) => `<div class="card stack"><h3>أبطال الأسابيع السابقة</h3>${list.length
   ? `<ul class="list">${list.map((x) => `<li><span>🏆 <b>${esc(x.name || '—')}</b><br><small class="muted">أسبوع ${esc(dayAr(x.week))}</small></span><span class="tnum">${x.score}</span></li>`).join('')}</ul>`

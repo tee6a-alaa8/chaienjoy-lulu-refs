@@ -10,6 +10,7 @@ let current = null;
 let qty = 1;
 let me = { role: null, id: 0, name: null, orderRequired: true, team: [] };
 let orderNo = ''; // رقم الطلب من الوصل: لازم قبل الختم والصرف
+let lastOrder = null; // آخر طلب انختم لهذا الكارت، حتى الجائزة ما تحتاج كتابة الرقم مرة ثانية
 let drink = ''; // المشروب (اختياري): يفتح ملصق بألبوم الزبون
 const OCC = { student: '🎓 طالب', employee: '💼 موظف', self: '🛠️ عمل حر', other: '' };
 let stream = null;
@@ -64,6 +65,10 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
       <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}
+    ${c.startStamp ? `<div class="note gold">🌱 ${h('عنده', 'عندها')} ختم البداية: أول شراء ياخذ ختم ثاني هدية وحده. صالح لحد ${esc(c.startStamp.untilLabel)}</div>` : ''}
+    ${(c.prizes || []).map((x) => (x.kind === 'points' ? `<div class="note gold">🏆 ${h('ربح', 'ربحت')} ${esc(x.text)} بالدوري. تنضاف وحدها ويا هذا الشراء.</div>` : `<div class="note gold bdaygift prizebox"><div><b>${esc(x.label)}: ${esc(x.text)}</b><br>
+      <span class="muted" style="font-size:14px">${x.addons ? `${esc(x.addons)} · ` : ''}ويا شراء بس، لحد ${esc(x.untilLabel)}</span></div>
+      <button type="button" class="btn small gold" data-prize="${x.id}">✓ ${h('استلمها', 'استلمتها')}</button></div>`)).join('')}
     ${c.giftCups?.length ? `<div class="note gold giftcups"><b>🎁 ${h('عنده', 'عندها')} ${c.giftCups.length > 1 ? `${c.giftCups.length} أكواب هدية` : 'كوب هدية'} إلها وقت:</b>
       <ul>${c.giftCups.map((x) => `<li${x.lastDay ? ' class="lastday"' : ''}>${esc(x.label)} · صالح لحد ${esc(x.untilLabel)} · <b>${esc(x.left)}</b></li>`).join('')}</ul>
       <small class="muted">«اصرف» يصرف كوب الهدية اللي ينتهي أول.</small></div>` : ''}
@@ -140,7 +145,7 @@ async function stamp(force = false) {
   try {
     const r = await api(`/staff/card/${current.code}/stamp`, { method: 'POST', body: { count: qty, force, orderNo, drink: drink || undefined } });
     const before = current.stamps; const n = qty;
-    current = r.card; qty = 1; orderNo = ''; drink = '';
+    lastOrder = { code: r.card.code, no: orderNo }; current = r.card; qty = 1; orderNo = ''; drink = '';
     const h = gx(current.gender);
     lastKind = r.rankUp ? 'rankup' : r.earned ? 'reward' : 'broadcast';
     renderPanel({ pop: r.earned ? -1 : Math.min(current.stamps, before + n) - 1, celebrate: r.earned > 0, rankUp: r.rankUp });
@@ -215,6 +220,17 @@ async function useBirthdayGift() {
     const r = await api(`/staff/card/${current.code}/birthday-gift`, { method: 'POST', body: { orderNo } });
     current = r.card; orderNo = ''; renderPanel();
     toast('بالعافية 🎂 انحسبت هدية الميلاد', 'ok');
+  } catch (err) { toast(err.message, 'err'); orderError(err); }
+}
+
+// جائزة الدوري: ويا شراء، ومرة وحدة. نفس رقم طلب الختم
+async function usePrize(id) {
+  const x = (current.prizes || []).find((p) => p.id === Number(id)); if (!x) return; const no = String(orderNo).trim() || (lastOrder?.code === current.code ? lastOrder.no : ''); if (!no && !needOrder()) return;
+  const h = gx(current.gender);
+  if (!await confirmDialog(x.label, `${x.text}${x.addons ? ` (${x.addons})` : ''}. ${h('اختار الزبون واستلم؟', 'اختارت الزبونة واستلمت؟')} تنحسب مرة وحدة.`, { ok: 'إي، انطيتها', cancel: 'رجوع' })) return;
+  try {
+    const r = await api(`/staff/card/${current.code}/prize/${x.id}`, { method: 'POST', body: { orderNo: no } });
+    current = r.card; renderPanel(); toast('بالعافية 🏆 انحسبت الجائزة', 'ok');
   } catch (err) { toast(err.message, 'err'); orderError(err); }
 }
 
@@ -316,6 +332,7 @@ $('#panel').addEventListener('click', (e) => {
   if (b.id === 'story') storyPts();
   if (b.id === 'redeem') redeem();
   if (b.id === 'bdayGift') useBirthdayGift();
+  if (b.dataset.prize) usePrize(b.dataset.prize);
   if (b.id === 'wa') {
     api(`/staff/card/${current.code}/whatsapp`).then((r) => window.open(r.link, '_blank', 'noopener')).catch((err) => toast(err.message, 'err'));
   }

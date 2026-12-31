@@ -29,6 +29,8 @@
     if (q.get('scene')) seen = null;
     if (seen || !q.get('t') || q.get('nointro') || q.get('new') || q.get('n') || (q.get('tab') || 'home') !== 'home' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     H.classList.add('lx');
+    var n = 0; try { n = Number(localStorage.getItem('lulu_intro_i') || 0); } catch (e) { /* تصفح خاص */ } // لقطتين مختلفة من فيلم الشاشة كل مرة
+    [0, 1].forEach(function (i) { var f = (n * 2 + i) % 8; H.style.setProperty('--h' + i, (f % 2) * 100 + '% ' + Math.floor(f / 2) * 33.3334 + '%'); });
     var l = document.createElement('link'); l.rel = 'preload'; l.as = 'image'; l.href = 'img/room/front.webp'; document.head.appendChild(l);
     setTimeout(function () { if (!window.__lx) { H.classList.remove('lx'); var e = document.getElementById('lx'); if (e) e.remove(); } }, 12000);
   })();
@@ -61,7 +63,7 @@
 </style>
 </head>
 <body class="hp" data-tab="home">
-<div class="lx" id="lx" aria-hidden="true"><div class="fc"><div class="fz"><img src="img/room/front.webp" alt="" width="810" height="1428"><i class="dk"></i></div><i class="lt"></i><div class="fx"></div><p class="ld">دا نفتح الباب…</p></div><div class="lb"></div><span class="sk">تخطي ‹</span></div>
+<div class="lx" id="lx" aria-hidden="true"><div class="fc"><div class="fz"><i class="bh"></i><i class="lxd"><b></b><b></b></i><img src="img/room/front.webp" alt="" width="900" height="1587"><i class="ho"><b></b><b></b><em></em></i><i class="dk"></i><i class="sg"></i><i class="sg"></i></div><div class="fx"></div><p class="ld">دا نفتح الباب…</p></div><div class="lb"></div><span class="sk">تخطي ‹</span></div>
 <section class="hs" id="hs" aria-label="شخصيتك"><p class="hload" role="status">نفتح الكارت…</p></section>
 <header class="band">
   <div class="wrap in">

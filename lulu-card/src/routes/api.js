@@ -11,6 +11,7 @@ import { getSettings, setSetting, DEFAULT_SETTINGS, getDb } from '../db.js';
 import * as L from '../loyalty.js';
 import * as G from '../kitchen.js';
 import { shilla } from '../shilla.js';
+import { league } from '../league.js';
 import * as P from '../photos.js';
 import { refreshWallets } from '../notify.js';
 import { googleSaved, checkSaved, viewUrl } from '../wallet/google.js';
@@ -157,6 +158,17 @@ api.get('/card/:token/shilla', (req, res) => {
 api.post('/card/:token/shilla/:act', rateLimit({ windowMs: 600000, max: 200 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
   res.json(shilla.act(card, req.params.act, req.body));
+}));
+// دوري لولو: الصفحة، واختيارات الزبون (لقب، إخفاء، إيقاف الإشعارات)، و«شفت النتيجة»
+api.get('/card/:token/league', (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  res.set('Cache-Control', 'no-store').json({ ...league.view(card), menu: BRAND.menuUrl, kitchen: G.weekView(card), shillas: shilla.weekTop(card) });
+});
+api.post('/card/:token/league/:act', rateLimit({ windowMs: 600000, max: 60 }), small, wrap(async (req, res) => {
+  const card = cardOr404(req, res); if (!card) return;
+  if (req.params.act === 'seen') return res.json(league.seen(card));
+  if (req.params.act === 'prefs') return res.json(league.prefs(card, req.body || {}));
+  return res.status(404).json({ error: 'not_found', message: 'ما لگينا هذا الأمر' });
 }));
 api.put('/card/:token/look', rateLimit({ windowMs: 600000, max: 120 }), small, wrap(async (req, res) => {
   const card = cardOr404(req, res); if (!card) return;
@@ -445,6 +457,12 @@ api.post('/staff/card/:code/birthday-gift', requireRole('cashier'), small, wrap(
   res.json({ card: L.staffCard(r.card), gift: r.gift });
 }));
 
+api.post('/staff/card/:code/prize/:id', requireRole('cashier'), small, wrap(async (req, res) => {
+  const card = staffCardOr404(req, res); if (!card) return;
+  const r = await L.withActor(actorOf(req), () => L.usePrize(card, req.params.id, { staff: req.role }));
+  res.json({ card: L.staffCard(r.card), prize: r.prize });
+}));
+
 api.post('/staff/card/:code/redeem', requireRole('cashier'), small, wrap(async (req, res) => {
   const card = staffCardOr404(req, res); if (!card) return;
   const r = await L.withActor(actorOf(req), () => L.redeem(card, { staff: req.role }));
@@ -467,6 +485,8 @@ api.post('/staff/card/:code/story', requireRole('cashier'), small, wrap(async (r
 // ================= صاحب المحل =================
 const owner = requireRole('owner');
 api.get('/admin/kitchen', owner, (req, res) => res.json(G.kitchenStats()));
+api.get('/admin/league', owner, (req, res) => res.json(league.admin()));
+api.post('/admin/start-stamp', owner, small, wrap(async (req, res) => { const r = league.sendStart(); res.json({ ...r, league: league.admin() }); }));
 api.get('/admin/shillas', owner, (req, res) => res.json(shilla.admin()));
 api.delete('/admin/shillas/:id', owner, (req, res) => (shilla.adminDelete(req.params.id) ? res.json(shilla.admin()) : res.status(404).json({ error: 'not_found', message: 'الشلّة مو موجودة' })));
 api.post('/admin/shillas/reports/:id/done', owner, (req, res) => { shilla.adminReportDone(req.params.id); res.json(shilla.admin()); });
@@ -578,6 +598,8 @@ const EDITABLE = {
   survey_enabled: 'bool', survey_every_days: 'int:7:180', friday_enabled: 'bool', friday_texts_m: 'lines', friday_texts_f: 'lines',
   friday_hour: 'int:6:22', friday_dua: 'bool', friday_duas_m: 'lines', friday_duas_f: 'lines', pride_enabled: 'bool', pride_days: 'int:7:90', pride_texts_m: 'lines', pride_texts_f: 'lines',
   announce_updates: 'bool',
+  league_enabled: 'bool', league_prizes: 'bool', league_points_2: 'int:0:100', league_points_3: 'int:0:100', league_prize_days: 'int:1:30', league_quiet_double: 'bool', league_push: 'bool', league_month: 'bool',
+  prize_with_purchase: 'bool', prize_cap: 'int:0:10000000', cost_cup: 'int:0:100000', cost_addon: 'int:0:100000', price_cup: 'int:0:1000000',
   shilla_enabled: 'bool', shilla_cup_points: 'int:0:50', shilla_meet_points: 'int:0:50', shilla_meet_need: 'int:2:6', game_enabled: 'bool', game_tries: 'int:1:10', game_points: 'starpoints', game_month_cap: 'int:0:500', game_pending_days: 'int:1:30', game_drink: 'drink', game_champion: 'bool', gift_days_champion: 'int:1:90',
 };
 
