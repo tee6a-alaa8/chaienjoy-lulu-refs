@@ -91,8 +91,10 @@ export async function runLaunch({ name = '', gender = 'm', force = null, onRevea
     const drift = E(rm, [{ transform: at(...v1, k) }, { transform: at(...v1, k * 1.035) }], { duration: 7000, easing: 'linear' }); const bub = $('.lb', lx); const lines = short ? sc.lines.slice(0, 1) : sc.lines;
     for (const l of lines) {
       if (skipped) break; const f = figs[l[0]]; const r = box(f); figs.forEach((x) => x.classList.toggle('on', x === f)); pups[l[0]]?.act(l[1]); for (const [i, p] of pups.entries()) if (p && i !== l[0]) p.look(Math.sign(r.left - box(figs[i]).left) * .8, -.1, 1700);
-      bub.classList.remove('on'); bub.textContent = fill(l); const bw = Math.min(bub.offsetWidth, geo.W - 24), cx = r.left + r.width / 2, x = Math.min(geo.W - 12 - bw / 2, Math.max(12 + bw / 2, cx)); // الفقاعة فوگ راس اللي يحچي، وإذا أكو أحد أطول يمّه تصعد فوگ راسه، حتى ما تغطي وجه أحد
-      const head = Math.min(...figs.map(box).filter((b, i) => i === l[0] || (b.right - b.width * .22 > x - bw / 2 && b.left + b.width * .22 < x + bw / 2)).map((b) => b.top + b.height * .04)); Object.assign(bub.style, { left: `${x}px`, top: `${Math.max(14, head - bub.offsetHeight - 14)}px` }); bub.style.setProperty('--t', `${Math.min(bw / 2 - 20, Math.max(20 - bw / 2, cx - x))}px`); void bub.offsetWidth; bub.classList.add('on');
+      bub.classList.remove('on'); bub.textContent = fill(l); const bw = Math.min(bub.offsetWidth, geo.W - 24), cx = r.left + r.width / 2; let x = Math.min(geo.W - 12 - bw / 2, Math.max(12 + bw / 2, cx)); // الفقاعة فوگ راس اللي يحچي، وإذا أكو أحد أطول يمّه تصعد فوگ راسه، حتى ما تغطي وجه أحد
+      const head = Math.min(...figs.map(box).filter((b, i) => i === l[0] || (b.right - b.width * .22 > x - bw / 2 && b.left + b.width * .22 < x + bw / 2)).map((b) => b.top + b.height * .04)); const top = Math.max(14, head - bub.offsetHeight - 14);
+      const hl = $('.hs-hello>div'), hb = hl && box(hl); if (hb?.width && top < hb.bottom + 6 && x + bw / 2 > hb.left - 10 && x - bw / 2 < hb.right + 10 && hb.left - 12 - bw >= 12) x = Math.min(x, hb.left - 12 - bw / 2); // الشاشة العريضة: الترحيب بالاسم يبقى مقروء
+      Object.assign(bub.style, { left: `${x}px`, top: `${top}px` }); bub.style.setProperty('--t', `${Math.min(bw / 2 - 20, Math.max(20 - bw / 2, cx - x))}px`); void bub.offsetWidth; bub.classList.add('on');
       await nap(1250 + fill(l).length * 24);
     }
     bub.classList.remove('on'); figs.forEach((x) => x.classList.remove('on'));

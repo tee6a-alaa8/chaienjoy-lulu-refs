@@ -4,7 +4,7 @@ import { getDb, getSettings, setSetting } from './db.js';
 import { broadcast } from './loyalty.js';
 
 export const WHATS_NEW = Object.freeze({
-  version: '2.4.0',
+  version: '2.4.1',
   since: '2027-01-02T10:00:00+03:00', // الكارت الأقدم من هذا الوقت صاحبه يعرف الشكل القديم، فيطلعله الاحتفال
   title: 'دوري لولو 🏅',
   items: [
