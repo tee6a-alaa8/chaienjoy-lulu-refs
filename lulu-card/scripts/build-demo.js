@@ -79,7 +79,7 @@ const maps = (m) => [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.
 for (const m of inDir('img/live', /^(?!luna|bunduq)[a-z]+-3\.m\.webp$/)) pack(m.replace('3.m.webp', '34.maps.webp'), [...maps(m), ...maps(m.replace('-3.', '-4.'))]); // الرتبتين العاليتين سوة (عدد ملفات التجربة محدود)
 for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), maps(m));
 // أفلام العائلة: كل شخصية بملف واحد (الصورة الأولى وحركاتها الأربعة)
-for (const p of inDir('clips/family', /\.webp$/)) { const k = path.basename(p, '.webp'); pack(`clips/family/${k}.bin`, [`clips/family/${k}-idle.mp4`, p, ...['wave', 'talk', 'joy'].map((n) => `clips/family/${k}-${n}.mp4`)]); }
+for (const p of inDir('clips/family', /\.webp$/)) { const k = path.basename(p, '.webp'); pack(`clips/family/${k}.mp4`, [`clips/family/${k}-idle.mp4`, p, ...['wave', 'talk', 'joy'].map((n) => `clips/family/${k}-${n}.mp4`)]); }
 for (const [name, re] of [['bits', /^bit-/], ['pours', /^(pour|sauce)-/], ['top', /^(g|e|hc)-|^(lid|film|clid|cpaper|print)\.webp$/]]) pack(`img/kitchen/all-${name}.webp`, inDir('img/kitchen', re)); // الصحون والأباريق يطلبها الـ HTML، فتبقى ملفات
 const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 7) pack(`img/kitchen/fill-${i / 7}.webp`, fills.slice(i, i + 7));
 // أفلام لونا وبندق: الحركة الهادية للاثنين بملف (تنزل أول شي)، وحركات كل واحد بملف
