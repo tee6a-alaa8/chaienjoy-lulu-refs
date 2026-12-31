@@ -34,6 +34,7 @@ body.hp .toast{pointer-events:none;transition:transform .25s ease,opacity .25s,v
 .hs-char{position:absolute;z-index:1;bottom:34px;left:max(0px,calc(50% - 280px));width:min(47%,262px);height:calc(100% - 138px);max-height:380px;border:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .hs-char::before{content:"";position:absolute;left:14%;right:14%;bottom:-5px;height:22px;border-radius:50%;background:radial-gradient(closest-side,rgba(20,4,0,.62),transparent)}
 .hs-char canvas,.hs-char>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block}
+.hs-char>.film{inset:auto auto -.6% 50%;width:auto;height:92.6%;max-width:none;aspect-ratio:704/1008;transform:translateX(-50%);object-fit:fill}
 .hs-char:focus-visible{outline:3px solid #FFD98A;outline-offset:-4px;border-radius:26px}
 .hs-heart{position:absolute;bottom:58%;width:22px;height:22px;pointer-events:none;animation:hsHeart 1.6s ease-out both}
 .hs-heart svg{width:100%;height:100%;fill:#FF6B6B;filter:drop-shadow(0 2px 4px rgba(60,0,0,.4))}

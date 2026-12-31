@@ -1,7 +1,7 @@
 // واجهة الزبون: مشهد الشخصية الحية (تحچي، تجاوب، تلبس)، وكارت مطبخ لولو، وشريط التنقل
 import { $, api, esc, gx, toast, charImg, fullCharImg } from './common.js';
 import { logoLockup } from './art.js';
-import { createPuppet, stillPic, WEARABLE } from './puppet.js';
+import { createLiving, asFilm } from './living.js';
 import { lookOpts } from './look.js';
 import { isXmas, xmasCharSrc } from './xmas.js';
 import { unlock, say, blip, soundOn, setSound, warm } from './sound.js';
@@ -101,10 +101,11 @@ async function dress(over = trying || {}) {
   const cup = $('#hsCup'); cup.hidden = l.prop !== 'cup' || (c.season?.kind === 'ramadan' && c.season.before); /* ماكو مشروب گدام صايم */ if (l.prop === 'cup') cup.src = cupPic(c.kitchen?.daily || 8);
   if (id === shown || building) return; building = true; shown = id; const box = $('#hsChar');
   try {
-    if (puppet) await puppet.set(o); else {
-      const cv = document.createElement('canvas'); cv.style.opacity = 0; if (!o.dye && !WEARABLE.includes(o.prop)) box.innerHTML = stillPic(o.key, o.stage); else box.replaceChildren(); box.append(cv); puppet = await createPuppet(cv, o); cv.style.opacity = ''; box.replaceChildren(cv);
-      cv.addEventListener('puppetlost', () => { puppet = null; shown = ''; flat(o); });
-      idle = Date.now(); if (!launching()) setTimeout(() => puppet?.act('wave'), 700);
+    const film = asFilm(o); const same = puppet && !!puppet.film === film && (!film || puppet.key === o.key);
+    if (same) await puppet.set(o); else {
+      const fresh = !puppet; puppet?.destroy(); puppet = null;
+      puppet = await createLiving(box, o, { lost: () => { puppet = null; shown = ''; flat(o); } });
+      if (fresh) { idle = Date.now(); if (!launching()) setTimeout(() => puppet?.act('wave'), 700); }
     }
   } catch { puppet?.destroy(); puppet = null; flat(o); }
   building = false; if (JSON.stringify(lookOpts(card(), trying || {})) !== shown) dress();

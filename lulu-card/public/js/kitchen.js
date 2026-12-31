@@ -8,6 +8,7 @@ import { drawCup, fullLayers, loadCup, art, HEARTS } from './cup.js';
 import { pointsMoment } from './points-moment.js';
 import { petInKitchen, readyPet } from './pets.js';
 import { createPuppet } from './puppet.js';
+import { createLiving, asFilm } from './living.js';
 import { unlock, play as snd, say, blip, preload, warm, soundOn, setSound } from './sound.js';
 
 const params = new URLSearchParams(location.search); const token = params.get('t') || '';
@@ -62,9 +63,11 @@ function coachOut() { stage.s.coach = null; $('.ksayb', root)?.remove(); }
 const talk = (kind, act) => say('lulu', kind, coach, { act, line(t, ms) {
   if (!coach || !run || !stage.s.coach) return; $('.ksayb', root)?.remove(); const b = document.createElement('p'); b.className = 'ksayb'; b.textContent = t; const [x, y, W, q] = stage.s.coachAt || [70, root.clientHeight - 170, 90, 0]; root.append(b); const far = q < .5; b.style.left = `${Math.max(8, far ? x + W * .22 : x - b.offsetWidth / 2)}px`; b.style.top = `${Math.max($('[data-top]', ui)?.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 4 || 0, far ? y - 6 : y - b.offsetHeight + 8)}px`; setTimeout(() => b.remove(), Math.max(1300, ms + 350));
 } });
+// ضيوف المطبخ: بزيهم الأصلي ويا حركتهم الحقيقية، وإذا الجهاز ما يشغّلها يلبسون زي المناسبات
+const wear = (key) => (asFilm({ key, stage: 0 }) ? 0 : 2);
 async function person(el, key, stg = 2, look = null) {
-  const cv = document.createElement('canvas'); el.append(cv); const v = visit;
-  try { const p = await createPuppet(cv, { key, stage: look?.outfit ?? stg, dye: look?.dye || null }); if (v !== visit) { p.destroy(); return null; } puppet = p; cv.addEventListener('puppetlost', () => flat(el, key, stg)); return p; } catch { if (v === visit) flat(el, key, stg); return null; }
+  const v = visit;
+  try { const p = await createLiving(el, { key, stage: look?.outfit ?? stg, dye: look?.dye || null }, { lost: () => flat(el, key, stg) }); if (v !== visit) { p.destroy(); return null; } puppet = p; return p; } catch { if (v === visit) flat(el, key, stg); return null; }
 }
 const flat = (el, key, stg) => { el.innerHTML = `<img src="${esc(fullCharImg(key, stg))}" data-fb="${esc(charImg(key, stg))}" alt="">`; };
 
@@ -84,7 +87,7 @@ function lobby(id = chosen || st.daily, vs = null) {
       <p class="kquest">${MEDAL}<span><b>تحدي هالجولة</b>${esc(QUEST[quest].t(d))}</span><em dir="ltr">${medals()}</em></p>
       <button class="kbtn" data-a="start">${vs ? g('ابدأ التحدي', 'ابدي التحدي') : left ? g('ابدأ التحضير', 'ابدي التحضير') : g('ابدأ التدريب', 'ابدي التدريب')}</button>
       <div class="krow kmore"><button class="klink" data-a="how">شلون ألعب؟</button><button class="klink" data-a="week">الترتيب</button><button class="klink" data-a="album">الألبوم</button></div></section>`, { scene: true });
-  lobby.guest = guest; person($('.who', ui), guest, 2).then((p) => { if (p) after(500, () => p.act('wave')); });
+  lobby.guest = guest; person($('.who', ui), guest, wear(guest)).then((p) => { if (p) after(500, () => p.act('wave')); });
 }
 // مستوى المطبخ وشكد باقي للجاي، وشنو أول مشروب ينفتح
 const nextDrink = () => unlockOrder().map((id) => ({ id, need: starsNeeded(id) })).find((x) => x.need > st.stars && !st.drinks.find((y) => y.id === x.id)?.open) || null;
@@ -364,7 +367,7 @@ function result(R) {
   after(900, () => { const i = $('.klv i, .knext i', ui); if (i) i.style.setProperty('--w', `${i.dataset.w}%`); }); if (R.gained) after(R.stars * 280 + 500, () => pointsMoment({ amount: R.gained, why: `${starsN(R.stars)} بمطبخ لولو`, note: `تنضاف ${g('لكارتك', 'لكارتچ')} بأول مشروب ${g('تشتريه', 'تشترينه')}` }));
   $$('.kstars .in', ui).forEach((el, i) => { el.style.animationDelay = `${.25 + i * .28}s`; after(300 + i * 280, () => { blip('star'); buzz(12); }); }); $('.kres h1', ui).focus({ preventScroll: true });
   if (three) { confetti(root); after(700, () => { confetti(root); }); } const who = lobby.guest || 'lulu';
-  person($('.who', ui), who, 2).then((x) => after(R.stars * 280 + 250, () => { if (!three) x?.act(R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x, { act: 'dance' }); else if (!R.stars) say('lulu', 'low'); }));
+  person($('.who', ui), who, wear(who)).then((x) => after(R.stars * 280 + 250, () => { if (!three) x?.act(R.stars === 2 ? 'hop' : R.stars ? 'nod' : 'sad'); if (three) say(who, 'praise', x, { act: 'dance' }); else if (!R.stars) say('lulu', 'low'); }));
 }
 // ميدالية الجولة: انربحت لو باقي عليها
 function medalRow() { if (!run.over2) return ''; const n = medals(); return `<p class="kquest${run.medal ? ' won' : ''}">${MEDAL}<span><b>${run.medal ? `${g('ربحت', 'ربحتي')} ميدالية!` : 'الميدالية بالجولة الجاية'}</b>${run.medal && run.medalAt === GOLD_AT ? `انفتح القلب الذهبي ${g('لكوبك', 'لكوبچ')}` : run.medal && n < GOLD_AT ? `باقي ${GOLD_AT - n} وينفتح القلب الذهبي` : esc(QUEST[run.quest].t(run.d))}</span><em dir="ltr">${n}</em></p>`; }
