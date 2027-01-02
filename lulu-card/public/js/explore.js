@@ -76,14 +76,15 @@ export function openPicker(card, brand, tok) {
   d.addEventListener('close', () => { cancelAnimationFrame(timer); d.remove(); $('[data-x="picker"]')?.focus({ preventScroll: true }); }); document.body.append(d); d.showModal(); return mood;
 }
 
-// ---------- جولة التعريف: خمس خطوات، كل وحدة تأشر على مكانها ----------
+// ---------- جولة التعريف: ست خطوات، كل وحدة تأشر على مكانها ----------
 const TOUR = 'lulu_tour';
 export const tourSeen = () => { try { return localStorage.getItem(TOUR) === '1'; } catch { return true; } };
 export function openTour(card, { img, onEnd } = {}) {
   const g = gx(card.gender); try { localStorage.setItem(TOUR, '1'); } catch { /* تصفح خاص */ }
   const S = [
-    ['#hsChar', `أني ${card.character.name}`, g('اضغط عليّ بأي وقت: أحچي وياك، وتلبّسني على ذوقك.', 'اضغطي عليّ بأي وقت: أحچي وياچ، وتلبّسيني على ذوقچ.')],
+    ['#hsChar', `أني ${card.character.name}`, g('اضغط عليّ بأي وقت، وأحچي وياك.', 'اضغطي عليّ بأي وقت، وأحچي وياچ.')],
     ['.ccard', g('هذا كارتك', 'هذا كارتچ'), `كل مشروب ختم. وبعد ${card.perReward} أختام، الكوب المجاني علينا.`],
+    ['.bq', g('خزانتي بإيدك', 'خزانتي بإيدچ'), g('كل يوم ستايل جديد: البسه ويبقى إلك، أو اختار اللون والنقشة على ذوقك.', 'كل يوم ستايل جديد: البسيه ويبقى إلچ، أو اختاري اللون والنقشة على ذوقچ.')],
     ['#tabs [data-code]', g('كودك للكاشير', 'كودچ للكاشير'), g('ورّيه للكاشير ويا كل طلب، وينضاف ختمك.', 'ورّيه للكاشير ويا كل طلب، وينضاف ختمچ.')],
     ['#tabs [data-n="play"]', g('هنا تلعب وتربح', 'هنا تلعبين وتربحين'), g('سوّي مشروب اليوم بمطبخ لولو، واجمع نقاط لكارتك.', 'سوّي مشروب اليوم بمطبخ لولو، واجمعي نقاط لكارتچ.')],
     ['#tabs [data-n="shilla"]', g('وهنا شلّتك', 'وهنا شلّتچ'), g('دز رابط لأصدقائك، سولفوا، وتحدوا بعض.', 'دزي رابط لصديقاتچ، سولفوا، وتحدوا بعض.')],

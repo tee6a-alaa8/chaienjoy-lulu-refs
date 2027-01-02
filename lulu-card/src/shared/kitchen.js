@@ -268,6 +268,28 @@ export const COLORS = [
   { key: 'gold', name: 'ذهبي', c: '#C8932B', need: { streak: 7 }, why: 'لعب 7 أيام متتالية' },
   { key: 'mint', name: 'نعناعي', c: '#6DBFA8', need: { missions: 1 }, why: 'أول مهمة أسبوع' },
   { key: 'night', name: 'ليلي', c: '#30354A', need: { missions: 3 }, why: '3 مهمات أسبوع' },
+  { key: 'blush', name: 'وردي بودر', c: '#EFA9BC', free: true },
+  { key: 'sky', name: 'سماوي', c: '#7DB4E6', free: true },
+  { key: 'cherry', name: 'كرزي', c: '#B4213A', free: true },
+  { key: 'lilac', name: 'لافندر', c: '#B79BDD', free: true },
+  { key: 'peach', name: 'خوخي', c: '#F2A27C', need: { stars: 3 }, why: '3 نجوم' },
+  { key: 'ivory', name: 'عاجي', c: '#EADFC8', need: { stars: 4 }, why: '4 نجوم' },
+  { key: 'olive', name: 'زيتي', c: '#6F7A3A', need: { stars: 8 }, why: '8 نجوم' },
+  { key: 'black', name: 'أسود فخم', c: '#232021', need: { stars: 12 }, why: '12 نجمة' },
+  { key: 'wine', name: 'عنابي', c: '#6E1B2E', need: { streak: 2 }, why: 'لعب يومين متتالية' },
+  { key: 'teal', name: 'بترولي', c: '#1F6F78', need: { streak: 5 }, why: 'لعب 5 أيام متتالية' },
+];
+// النقشات تنرسم على قماش الملابس نفسه وتتحرك وياه (public/js/fabric.js)
+export const PATTERNS = [
+  { key: 'plain', name: 'سادة', free: true },
+  { key: 'flower', name: 'ورد', free: true },
+  { key: 'dots', name: 'منقّط', free: true },
+  { key: 'stripe', name: 'مخطّط', free: true },
+  { key: 'heart', name: 'قلوب', need: { stars: 5 }, why: '5 نجوم' },
+  { key: 'check', name: 'كاروهات', need: { stars: 7 }, why: '7 نجوم' },
+  { key: 'star', name: 'نجوم', need: { stars: 9 }, why: '9 نجوم' },
+  { key: 'brand', name: 'نقشة CHA i ENJOY', need: { stickers: 1 }, why: 'أول ملصق بالألبوم' },
+  { key: 'gold', name: 'تطريز ذهبي', need: { looks: 7 }, why: '7 ستايلات بالخزانة' },
 ];
 export const PROPS = [
   { key: 'none', name: 'بدون', free: true },
@@ -278,6 +300,23 @@ export const PROPS = [
   { key: 'bow', name: 'فيونكة ذهبية', need: { stickers: 5 }, why: '5 ملصقات بالألبوم' },
   { key: 'crown', name: 'شارة البطل', need: { champion: 1 }, why: 'الفوز ببطل الأسبوع' },
 ];
+// ستايل اليوم: كل يوم لوك كامل هدية للي يلبسه. اللي ينلبس يبقى بالخزانة للأبد، والباقي ينتظر دوره، فالمجموعة تكبر يوم ورا يوم
+const DL = (key, name, color, pat, prop = 'none') => ({ key, name, color, pat, prop });
+export const LOOKS = {
+  f: [DL('garden', 'حديقة ورد', 'blush', 'flower'), DL('lavender', 'نسمة لافندر', 'lilac', 'plain', 'bow'), DL('berry', 'فراولة', 'cherry', 'dots', 'cup'), DL('spring', 'ربيع الموصل', 'jade', 'flower'), DL('noir', 'أسود كلاسيك', 'black', 'plain', 'glasses'), DL('lovely', 'كلها حب', 'rose', 'heart'),
+    DL('clouds', 'سما صافية', 'sky', 'flower'), DL('evening', 'سهرة ذهبية', 'gold', 'brand', 'bow'), DL('candy', 'حلاوة', 'blush', 'stripe', 'glasses'), DL('peachy', 'خوخ وعصير', 'peach', 'dots', 'cup'), DL('princess', 'أميرة', 'royal', 'brand', 'bow'), DL('warm', 'عنابي ودفا', 'wine', 'plain', 'scarf'), DL('fresh', 'نعناع منعش', 'mint', 'check'), DL('stars', 'ليلة نجوم', 'night', 'star')],
+  m: [DL('campus', 'كاجوال الجامعة', 'sky', 'stripe', 'glasses'), DL('noir', 'أسود كلاسيك', 'black', 'plain', 'glasses'), DL('spring', 'ربيع الموصل', 'jade', 'brand'), DL('flannel', 'كاروهات الشتا', 'cherry', 'check'), DL('navy', 'كحلي ومرتّب', 'royal', 'stripe'), DL('warm', 'زيتي ودفا', 'olive', 'check', 'scarf'), DL('ivory', 'بسيط وأنيق', 'ivory', 'plain'),
+    DL('evening', 'سهرة ذهبية', 'gold', 'brand'), DL('deep', 'بترولي هادي', 'teal', 'plain', 'cup'), DL('bordeaux', 'عنابي ملكي', 'wine', 'brand'), DL('summer', 'طلعة صيف', 'mint', 'stripe', 'glasses'), DL('bold', 'جريء ومميز', 'plum', 'check'), DL('match', 'يوم المباراة', 'jade', 'stripe', 'cup'), DL('stars', 'ليلة نجوم', 'night', 'star')],
+};
+export const looksOf = (gender) => LOOKS[gender === 'f' ? 'f' : 'm'];
+export const keptLooks = (look, gender) => looksOf(gender).filter((x) => Array.isArray(look?.kept) && look.kept.includes(x.key));
+// اللي لبسه اليوم يبقى هو ستايل اليوم. وإلا أول واحد بعده ما عنده، بدور يختلف من زبون لزبون
+export function lookOfDay(look, gender, ymd, seed = '') {
+  const l = looksOf(gender); if (look?.day === ymd) { const t = l.find((x) => x.key === look.dayKey); if (t) return { ...t, worn: true }; }
+  let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const at = (dayNo(ymd) + h) % l.length; const turn = [...l.slice(at), ...l.slice(0, at)]; const kept = new Set(look?.kept || []);
+  return { ...(turn.find((x) => !kept.has(x.key)) || turn[0]), worn: false };
+}
 // ستايل الزبون: 3 أسئلة سريعة تختار أول شكل يناسبه
 export const STYLES = [
   { key: 'calm', name: 'هادئ', text: 'ألوان هادية وبسيطة', color: 'jade', prop: 'cup' },
@@ -287,23 +326,27 @@ export const STYLES = [
 ];
 const reached = (need, p) => Object.entries(need || {}).every(([k, v]) => (p[k] || 0) >= v);
 // p.gift: لون الستايل اللي اختاره الزبون أول مرة، ينفتح هدية
-export const isOpen = (item, p) => Boolean(item.free) || (p.gift && item.key === p.gift) || reached(item.need, p);
+// p.own: قطع ستايلات اليوم اللي لبسها الزبون، تبقى إله
+export const isOpen = (item, p, type = '') => Boolean(item.free) || (p.gift && item.key === p.gift) || Boolean(p.own?.[type]?.has(item.key)) || reached(item.need, p);
+export const ownParts = (look, gender) => { const k = keptLooks(look, gender); return { color: new Set(k.map((x) => x.color)), pat: new Set(k.map((x) => x.pat)), prop: new Set(k.map((x) => x.prop)) }; };
 export function wardrobe(progress, rankIndex) {
   return {
     outfits: [0, 1, 2, 3, 4].map((i) => ({ i, open: i <= rankIndex })),
-    colors: COLORS.map((x) => ({ key: x.key, name: x.name, c: x.c, open: isOpen(x, progress), why: x.why || '' })),
-    props: PROPS.map((x) => ({ key: x.key, name: x.name, open: isOpen(x, progress), why: x.why || '' })),
+    colors: COLORS.map((x) => ({ key: x.key, name: x.name, c: x.c, open: isOpen(x, progress, 'color'), why: x.why || '' })),
+    pats: PATTERNS.map((x) => ({ key: x.key, name: x.name, open: isOpen(x, progress, 'pat'), why: x.why || '' })),
+    props: PROPS.map((x) => ({ key: x.key, name: x.name, open: isOpen(x, progress, 'prop'), why: x.why || '' })),
   };
 }
 // اللوك المحفوظ يرجع لأقرب شي مفتوح إذا الخيار مقفول
 export function cleanLook(look, progress, rankIndex) {
   const l = look && typeof look === 'object' ? look : {};
   const o = Number.isInteger(l.outfit) ? l.outfit : -1;
-  const col = COLORS.find((x) => x.key === l.color); const pr = PROPS.find((x) => x.key === l.prop);
+  const col = COLORS.find((x) => x.key === l.color); const pr = PROPS.find((x) => x.key === l.prop); const pt = PATTERNS.find((x) => x.key === l.pat);
   return {
     outfit: o >= 0 && o <= rankIndex ? o : null, // null = زي الرتبة الحالية، ويتبدل لوحده ويا الترقية
-    color: col && isOpen(col, progress) ? col.key : 'base',
-    prop: pr && isOpen(pr, progress) ? pr.key : 'none',
+    color: col && isOpen(col, progress, 'color') ? col.key : 'base',
+    pat: pt && isOpen(pt, progress, 'pat') ? pt.key : 'plain',
+    prop: pr && isOpen(pr, progress, 'prop') ? pr.key : 'none',
     style: STYLES.some((x) => x.key === l.style) ? l.style : null,
   };
 }

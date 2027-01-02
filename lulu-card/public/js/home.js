@@ -1,7 +1,9 @@
 // واجهة الزبون: مشهد الشخصية الحية (تحچي، تجاوب، تلبس)، وكارت مطبخ لولو، وشريط التنقل
+import { tileUrl, inkOf, hexOf, rgbOf } from './fabric.js';
 import { $, api, esc, gx, toast, charImg, fullCharImg } from './common.js';
 import { logoLockup } from './art.js';
 import { createLiving, asFilm } from './living.js';
+import { filmKey } from './film.js';
 import { lookOpts } from './look.js';
 import { isXmas, xmasCharSrc } from './xmas.js';
 import { unlock, say, blip, soundOn, setSound, warm } from './sound.js';
@@ -76,7 +78,7 @@ export async function updateHome(prev) {
   const real = characterByKey(c.character.key)?.real; const rl = $('#hsReal', el); rl.hidden = !real; rl.innerHTML = real ? `<b>${esc(real.title)}</b><small>${esc(real.line)}</small>` : ''; // سطر ذهبي صغير يم الترحيب
   const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
   el.dataset.char = c.character.key; // لولو وليو أطفال: طولهم بالمشهد أقصر من الكبار (home.css)
-  const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
+  const wb = $('[data-h="wardrobe"]', el); const fresh = c.kitchen?.wardrobe?.today && !c.kitchen.wardrobe.today.worn; wb.classList.toggle('new', Boolean(fresh)); wb.querySelector('span').textContent = fresh ? 'ستايل اليوم' : g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
   if (!answer) speak();
   await dress(); warm(c.character.key);
   if (prev) react(prev, c);
@@ -102,7 +104,7 @@ async function dress(over = trying || {}) {
   const cup = $('#hsCup'); cup.hidden = l.prop !== 'cup' || (c.season?.kind === 'ramadan' && c.season.before); /* ماكو مشروب گدام صايم */ if (l.prop === 'cup') cup.src = cupPic(c.kitchen?.daily || 8);
   if (id === shown || building) return; building = true; shown = id; const box = $('#hsChar');
   try {
-    const film = asFilm(o); const same = puppet && !!puppet.film === film && (!film || puppet.key === o.key);
+    const film = asFilm(o); const same = puppet && !!puppet.film === film && (!film || puppet.key === filmKey(o));
     if (same) await puppet.set(o); else {
       const fresh = !puppet; puppet?.destroy(); puppet = null;
       puppet = await createLiving(box, o, { lost: () => { puppet = null; shown = ''; flat(o); } });
@@ -122,13 +124,14 @@ function speak() {
 }
 function reply(i) {
   const t = card().talk; const r = t[topic % t.length].replies[i]; if (!r) return; const g = G(); answer = r; blip('tap');
-  const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), duel: g('العب التحدي', 'العبي التحدي'), shilla: g('افتح الشلّة', 'افتحي الشلّة'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
+  const go = { play: g('ابدي اللعب', 'ابدي اللعب'), album: g('افتح الألبوم', 'افتحي الألبوم'), wardrobe: g('افتح الخزانة', 'افتحي الخزانة'), map: g('افتح الموقع', 'افتحي الموقع'), duel: g('العب التحدي', 'العبي التحدي'), looktoday: g('افتح الخزانة', 'افتحي الخزانة'), lookshot: g('صوّر لوكي', 'صوّري لوكي'), shilla: g('افتح الشلّة', 'افتحي الشلّة'), qr: g('افتح كودي', 'افتحي كودي') }[r.go];
+  if (r.go === 'looktoday') wearToday();
   $('#hsText').textContent = r.answer;
   $('#hsRe').innerHTML = `${r.drink ? drinkCard(r.drink) : ''}${go ? `<button type="button" class="on" data-go="${r.go}">${go}</button>` : ''}<button type="button" class="q" data-h="topic">${g('سولفلي بعد', 'سولفيلي بعد')}</button>`;
   clearTimeout(airT); $('#hsText').closest('.hs-bub').classList.remove('air'); puppet?.act(rnd(['nod', 'hop', 'nod'])); idle = Date.now();
 }
 export function goTo(k) {
-  if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = card().shilla?.turn ? `${kitchenUrl()}&duel=${card().shilla.turn.id}` : shillaUrl(); else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe') openWardrobe();
+  if (k === 'shilla') location.href = shillaUrl(); else if (k === 'duel') location.href = card().shilla?.turn ? `${kitchenUrl()}&duel=${card().shilla.turn.id}` : shillaUrl(); else if (k === 'play') location.href = kitchenUrl(); else if (k === 'album' || k === 'week') location.href = kitchenUrl(k); else if (k === 'wardrobe' || k === 'looktoday') openWardrobe(); else if (k === 'lookshot') lookShot();
   else if (k === 'map') window.open(ctx.state().brand.mapsUrl, '_blank', 'noopener'); else if (k === 'qr') ctx.openCode();
 }
 function onClick(e) {
@@ -158,17 +161,26 @@ export function openWardrobe(tab = null) {
     sheet = document.createElement('section'); sheet.className = 'wd'; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'خزانة الملابس'); document.body.append(sheet); document.documentElement.classList.add('wd-on');
     sheet.addEventListener('click', onSheet); sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeWardrobe(); }); requestAnimationFrame(() => sheet?.classList.add('in'));
   }
-  quiz = null; sheet.dataset.cur = tab || sheet.dataset.cur || (c.look?.style ? 'color' : 'style'); paintSheet(); $('[aria-selected="true"]', sheet)?.focus({ preventScroll: true });
+  quiz = null; sheet.dataset.cur = tab || sheet.dataset.cur || 'looks'; paintSheet(); $('[aria-selected="true"]', sheet)?.focus({ preventScroll: true });
 }
 export function closeWardrobe() { if (!sheet) return; const s = sheet; sheet = null; trying = null; dress(); s.classList.remove('in'); document.documentElement.classList.remove('wd-on'); setTimeout(() => s.remove(), 260); $('[data-h="wardrobe"]', el)?.focus({ preventScroll: true }); }
 function paintSheet() {
   const c = card(); const g = G(); const w = c.kitchen.wardrobe; const l = { ...c.look, ...(trying || {}) }; const tab = sheet.dataset.cur; const key = c.character.key; const at = sheet.dataset.was === tab ? sheet.querySelector('.wd-items')?.scrollLeft || 0 : 0; sheet.dataset.was = tab;
-  const tabs = [['style', 'ستايلي'], ['outfit', 'الزي'], ['color', 'اللون'], ['prop', 'الإكسسوار'], ['char', 'الشخصية']];
+  const tabs = [['looks', 'ستايلات'], ['color', 'اللون'], ['pat', 'النقشة'], ['prop', 'الإكسسوار'], ['outfit', 'الزي'], ['char', 'الشخصية'], ['style', g('ذوقك', 'ذوقچ')]];
   const item = (type, v, label, pic, open, on) => `<button type="button" class="wd-i${open ? '' : ' no'}" data-w="${type}" data-v="${esc(String(v))}" aria-pressed="${on}"${open ? '' : ` aria-label="${esc(label)}، مقفول"`}><span class="p">${pic}${open ? '' : `<i>${ICON.lock}</i>`}</span><b>${esc(label)}</b></button>`;
   let body = '';
+  if (tab === 'looks') {
+    const t = w.today; const have = w.looks.filter((x) => x.kept).length; const on = (x) => l.color === x.color && (l.pat || 'plain') === x.pat && (l.prop || 'none') === x.prop;
+    const one = (x) => (x.kept ? `<button type="button" class="wd-i" data-w="wear" data-v="${x.key}" aria-pressed="${on(x)}"><span class="p" data-look="${x.key}">${garment(x, c.gender)}</span><b>${esc(x.name)}</b></button>`
+      : `<button type="button" class="wd-i q" data-w="soon" aria-label="ستايل بعده مفاجأة"><span class="p"><em>؟</em></span><b>مفاجأة</b></button>`);
+    const kept = w.looks.filter((x) => x.kept && x.key !== t.key); const left = w.looks.filter((x) => !x.kept && x.key !== t.key);
+    body = `<button type="button" class="wd-day${t.worn ? ' done' : ''}" data-w="${t.worn ? 'shot' : 'today'}"><span class="p" data-look="${t.key}">${garment(t, c.gender)}</span><span class="tx"><small>${t.worn ? `${g('لابسه اليوم', 'لابسته اليوم')} ✓` : 'ستايل اليوم'}</small><b>${esc(t.name)}</b><i>${t.worn ? 'باچر ستايل جديد' : `${g('البسه ويبقى إلك', 'البسيه ويبقى إلچ')}`}</i><em>${t.worn ? g('صوّر لوكك', 'صوّري لوكچ') : g('البسه هسة', 'البسيه هسة')}</em></span></button>`
+      + `<div class="wd-n"><b class="tnum">${have}</b><span>من ${w.looks.length}</span><small>${have < 7 ? `باقي ${7 - have} ${g('وينفتحلك', 'وينفتحلچ')} التطريز الذهبي` : have < w.looks.length ? `باقي ${w.looks.length - have} وتكمل الخزانة` : 'الخزانة كاملة 👑'}</small></div>` + kept.map(one).join('') + left.slice(0, 4).map(one).join('') + (left.length > 4 ? `<div class="wd-n"><b class="tnum">+${left.length - 4}</b><small>ستايلات ${g('تنتظرك', 'تنتظرچ')}</small></div>` : '');
+  }
+  if (tab === 'pat') body = w.pats.map((o) => item('pat', o.key, o.name, o.key === 'plain' ? '<span class="swc base"></span>' : `<span class="swc fab" style="${fabricCss(w.colors.find((x) => x.key === l.color)?.c, o.key)}"></span>`, o.open, (l.pat || 'plain') === o.key)).join('');
   if (tab === 'outfit') body = (isXmas() ? item('outfit', 'x', 'زي الكريسمس', `<img src="${esc(xmasCharSrc(key))}" alt="">`, true, l.outfit == null) : '') + w.outfits.map((o) => item('outfit', o.i, c.tiers[o.i]?.name || '', `<img src="${esc(fullCharImg(key, o.i))}" alt="" loading="lazy">`, o.open, (l.outfit ?? (isXmas() ? 'x' : c.character.stage)) === o.i)).join('');
-  if (tab === 'color') body = w.colors.map((o) => item('color', o.key, o.name, `<span class="sw${o.c ? '' : ' base'}" style="--c:${o.c || 'transparent'}"></span>`, o.open, l.color === o.key)).join('');
-  if (tab === 'prop') body = w.props.map((o) => item('prop', o.key, o.key === 'cup' ? g('صنف اليوم', 'صنف اليوم') : o.name, o.key === 'none' ? '<span class="sw none"></span>' : `<img src="${o.key === 'cup' ? cupPic(c.kitchen.daily || 8) : `img/live/wear/${o.key}.webp`}" alt="" loading="lazy">`, o.open, l.prop === o.key)).join('');
+  if (tab === 'color') body = w.colors.map((o) => item('color', o.key, o.name, `<span class="swc${o.c ? '' : ' base'}" style="--c:${o.c || 'transparent'}"></span>`, o.open, l.color === o.key)).join('');
+  if (tab === 'prop') body = w.props.map((o) => item('prop', o.key, o.key === 'cup' ? g('صنف اليوم', 'صنف اليوم') : o.name, o.key === 'none' ? '<span class="swc none"></span>' : `<img src="${o.key === 'cup' ? cupPic(c.kitchen.daily || 8) : `img/live/wear/${o.key}.webp`}" alt="" loading="lazy">`, o.open, l.prop === o.key)).join('');
   if (tab === 'char') body = [...ctx.state().brand.characters].sort((a, b) => (a.gender === c.gender ? 0 : 1) - (b.gender === c.gender ? 0 : 1)).map((x) => item('char', x.key, x.name, `<img class="f" src="${esc(charImg(x.key, c.character.stage))}" alt="" loading="lazy">`, true, x.key === key)).join('');
   if (tab === 'style') {
     const st = STYLES.find((x) => x.key === c.look?.style);
@@ -179,14 +191,15 @@ function paintSheet() {
   const lk = trying && locked(trying);
   sheet.innerHTML = `<div class="wd-h"><h2>خزانة ${esc(c.character.name)}</h2><button type="button" class="hs-ic" data-w="close" aria-label="سد الخزانة">${ICON.close}</button></div>
     <div class="wd-t" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-t="${k}">${n}</button>`).join('')}</div>
-    <div class="${tab === 'style' ? 'wd-style' : 'wd-items'}">${body}</div>
+    <div class="${tab === 'style' ? 'wd-style' : `wd-items${tab === 'looks' ? ' looks' : ''}`}">${body}</div>
     ${lk ? `<div class="wd-lock" role="status"><span>${ICON.lock}<span>${g('دا تجربه بس. حتى ينفتحلك', 'دا تجربيه بس. حتى ينفتحلچ')}: <b>${esc(lk.why)}</b></span></span>${lk.play ? `<button type="button" data-go="play">${g('العب وافتحه', 'العبي وافتحيه')}</button>` : ''}</div>` : ''}`;
   const it = sheet.querySelector('.wd-items'); if (it) { it.scrollLeft = at; if (!at) it.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+  if (tab === 'looks') { const looks = [w.today, ...w.looks]; const list = [...sheet.querySelectorAll('[data-look]')].map((box) => { const x = looks.find((y) => y.key === box.dataset.look); return { box, look: { color: x.color, pat: x.pat, prop: x.prop } }; }); import('./look-pic.js').then((m) => m.lookPics(c, list)).catch(() => {}); }
 }
 function locked(o) {
   const c = card(); const w = c.kitchen.wardrobe;
   if ('outfit' in o) { if (o.outfit == null) return null; const x = w.outfits.find((y) => y.i === o.outfit); return x && !x.open ? { why: `رتبة ${c.tiers[o.outfit]?.name}`, play: false } : null; }
-  const x = 'color' in o ? w.colors.find((y) => y.key === o.color) : w.props.find((y) => y.key === o.prop); return x && !x.open ? { why: x.why, play: true } : null;
+  const x = 'color' in o ? w.colors.find((y) => y.key === o.color) : 'pat' in o ? w.pats.find((y) => y.key === o.pat) : w.props.find((y) => y.key === o.prop); return x && !x.open ? { why: x.why, play: true } : null;
 }
 async function onSheet(e) {
   const b = e.target.closest('button'); if (!b) return; unlock();
@@ -198,13 +211,28 @@ async function onSheet(e) {
     if (sheet) { paintSheet(); $('.wd-q h3', sheet)?.setAttribute('tabindex', '-1'); $('.wd-q h3', sheet)?.focus({ preventScroll: true }); } return;
   }
   const t = b.dataset.w; if (!t) return; if (t === 'close') return closeWardrobe();
+  if (t === 'today') { b.disabled = true; return wearToday(); }
+  if (t === 'shot') return lookShot();
+  if (t === 'soon') { blip('tap'); toast(G()('كل يوم ينكشف ستايل جديد، وينتظرك لحد 12 بالليل', 'كل يوم ينكشف ستايل جديد، وينتظرچ لحد 12 بالليل')); return; }
+  if (t === 'wear') { trying = null; blip('tap'); await save({ wear: b.dataset.v }); puppet?.act('spin'); if (sheet) { paintSheet(); sheet.querySelector(`[data-w="wear"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true }); } return; }
   if (t === 'char') { if (b.dataset.v === card().character.key) return; b.disabled = true; await ctx.setCharacter(b.dataset.v); warm(card().character.key); voice('hello', 'wave'); if (sheet) paintSheet(); return; }
   const v = t === 'outfit' ? (b.dataset.v === 'x' ? null : +b.dataset.v) : b.dataset.v; const o = { [t]: t === 'outfit' && !isXmas() && v === card().character.stage ? null : v }; blip('tap');
   if (locked({ [t]: v })) { trying = { [t]: v }; await dress(trying); puppet?.act('wow'); paintSheet(); return; }
   trying = null; await save(o); puppet?.act(rnd(['hop', 'spin', 'nod'])); if (sheet) paintSheet();
   sheet?.querySelector(`[data-w="${t}"][data-v="${b.dataset.v}"]`)?.focus({ preventScroll: true });
 }
-async function save(o) { try { const r = await api(`/card/${encodeURIComponent(ctx.token)}/look`, { method: 'PUT', body: o }); ctx.setCard(r.card); await dress(); } catch (err) { toast(err.message, 'err'); } }
+// ستايل اليوم: ينلبس بضغطة ويبقى بالخزانة، وباچر واحد غيره
+export async function wearToday() {
+  const g = G(); trying = null; const had = card().kitchen.wardrobe.looks.filter((x) => x.kept).length; await save({ today: true }); const w = card().kitchen.wardrobe; if (!w.today.worn) return; const n = w.looks.filter((x) => x.kept).length;
+  puppet?.act('spin'); hearts($('#hsChar')); voice('praise', 'dance'); if (n > had) toast(n === w.looks.length ? `${g('كمّلت', 'كمّلتي')} الخزانة كلها! ${n} ستايل 👑` : `«${w.today.name}» صار ${g('إلك', 'إلچ')}. ${g('خزانتك', 'خزانتچ')} ${n} من ${w.looks.length}`, 'ok');
+  updateHome(); if (sheet) { paintSheet(); sheet.querySelector('.wd-day')?.focus({ preventScroll: true }); }
+}
+// صورة ستوري باللوك الحالي: يشاركها الزبون مثل ما هي
+export async function lookShot() { toast('نجهز الصورة…'); try { const m = await import('./look-story.js'); await m.shareLook(card(), G()); } catch { toast('ما كدرنا نجهز الصورة، جرّبوا مرة ثانية', 'err'); } }
+// قطعة ملابس صغيرة بلون الستايل ونقشته
+const fabricCss = (hex, pat) => { const c = hex ? rgbOf(hex) : [.72, .2, .16]; const u = tileUrl(pat, hexOf(inkOf(c, pat))); return `background-color:${hexOf(c)};background-image:linear-gradient(100deg,rgba(255,255,255,.26),transparent 34%,rgba(40,8,0,.24))${u ? `,url(&quot;${u}&quot;)` : ''}`; };
+const garment = (x, gender) => { const hex = card().kitchen.wardrobe.colors.find((c) => c.key === x.color)?.c; return `<span class="gar ${gender === 'f' ? 'f' : 'm'}" style="${fabricCss(hex, x.pat)}"></span>${x.prop && x.prop !== 'none' ? `<img class="pp${x.prop === 'cup' ? ' cup' : ''}" src="${x.prop === 'cup' ? cupPic(card().kitchen.daily || 8) : `img/live/wear/${x.prop}.webp`}" alt="">` : ''}`; };
+async function save(o) { try { const r = await api(`/card/${encodeURIComponent(ctx.token)}/look`, { method: 'PUT', body: o }); ctx.setCard(r.card); await dress(); const b = $('.bq'); if (b) { b.outerHTML = wardrobeCard(card(), G()); dressCard(); } } catch (err) { toast(err.message, 'err'); } }
 
 // ---------- شلّة لولو ----------
 // ---------- دوري لولو: مكانه، وشگد باقي، وخطوة وحدة ----------
@@ -226,6 +254,30 @@ export function shillaCard(c, g) {
   return `<section class="shc" aria-labelledby="shT"><a href="${esc(shillaUrl())}"><span class="crew n${Math.min(n, 4)}" aria-hidden="true">${s.members.slice(0, 4).map(f).join('')}</span>
     <span class="tx"><b id="shT">${esc(s.name)}</b><span>${n < 2 ? `${g('دز الرابط لأصدقائك', 'دزي الرابط لصديقاتچ')} حتى تبدي السوالف` : s.last ? `<q><strong>${esc(s.last.name)}:</strong> ${esc(s.last.text)}</q>` : s.full ? 'امتلى كوب الشلّة هالأسبوع! 🎉' : `باقي ${dropsN(s.left)} ويمتلي كوب الشلّة`}</span><i style="--v:${s.pct}%"></i><em>${s.unread ? `${s.unread > 1 ? `${s.unread > 9 ? '+9' : s.unread} سوالف جديدة` : 'سالفة جديدة'}` : n < 2 ? g('ادعُ أصدقاءك', 'ادعي صديقاتچ') : g('افتح السوالف', 'افتحي السوالف')}</em></span></a>
     ${t ? `<a class="ch" href="${esc(kitchenUrl())}&duel=${t.id}"><img src="${cupPic(t.drink)}" alt="" width="34" height="47"><span><b>${esc(o.name)} ${o.gender === 'f' ? 'تتحداك' : 'يتحداك'}</b><small>${o.score != null ? `${o.gender === 'f' ? 'جابت' : 'جاب'} ${o.score} بـ` : ''}${esc(t.drinkName)}</small></span><em>${g('العب', 'العبي')}</em></a>`.replace(/تحداك</, g('تحداك<', 'تحداچ<')) : ''}</section>`;
+}
+
+// ---------- بطاقة الخزانة بالرئيسية: هسة، واليوم، وباچر ----------
+export function wardrobeCard(c, g) {
+  const w = c.kitchen?.wardrobe; if (!w?.today) return ''; const t = w.today; const have = w.looks.filter((x) => x.kept).length; const still = `<img class="st" src="${esc(fullCharImg(c.character.key, c.character.stage))}" alt="" loading="lazy">`;
+  const side = (cls, box, label) => `<figure class="${cls}"><span class="nb">${box}</span><figcaption>${label}</figcaption></figure>`;
+  return `<section class="bq${t.worn ? ' worn' : ''}" aria-labelledby="bqT">
+    <div class="bq-h"><div><small>${t.worn ? g('لابسه اليوم', 'لابسته اليوم') : 'كل يوم ستايل جديد'}</small><h2 id="bqT">خزانة ${esc(c.character.name)}</h2></div><span class="bq-n"><b class="tnum">${have}</b> من ${w.looks.length}</span></div>
+    <div class="bq-s" aria-hidden="true">
+      ${t.worn ? side('mine', `<span class="p" data-look="base">${still}</span>`, 'زيّ الرتبة') : side('mine', `<span class="p" data-look="now">${still}</span>`, 'هسة')}
+      ${side('day', `<span class="p" data-look="${t.key}">${garment(t, c.gender)}</span><i class="pod"></i>`, esc(t.name))}
+      ${side('next', `<span class="p">${still}<em>؟</em></span>`, 'باچر')}
+    </div>
+    <div class="bq-d" role="img" aria-label="${have} من ${w.looks.length} ستايل بالخزانة">${w.looks.map((_, i) => `<i${i < have ? ' class="on"' : ''}${i === 6 ? ' data-g' : ''}></i>`).join('')}</div>
+    <p>${have < 7 ? `باقي ${7 - have} ${g('وينفتحلك', 'وينفتحلچ')} التطريز الذهبي` : have < w.looks.length ? `باقي ${w.looks.length - have} وتكمل الخزانة` : 'الخزانة كاملة 👑'}</p>
+    <div class="bq-b"><button type="button" class="main" data-x="${t.worn ? 'lookshot' : 'looktoday'}">${t.worn ? g('صوّر لوكك', 'صوّري لوكچ') : `${g('البس', 'البسي')} «${esc(t.name)}»`}</button><button type="button" data-x="wardrobe">${g('اختار على ذوقك', 'اختاري على ذوقچ')}</button></div></section>`;
+}
+// صور الشخصية الحقيقية داخل البطاقة: تنرسم أول ما توصل البطاقة للشاشة
+let bqSee = null;
+export function dressCard() {
+  const box = $('.bq'); bqSee?.disconnect(); if (!box) return;
+  const go = () => { const c = card(); const w = c.kitchen?.wardrobe; if (!w || !box.isConnected) return; const l = c.look || {}; const pick = { now: { color: l.color, pat: l.pat, prop: l.prop }, base: { color: 'base', pat: 'plain', prop: 'none' }, [w.today.key]: { color: w.today.color, pat: w.today.pat, prop: w.today.prop } };
+    import('./look-pic.js').then((m) => m.lookPics(c, [...box.querySelectorAll('[data-look]')].map((b) => ({ box: b, look: pick[b.dataset.look] })))).catch(() => {}); };
+  bqSee = new IntersectionObserver((e) => { if (e.at(-1).isIntersecting) { bqSee.disconnect(); setTimeout(go, 250); } }, { rootMargin: '120px' }); bqSee.observe(box);
 }
 
 // ---------- مطبخ لولو ----------

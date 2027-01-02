@@ -21,7 +21,7 @@ import { iconOffer, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
 import { launching, runLaunch, cancelLaunch } from './launch.js';
 import { maybeParty } from './party.js';
-import { mountHome, updateHome, enter, kitchenCard, shillaCard, leagueCard, closeWardrobe, ICON } from './home.js';
+import { mountHome, updateHome, enter, kitchenCard, shillaCard, leagueCard, wardrobeCard, dressCard, wearToday, lookShot, openWardrobe, closeWardrobe, ICON } from './home.js';
 import { petsCard, updatePets, petsClicks } from './pets.js';
 import { showGains, holdPoints, pointsBusy } from './points-moment.js';
 import { doorsCard, todayCard, cheerDay, openPicker, openTour, tourSeen } from './explore.js';
@@ -683,6 +683,7 @@ function draw({ pop = -1 } = {}) {
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     ${codeGate(card, g)}
+    ${wardrobeCard(card, g)}
     ${leagueCard(card, g)}
     ${gateState(card).locked ? '' : walletStrip(card, channels)}
     ${doorsCard(card, brand, g)}
@@ -724,7 +725,7 @@ function draw({ pop = -1 } = {}) {
     </div>
 
     <div class="tab" data-tb="me">
-    <button class="card morelink" type="button" data-x="tour"><span>${g('شلون أستعمل التطبيق؟', 'شلون أستعمل التطبيق؟')}<small>جولة من خمس خطوات: الكارت والكود واللعبة والشلّة</small></span>${ICON.next}</button>
+    <button class="card morelink" type="button" data-x="tour"><span>${g('شلون أستعمل التطبيق؟', 'شلون أستعمل التطبيق؟')}<small>جولة من ست خطوات: الكارت والخزانة والكود واللعبة والشلّة</small></span>${ICON.next}</button>
     ${avatarSection(card, brand, g)}
     <section class="stack">
       ${showApple ? appleBadge(token) : ''}
@@ -761,7 +762,7 @@ function draw({ pop = -1 } = {}) {
       <a href="${esc(brand.instagramUrl)}" rel="noopener"><span class="lk">${ICON.cam}</span>إنستغرام</a>
     </nav>
     </div>`;
-  updateHome(lastCard); updatePets(card); lastCard = card;
+  updateHome(lastCard); updatePets(card); dressCard(); lastCard = card;
 }
 let lastCard = null; // آخر حالة شافتها الشخصية، حتى تعرف شنو الجديد
 
@@ -811,6 +812,9 @@ function act(kind) {
   else if (kind === 'code') openCode();
   else if (kind === 'pets') { const el = $('#petsCard') || $('.pc'); el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.classList.add('ping'); setTimeout(() => el?.classList.remove('ping'), 1600); }
   else if (kind === 'invite') shareInvite();
+  else if (kind === 'wardrobe') openWardrobe('color');
+  else if (kind === 'lookshot') lookShot();
+  else if (kind === 'looktoday') { scrollTo({ top: 0, behavior: 'smooth' }); wearToday(); }
   else if (kind === 'tour') { setTab('home'); requestAnimationFrame(tour); }
 }
 async function shareInvite() {

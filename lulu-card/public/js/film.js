@@ -6,6 +6,10 @@ import { HEADS } from './heads.js';
 export const FILMS = { luna: ['idle', 'ball', 'dance', 'berry', 'cup'], bunduq: ['idle', 'ball', 'dance', 'laugh'] };
 export const FAMILY = ['lulu', 'leo', 'lin', 'mom', 'omar', 'dad', 'zain', 'noor', 'teta', 'jiddo', 'bao', 'mimi'];
 for (const k of FAMILY) FILMS[k] = ['idle', 'wave', 'joy', 'talk'];
+// زي الرتبة الثانية بحركته الحقيقية: نفس الملفات وباسمها 1، والحچي بفمها وهي واگفة
+export const RANK2 = [...FAMILY];
+for (const k of RANK2) FILMS[`${k}1`] = k === 'dad' ? ['idle', 'wave'] : ['idle', 'wave', 'joy'];
+export const filmKey = (o) => (o.stage === 1 && RANK2.includes(o.key) ? `${o.key}1` : o.key);
 const isPet = (k) => k === 'luna' || k === 'bunduq';
 const DIR = (k) => (isPet(k) ? 'clips/pets/' : 'clips/family/'); const SIZE = (k) => (isPet(k) ? [704, 720] : [704, 1008]); const MIX = 220;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;

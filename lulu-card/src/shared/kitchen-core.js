@@ -20,7 +20,7 @@ export function createKitchen(store) {
 
   function progress(card, { rounds, stickers, day }) {
     const p = K.progressOf({ rounds, stickers, missions: store.missions(card.id), champion: store.champions().filter((x) => x.card_id === card.id).length, today: day });
-    return { ...p, gift: K.STYLES.find((x) => x.key === readLook(card)?.style)?.color || null };
+    const l = readLook(card); return { ...p, gift: K.STYLES.find((x) => x.key === l?.style)?.color || null, own: K.ownParts(l, card.gender), looks: K.keptLooks(l, card.gender).length };
   }
   const weekRows = (from) => store.weekRows(from, ymdPlus(from, 6));
   const bestDays = (from) => { const s = store.settings(); return s.league_enabled !== false && s.league_from && from >= s.league_from ? K.BEST_DAYS : 7; }; // القاعدة الجديدة تبدي ويا الدوري
@@ -72,7 +72,7 @@ export function createKitchen(store) {
       week: { from, to: ymdPlus(from, 6), top, players: board.length, me: mine ? { position: mine.position, total: mine.total, gap: mine.position > 1 ? board[mine.position - 2].total - mine.total : 0 } : null, on: g.champion, staff: Boolean(card.is_staff), days: bestDays(from), buy: Boolean(store.settings().prize_with_purchase !== false && store.settings().league_from && from >= store.settings().league_from) }, // days: كم يوم ينحسب. buy: الكوب ينصرف ويا مشروب مدفوع
       champion: lc ? { name: publicName(lc), gender: lc.gender, score: last.score, week: last.week, me: last.card_id === card.id } : null,
       pet: petOf(card, rounds, day),
-      wardrobe: K.wardrobe(p, rank), look: { ...K.cleanLook(readLook(card), p, rank), rank },
+      wardrobe: { ...K.wardrobe(p, rank), today: K.lookOfDay(readLook(card), card.gender, day, card.code), looks: K.looksOf(card.gender).map((x) => ({ ...x, kept: K.keptLooks(readLook(card), card.gender).some((y) => y.key === x.key) })) }, look: { ...K.cleanLook(readLook(card), p, rank), rank },
     };
   }
 
@@ -170,12 +170,17 @@ export function createKitchen(store) {
     if (look?.outfit === null || Number.isInteger(look?.outfit)) next.outfit = look.outfit;
     if (typeof look?.color === 'string') next.color = look.color;
     if (typeof look?.prop === 'string') next.prop = look.prop;
+    if (typeof look?.pat === 'string') next.pat = look.pat;
+    // ستايل اليوم: السيرفر هو اللي يعرف أي واحد اليوم، واللي ينلبس يبقى بالخزانة. wear: واحد من المحفوظات
+    const kept = Array.isArray(old.kept) ? old.kept : []; next.kept = kept;
+    const t = look?.today === true ? K.lookOfDay(old, card.gender, today(), card.code) : K.keptLooks(old, card.gender).find((x) => x.key === look?.wear);
+    if (t) { Object.assign(next, { color: t.color, pat: t.pat, prop: t.prop }); if (look.today === true) { next.day = today(); next.dayKey = t.key; if (!kept.includes(t.key)) next.kept = [...kept, t.key]; } }
     // الستايل ينختار مرة: يفتح لونه هدية، ويصير أول شكل
     const st = !old.style && K.STYLES.find((x) => x.key === look?.style);
     if (st) Object.assign(next, { style: st.key, color: st.color, prop: st.prop });
     store.setLook(card.id, JSON.stringify(next));
-    const { outfit, color, prop, style } = lookOf(store.card(card.id));
-    store.setLook(card.id, JSON.stringify({ outfit, color, prop, style, care: old.care }));
+    const { outfit, color, pat, prop, style } = lookOf(store.card(card.id));
+    store.setLook(card.id, JSON.stringify({ outfit, color, pat, prop, style, care: old.care, kept: next.kept, day: next.day, dayKey: next.dayKey }));
     return store.card(card.id);
   }
 

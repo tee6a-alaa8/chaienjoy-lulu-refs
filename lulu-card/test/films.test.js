@@ -9,19 +9,24 @@ const DIR = new URL('../public/clips/family/', import.meta.url);
 const src = fs.readFileSync(new URL('../public/js/film.js', import.meta.url), 'utf8');
 const FAMILY = [...src.match(/export const FAMILY = \[([^\]]+)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
 const MOVES = ['idle', 'wave', 'joy', 'talk'];
+// زي الرتبة الثانية: مفتاحه باسم الشخصية وبعده 1، بلا مقطع حچي (تحچي بفمها وهي واگفة)، وأبو لولو يلوّح مكان القفزة
+const RANK2 = FAMILY.map((k) => `${k}1`);
+const movesOf = (k) => (k === 'dad1' ? ['idle', 'wave'] : k.endsWith('1') ? ['idle', 'wave', 'joy'] : MOVES);
+const ALL = [...FAMILY, ...RANK2];
 // مدة الفيديو بالثانية من رأس الملف (mvhd)
 const seconds = (b) => { const i = b.indexOf('mvhd') + 4; return b.readUInt32BE(i + 16) / b.readUInt32BE(i + 12); };
 
 test('كل شخصية تحچي إلها أفلامها الأربعة وصورتها الأولى، وما بيها ملف زايد', () => {
   assert.deepEqual([...FAMILY].sort(), Object.keys(VOICES).sort());
-  const want = FAMILY.flatMap((k) => [`${k}.webp`, ...MOVES.map((m) => `${k}-${m}.mp4`)]).sort();
+  const want = ALL.flatMap((k) => [`${k}.webp`, ...movesOf(k).map((m) => `${k}-${m}.mp4`)]).sort();
+  assert.ok(src.includes("FILMS[`${k}1`] = k === 'dad' ? ['idle', 'wave'] : ['idle', 'wave', 'joy']"));
   assert.deepEqual(fs.readdirSync(DIR).sort(), want);
 });
 
 test('الأفلام خفيفة وتبدي بسرعة: معلوماتها بأولها، وكل شخصية أقل من ميگا ونص', () => {
-  for (const k of FAMILY) {
+  for (const k of ALL) {
     let all = 0;
-    for (const m of MOVES) {
+    for (const m of movesOf(k)) {
       const b = fs.readFileSync(new URL(`${k}-${m}.mp4`, DIR)); all += b.length;
       assert.ok(b.indexOf('moov') < b.indexOf('mdat'), `${k}-${m}`);
       const s = seconds(b); assert.ok(s > 1.5 && s < 15, `${k}-${m} ${s}`);
@@ -32,7 +37,7 @@ test('الأفلام خفيفة وتبدي بسرعة: معلوماتها بأو
 
 test('مكان الفم يغطي الفيلم كله ويبقى داخل الصورة، حتى الفم ما يطلع بمكان غلط', () => {
   for (const [k, films] of Object.entries(LIPS)) {
-    assert.ok(FAMILY.includes(k), k);
+    assert.ok(ALL.includes(k), k);
     for (const [m, l] of Object.entries(films)) {
       const s = seconds(fs.readFileSync(new URL(`${k}-${m}.mp4`, DIR)));
       assert.ok(Math.abs((l.length - 2) * LIP_STEP / 24 - s) < .3, `${k}-${m} ${l.length} ${s}`);

@@ -54,6 +54,10 @@ const S = [
   { key: 'friday', mood: 'cheer', when: (x) => x.season?.kind === 'friday',
     say: ['جمعة مباركة! {season}.', 'جمعة طيبة علي[ك|چ]. {season}.'],
     re: () => [R('آمين', 'تقبّل الله منا ومن[ك|چ]، ونشوف[ك|چ] على خير.'), R('جمعة مباركة عليكم', 'علينا وعلي[ك|چ] يا {name}! العائلة كلها تسلم.')] },
+  // الشخصية هي اللي تطلب تغيّر: كل يوم ستايل جديد، مرة وحدة، وبعد ما ينلبس ترجع سوالفها
+  { key: 'style', mood: 'cheer', when: (x) => x.k?.wardrobe?.today && !x.k.wardrobe.today.worn,
+    say: ['مليت من نفس اللبس! شنو رأي[ك|چ] نجرّب اليوم «{look}»؟', 'شفت ستايل يشبه ذوق[ك|چ]: «{look}». نجربه هسة؟', 'اليوم مزاجي «{look}»! نغيّر سوية؟', 'طلع لي من الخزانة «{look}»، وأحس يلبگ [إلك|إلچ]. نجربه؟'],
+    re: (x) => [R('يلا نلبسه', 'شلون طلعت؟ هذا الستايل صار بخزانت[ك|چ]، وباچر واحد جديد!', { go: 'looktoday' }), R('خليني أختار', 'الخزانة كلها [إلك|إلچ]: ألوان ونقشات وإكسسوارات.', { go: 'wardrobe' }), R('عاجبني هيچ', `وأني هم! بس «${x.k.wardrobe.today.name}» ينتظر[ك|چ] لحد 12 بالليل.`)] },
   { key: 'duel', mood: 'cheer', when: (x) => x.shilla?.turn,
     say: ['{rival} {dares} بـ{dueldrink}! نرد {onhim}؟', '[عندك|عندچ] تحدي مفتوح ويا {rival} بـ{dueldrink}. يلا؟'],
     re: () => [R('يلا نلعب', '[ورّي|ورّي] الشلّة شغل الشيفات!', { go: 'duel' }), R('خلي أشوف الشلّة', 'كلهم ينتظرون[ك|چ]:', { go: 'shilla' })] },
@@ -90,6 +94,9 @@ const S = [
   { key: 'daily', mood: 'cheer', when: (x) => x.k?.enabled && x.k.tries?.left > 0 && x.day % 3 === 1,
     say: ['صنف اليوم {daily}. [تكدر تسويه|تكدرين تسوينه] بـ 3 نجوم؟', 'المطبخ زحمة وصنف اليوم {daily}. [تساعدني|تساعديني]؟'],
     re: () => [R('يلا نبدي', '[البس|البسي] المريلة!', { go: 'play' }), R('مو هسه', 'براحت[ك|چ]، صنف اليوم يبقى لحد 12 بالليل.')] },
+  { key: 'styled', mood: 'cheer', when: (x) => x.k?.wardrobe?.today?.worn,
+    say: ['كل ما أشوف روحي بـ«{look}» أفرح! باچر شنو نلبس؟', '«{look}» يلبگ لي، مو؟ ذوق[ك|چ] حلو.'],
+    re: () => [R('[صوّر|صوّري] لوكي', '[دزها لربعك|دزيها لصديقاتچ]، أو [نزلها|نزليها] ستوري:', { go: 'lookshot' }), R('خليني أغيّر', 'كل شي بالخزانة [إلك|إلچ]:', { go: 'wardrobe' })] },
   { key: 'mood', mood: 'think', when: () => true,
     say: ['شلون مزاج[ك|چ] اليوم يا {name}؟', 'شنو يناسب يوم[ك|چ] هذا؟', '[گلّي|گلّيلي]، شنو مزاج[ك|چ] هسه؟'],
     re: () => [R('[بردان|بردانة]', 'هذا يدفّي[ك|چ]:', { drink: 'cornmilk' }), R('[تعبان|تعبانة]', 'قهوة بالحليب تعدّل المزاج:', { drink: 'spanish' }), R('[فرحان|فرحانة]', 'نكمل الفرحة بلون حلو:', { drink: 'matchastraw' }), R('[جوعان|جوعانة]', 'هذا يشبّع[ك|چ]:', { drink: 'proteinoreo' })] },
@@ -107,6 +114,7 @@ export function characterTalk(x) {
   const m = x.kitchen?.mission; const turn = x.shilla?.turn; const rival = turn && (turn.my === 'a' ? turn.b : turn.a);
   const fill = (t) => gend(t, f)
     .replace('{season}', String(x.season?.text || '').replace(/[.!؟\s]+$/, '')).replace('{iftar}', x.season?.iftar || '').replace('{iftarleft}', leftWord(x.season?.left || 0))
+    .replace('{look}', x.kitchen?.wardrobe?.today?.name || '')
     .replace('{name}', x.name || (f ? 'صديقتنا' : 'صديقنا'))
     .replace('{rewards}', x.rewards === 1 ? 'كوب مجاني' : x.rewards === 2 ? 'كوبين مجانيين' : `${x.rewards} أكواب مجانية`)
     .replace('{lastday}', pts(x.kitchen?.pending?.lastDay ?? 0)).replace('{pending}', pts(x.kitchen?.pending?.points ?? 0))

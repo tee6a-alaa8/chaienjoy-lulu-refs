@@ -2,6 +2,7 @@
 // الراس يلتفت، والعين ترمش وتتابع، والفم يحچي، والايد تلوّح، ولون الملابس يتغير.
 import { pace, quality, hushed } from './pace.js';
 import { bitmap, breathe } from './bitmap.js';
+import { tileCanvas, inkOf } from './fabric.js';
 const DIR = 'img/live/';
 let rigs;
 export const loadRigs = () => (rigs ||= fetch(`${DIR}rig.json`).then((r) => { if (!r.ok) throw new Error('rig'); return r.json(); }).catch((e) => { rigs = null; throw e; }));
@@ -33,7 +34,7 @@ void main(){
 const FS = `
 precision highp float; varying vec2 uv; uniform sampler2D img, map, dmap; uniform vec2 S, gaze;
 uniform vec4 eA[2], eB[2]; uniform vec3 lidT[2], lidB[2]; uniform vec4 mouth; uniform float mAng, talk, blink, happy, dyeOn, turn, gray, jaw, fur;
-uniform vec3 dye, base; uniform float op;
+uniform vec3 dye, base, ink; uniform float op, patOn, patS; uniform sampler2D patT;
 mat2 rot(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
 vec4 mp(vec2 u){ return texture2D(map, vec2(clamp(u.x,.004,.992)*.5, u.y)); }
 void main(){
@@ -71,10 +72,14 @@ void main(){
     }
   }
   vec4 t = texture2D(img, s/S); vec3 c = t.rgb; vec4 g = mp(s/S);
-  if (dyeOn > .5) {
+  if (dyeOn > .5 || patOn > .5) {
     float l = dot(c,vec3(.3,.59,.11)), l0 = max(.06,dot(base,vec3(.3,.59,.11))), w = texture2D(dmap, s/S).r;
     float q = l/l0; q = mix(1.+(q-1.)*.42, q, smoothstep(.10,.34,l0));
-    vec3 n = dye*min(q,1.35) + vec3(max(0.,q-1.35))*.35; c = mix(c, clamp(n,0.,1.), w);
+    if (dyeOn > .5) { vec3 n = dye*min(q,1.35) + vec3(max(0.,q-1.35))*.35; c = mix(c, clamp(n,0.,1.), w); }
+    if (patOn > .5) { // النقشة تلف ويا استدارة الجسم وطيات القماش
+      vec2 b = vec2(mp(uv+vec2(.016,0.)).r-mp(uv-vec2(.016,0.)).r, mp(uv+vec2(0.,.010)).r-mp(uv-vec2(0.,.010)).r);
+      c = mix(c, clamp(ink*clamp(q,.42,1.32),0.,1.), texture2D(patT, s/patS + b*1.5).a*w*.9);
+    }
   }
   c = mix(c, lc, la); c = mix(c, inC, inA);
   vec2 st = vec2(3.)/S; vec3 n = normalize(vec3((mp(uv-vec2(st.x,0.)).r-mp(uv+vec2(st.x,0.)).r)*7., (mp(uv+vec2(0.,st.y)).r-mp(uv-vec2(0.,st.y)).r)*7., 1.));
@@ -100,7 +105,7 @@ export const WEARABLE = Object.keys(WORN);
 // صورة الشخصية بنفس مكان وحجم الحية بالضبط: تطلع فوراً لحد ما تتجهز الحركة، والتبديل ما يبين
 export const stillPic = (key, stage) => `<img src="${DIR}${key}-${stage}.webp" alt="" style="position:absolute;inset:auto 6.9% 3%;width:86.2%;height:85.5%;object-fit:contain;object-position:50% 100%">`;
 
-export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = null, still = false, host = null } = {}) {
+export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = null, pat = null, still = false, host = null } = {}) {
   // host: الشخصية تنرسم جوّه مشهد ثاني بنفس كرت الشاشة (المطبخ)، بدون لوحة إلها، والمشهد هو اللي يحركها
   const gl = host || canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: still }); const va = host ? gl.createVertexArray() : null;
   if (!gl) throw new Error('no webgl');
@@ -110,15 +115,19 @@ export async function createPuppet(canvas, { key, stage = 0, dye = null, prop = 
   const par = gl.getExtension('KHR_parallel_shader_compile'); for (let i = 0; par && i < 250 && !gl.isContextLost() && !gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR); i++) await new Promise((ok) => setTimeout(ok, 12));
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'link');
   const U = new Proxy({}, { get: (o, k) => (o[k] ??= gl.getUniformLocation(pr, k)) }); if (!host) gl.useProgram(pr);
-  const tex = [null, null, null]; const vb = gl.createBuffer(); const ib = gl.createBuffer();
-  let cw = 0, ch = 0, drawn = 0, rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye, hue = dye, shades = false, have = null;
+  const tex = [null, null, null, null]; const vb = gl.createBuffer(); const ib = gl.createBuffer();
+  let cw = 0, ch = 0, drawn = 0, rig, count = 0, ready = false, dead = false, raf = 0, seen = true, last = 0, color = dye, hue = dye, shades = false, have = null, print = null, tile = null;
   const up = (i, im) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
     for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (tex[i]) gl.bindTexture(gl.TEXTURE_2D, tex[i]); return t; };
   let ask = 0;
+  function stamp(key, im) { // طبعة القماش: بلاطة تتكرر
+    tile = key; print = im ? key : null; if (!im) return; const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (tex[3]) gl.deleteTexture(tex[3]); tex[3] = t;
+  }
   async function set(next) {
-    const mine = ++ask; key = next.key ?? key; stage = next.stage ?? stage; if ('dye' in next) color = next.dye; if ('prop' in next) prop = next.prop; const wear = WORN[prop] ? prop : null;
-    const id = `${key}-${stage}`; if (have && have.id === id && have.wear === wear && (have.dyed || !color)) { hue = color; return; } // نفس الملابس بلون ثاني: يتبدل فوراً
-    const [all, a, b, pi, dm] = await Promise.all([loadRigs(), bitmap(`${DIR}${id}.webp`, gl), bitmap(`${DIR}${id}.m.webp`, gl), wear ? bitmap(`${DIR}wear/${wear}.webp`, gl).catch(() => null) : null, color ? bitmap(`${DIR}${id}.d.webp`, gl) : null]);
+    const mine = ++ask; key = next.key ?? key; stage = next.stage ?? stage; if ('dye' in next) color = next.dye; if ('prop' in next) prop = next.prop; if ('pat' in next) pat = next.pat; const wear = WORN[prop] ? prop : null;
+    const id = `${key}-${stage}`; if (have && have.id === id && have.wear === wear && (have.dyed || !(color || pat))) { if (pat !== tile) { const t = pat && await tileCanvas(pat).catch(() => null); if (mine !== ask || dead || gl.isContextLost()) return; stamp(pat, t); } hue = color; return; } // نفس الملابس بلون ثاني: يتبدل فوراً
+    const [all, a, b, pi, dm] = await Promise.all([loadRigs(), bitmap(`${DIR}${id}.webp`, gl), bitmap(`${DIR}${id}.m.webp`, gl), wear ? bitmap(`${DIR}wear/${wear}.webp`, gl).catch(() => null) : null, color || pat ? bitmap(`${DIR}${id}.d.webp`, gl) : null]); const pt = pat ? await tileCanvas(pat).catch(() => null) : null;
     const stop = () => mine !== ask || dead || gl.isContextLost(); await breathe(); if (stop()) return; if (!all[id]) throw new Error(`rig ${id}`);
     const nr = all[id]; const [W, H] = nr.s; // الجديد يتجهز كامل، وبعدها يتبدل بلحظة وحدة
     const cv = document.createElement('canvas'); cv.width = b.width; cv.height = b.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(b, 0, 0); let skin = a, dark = false;
@@ -136,7 +145,7 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     j = 0; for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const i = y * (nx + 1) + x; ix.set([i, i + 1, i + nx + 1, i + 1, i + nx + 2, i + nx + 1], j); j += 6; }
     const nt = []; for (const [i, s] of [[0, skin], [1, cv], [2, dc]]) { if (!s) continue; await breathe(); if (stop()) { nt.forEach((t) => t && gl.deleteTexture(t)); return; } nt[i] = up(i, s); } a.close?.(); b.close?.(); dm?.close?.(); pi?.close?.();
     await breathe(); if (stop()) { nt.forEach((t) => t && gl.deleteTexture(t)); return; }
-    rig = nr; shades = dark; hue = color; have = { id, wear, dyed: Boolean(dc) }; nt.forEach((t, i) => { if (!t) return; if (tex[i]) gl.deleteTexture(tex[i]); tex[i] = t; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
+    stamp(pat, pt); rig = nr; shades = dark; hue = color; have = { id, wear, dyed: Boolean(dc) }; nt.forEach((t, i) => { if (!t) return; if (tex[i]) gl.deleteTexture(tex[i]); tex[i] = t; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     gl.useProgram(pr); gl.uniform1f(U.op, 1); if (host) gl.bindVertexArray(va);
     count = ix.length; gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
     for (const [n, c, o] of [['p', 2, 0], ['d', 4, 8]]) { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, o); }
@@ -155,7 +164,7 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
   }
   // جوّه مشهد ثاني: r = [x, y, العرض, الارتفاع] ببكسلات اللوحة
   function paint(r, al) {
-    if (!ready || dead) return; gl.viewport(Math.round(r[0]), Math.round(r[1]), Math.round(r[2]), Math.round(r[3])); gl.useProgram(pr); gl.bindVertexArray(va); for (let i = 0; i < 3; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); }
+    if (!ready || dead) return; gl.viewport(Math.round(r[0]), Math.round(r[1]), Math.round(r[2]), Math.round(r[3])); gl.useProgram(pr); gl.bindVertexArray(va); for (let i = 0; i < 4; i++) if (tex[i]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); }
     gl.uniform1f(U.op, al); pose(now0 || P, r[2], r[3]); gl.bindVertexArray(null);
   }
   let now0 = null;
@@ -163,6 +172,7 @@ if (dc) { const k = document.createElement('canvas'); k.width = dc.width; k.heig
     const [W, H] = rig.s; const k = Math.min(w / (W * 1.16), h / (H * 1.17)); const side = rig.arm && rig.arm[0][0] > W / 2 ? 1 : -1;
     gl.uniform2f(U.fit, 2 * k / w, 2 * k / h); gl.uniform1f(U.mid, -(h / k / H - 1) / 2 + .035); gl.uniform3f(U.head, o.yaw, o.pitch, o.roll); gl.uniform3f(U.body, o.turn, o.sway, o.lean); gl.uniform1f(U.armA, o.arm * side); gl.uniform1f(U.tailA, o.tail * (rig.tail && rig.tail[0] > W / 2 ? 1 : -1)); gl.uniform1f(U.breath, o.breath); gl.uniform1f(U.hop, o.hop); gl.uniform2f(U.sq, o.sx, o.sy);
     gl.uniform1f(U.talk, o.talk); gl.uniform1f(U.blink, shades ? 0 : o.blink); gl.uniform1f(U.happy, o.happy); gl.uniform2f(U.gaze, shades ? 0 : o.gx, shades ? 0 : o.gy); gl.uniform1f(U.turn, o.yaw + o.turn); gl.uniform1f(U.gray, o.gray); gl.uniform1f(U.dyeOn, hue ? 1 : 0); if (hue) gl.uniform3fv(U.dye, hue);
+    gl.uniform1f(U.patOn, print ? 1 : 0); if (print) { gl.uniform1i(U.patT, 3); gl.uniform1f(U.patS, H * (print === 'check' ? .1 : .085)); gl.uniform3fv(U.ink, inkOf(hue || rig.cm, print)); }
     gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   }
   // الحركة
