@@ -1,9 +1,9 @@
-// صفحة التسجيل: أول مرة يمسح QR الكاونتر
-// الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، يوم الميلاد (اختياري)، والموافقة
+// صفحة التسجيل: أول مرة يمسح QR الكاونتر. قصيرة قدر الإمكان، والإشعارات والموقع والأيقونة تجي بعدها بشاشة وحدة (setup.js)
+// الخطوة 1: الجنس (حتى نخاطبه صح)، الاسم، رقم الواتساب، والموافقة. الباقي اختياري ومطوي
 // الخطوة 2: شخصية من عائلة لولو أو صورته (وتحويلها لطابع صيني اختياري)، ويا معاينة الكارت
 import './move.js'; // أول شي: الـ QR القديم يفتح التسجيل بالدومين الجديد
-import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, requestPerms, howToHtml, fullCharImg, isIOS, isStandalone, takePhoto, cameraSupported } from './common.js';
-import { joinUnlock } from './unlock.js';
+import { $, $$, api, esc, toast, MONTHS, gx, charImg, moonHtml, sealsHtml, resizeImage, mountMaker, fullCharImg, isIOS, takePhoto, cameraSupported } from './common.js';
+import { inApp, outsideUrl, outName, copyText } from './device.js';
 import { logoLockup } from './art.js';
 import { cleanInvite } from '/shared/shilla.js';
 import { waLink, normalizePhone, offerLine, stampsWord, tierInfo, defaultChar, birthYearRange } from '/shared/program.js';
@@ -16,7 +16,6 @@ let gender = null;
 let pick = 'char';
 let avatarKey = null;
 let photo = null; // data URL بعد التصغير
-let perms = null; // نتيجة طلب الإشعارات والموقع (من لحظة الموافقة)
 
 $('#logo').innerHTML = logoLockup({ size: 1.05 });
 mountMaker();
@@ -115,32 +114,12 @@ function goStep(n) {
   $('#join').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// الإشعارات والموقع شرط لفتح الكود: الزبون يضغط «أوافق»، وبعدها الموبايل يسأله «سماح»
-let agreed = false;
-function renderPerms() {
-  $('#unlBox').innerHTML = joinUnlock(gender, perms, brand?.unlockPoints || 0, { iosWeb: isIOS() && !isStandalone() });
-}
-$('#unlBox').addEventListener('click', async (e) => {
-  if (!e.target.closest('#permsOk')) return;
-  // الطلب أول شي، حتى يبقى محسوب من ضغطة الزبون
-  agreed = true; const ask = requestPerms(); perms = { notify: 'pending', location: 'pending' }; renderPerms();
-  perms = await ask; renderPerms(); err('#err1');
-});
-
-// ما ضغط «أوافق» بعده: ناخذه للزر بلطف، بدون رسالة خطأ
-function nudgeUnlock() {
-  const box = $('#unlBox'); box.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  box.classList.remove('ping'); void box.offsetWidth; box.classList.add('ping'); $('#permsOk')?.focus({ preventScroll: true });
-  toast(gx(gender)('باقي تفتح كودك، بضغطة وحدة 🔓', 'باقي تفتحين كودچ، بضغطة وحدة 🔓'));
-}
-
-$$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); renderPerms(); err('#err1'); }));
+$$('input[name=gender]').forEach((r) => r.addEventListener('change', () => { gender = r.value; avatarKey = null; applyGender(); err('#err1'); }));
 $('#name').addEventListener('input', renderPreview);
 $('#next').addEventListener('click', () => {
   const e = validateStep1();
   err('#err1', e);
   if (e) { toast(e, 'err'); return; }
-  if (!agreed) { nudgeUnlock(); return; }
   goStep(2);
 });
 $('#back').addEventListener('click', () => goStep(1));
@@ -176,12 +155,10 @@ $('#join').addEventListener('submit', async (e) => {
   const g = gx(gender);
   const e1 = validateStep1();
   if (e1) { goStep(1); err('#err1', e1); return; }
-  if (!agreed) { goStep(1); nudgeUnlock(); return; }
   if (pick === 'photo' && !photo) { err('#err2', g('اختار صورة، أو اختار شخصية من عائلة لولو', 'اختاري صورة، أو اختاري شخصية من عائلة لولو')); return; }
   err('#err2');
   const btn = $('#go'); btn.disabled = true; btn.innerHTML = '<span class="spinner" aria-hidden="true"></span> لحظة…';
   const d = $('#bday-d').value; const m = $('#bday-m').value; const y = $('#bday-y').value;
-  if (!perms || perms.notify === 'pending') perms = await requestPerms();
   try {
     const r = await api('/join', {
       method: 'POST',
@@ -190,7 +167,6 @@ $('#join').addEventListener('submit', async (e) => {
         birthday: d && m ? (y ? `${y}-${m}-${d}` : `${m}-${d}`) : null,
         avatar: `char:${avatarKey}`,
         photo: pick === 'photo' ? photo : undefined,
-        location: perms?.location === 'granted',
         occupation: $('#occupation').value || null,
         instagram: $('#instagram').value.trim() || null,
       },
@@ -212,7 +188,7 @@ api('/brand').then((b) => {
   document.title = `${b.programName} – CHA i ENJOY`;
   $('#stylizeRow').hidden = !b.stylize;
   if (askedMine && !saved) openMine();
-  applyGender(); renderPerms();
+  applyGender();
 }).catch(() => applyGender());
 
 // دعوة شلّة: يشوف منو دعاه قبل ما يسجل. إذا عنده كارت، يدخل الشلّة بضغطة وحدة
@@ -223,6 +199,13 @@ if (invite) {
     box.innerHTML = `<div class="crew">${s.members.slice(0, 3).map((m) => `<img src="${esc(m.char ? fullCharImg(m.char, m.stage || 0) : '/img/live/luna-0.webp')}" alt="">`).join('')}</div><h2>دعوة من ${esc(s.by)} لشلّة «${esc(s.name)}»</h2>
       <p>${s.full ? 'الشلّة كملت، بس تكدرون تسوون شلّة ثانية بعد التسجيل.' : `بيها ${esc(who)}. نسولف ونلعب سوية، ونربح نقاط لمشروب مجاني.`}</p>${s.full ? '' : saved ? `<a class="btn block" href="/shilla.html?t=${encodeURIComponent(saved)}&join=${invite}">ادخل الشلّة</a>` : '<small>سجّلوا الكارت تحت، وتدخلون الشلّة مباشرة. الأصدقاء يشوفون الاسم الأول والشخصية والنتيجة بس.</small>'}`;
   }).catch(() => toast('رمز دعوة الشلّة انتهى. اطلبوا دعوة جديدة من صديقكم.', 'err'));
+}
+
+// فاتح الرابط من الانستا أو فيسبوك: المتصفح اللي جوّاهم ما بيه إشعارات. نودّيه لمتصفح موبايله بضغطة، قبل ما يسجل
+if (inApp && !askedMine) {
+  const g = gx(gender); $('#outBox').hidden = false; $('#outGo').href = outsideUrl(); $('#outGo').textContent = `${g('افتحها', 'افتحيها')} بـ ${outName()}`;
+  $('#outHow').textContent = isIOS() ? 'ما انفتحت؟ اضغطوا ••• بأعلى الشاشة، واختاروا «فتح في المتصفح».' : 'ما انفتحت؟ اضغطوا ⋮ بأعلى الشاشة، واختاروا «فتح في Chrome».';
+  $('#outCopy').addEventListener('click', async () => toast((await copyText(location.href)) ? 'انسخ الرابط ✓ الصقوه بمتصفح الموبايل' : location.href, 'ok'));
 }
 
 // فيلم شاشة الواجهة: يشتغل بس لمن المحل ظاهر، ويبقى مكانه الرسمة إذا الموبايل ما يريد حركة أو يوفّر بيانات

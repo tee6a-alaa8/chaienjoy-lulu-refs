@@ -31,7 +31,7 @@ export function customerFile(card) {
     link: url, whatsappLink: linkWhatsApp(card, url),
     totals: { redeemed: card.total_redeemed, points: card.total_points },
     reach: {
-      devices: db.prepare('SELECT COUNT(*) n FROM push_subs WHERE card_id = ?').get(id).n, notify: Boolean(card.notify_ok), location: Boolean(card.location_ok),
+      devices: db.prepare('SELECT COUNT(*) n FROM push_subs WHERE card_id = ?').get(id).n, notify: Boolean(card.notify_ok && !card.notify_off), location: Boolean(card.location_ok && !card.location_off), offSince: card.notify_off || card.location_off || null,
       apple: Boolean(db.prepare('SELECT 1 FROM apple_regs WHERE card_id = ?').get(id)), google: Boolean(db.prepare('SELECT 1 FROM google_objects WHERE card_id = ? AND saved_at IS NOT NULL').get(id)),
     },
     // 0 = شغّالة، 1 = الزبون وقّفها (ما نرجعها بدون موافقته)، 2 = المالك وقّفها

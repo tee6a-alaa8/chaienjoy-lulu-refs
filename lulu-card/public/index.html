@@ -16,6 +16,12 @@
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/wallet.css">
 <style>
+  .more{border:1px solid var(--line);border-radius:18px;background:var(--field);padding:2px 14px}
+  .more summary{cursor:pointer;min-height:56px;display:grid;align-content:center;gap:1px;list-style:none;position:relative;padding-inline-end:30px}.more summary::-webkit-details-marker,.more summary::before{display:none!important}
+  .more summary::after{content:"";position:absolute;inset-inline-end:6px;top:50%;width:9px;height:9px;margin-top:-8px;border:solid var(--soft);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .25s}.more[open] summary::after{transform:rotate(225deg);margin-top:-2px}
+  .more summary small{color:var(--soft);font-size:14px}.more>.stack{padding:8px 0 14px}
+  .gobar{position:sticky;bottom:0;z-index:5;margin:0 -6px;padding:10px 6px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--card) 62%,transparent)}
+  .outbox{margin-top:16px;border:1.5px solid var(--gold)}.outbox h2,.outbox p{margin:0}
   .hero{padding:calc(16px + env(safe-area-inset-top)) 0 0}
   .hero h1{margin:14px 0 6px}
   .hero p.tag{font-size:17px;margin:0 0 14px;color:var(--gold-light);font-weight:700}
@@ -61,14 +67,9 @@
 <main class="wrap">
   <div class="perks" aria-label="شنو تاخذ ويا الكارت">
     <span class="pill">🎁 <span id="perkFree">كوب مجاني بعد كل 10 أختام</span></span>
-    <span class="pill">👑 <span data-m="رتب ومميزات تكبر ويا زياراتك" data-f="رتب ومميزات تكبر ويا زياراتچ">رتب ومميزات تكبر ويا زياراتك</span></span>
     <span class="pill">🎂 <span data-m="احتمالية الحصول على هدية في عيد ميلادك" data-f="احتمالية الحصول على هدية في عيد ميلادچ">احتمالية الحصول على هدية في عيد ميلادك</span></span>
     <span class="pill">✨ <span data-m="شخصيتك تتطور ويا رتبتك" data-f="شخصيتچ تتطور ويا رتبتچ">شخصيتك تتطور ويا رتبتك</span></span>
-    <span class="pill">⭐ <span data-m="نقاط تعبّي كوبك الجاي" data-f="نقاط تعبّي كوبچ الجاي">نقاط تعبّي كوبك الجاي</span></span>
-    <span class="pill">🐸 <span>عروض وسحوبات من عائلة لولو</span></span>
   </div>
-
-  <a class="menurow" id="menuLink" href="/menu/"><img src="img/kitchen/d-10.webp" alt="" width="42" height="59"><span><b>المنيو والطلب أونلاين</b><small>شوف كل الأصناف، بدون تسجيل</small></span><i aria-hidden="true">←</i></a>
 
   <div id="refNote" class="note gold" hidden data-m="💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية." data-f="💛 جاتچ دعوة! أول ما تزورينا وتاخذين أول ختم، صديقتچ تاخذ ختم هدية.">💛 جاتك دعوة! أول ما تزورنا وتاخذ أول ختم، صديقك ياخذ ختم هدية.</div>
   <section id="shInvite" class="shin" hidden aria-live="polite"></section>
@@ -83,6 +84,14 @@
     </div>
     <p class="muted" id="mineLost"></p>
     <a class="btn ghost block" id="mineWa" href="#" target="_blank" rel="noopener">💬 دز رسالة للمحل</a>
+  </section>
+
+  <section class="card stack outbox" id="outBox" hidden>
+    <h2 data-m="افتحها بمتصفح موبايلك أول" data-f="افتحيها بمتصفح موبايلچ أول">افتحها بمتصفح موبايلك أول</h2>
+    <p data-m="إنت هسة داخل تطبيق ثاني، وهنا ما توصلك الإشعارات والهدايا." data-f="إنتِ هسة داخل تطبيق ثاني، وهنا ما توصلچ الإشعارات والهدايا.">إنت هسة داخل تطبيق ثاني، وهنا ما توصلك الإشعارات والهدايا.</p>
+    <a class="btn gold block" id="outGo" href="#">افتحها بـ Chrome</a>
+    <small class="muted" id="outHow"></small>
+    <button type="button" class="btn ghost small" id="outCopy" data-m="انسخ الرابط" data-f="انسخي الرابط">انسخ الرابط</button>
   </section>
 
   <form id="join" class="card stack" style="margin-top:16px" novalidate>
@@ -108,8 +117,9 @@
         <input class="input num" id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07xx xxx xxxx" dir="ltr" style="text-align:right">
         <small data-m="نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه." data-f="نراسلچ عليه بالهدايا والعروض، وإذا ضيّعتي الكارت نرجعه إلچ بيه.">نراسلك عليه بالهدايا والعروض، وإذا ضيّعت الكارت نرجعه إلك بيه.</small>
       </div>
+      <details class="more" id="more"><summary><b data-m="زيد معلوماتك، وتوصلك هدايا تناسبك" data-f="زيدي معلوماتچ، وتوصلچ هدايا تناسبچ">زيد معلوماتك، وتوصلك هدايا تناسبك</b><small>اختياري، وممكن تكملوها بعدين</small></summary><div class="stack">
       <div class="field">
-        <span class="label" id="bdayLabel"><span data-m="تاريخ ميلادك" data-f="تاريخ ميلادچ">تاريخ ميلادك</span> <small data-m="(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)" data-f="(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادچ 🎂)">(اختياري، ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)</small></span>
+        <span class="label" id="bdayLabel"><span data-m="تاريخ ميلادك" data-f="تاريخ ميلادچ">تاريخ ميلادك</span> <small data-m="(ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)" data-f="(ومعاه احتمالية الحصول على هدية في عيد ميلادچ 🎂)">(ومعاه احتمالية الحصول على هدية في عيد ميلادك 🎂)</small></span>
         <div class="bday" role="group" aria-labelledby="bdayLabel">
           <select class="input" id="bday-d" aria-label="اليوم"><option value="">اليوم</option></select>
           <select class="input" id="bday-m" aria-label="الشهر"><option value="">الشهر</option></select>
@@ -118,7 +128,7 @@
         <small class="muted">السنة اختيارية.</small>
       </div>
       <div class="field">
-        <label for="occupation"><span data-m="شغلك" data-f="شغلچ">شغلك</span> <small class="muted">(اختياري، حتى توصلك عروض تناسبك، مثل عروض الطلاب 🎓)</small></label>
+        <label for="occupation"><span data-m="شغلك" data-f="شغلچ">شغلك</span> <small class="muted">(مثل عروض الطلاب 🎓)</small></label>
         <select class="input" id="occupation" name="occupation">
           <option value="">—</option>
           <option value="student">🎓 طالب / طالبة</option>
@@ -128,13 +138,13 @@
         </select>
       </div>
       <div class="field">
-        <label for="instagram"><span data-m="حسابك بالانستا" data-f="حسابچ بالانستا">حسابك بالانستا</span> <small class="muted">(اختياري)</small></label>
+        <label for="instagram"><span data-m="حسابك بالانستا" data-f="حسابچ بالانستا">حسابك بالانستا</span></label>
         <input class="input" id="instagram" name="instagram" dir="ltr" style="text-align:right" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="@username">
         <small class="muted" data-m="إذا تنشر ستوري حلو واحترافي من CHA i ENJOY وتسوي منشن لـ @chaienjoy_mosul، تاخذ +5 نقاط ⭐" data-f="إذا تنشرين ستوري حلو واحترافي من CHA i ENJOY وتسوين منشن لـ @chaienjoy_mosul، تاخذين +5 نقاط ⭐">إذا تنشر ستوري حلو واحترافي من CHA i ENJOY وتسوي منشن لـ @chaienjoy_mosul، تاخذ +5 نقاط ⭐</small>
       </div>
+      </div></details>
       <label class="check"><input type="checkbox" id="consent">
         <span>أوافق إن CHA i ENJOY تحفظ اسمي ورقمي وعدد طلباتي، وتراسلني على الواتساب من رقم المحل <span class="num">0777 599 7700</span> بالهدايا والعروض. أگدر أوقف الرسائل بأي وقت بكلمة «إيقاف»، وأحذف كارتي من صفحته.</span></label>
-      <section class="unl pre" id="unlBox" aria-live="polite"></section>
       <div class="err" id="err1" role="alert"></div>
       <button class="btn block" id="next" type="button">التالي: شكل الكارت ←</button>
     </fieldset>
@@ -169,11 +179,13 @@
 
       <div id="preview" aria-label="معاينة الكارت"></div>
       <div class="err" id="err2" role="alert"></div>
-      <button class="btn block" id="go" type="submit">سوّيلي الكارت ✨</button>
+      <div class="gobar"><button class="btn gold block" id="go" type="submit">سوّيلي الكارت ✨</button></div>
       <button class="linkbtn" id="back" type="button">← رجوع للمعلومات</button>
     </fieldset>
     <p class="promise">بدون تطبيق • ينحفظ بمحفظة الآيفون والأندرويد</p>
   </form>
+
+  <a class="menurow" id="menuLink" href="/menu/"><img src="img/kitchen/d-10.webp" alt="" width="42" height="59"><span><b>المنيو والطلب أونلاين</b><small>شوف كل الأصناف، بدون تسجيل</small></span><i aria-hidden="true">←</i></a>
 </main>
 
 <footer class="site">

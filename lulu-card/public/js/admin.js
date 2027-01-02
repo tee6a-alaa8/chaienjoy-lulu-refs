@@ -12,7 +12,7 @@ import {
 } from '/shared/program.js';
 import { birthdayMessage } from '/shared/messages.js';
 
-const KIND = { friday: '🕌 رسالة الجمعة', ramadan: '🌙 رمضان', occasion: '🎉 مناسبة', exam: '📚 امتحانات', pride: '💛 فخورين بيك', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
+const KIND = { friday: '🕌 رسالة الجمعة', ramadan: '🌙 رمضان', occasion: '🎉 مناسبة', exam: '📚 امتحانات', pride: '💛 فخورين بيك', direct: '✉️ رسالة خاصة', update: '✨ تحديث جديد', feedback: '💬 رد على رأي', name: '✏️ تصحيح الاسم', gift_lastday: '⏳ آخر يوم للهدية', wa_group: '📲 واتساب مجموعة', broadcast: '💌 عرض', birthday: '🎂 عيد ميلاد', winback: '🥺 اشتقنالك', nudge: '🎯 قربت', wake: '😴 صحّي كارتك', wallet: '💳 تذكير المحفظة', gift: '🎁 هدية', monthly: '👑 كوب الشهر', welcome: '🏮 ترحيب', reward: '🎉 كوب مجاني', rankup: '🎊 رتبة جديدة', points: '⭐ نقاط', inbound: '📩 رد الزبون', test: '🧪 تجربة', stop: '🔕 إيقاف', start: '🔔 تشغيل' };
 const WA_STATUS = { sent: '✓ انرسلت', delivered: '✓✓ وصلت', read: '👀 انقرت', failed: '✗ فشلت', received: '📩 وصلتنا', skipped: '— ما انرسلت' };
 let data = null;
 
@@ -755,6 +755,9 @@ async function loadSettings() {
             • <b>كارت الويب</b>: لما يكون الكارت مفتوح، أو الزبون يفتحه وهو قريب، يطلع إشعار على موبايله (إذا فعّل الإشعارات) وجملة القرب على الكارت. المتصفح ما يسمح يتابع الموقع والكارت مسكّر.<br>
             • <b>Apple Wallet و Google Wallet</b>: يطلع على شاشة القفل والموبايل بالجيب، بس لازم تفعيلهم من تبويب <button type="button" class="linkbtn" data-goto="wallet">📲 المحافظ</button>، والموبايل هو اللي يقرر متى يطلّعه.</small>
         </div>
+        <div class="card stack"><h3>😴 الكارت النايم</h3>
+          <p class="muted small" style="margin:0">إذا الزبون طفى الإشعارات أو الموقع بعد التفعيل، كارته ينام: الكود والنقاط والهدايا تتوقف، وأختامه تبقى محفوظة. يصحى بضغطة وحدة.</p>
+          ${sw('wake_enabled', 'تذكير خفيف الدم حتى يصحّي كارته (بعد يوم، 3 أيام، أسبوع، وبعدها يتباعد)', s.wake_enabled !== false)}</div>
         <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
           ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
           ${txt('nudge_days', 'بعد كم يوم؟', s.nudge_days, '', 'type="number" min="2" max="30" inputmode="numeric"')}

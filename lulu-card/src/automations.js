@@ -8,7 +8,7 @@ import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
 import { crownChampion } from './kitchen.js';
 import { league, ensureLeagueStart } from './league.js';
-import { refreshWallets } from './notify.js';
+import { refreshWallets, inBatches } from './notify.js';
 import { birthdayKeysFor, daysAgoIso, localParts } from './time.js';
 import {
   renderText, textContext, tierInfo, birthdayGiftType, birthdayGiftLabel, birthdayGiftLine, giftDays, ymdPlus,
@@ -16,10 +16,11 @@ import {
 } from './shared/program.js';
 import { birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, BIRTHDAY_TEXTS_M } from './shared/messages.js';
 import { runSeasonal, greetedToday } from './occasions.js';
+import { wakeDue, wakeText, permGaps } from './shared/wake.js';
 import { beforeIftar, quietRamadan, prideDay, prideMessage, PRIDE_QUIET } from './shared/occasions.js';
 
 // template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
-async function sendMany(list, kind, template, prepare, logBody) {
+async function sendMany(list, kind, template, prepare, logBody, { offer = true } = {}) {
   const cards = list.filter((c) => !c.paused_at); // الكارت الموقوف ما نراسله
   if (!cards.length) return { audience: 0, delivered: 0 };
   const db = getDb();
@@ -28,16 +29,19 @@ async function sendMany(list, kind, template, prepare, logBody) {
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)')
     .run(kind, body, 'auto', cards.length, nowIso()).lastInsertRowid);
   let delivered = 0;
-  for (const card of cards) {
+  await inBatches(cards, async (card) => {
     if (prepare) prepare(card);
     const fresh = db.prepare('SELECT * FROM cards WHERE id = ?').get(card.id);
     const text = quietRamadan(settings, typeof template === 'function' ? template(fresh) : template); // دوام رمضان يختلف
-    const r = await sendToCard(fresh, kind, renderText(text, textContext(fresh, settings)), { setOffer: true, messageId: mid });
+    const r = await sendToCard(fresh, kind, renderText(text, textContext(fresh, settings)), { setOffer: offer, messageId: mid });
     if (reached(r)) delivered++;
-  }
+  });
   db.prepare('UPDATE messages SET delivered = ? WHERE id = ?').run(delivered, mid);
   return { audience: cards.length, delivered };
 }
+
+// منو يوصله شي فعلاً: عنده إشعارات شغّالة، أو الكارت بمحفظته
+const canReach = () => new Set(getDb().prepare('SELECT card_id id FROM push_subs UNION SELECT card_id FROM apple_regs UNION SELECT card_id FROM google_objects WHERE saved_at IS NOT NULL').all().map((r) => r.id));
 
 const giftOne = (db, cardId, why, today) => {
   addGiftCup(cardId, why, { today });
@@ -108,6 +112,16 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
 
   // اللي وصلته تهنئة أو دعاء اليوم ما ندزله تذكير تسويقي (بس الميلاد والهدايا اللي تنتهي توصل دائماً)
   const greeted = greetedToday(lp.ymd);
+
+  // 😴 كارت نايم: الزبون طفى الإشعارات أو الموقع بعد التفعيل. تذكير خفيف ويتباعد (WAKE_GAPS)، وبس للي يوصله شي (إشعار أو محفظة)
+  if (s.wake_enabled !== false && s.require_perms !== false) {
+    const at = now.getTime(); const reach = canReach();
+    const cards = db.prepare('SELECT * FROM cards WHERE (notify_off IS NOT NULL OR location_off IS NOT NULL) AND paused_at IS NULL').all()
+      .filter((c) => permGaps(c, s).off.length && wakeDue(c, at) && reach.has(c.id) && !done.has(c.id) && !greeted.has(c.id));
+    cards.forEach((c) => done.add(c.id));
+    result.wake = await sendMany(cards, 'wake', (c) => wakeText(c, permGaps(c, s).off, sentCount(c.id, 'wake')),
+      (c) => db.prepare('UPDATE cards SET wake_n = CASE WHEN wake_at > COALESCE(MAX(notify_off, location_off), notify_off, location_off) THEN wake_n + 1 ELSE 1 END, wake_at = ? WHERE id = ?').run(now.toISOString(), c.id), '😴 صحّي كارتك (جمل متعددة)', { offer: false });
+  }
 
   // 🥺 اشتقنالك: غاب أكثر من winback_days (مرة وحدة لكل غيبة)
   if (s.winback_enabled) {

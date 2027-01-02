@@ -8,12 +8,15 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'كارت لولو';
   const options = {
     body: data.body || '',
-    icon: '/icons/icon-192.png',
+    icon: data.icon || '/icons/icon-192.png',
     badge: '/icons/badge-96.png',
     lang: 'ar',
     dir: 'rtl',
     data: { url: data.url || '/', kind: data.kind || '' },
   };
+  // صورة الشخصية تطلع كبيرة بالأندرويد. الملف متحرك: الجهاز اللي يدعم الحركة يشغّلها، والباقي يعرض أول لقطة
+  if (data.image) options.image = data.image;
+  if (data.action) options.actions = [{ action: 'open', title: data.action }];
   // إشعارات الأختام تحل محل بعض (حتى ما تتكدس)
   if (data.kind === 'stamp' || data.kind === 'reward') { options.tag = 'stamp'; options.renotify = true; }
   // رسالة جديدة لصاحب المحل أو الكاشير: صوت واهتزاز، وتبقى على الشاشة لحد ما ينضغط عليها
@@ -30,7 +33,13 @@ self.addEventListener('push', (event) => {
   if (data.kind === 'order') { options.tag = data.tag || 'order'; options.renotify = true; options.silent = false; options.vibrate = [160, 80, 160, 80, 300]; }
   // تحديث جديد للتطبيق: الإشعار يفتح الكارت ويطلع بانر «شنو الجديد»
   if (data.kind === 'update') { options.tag = 'app-update'; options.renotify = true; }
-  event.waitUntil(self.registration.showNotification(title, options));
+  // الزبون فاتح كارته بهاللحظة: الشخصية تنزلله من أعلى الشاشة متحركة (hello.js)، والإشعار يوصل بلا صوت حتى ما يتكرر
+  event.waitUntil((async () => {
+    const seen = data.host ? (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.visibilityState === 'visible' && /^\/(card|c\/)/.test(new URL(c.url).pathname)) : [];
+    if (seen.length) { options.silent = true; delete options.vibrate; options.renotify = false; options.tag ||= 'hello'; }
+    await self.registration.showNotification(title, options);
+    for (const c of seen) c.postMessage({ type: 'hello', kind: data.kind, host: data.host, body: data.body, tag: options.tag });
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {

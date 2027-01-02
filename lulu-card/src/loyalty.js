@@ -14,6 +14,7 @@ import {
   pointsN,
 } from './shared/program.js';
 import { stampMessage, redeemLine, referralLine } from './shared/messages.js';
+import { permGaps, sleepCashier, sleepCopy } from './shared/wake.js';
 import { linkWhatsApp, PAUSED_CASHIER } from './shared/customer-file.js';
 import { seasonFor } from './shared/occasions.js';
 import { ideasView, IDEA_MAX } from './shared/ideas.js';
@@ -227,7 +228,7 @@ export function publicCard(card, settings = getSettings()) {
     points: settings.points_enabled ? pointsBlock(card, settings) : null,
     // آخر النقاط اللي ربحها، حتى تطلعله لحظة النجمة ويا السبب أول ما يفتح
     gains: getDb().prepare("SELECT id, amount, staff why FROM events WHERE card_id = ? AND type = 'points' AND amount > 0 AND at >= ? ORDER BY id DESC LIMIT 12").all(card.id, daysAgoIso(14)),
-    perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+    perms: { notify: Boolean(card.notify_ok && !card.notify_off), location: Boolean(card.location_ok && !card.location_off), review: Boolean(card.review_at), off: permGaps(card, settings).off },
     requirePerms: settings.require_perms !== false && !card.perms_free,
     paused: Boolean(card.paused_at),
     reviewUrl: settings.review_url || null,
@@ -243,6 +244,7 @@ export function publicCard(card, settings = getSettings()) {
     totalRedeemed: card.total_redeemed,
     visits: card.visits,
     offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
+    notice: card.notice_text && card.notice_at >= daysAgoIso(3) ? { text: card.notice_text, at: card.notice_at } : null, // آخر رسالة وصلته، تطلع ويا الشخصية لما يضغط الإشعار
     birthdayGift: birthdayGiftOf(card, localParts().ymd),
     giftCups: giftCupsOf(card),
     referralEnabled: Boolean(settings.referral_enabled),
@@ -300,7 +302,7 @@ export function staffCard(card, settings = getSettings()) {
     giftCups: giftCupsOf(card),
     occupation: card.occupation || null,
     instagram: card.instagram || null,
-    permsMissing: missingPerms(card, settings),
+    permsMissing: missingPerms(card, settings), permsOff: permGaps(card, settings).off,
     prizes: Lg.activePrizes(card.id).map((p) => Lg.prizeView(p, card)), startStamp: Lg.startOf(card.id),
     paused: Boolean(card.paused_at),
     isStaff: Boolean(card.is_staff),
@@ -638,14 +640,32 @@ export async function sendWelcome(card) {
 
 // شنو ناقص حتى يشتغل الحساب: الإشعارات والموقع (الموظفين معفيين)
 export function missingPerms(card, settings = getSettings()) {
-  if (settings.require_perms === false || card.is_staff || card.perms_free) return [];
-  const hasShop = Boolean(settings.latitude && settings.longitude);
-  return [!card.notify_ok ? 'notify' : '', hasShop && !card.location_ok ? 'location' : ''].filter(Boolean);
+  return permGaps(card, settings).missing;
+}
+// كارت نايم: ما ينصرف منه ولا ينضاف له شي لحد ما يصحى. then: شنو يصير بعدها (بكلام الكاشير)
+function mustBeAwake(card, then) {
+  const fresh = getCardById(card.id); const { off } = permGaps(fresh, getSettings());
+  if (off.length) throw new LoyaltyError('card_asleep', sleepCashier(fresh.gender, off, then), 409, { missing: off });
+}
+// الزبون طفى الإشعارات أو الموقع. إذا عنده جهاز ثاني بعده يستلم، الكارت ما ينام
+export function permissionOff(card, kind, { endpoint } = {}) {
+  const col = { notify: 'notify', location: 'location' }[kind]; if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
+  const db = getDb();
+  if (kind === 'notify') {
+    if (endpoint) db.prepare('DELETE FROM push_subs WHERE card_id = ? AND endpoint = ?').run(card.id, String(endpoint));
+    // اشترك قبل ما نحفظ عنوان الجهاز عنده: إذا عنده جهاز واحد بس، فهو هذا
+    else if (db.prepare('SELECT COUNT(*) n FROM push_subs WHERE card_id = ?').get(card.id).n === 1) db.prepare('DELETE FROM push_subs WHERE card_id = ?').run(card.id);
+    if (String(card.notify_ok || '').startsWith('na:') || db.prepare('SELECT 1 FROM push_subs WHERE card_id = ? LIMIT 1').get(card.id)) return card;
+  }
+  if (!card[`${col}_ok`] || card[`${col}_off`]) return card;
+  db.prepare(`UPDATE cards SET ${col}_off = ?, updated_ms = ? WHERE id = ?`).run(nowIso(), Date.now(), card.id);
+  return getCardById(card.id);
 }
 export function permsError(card, missing) {
+  const { off } = permGaps(card, getSettings()); if (off.length) return new LoyaltyError('perms_needed', sleepCashier(card.gender, missing), 409, { missing });
   const f = card.gender === 'f';
   const what = missing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و');
-  return new LoyaltyError('perms_needed', `${f ? 'الزبونة ما فعّلت' : 'الزبون ما فعّل'} ${what}. خلّي${f ? 'ها تفتح كارتها وتضغط' : 'ه يفتح كارته ويضغط'} «فعّل وافتح الكود»، وبعدها ينحط الختم.`, 409, { missing });
+  return new LoyaltyError('perms_needed', `${f ? 'الزبونة ما فعّلت' : 'الزبون ما فعّل'} ${what}. خلّي${f ? 'ها تفتح كارتها وتضغط' : 'ه يفتح كارته ويضغط'} «أوافق وأفتح كودي»، وبعدها ينحط الختم.`, 409, { missing });
 }
 
 // الزبون وافق على الإشعارات أو الموقع (من صفحة الكارت)
@@ -659,7 +679,8 @@ export async function grantPermission(card, kind) {
   const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
   if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
   const db = getDb();
-  if (!card[col]) db.prepare(`UPDATE cards SET ${col} = ?, updated_ms = ? WHERE id = ?`).run(nowIso(), Date.now(), card.id);
+  const offCol = `${kind}_off`; // رجع شغّلها: الكارت يصحى
+  if (!card[col] || card[offCol]) db.prepare(`UPDATE cards SET ${col} = COALESCE(${col}, ?), ${offCol} = NULL, updated_ms = ? WHERE id = ?`).run(nowIso(), Date.now(), card.id);
   const settings = getSettings();
   const award = awardOnce(getCardById(card.id), kind, settings);
   if (award) await announcePoints(card, { ...award, reason: kind }, settings);
@@ -686,6 +707,7 @@ export async function claimReview(card, googleName) {
   const settings = getSettings(); const f = card.gender === 'f';
   if (!settings.points_enabled || !(Number(settings.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية حالياً');
   if (!card.review_at) throw customerError(card.gender, 'review_first', '[افتح|افتحي] صفحة المحل على Google و[اكتب|اكتبي] [تقييمك|تقييمچ] أول');
+  const { off } = permGaps(card, settings); if (off.length) throw new LoyaltyError('card_asleep', sleepCopy(card.gender, off).safe, 409, { missing: off });
   if (hasPoints(card.id, 'review')) throw customerError(card.gender, 'review_done', '[أخذت|أخذتي] نقاط التقييم من قبل 💛', 409);
   const db = getDb();
   if (db.prepare("SELECT 1 FROM review_claims WHERE card_id = ? AND status = 'removed'").get(card.id)) throw customerError(card.gender, 'review_ask_staff', 'هالمرة [ورّي تقييمك|ورّي تقييمچ] للكاشير، وهو يضيف النقاط', 409);
@@ -723,7 +745,7 @@ export async function decideReviewClaim(id, found, by = 'cashier') {
 // تقييم Google: الزبون يورّي الكاشير تقييمه المنشور، والكاشير يضيف النقاط (مرة وحدة لكل زبون)
 // النقاط على كتابة التقييم نفسه، مو على إنه يكون إيجابي
 export async function reviewPoints(card) {
-  mustBeOpen(card);
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها تنضاف النقاط');
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
   if (!(Number(settings.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
@@ -745,7 +767,7 @@ export async function awardPoints(cardId, points, reason) {
 }
 
 export async function giftPoints(card, { points, reason = '', staff = null } = {}) {
-  mustBeOpen(card);
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها تنضاف النقاط');
   const n = Math.trunc(Number(points));
   if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
   const settings = getSettings();
@@ -757,7 +779,7 @@ export async function giftPoints(card, { points, reason = '', staff = null } = {
 }
 
 export async function redeem(card, { staff = null } = {}) {
-  mustBeOpen(card);
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها ينصرف الكوب المجاني');
   claimOrder('redeem');
   expireGiftCups({ cardId: card.id });
   const current = getCardById(card.id);
@@ -808,7 +830,7 @@ export function expireGiftCups({ cardId = null, today = localParts().ymd } = {})
 
 // الكاشير ينطي هدية الميلاد (خصم أو مشروب أو هدية) قبل ما تنتهي
 export async function useBirthdayGift(card, { staff = null } = {}) {
-  mustBeOpen(card);
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها تنصرف هدية الميلاد');
   const gift = birthdayGiftOf(card, localParts().ymd);
   if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
   claimOrder('bday_used');
@@ -822,7 +844,7 @@ export async function useBirthdayGift(card, { staff = null } = {}) {
 
 // الكاشير ينطي جائزة الدوري (إضافة مجانية أو كوب) ويا شراء
 export async function usePrize(card, prizeId, { staff = null } = {}) {
-  mustBeOpen(card); const a = actorNow();
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها تنصرف الجائزة'); const a = actorNow();
   Lg.checkPrize(card, prizeId);
   const no = a.strict ? cleanOrderNo(a.orderNo) : null; // جائزة وحدة بكل طلب، حتى كل جائزة تجيب شراء
   if (no && getDb().prepare("SELECT 1 FROM events WHERE order_no = ? AND type = 'prize' AND at >= ?").get(no, daysAgoIso(1))) throw new LoyaltyError('one_prize', 'جائزة وحدة بكل طلب. الثانية تبقى بالكارت للطلب الجاي', 409);
@@ -863,7 +885,7 @@ export async function sendToCard(card, kind, body, { setOffer = true, messageId 
   touch(card.id);
   const settings = getSettings();
   const fresh = getCardById(card.id);
-  const result = await deliver(fresh, { title: title || settings.program_name, body, kind, ...(url && { url }) }, { web: notify, ttl });
+  const result = await deliver(fresh, { title, body, kind, ...(url && { url }) }, { web: notify, ttl });
   const wantWa = whatsapp === undefined ? waWanted(kind, settings) : Boolean(whatsapp);
   result.whatsapp = wantWa ? (await sendWhatsApp(fresh, { kind, body })).status : null;
   if (!messageId && reached(result)) db.prepare('UPDATE messages SET delivered = 1 WHERE id = ?').run(mid);
@@ -887,6 +909,7 @@ export const SEGMENTS = {
   'tier:bud': '🌱🌸 بذرة / زهرة الشاي', 'tier:leaf': '🏮🫧 فارس / لؤلؤة الشاي', 'tier:jade': '💚💎 أمير / أميرة اليشم',
   'tier:gold': '🐉🦚 التنين / العنقاء الذهبية', 'tier:emperor': '👑 إمبراطور / إمبراطورة الشاي',
   points_near: '⭐ نقاطهم قربت تعبّي الكوب',
+  asleep: '😴 كارتهم نايم (طفوا الإشعارات أو الموقع)',
   no_notify: '🔕 ما فعّلوا الإشعارات',
   no_review: '✍️ ما قيّمونا على Google بعد',
   students: '🎓 الطلاب',
@@ -925,6 +948,7 @@ export function segmentCards(segment = 'all') {
       const per = Number(getSettings().points_per_stamp) || 100;
       return cards.filter((c) => c.points >= per * 0.7);
     }
+    case 'asleep': { const s = getSettings(); return cards.filter((c) => permGaps(c, s).off.length); }
     case 'no_notify': return cards.filter((c) => !c.notify_ok);
     case 'no_review': return cards.filter((c) => !c.review_at && c.visits >= 1);
     case 'students': return cards.filter((c) => c.occupation === 'student');
@@ -1268,7 +1292,7 @@ export function messageIdeas() {
 export const sampleText = (text, gender, s = getSettings()) => renderText(text, textContext({ name: gender === 'f' ? 'سارة' : 'علي', gender, stamps: Number(s.stamps_per_reward) - 3, cards_done: 1 }, s));
 export function listMessages(limit = 30) {
   return getDb().prepare(
-    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','ramadan','occasion','exam','pride','update') AND audience > 0 ORDER BY id DESC LIMIT ?",
+    "SELECT id, kind, body, segment, audience, delivered, at FROM messages WHERE kind IN ('broadcast','birthday','winback','nudge','gift','monthly','friday','ramadan','occasion','exam','pride','update','wake','wallet') AND audience > 0 ORDER BY id DESC LIMIT ?",
   ).all(limit);
 }
 
@@ -1390,7 +1414,7 @@ export async function notifyOne(card, text, { whatsapp = false } = {}) {
 // نقاط ستوري الانستا: صاحب المحل أو الكاشير يشوف الستوري ويمنح النقاط (مرة كل 3 أيام)
 export const STORY_POINTS = 5;
 export async function storyPoints(card, { staff = null } = {}) {
-  mustBeOpen(card);
+  mustBeOpen(card); mustBeAwake(card, 'وبعدها تنضاف النقاط');
   const settings = getSettings();
   if (!settings.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
   if (!card.instagram) throw new LoyaltyError('no_instagram', 'هذا الزبون ما ضاف حساب الانستا');

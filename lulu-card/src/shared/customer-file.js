@@ -8,7 +8,7 @@ export const POINTS_WHY = {
 const BONUS_WHY = { gift: 'هدية', referral: 'دعا صديق', points: 'تعبّت النقاط', rankup: 'ترقية الرتبة', monthly: 'هدية أول الشهر', champion: 'بطل مطبخ لولو', start: 'ختم البداية', draw: 'فاز بالسحب', owner: 'هدية المالك', birthday: 'هدية الميلاد' };
 const MESSAGE_KIND = {
   stamp: 'خبر الختم', reward: 'الكوب المجاني جاهز', rankup: 'رتبة جديدة', points: 'خبر النقاط', gift: 'هدية', referral: 'دعوة صديق', redeem: 'بالعافية', welcome: 'الترحيب', birthday: 'تهنئة الميلاد', winback: '«اشتقنالك»',
-  nudge: '«قرّبت»', pride: '«فخورين بيك»', gift_lastday: 'آخر يوم للهدية', monthly: 'هدية أول الشهر', champion: 'بطل المطبخ', broadcast: 'عرض للكل', direct: 'رسالة خاصة', friday: 'تهنئة الجمعة', ramadan: 'رمضان', occasion: 'تهنئة مناسبة', exam: 'دعاء الامتحانات', shilla: 'الشلّة', league: 'دوري لولو', start: 'ختم البداية', feedback: 'رد على رسالته', name: 'الاسم', fix: 'تصحيح', update: 'خبر التحديث الجديد',
+  nudge: '«قرّبت»', wake: '«صحّي كارتك»', wallet: 'تذكير المحفظة', pride: '«فخورين بيك»', gift_lastday: 'آخر يوم للهدية', monthly: 'هدية أول الشهر', champion: 'بطل المطبخ', broadcast: 'عرض للكل', direct: 'رسالة خاصة', friday: 'تهنئة الجمعة', ramadan: 'رمضان', occasion: 'تهنئة مناسبة', exam: 'دعاء الامتحانات', shilla: 'الشلّة', league: 'دوري لولو', start: 'ختم البداية', feedback: 'رد على رسالته', name: 'الاسم', fix: 'تصحيح', update: 'خبر التحديث الجديد',
 };
 // كل سطر بالسجل: أيقونة، شنو صار، ومنو سوّاه. الأحدث أول
 export function historyRows(events = [], messages = [], card = {}, limit = 60) {

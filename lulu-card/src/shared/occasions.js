@@ -313,7 +313,7 @@ const RAMADAN_NIGHT = {
 
 export const SEASON_DEFAULTS = {
   // 🕌 الجمعة
-  friday_hour: 10, friday_dua: true, friday_duas_m: FRIDAY_DUAS_M, friday_duas_f: FRIDAY_DUAS_F, last_friday_run: '',
+  friday_hour: 10, friday_dua: true, friday_duas_m: FRIDAY_DUAS_M, friday_duas_f: FRIDAY_DUAS_F, last_friday_run: '', last_greet_at: 0,
   // 💛 فخورين بيك: كل كم يوم، وبس للي ما وصله شي من يومين
   pride_enabled: true, pride_days: 21, pride_texts_m: T.PRIDE_TEXTS_M, pride_texts_f: T.PRIDE_TEXTS_F,
   // 📚 الامتحانات (بموافقة صاحب المحل)
@@ -444,12 +444,16 @@ export function testMessage(s, { kind, key, gender }, today, now = Date.now()) {
 // يرجع: put = إعدادات تنحفظ قبل الإرسال (حتى ما تتكرر الرسالة)، sends = الرسائل، nudge = تذكير لصاحب المحل.
 // تهنئة وحدة باليوم لكل زبون: المناسبة أول، بعدها رمضان، بعدها الجمعة.
 // force يتجاوز الساعة بس، وما يتجاوز موافقة صاحب المحل ولا وقت الفطور.
+const noonFix = (t, hour) => (Number(hour) >= 12 ? t.replace('صباح الجمعة', 'جمعة مباركة') : t); // بعد الظهر ما نگول «صباح»
+// يوم بيه مناسبة وجمعة سوية: الثنين توصلون، وبيناتهم كم ساعة حتى ما يجون فوگ بعض
+export const GREET_GAP_H = 3;
 export function planSeason(s, { lp, now, force = false }) {
-  const ymd = lp.ymd; const put = {}; const sends = []; const from = (h) => force || (lp.hour >= Number(h) && lp.hour < 23); const all = (c) => !c.greet_off;
+  const ymd = lp.ymd; const put = {}; const sends = []; const today = Math.max(3600, Math.round((Date.parse(`${ymdPlus(ymd, 1)}T00:00:00+03:00`) - now) / 1000)); // تهنئة اليوم ما توصل باچر لموبايل كان مطفي
+  const from = (h) => force || (lp.hour >= Number(h) && lp.hour < 23); const all = (c) => !c.greet_off;
   const o = occasionNow(s, ymd); const day = ramadanDay(s, ymd);
   if (o && o.date === ymd && !o.sent && from(o.hour)) {
     put.occasions = { ...s.occasions, [o.key]: { ...s.occasions[o.key], sent: ymd } };
-    sends.push({ name: 'occasion', kind: 'occasion', key: o.key, to: (c) => all(c) && occasionFits(o, c), text: (c) => occasionText(o, c, lp.year), log: `${o.emoji} ${o.title}` });
+    sends.push({ name: 'occasion', kind: 'occasion', key: o.key, to: (c) => all(c) && occasionFits(o, c), text: (c) => occasionText(o, c, lp.year), log: `${o.emoji} ${o.title}`, ttl: today });
   }
   const covered = Boolean(o && o.date === ymd && o.key !== 'xmas' && !['f', 'students'].includes(o.to)); // المناسبة تكفي للكل اليوم
   if (day === 1 && s.last_ramadan_hello !== ymd && !covered && from(s.friday_hour)) {
@@ -463,10 +467,13 @@ export function planSeason(s, { lp, now, force = false }) {
     sends.push({ name: 'ramadan', kind: 'ramadan', step: step.type, to: all, text: (c) => fillIftar(ramadanMessage(s, step, c.gender), step.view), log: before ? '🌙 قبل الفطور' : '🌙 بعد الفطور',
       ttl: before ? Math.max(300, Math.round((Date.parse(step.view.at) - now) / 1000)) : 7200 });
   }
-  if (s.friday_enabled !== false && isFriday(ymd) && s.last_friday_run !== ymd && !covered && day !== 1 && from(s.friday_hour)) {
+  // تهنئة الجمعة ما تنلغي أبداً: إذا توها وصلت تهنئة مناسبة أو رمضان، ننتظر شوية وبعدها تطلع
+  const gap = now - (Number(s.last_greet_at) || 0); const busy = sends.length > 0 || (gap >= 0 && gap < GREET_GAP_H * 3600000);
+  if (s.friday_enabled !== false && isFriday(ymd) && s.last_friday_run !== ymd && (force || !busy) && from(s.friday_hour)) {
     put.last_friday_run = ymd;
-    sends.push({ name: 'friday', kind: 'friday', to: all, text: (c) => fridayMessage(s, c.gender, ymd), log: `🕌 ${fridayMessage(s, 'm', ymd).replace(/\{name\}/g, '…')}` });
+    sends.push({ name: 'friday', kind: 'friday', to: all, text: (c) => noonFix(fridayMessage(s, c.gender, ymd), lp.hour), log: `🕌 ${noonFix(fridayMessage(s, 'm', ymd), lp.hour).replace(/\{name\}/g, '…')}`, ttl: today });
   }
+  if (sends.length) put.last_greet_at = now;
   const ex = examStep(s, ymd);
   if (ex && s.last_exam_run !== ymd && from(s.send_hour)) {
     put.last_exam_run = ymd;

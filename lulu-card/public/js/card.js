@@ -9,7 +9,14 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, pointsN, birthYearRange, shopVcard, nearVerdict, waLink } from '/shared/program.js';
-import { unlockBox } from './unlock.js';
+import { unlockBox, sleeper } from './unlock.js';
+import { openSetup } from './setup.js';
+import { inApp } from './device.js';
+import { reportOff, pushOn, geoOn } from './perm-watch.js';
+import { openHello, dropHello, hostOk } from './hello.js';
+import { isAsk } from '/shared/setup.js';
+import { sleepCopy } from '/shared/wake.js';
+import { hostFor } from '/shared/push-look.js';
 import { iconOffer, canInstall, addIcon, watchIcon } from './home-icon.js';
 import { initSeason } from './xmas.js';
 import { launching, runLaunch, cancelLaunch } from './launch.js';
@@ -26,7 +33,8 @@ const params = new URLSearchParams(location.search);
 const token = params.get('t');
 const app = $('#app');
 let state = null;
-let welcomePaint = null; // شاشة الترحيب المفتوحة، حتى تتحدث إذا تغيّر شي
+let setup = null; // شاشة التفعيل السريع المفتوحة، حتى تتحدث إذا تغيّر شي
+let geoDenied = false; // الزبون رفض الموقع بآخر طلب
 let busy = ''; // نص العملية الجارية (مثل تحويل الصورة)
 let nearHere = false; // الزبون قريب من المحل هسه (من موقع المتصفح)
 let geoPerm = 'unknown'; // حالة إذن الموقع بالمتصفح (granted | denied | prompt | unknown)
@@ -39,7 +47,7 @@ const SHOP_WA = '9647775997700'; // واتساب المحل
 
 $('#logo').innerHTML = logoLockup({ size: 0.9 });
 mountMaker();
-watchIcon(() => { softRender(); welcomePaint?.(); }, () => state?.card?.gender);
+watchIcon(() => { softRender(); setup?.refresh(); }, () => state?.card?.gender);
 
 const GOOGLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z"/><path fill="#34A853" d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22z"/><path fill="#FBBC05" d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2z"/><path fill="#EA4335" d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
 
@@ -290,42 +298,32 @@ function permSteps(card, g, { wa: withWa = true, pre = '', perms = true } = {}) 
 function permsSection(card, g) {
   const missing = iconOffer() || !waDone() || !card.perms.notify || !card.perms.location || (card.reviewUrl && !reviewDone(card));
   if (!missing) return '';
-  return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g)}</section>`;
+  return `<section class="card" aria-labelledby="permT"><h3 id="permT">🏮 ${g('خلّينا نبقى قريبين منك', 'خلّينا نبقى قريبين منچ')}</h3>${permSteps(card, g, { perms: !gateState(card).locked })}</section>`;
 }
 
-// شاشة الترحيب: أول مرة بعد التسجيل
-function showWelcome() {
-  const { card } = state; const g = gx(card.gender);
-  const first = (card.name || '').trim().split(/\s+/)[0];
-  const d = document.createElement('dialog');
-  d.className = 'welcome';
-  d.setAttribute('aria-labelledby', 'wT');
-  const paint = () => {
-    const c = state.card; const gift = c.points?.ways?.find((w) => w.key === 'welcome');
-    d.innerHTML = `<div class="w-hero"><span class="aura" aria-hidden="true"></span><img src="${esc(charImg(c.character.key, c.character.stage))}" alt="" width="132" height="132"></div>
-      <h2 id="wT" tabindex="-1" autofocus>${g('أهلاً بيك', 'أهلاً بيچ')}${first ? ` يا ${esc(first)}` : ''} بعائلة <span class="latin">CHA i ENJOY</span> 🏮</h2>
-      <p>تم تسجيل${g('ك', 'چ')} بنجاح، و${g('صرت', 'صرتي')} رسمياً من عائلتنا 💛 ${gift?.done ? `هدية الانضمام <b>${pointsN(gift.value)} ⭐</b> صارت ب${g('كارتك', 'كارتچ')}.` : gift ? `هدية الانضمام <b>${pointsN(gift.value)} ⭐</b> تنضاف أول ما ${g('تفتح كودك', 'تفتحين كودچ')}.` : ''}</p>
-      ${gateState(c).locked ? `<section class="unl" aria-labelledby="gateW">${lockView(c, 'gateW')}</section>` : ''}
-      <div class="wa-cta${waDone() ? ' done' : ''}">
-        <b>📲 ${waDone() ? g('انفتح الواتساب ✓', 'انفتح الواتساب ✓') : g('آخر خطوة: كمّل على الواتساب', 'آخر خطوة: كمّلي على الواتساب')}</b>
-        <p class="small">${waDone()
-          ? g('إذا بعدك ما دزيت الرسالة لرقم المحل، تكدر تفتحها مرة ثانية من هنا.', 'إذا بعدچ ما دزيتي الرسالة لرقم المحل، تكدرين تفتحيها مرة ثانية من هنا.')
-          : `${g('اضغط الزر ودز الرسالة الجاهزة', 'اضغطي الزر ودزي الرسالة الجاهزة')} لواتساب المحل <span class="num" dir="ltr">0777 599 7700</span>. بيها رسالة الترحيب ورابط تحميل بطاقة الترحيب، وتبقى ${g('عندك', 'عندچ')} بالمحادثة 💛`}</p>
-        ${waBtn(c, g, { big: true })}
-      </div>
-      <h3>${g('خطوات صغيرة حتى نتذكرك', 'خطوات صغيرة حتى نتذكرچ')}</h3>
-      ${permSteps(c, g, { wa: false, pre: 'w-', perms: !gateState(c).locked })}
-      <div class="row" style="margin-top:14px"><button class="btn block" value="ok">${g('يلا نشوف كارتي', 'يلا نشوف كارتي')} ✨</button></div>`;
-  };
-  paint(); welcomePaint = paint;
-  document.body.append(d);
-  d.addEventListener('click', async (e) => {
-    if (e.target.closest('button[value="ok"]')) { d.close(); return; }
-    if (await handlePermClick(e)) paint();
-  });
-  d.addEventListener('close', () => { welcomePaint = null; d.remove(); render(); arrived?.(); setTimeout(maybeTour, 60); });
-  d.showModal();
-  confetti();
+// التفعيل السريع: بعد التسجيل، ولما يضغط «أوافق وأفتح كودي» أو «صحّي كارتك» (setup.js)
+const setupEnv = (wa) => { const st = gateState(state.card); return { inApp, ios: isIOS(), icon: isStandalone(), needN: st.needN, needL: st.needL, offer: iconOffer() && !st.off.length, wa: wa && !waDone() }; };
+function showSetup({ first = false, auto = false } = {}) {
+  const was = gateState(state.card); const asleep = was.off.length > 0; const ways = (k) => state.card.points?.ways?.find((w) => w.key === k);
+  setup = openSetup({
+    asleep, host: asleep ? sleeper() : hostFor('setup', state.card.code), card: () => state.card, env: () => setupEnv(first),
+    link: () => `${siteBase()}/c/${encodeURIComponent(token)}`, waHref: () => waJoinHref(state.card), waDone: () => localStorage.setItem(waKey(), '1'),
+    points: (k) => (isAsk(k) && !ways(k)?.done ? Number(state.card.points?.values?.[k]) || 0 : 0),
+    ask: askPerms, addIcon: ({ guide = false } = {}) => addIcon(state.card.gender, { unlock: isIOS() && gateState(state.card).needN, steps: guide }),
+    done() {
+      setup = null; render(); arrived?.(); setTimeout(maybeTour, 60);
+      if (was.locked && !gateState(state.card).locked && !first) toast(asleep ? sleepCopy(state.card.gender, was.off).done : gx(state.card.gender)('انفتح كودك 🔓 يلا على أول ختم', 'انفتح كودچ 🔓 يلا على أول ختم'), 'ok');
+    },
+  }, { auto });
+  return setup;
+}
+// يطلب من الموبايل بضغطة وحدة: الإشعارات أول، وراها الموقع. يرجع شنو صار بكل وحدة
+async function askPerms(kinds) {
+  const out = {};
+  if (kinds.includes('notify')) { try { const r = await subscribePush({ ask: true }); out.notify = r.ok ? 'granted' : notifPerm; } catch (err) { out.notify = 'error'; toast(err.message || 'ما گدرنا نفعّل الإشعارات، جرّبوا مرة ثانية', 'err'); } }
+  if (kinds.includes('location')) out.location = (await askLocation({ silent: true })) ? 'granted' : geoDenied ? 'denied' : 'error';
+  [geoPerm, notifPerm] = await Promise.all([geoState(), notifyState()]); await load({ quiet: true });
+  return out;
 }
 
 // تطور الشخصية: أنيميشن ثلاثي الأبعاد يلمع
@@ -375,40 +373,13 @@ function gateState(card) {
   const ch = state.channels; const iosNoPush = isIOS() && !isStandalone();
   // شرط تشغيل الحساب: الإشعارات + الموقع (صاحب المحل يكدر يطفيه، والموظفين معفيين)
   const on = card.requirePerms !== false && !card.isStaff;
-  const canPush = Boolean(ch.vapidPublicKey) && (pushSupported() || iosNoPush);
   const needN = on && !card.perms.notify; const needL = on && Boolean(state.brand.shop) && !card.perms.location;
-  return { needN, needL, iosNoPush, canPush, canNotifyNow: needN && canPush && !iosNoPush && notifPerm !== 'denied', locked: Boolean(card.paused) || needN || needL };
+  return { needN, needL, iosNoPush, off: on ? card.perms.off || [] : [], locked: Boolean(card.paused) || needN || needL };
 }
-let justUnlocked = false;
-let gateTries = 0;
-const lockView = (card, id) => {
-  const st = gateState(card);
-  return unlockBox(card, st, { id, tries: gateTries, noShop: !state.brand.shop, denied: { notify: st.needN && !st.iosNoPush && notifPerm === 'denied', location: st.needL && geoPerm === 'denied' } });
-};
+const lockView = (card, id) => unlockBox(card, gateState(card), { id, noShop: !state.brand.shop });
 // المالك وقّف الكارت مؤقتاً: ماكو كود، ونودّي الزبون لواتساب المحل
 const pausedBox = (card) => { const g = gx(card.gender); return `<section class="unl paused" id="codeGate" aria-labelledby="gateT"><h2 id="gateT">⏸️ ${g('كارتك موقوف مؤقتاً', 'كارتچ موقوف مؤقتاً')}</h2><p>${g('أختامك ونقاطك محفوظة. تواصل ويا المحل حتى يرجع يشتغل.', 'أختامچ ونقاطچ محفوظة. تواصلي ويا المحل حتى يرجع يشتغل.')}</p><a class="btn gold" href="${esc(waLink(state.brand.whatsapp || '9647775997700', `هلا، كارتي ${card.code} موقوف وأريد أعرف السبب.`))}" target="_blank" rel="noopener">💬 ${g('راسل المحل', 'راسلي المحل')}</a></section>`; };
 const codeGate = (card) => (card.paused ? pausedBox(card) : gateState(card).locked ? `<section class="unl" id="codeGate" aria-labelledby="gateT">${lockView(card, 'gateT')}</section>` : '');
-// ضغطة «أوافق وأفتح كودي»: الموبايل يسأل عن الإشعارات والموقع، وبعدها الكود ينفتح
-async function unlock(btn) {
-  const g = gx(state.card.gender); const st = gateState(state.card);
-  btn.disabled = true; btn.dataset.sending = ''; gateTries++;
-  try {
-    if (st.needN && st.canPush && !st.iosNoPush) await subscribePush({ ask: true });
-    if (st.needL) await askLocation({ silent: true });
-  } catch (err) { toast(err.message || 'ما تفعّل', 'err'); }
-  [geoPerm, notifPerm] = await Promise.all([geoState(), notifyState()]);
-  await load({ quiet: true });
-  const now = gateState(state.card);
-  if (!now.locked) { justUnlocked = true; confetti(); toast(g('انفتح كودك 🔓 يلا على أول ختم', 'انفتح كودچ 🔓 يلا على أول ختم'), 'ok'); if (!document.querySelector('dialog.welcome')) setTimeout(maybeTour, 2600); }
-  else if (now.needN && now.iosNoPush && !now.needL) addIcon(state.card.gender, { unlock: true });
-  else toast(g('باقي شوية وينفتح: اضغط الزر مرة ثانية واختار «سماح»', 'باقي شوية وينفتح: اضغطي الزر مرة ثانية واختاري «سماح»'));
-}
-function unlockedNote(g) {
-  if (!justUnlocked || !iconOffer()) return '';
-  return `<div class="note gold unlocked" role="status"><b>✅ ${g('انفتح كودك!', 'انفتح كودچ!')}</b> ${g('آخر خطوة: حط الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.', 'آخر خطوة: حطي الكارت على الشاشة الرئيسية حتى يفتح بضغطة وحدة.')}
-    ${iconOffer() ? `<button class="btn gold small" data-icon>📲 ${g('أضفه هسه', 'أضيفيه هسه')}</button>` : ''}</div>`;
-}
-
 // كمّل معلوماتك: للزبائن القدام (شغل، ستوري على الانستا)، وللجدد اللي ما كتبوها
 const OCC = [['student', '🎓 طالب / طالبة'], ['employee', '💼 موظف / موظفة'], ['self', '🛠 عمل حر'], ['other', 'غير ذلك']];
 function profileSection(card, g) {
@@ -543,9 +514,12 @@ function onPosition(pos) {
 function checkNearby({ ask = false } = {}) {
   const shop = state.brand.shop;
   if (!shop || !('geolocation' in navigator)) return Promise.resolve(false);
+  geoDenied = false;
   return new Promise((resolve) => {
-    navigator.geolocation.getCurrentPosition((pos) => { onPosition(pos); startNearWatch(); resolve(true); },
-      () => resolve(false), { enableHighAccuracy: true, timeout: ask ? 20000 : 10000, maximumAge: 30000 });
+    // أول ما الزبون يوافق نكمّل. قراية المكان ممكن تتأخر داخل البنايات، وما نخليه ينتظرها
+    const poll = ask ? setInterval(async () => { if (await geoState() === 'granted') { clearInterval(poll); startNearWatch(); resolve(true); } }, 400) : 0;
+    navigator.geolocation.getCurrentPosition((pos) => { clearInterval(poll); onPosition(pos); startNearWatch(); resolve(true); },
+      (e) => { clearInterval(poll); geoDenied = e?.code === 1; resolve(false); }, ask ? { enableHighAccuracy: false, timeout: 20000, maximumAge: 600000 } : { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   });
 }
 
@@ -604,8 +578,8 @@ async function askLocation({ silent = false } = {}) {
   if (!ok) { if (!silent) toast(g('ما انفعل الموقع. شوف «شلون أفعّلها؟» يم الموقع', 'ما انفعل الموقع. شوفي «شلون أفعّلها؟» يم الموقع'), 'err'); return false; }
   try {
     const r = await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'location' } });
-    state.card = r.card;
-    if (r.award) toast(`📍 الموقع مفعّل! +${r.award.points}${r.welcome ? ` و+${r.welcome} هدية اكتمال التسجيل 🎉` : ' نقطة ⭐'}`, 'ok');
+    state.card = r.card; geoOn(token);
+    if (r.award && !silent) toast(`📍 الموقع مفعّل! +${r.award.points}${r.welcome ? ` و+${r.welcome} هدية اكتمال التسجيل 🎉` : ' نقطة ⭐'}`, 'ok');
     else if (!silent) toast(`📍 تمام! ${g('نذكرك', 'نذكرچ')} لما ${g('تكون قريب', 'تكونين قريبة')}`, 'ok');
   } catch (err) { if (!silent) toast(err.message, 'err'); }
   return true;
@@ -631,7 +605,7 @@ async function confirmReview(b) {
 // أزرار الأذونات (بالترحيب وبالكارت). ترجع true إذا لازم نعيد الرسم
 async function handlePermClick(e) {
   if (e.target.closest('[data-icon]')) { await addIcon(state.card.gender); return true; }
-  const u = e.target.closest('[data-unlock]'); if (u) { await unlock(u); return true; }
+  if (e.target.closest('[data-unlock]')) { showSetup({ auto: true }); return false; }
   const b = e.target.closest('[data-perm],[data-review],[data-rvok],[data-wa]'); if (!b) return false;
   // رابط الواتساب يفتح بصفحة ثانية، وإحنا بس نعلّم الخطوة إنها خلصت
   if (b.hasAttribute('data-wa')) { localStorage.setItem(waKey(), '1'); await new Promise((r) => setTimeout(r, 300)); return true; }
@@ -709,7 +683,6 @@ function draw({ pop = -1 } = {}) {
     ${nearHere && state.nearby ? `<div class="note gold nearby" role="status"><span class="big" aria-hidden="true">📍</span><div><b>${g('انت قريب من', 'انتِ قريبة من')} CHA i ENJOY</b><br>${esc(state.nearby)}</div></div>` : ''}
 
     ${codeGate(card, g)}
-    ${unlockedNote(g)}
     ${leagueCard(card, g)}
     ${gateState(card).locked ? '' : walletStrip(card, channels)}
     ${doorsCard(card, brand, g)}
@@ -909,8 +882,8 @@ async function load({ quiet = false } = {}) {
     const prev = state?.card;
     state = await api(`/card/${encodeURIComponent(token)}`); noteSeason(state.card);
     localStorage.setItem('lulu_card', token);
-    // موبايل ما يدعم الإشعارات أبداً (متصفح قديم، مو آيفون): نعلّمه حتى ما ينقفل حسابه
-    if (state.card.requirePerms !== false && !state.card.perms.notify && state.channels.vapidPublicKey && !pushSupported() && !isIOS()) {
+    // موبايل ما يدعم الإشعارات أبداً (متصفح قديم، أو آيفون قديم حتى من الأيقونة): نعلّمه حتى ما ينقفل حسابه
+    if (state.card.requirePerms !== false && !state.card.perms.notify && state.channels.vapidPublicKey && !pushSupported() && !inApp && (!isIOS() || isStandalone())) {
       try { state.card = (await api(`/card/${encodeURIComponent(token)}/perm`, { method: 'POST', body: { kind: 'notify_na' } })).card; } catch { /* */ }
     }
     const c = state.card;
@@ -934,7 +907,7 @@ async function load({ quiet = false } = {}) {
       || prev.surveyDue !== c.surveyDue || prev.instagram !== c.instagram || prev.occupation !== c.occupation;
     if (!quiet) render({ pop }); else if (changed) softRender({ pop });
     // النقاط الجديدة والرتبة تطلع ورا الدخولية مو فوكها
-    const news = async () => { if (!prev && !document.querySelector('dialog.welcome')) await maybeParty({ card: state.card, g, go: partyGo }); gains(); if (!document.querySelector('dialog.welcome')) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); if (!prev) walletOnOpen(); };
+    const news = async () => { if (!prev) await fromPush(); if (!prev && !setup) await maybeParty({ card: state.card, g, go: partyGo }); gains(); if (!setup) { checkEvolution(); if (!prev) maybeTour(); } cheerDay(state.card, token, g); if (!prev) walletOnOpen(); };
     if (!prev && launching()) opening = runLaunch({ name: c.name, gender: c.gender, force: params.get('scene'), onReveal: enter }).then(news); else if (!launching()) news();
   } catch (err) {
     cancelLaunch();
@@ -960,7 +933,7 @@ async function subscribePush({ ask = false } = {}) {
   const sub = await reg.pushManager.getSubscription()
     || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(state.channels.vapidPublicKey) });
   const r = await api(`/card/${encodeURIComponent(token)}/push`, { method: 'POST', body: { subscription: sub.toJSON() } });
-  localStorage.setItem(`lulu_push_${token}`, '1');
+  pushOn(token, sub.toJSON().endpoint);
   state.card.perms.notify = true;
   return { ok: true, award: r?.award || null };
 }
@@ -992,6 +965,39 @@ async function autoPerms({ toastAwards = true } = {}) {
   await Promise.all(jobs);
   await load({ quiet: true });
 }
+
+// طفّى الإشعارات أو الموقع من إعدادات موبايله؟ الكارت ينام ويطلعله شلون يصحّيه. ورجّعها؟ autoPerms يصحّيه لوحده
+async function watchPerms() {
+  if (!state?.card || setup) { setup?.refresh(); return; }
+  const c = await reportOff(token, state.card); if (c) { state.card = c; softRender(); }
+}
+
+// كوده بعده مقفول (ما كمّل التفعيل، أو طفّاه): الشاشة تطلع لوحدها مرة باليوم، وأول ما يفتح من أيقونته بالآيفون. والباقي يبقى الصندوق بالصفحة
+function remindSetup() {
+  if (!state?.card || state.card.paused || setup || !gateState(state.card).locked || params.has('n') || document.querySelector('dialog[open]') || typingIn(app)) return;
+  const key = `lulu_su_${token}`; const day = new Date(Date.now() + 10800000).toISOString().slice(0, 10); if (localStorage.getItem(key) === day) return;
+  localStorage.setItem(key, day); showSetup({ first: state.card.visits === 0 && isStandalone() });
+}
+
+// جاي من إشعار (n=1): الشخصية اللي وصّلته تستقبله بنفس الرسالة. وإذا الكارت مفتوح، تنزلله من فوگ
+async function fromPush() {
+  const host = params.get('h'); const kind = params.get('k'); if (!params.has('n') || !host) return;
+  history.replaceState(null, '', `${location.pathname}?t=${encodeURIComponent(token)}`);
+  if (!hostOk(host) || kind === 'update' || document.querySelector('dialog[open]')) return;
+  if (await openHello({ card: state.card, kind, host, body: state.card.notice?.text || '' }) === 'go') helloGo(kind);
+}
+function helloGo(kind) {
+  setTab('home');
+  if (kind === 'wake') { if (gateState(state.card).locked) showSetup(); }
+  else if (kind === 'wallet') openWallet(state.card, token, { kind: walletKind(state.channels) || 'google' });
+  else if (kind === 'league' || kind === 'champion') document.querySelector(kind === 'league' ? '.lgc' : '.kc')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  else if (['reward', 'birthday', 'gift', 'gift_lastday', 'monthly'].includes(kind)) openCode();
+}
+try { navigator.serviceWorker?.addEventListener?.('message', (e) => {
+  const m = e.data; if (m?.type !== 'hello' || !state?.card || !hostOk(m.host)) return; load({ quiet: true });
+  dropHello({ card: state.card, kind: m.kind, host: m.host, body: m.body || '', onTap: () => helloGo(m.kind) });
+  setTimeout(async () => { try { const r = await navigator.serviceWorker.ready; for (const n of await r.getNotifications({ tag: m.tag })) n.close(); } catch { /* المتصفح ما يدعم */ } }, 6000);
+}); } catch { /* المتصفح ما يدعم */ }
 
 async function stylize() {
   const g = gx(state.card.gender);
@@ -1137,14 +1143,14 @@ else {
   const wantStylize = params.get('stylize') === '1';
   if (params.get('new') || wantStylize) history.replaceState(null, '', `${location.pathname}?t=${encodeURIComponent(token)}`);
   if (wantStylize && state?.card?.hasPhoto && state.brand.stylize) stylize();
-  else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); showWelcome(); if (params.get('shilla') && state.card.shilla?.joined) $('dialog.welcome')?.addEventListener('close', () => { toast(`${gx(state.card.gender)('دخلت', 'دخلتي')} شلّة «${state.card.shilla.name}» 🎉`, 'ok'); $('.shc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, { once: true }); }
-  if (!document.querySelector('dialog.welcome')) arrived?.();
-  if (!isNewCard || wantStylize) autoPerms();
+  else if (isNewCard && state?.card) { await autoPerms({ toastAwards: false }); confetti(); showSetup({ first: true }); if (params.get('shilla') && state.card.shilla?.joined) $('dialog.su')?.addEventListener('close', () => { toast(`${gx(state.card.gender)('دخلت', 'دخلتي')} شلّة «${state.card.shilla.name}» 🎉`, 'ok'); $('.shc')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, { once: true }); }
+  if (!setup) arrived?.();
+  if (!isNewCard || wantStylize) autoPerms().then(watchPerms).then(remindSetup);
   quietNearbyCheck(); googleBack();
   // تحديث تلقائي: أول ما الكاشير يضيف ختم، الكارت يتحدث قدام الزبون
   setInterval(() => { if (document.visibilityState === 'visible' && !busy) load({ quiet: true }); }, 8000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { if (!busy) googleBack().finally(() => load({ quiet: true })); quietNearbyCheck(); } else stopNearWatch();
+    if (document.visibilityState === 'visible') { if (!busy) googleBack().finally(() => load({ quiet: true })).then(() => autoPerms()).then(watchPerms); quietNearbyCheck(); } else stopNearWatch();
   });
   if (pushSupported() && Notification.permission === 'granted') navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

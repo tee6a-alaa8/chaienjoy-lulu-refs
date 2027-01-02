@@ -5,6 +5,7 @@ import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached } from './loyalty.js';
 import { notifyStaff } from './push.js';
 import { refreshAllWallets } from './automations.js';
+import { inBatches } from './notify.js';
 import { localParts } from './time.js';
 import { renderText, textContext, ramadanDay, ymdPlus } from './shared/program.js';
 import * as O from './shared/occasions.js';
@@ -14,10 +15,10 @@ async function sendAll(cards, kind, textFor, logBody, ttl) {
   const db = getDb(); const settings = getSettings();
   const mid = Number(db.prepare('INSERT INTO messages (kind, body, segment, audience, at) VALUES (?, ?, ?, ?, ?)').run(kind, logBody, 'auto', cards.length, nowIso()).lastInsertRowid);
   let delivered = 0;
-  for (const card of cards) {
-    const text = textFor(card, sentCount(card.id, kind)); if (!text) continue;
+  await inBatches(cards, async (card) => {
+    const text = textFor(card, sentCount(card.id, kind)); if (!text) return;
     if (reached(await sendToCard(card, kind, renderText(text, textContext(card, settings)), { setOffer: false, messageId: mid, whatsapp: false, ttl }))) delivered++;
-  }
+  });
   db.prepare('UPDATE messages SET delivered = ? WHERE id = ?').run(delivered, mid);
   return { audience: cards.length, delivered };
 }

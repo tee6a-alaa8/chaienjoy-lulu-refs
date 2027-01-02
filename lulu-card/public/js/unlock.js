@@ -1,5 +1,8 @@
-// فتح الكود: الإشعارات والموقع شرط، بزر موافقة واحد. الموبايل يسأل «سماح» بعد ضغطة الزبون.
-import { gx, howToHtml } from './common.js';
+// صندوق الكود المقفول بصفحة الكارت: إما أول مرة («افتح كودك»)، أو كارت نايم لأن الإشعارات أو الموقع انطفوا.
+// الضغطة تفتح شاشة التفعيل السريع (setup.js)، وهي اللي تطلب من الموبايل وتشرح.
+import { gx } from './common.js';
+import { stillPic } from './puppet.js';
+import { sleepCopy } from '/shared/wake.js';
 
 const S = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
 const I = {
@@ -10,41 +13,25 @@ const I = {
 };
 // رسمة كود وهمية مغبّشة (مو كود الزبون): تبين إن أكو شي جاهز ينتظر
 const veil = (() => { let r = 7; let p = ''; for (let y = 0; y < 9; y++) for (let x = 0; x < 30; x++) { r = (r * 73 + 41) % 997; if (r % 5 < 2) p += `M${x} ${y}h1v1h-1z`; } return `<svg class="veil" viewBox="0 0 30 9" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="${p}" fill="#FFE9C4"/></svg>`; })();
-
-const how = (kind, gender, o) => howToHtml(kind, gender, o).replace('شلون أفعّلها؟', kind === 'notify' ? 'شلون أفعّل الإشعارات؟' : 'شلون أفعّل الموقع؟');
 const tile = (icon, title, text, on) => `<li class="${on ? 'on' : ''}"><span>${on ? I.ok : I[icon]}</span><b>${title}</b><small>${on ? 'جاهز' : text}</small></li>`;
-export function tiles(gender, { notify, location, later = false }) {
-  const g = gx(gender);
-  return `<ul class="unl-t">${tile('bell', 'الإشعارات', later ? g('تكملها من أيقونة كارتك', 'تكمليها من أيقونة كارتچ') : g('كوبك المجاني وهداياك توصلك أول بأول', 'كوبچ المجاني وهداياچ توصلچ أول بأول'), notify)}${location === null ? '' : tile('pin', 'الموقع', g('قريب منا؟ نذكرك بختمك', 'قريبة منا؟ نذكرچ بختمچ'), location)}</ul>`;
-}
-const gift = (n, g) => (n > 0 ? `<p class="unl-g">🎁 ${g('وتربح', 'وتربحين')} <b class="num">${n}</b> نقطة هدية ⭐</p>` : '');
 
-// بالتسجيل: نفس الفكرة قبل ما ينولد الكود
-export function joinUnlock(gender, perms, points, { iosWeb = false } = {}) {
-  const g = gx(gender); const wait = perms && (perms.notify === 'pending' || perms.location === 'pending');
-  const n = perms?.notify === 'granted'; const l = perms?.location === 'granted'; const all = n && l; const asked = perms && !wait; const half = asked && iosWeb && l && !n; // الآيفون: الإشعارات من الأيقونة بعد التسجيل
-  const bad = asked && !all ? [!n && !iosWeb ? 'notify' : '', !l ? 'location' : ''].filter(Boolean) : [];
-  return `<h3>${all ? g('تمام! كودك ينفتح أول ما تسجل', 'تمام! كودچ ينفتح أول ما تسجلين') : half ? g('تمام! كمّل تسجيلك وينفتح كودك', 'تمام! كمّلي تسجيلچ وينفتح كودچ') : g('افتح كودك الخاص', 'افتحي كودچ الخاص')}</h3>
-    ${all || half ? '' : `<p>${g('بيه تجمع أختامك وتاخذ كوبك المجاني', 'بيه تجمعين أختامچ وتاخذين كوبچ المجاني')}</p>`}
-    ${tiles(gender, { notify: n, location: l, later: half })}${all ? '' : gift(points, g)}
-    ${all || half ? '' : `<button type="button" class="btn gold block" id="permsOk" ${wait ? 'disabled' : ''}>${wait ? '<span class="spinner" aria-hidden="true"></span> لحظة…' : asked ? g('جرّب مرة ثانية', 'جرّبي مرة ثانية') : g('أوافق وأفتح كودي', 'أوافق وأفتح كودي')}</button>
-    <small class="unl-n">${asked ? g('كمّل تسجيلك، والكود ينتظرك لحد ما تفعّلهم', 'كمّلي تسجيلچ، والكود ينتظرچ لحد ما تفعّليهم')
-    : iosWeb ? g('الموبايل يسألك: اضغط «سماح»', 'الموبايل يسألچ: اضغطي «سماح»') : g('الموبايل يسألك مرتين: اضغط «سماح»', 'الموبايل يسألچ مرتين: اضغطي «سماح»')}</small>`}
-    ${bad.map((k) => how(k, gender)).join('')}`;
-}
+// النايم كل يوم واحد: لونا أو بندق غافين على الكود
+const dayNo = () => Math.floor((Date.now() + 10800000) / 86400000);
+export const sleeper = (d = dayNo()) => (d % 2 ? 'bunduq' : 'luna');
 
-// بالكارت وبشاشة الترحيب: st من gateState
-export function unlockBox(card, st, { denied = {}, tries = 0, id = 'gateT', noShop = false } = {}) {
-  const g = gx(card.gender); const two = st.needN && st.needL; const v = card.points?.values || {}; const way = (k) => card.points?.ways?.find((w) => w.key === k);
+// st من gateState: needN / needL الناقص، off اللي كان شغّال وانطفى
+export function unlockBox(card, st, { id = 'gateT', noShop = false } = {}) {
+  const g = gx(card.gender); const two = st.needN && st.needL;
+  const tiles = `<ul class="unl-t">${tile('bell', 'الإشعارات', st.off.length ? 'مطفية' : g('كوبك المجاني وهداياك توصلك أول بأول', 'كوبچ المجاني وهداياچ توصلچ أول بأول'), !st.needN)}${noShop ? '' : tile('pin', 'الموقع', st.off.length ? 'مطفي' : g('قريب منا؟ نذكرك بختمك', 'قريبة منا؟ نذكرچ بختمچ'), !st.needL)}</ul>`;
+  if (st.off.length) { const c = sleepCopy(card.gender, st.off, dayNo()); const who = sleeper();
+    return `<div class="unl-top zz" aria-hidden="true">${veil}<span class="zp">${stillPic(who, who === 'luna' ? 2 : 3)}</span><i>z</i><i>z</i><i>z</i></div>
+    <h3 id="${id}">${c.title} 😴</h3><p>${c.line}</p>${tiles}<p class="unl-i">${c.safe}</p>
+    <button type="button" class="btn gold block" data-unlock>${c.button}</button>`; }
+  const v = card.points?.values || {}; const way = (k) => card.points?.ways?.find((w) => w.key === k);
   const pts = card.points ? (st.needN ? Number(v.notify) || 0 : 0) + (st.needL ? Number(v.location) || 0 : 0) + (way('welcome') && !way('welcome').done ? Number(way('welcome').value) || 0 : 0) : 0;
-  const viaIcon = st.needN && st.iosNoPush;
   return `<div class="unl-top" aria-hidden="true">${veil}<span class="lk">${I.lock}</span></div>
     <h3 id="${id}">${two ? g('كودك جاهز، افتحه بضغطة', 'كودچ جاهز، افتحيه بضغطة') : g('باقي خطوة وحدة وينفتح كودك', 'باقي خطوة وحدة وينفتح كودچ')}</h3>
     <p>${g('وريه للكاشير، واجمع أختامك لكوبك المجاني', 'وريه للكاشير، واجمعي أختامچ لكوبچ المجاني')}</p>
-    ${tiles(card.gender, { notify: !st.needN, location: noShop ? null : !st.needL })}${gift(pts, g)}
-    ${viaIcon && !st.needL ? `<p class="unl-i">${g('بالآيفون الإشعارات تشتغل من أيقونة الكارت: ضيفها على شاشتك، وافتح الكارت منها، واضغط الزر هناك', 'بالآيفون الإشعارات تشتغل من أيقونة الكارت: ضيفيها على شاشتچ، وافتحي الكارت منها، واضغطي الزر هناك')}</p>` : ''}
-    <button type="button" class="btn gold block" data-unlock>${viaIcon && !st.needL ? g('ضيف الأيقونة وافتح كودي', 'ضيفي الأيقونة وافتحي كودي') : 'أوافق وأفتح كودي'}</button>
-    ${viaIcon && !st.needL ? '' : `<small class="unl-n">${two && !viaIcon ? g('الموبايل يسألك مرتين: اضغط «سماح»', 'الموبايل يسألچ مرتين: اضغطي «سماح»') : g('الموبايل يسألك: اضغط «سماح»', 'الموبايل يسألچ: اضغطي «سماح»')}</small>`}
-    ${denied.notify ? how('notify', card.gender, { open: true }) : ''}${denied.location ? how('location', card.gender, { open: true }) : ''}
-    ${(st.needN && !st.canPush) || tries >= 2 ? `<div class="note small">${g('ما اشتغلت؟ افتح الكارت بـ Chrome أو Safari العادي، مو التصفح الخفي ولا من داخل الانستا. أو گول للكاشير يساعدك 🙏', 'ما اشتغلت؟ افتحي الكارت بـ Chrome أو Safari العادي، مو التصفح الخفي ولا من داخل الانستا. أو گولي للكاشير يساعدچ 🙏')}</div>` : ''}`;
+    ${tiles}${pts > 0 ? `<p class="unl-g">🎁 ${g('وتربح', 'وتربحين')} <b class="num">${pts}</b> نقطة هدية ⭐</p>` : ''}
+    <button type="button" class="btn gold block" data-unlock>أوافق وأفتح كودي</button>`;
 }

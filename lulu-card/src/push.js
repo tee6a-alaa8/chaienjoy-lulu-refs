@@ -32,20 +32,38 @@ export function removeSubscription(cardId, endpoint) {
   getDb().prepare('DELETE FROM push_subs WHERE card_id = ? AND endpoint = ?').run(cardId, String(endpoint || ''));
 }
 
+// إشعار الزبون يوصل فوراً حتى والموبايل بالجيب (urgency: high). وإذا خدمة الإشعارات تعبانة بهاللحظة (429 أو 5xx أو انقطاع) نجرب مرة ثانية
+const wait = (ms) => new Promise((ok) => { setTimeout(ok, ms).unref?.(); });
+const gone = (err) => err?.statusCode === 404 || err?.statusCode === 410;
+const weak = (err) => !err?.statusCode || err.statusCode === 429 || err.statusCode >= 500;
+async function sendOnce(send, sub, data) {
+  try { return await send(sub, data); } catch (err) {
+    if (gone(err) || !weak(err)) throw err;
+    await wait(transport ? 1 : 2500);
+    return send(sub, data);
+  }
+}
+// ما بقى ولا جهاز يستلم: الزبون طفى الإشعارات (أو مسح الأيقونة). الكارت ينام لحد ما يرجع يفعّلها، وإذا الإذن بعده موجود يرجع وحده أول ما يفتح الكارت
+function markNotifyOff(cardId) {
+  getDb().prepare(`UPDATE cards SET notify_off = ?, updated_ms = ? WHERE id = ? AND notify_ok IS NOT NULL AND notify_ok NOT LIKE 'na:%' AND notify_off IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM push_subs WHERE card_id = cards.id)`).run(nowIso(), Date.now(), cardId);
+}
+
 export async function sendWebPush(cardId, payload, { ttl = 86400 } = {}) {
   const subs = getDb().prepare('SELECT endpoint, sub_json FROM push_subs WHERE card_id = ?').all(cardId);
   if (!subs.length) return 0;
   vapidKeys();
-  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: ttl, urgency: ttl < 86400 ? 'high' : 'normal' }));
+  const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: ttl, urgency: 'high' }));
   let ok = 0;
   for (const s of subs) {
     try {
-      await send(JSON.parse(s.sub_json), JSON.stringify(payload));
+      await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify(payload));
       ok++;
     } catch (err) {
       // الاشتراك انتهى (الزبون مسح الإذن أو غيّر المتصفح)
-      if (err?.statusCode === 404 || err?.statusCode === 410) {
+      if (gone(err)) {
         getDb().prepare('DELETE FROM push_subs WHERE endpoint = ?').run(s.endpoint);
+        markNotifyOff(cardId);
       } else {
         console.warn('[push] failed', err?.statusCode || err?.message);
       }
@@ -80,7 +98,7 @@ export async function notifyStaff(roles, payload) {
   let ok = 0;
   for (const s of subs) {
     try {
-      await send(JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true }));
+      await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true }));
       ok++;
     } catch (err) {
       if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint);
@@ -104,7 +122,7 @@ export async function pushOrder(orderId, payload) {
   const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 3600, urgency: 'high' }));
   let ok = 0;
   for (const s of subs) {
-    try { await send(JSON.parse(s.sub_json), JSON.stringify(payload)); ok++; } catch (err) {
+    try { await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify(payload)); ok++; } catch (err) {
       if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM order_subs WHERE endpoint = ?').run(s.endpoint);
       else console.warn('[push] order failed', err?.statusCode || err?.message);
     }

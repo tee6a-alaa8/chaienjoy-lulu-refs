@@ -103,11 +103,21 @@ test('an occasion is sent once, on its date, only after the owner approves it; c
   const c = L.publicCard(L.getCardById(F.id)); assert.ok('season' in c); assert.equal(c.greetings, true);
 });
 
-test('women\'s day goes to women only; an occasion on a Friday replaces the Friday greeting', async () => {
+test('women\'s day goes to women only; an occasion on a Friday does not cancel the Friday greeting, it comes three hours later', async () => {
   set({ occasions: O.applyOccasion(db.getSettings(), 'women', { date: '2027-06-11', ok: true }, '2027-06-01'), last_friday_run: '' });
-  let r = await SE.runSeasonal({ now: bg('2027-06-11', '11:00') }); assert.equal(r.occasion.audience, 2); assert.ok(r.friday, 'men still get their Friday greeting');
+  let r = await SE.runSeasonal({ now: bg('2027-06-11', '11:00') }); assert.equal(r.occasion.audience, 2); assert.equal(r.friday, undefined, 'not on top of each other');
+  r = await SE.runSeasonal({ now: bg('2027-06-11', '14:10') }); assert.equal(r.friday.audience, 3); assert.equal(r.occasion, undefined);
   set({ occasions: O.applyOccasion(db.getSettings(), 'mawlid', { date: '2027-08-13', ok: true }, '2027-06-01') });
   r = await SE.runSeasonal({ now: bg('2027-08-13', '11:00') }); assert.ok(r.occasion); assert.equal(r.friday, undefined);
+  assert.equal((await SE.runSeasonal({ now: bg('2027-08-13', '13:00') })).friday, undefined);
+  r = await SE.runSeasonal({ now: bg('2027-08-13', '14:10') }); assert.equal(r.friday.audience, 3); assert.doesNotMatch(notice(M), /صباح/);
+  assert.equal((await SE.runSeasonal({ now: bg('2027-08-13', '18:00') })).friday, undefined, 'once');
+});
+
+test('1 January 2027 was a Friday: both the New Year and the Friday greeting arrive', async () => {
+  set({ occasions: O.applyOccasion(db.getSettings(), 'newyear', { date: '2027-01-01', ok: true }, '2026-12-28'), last_friday_run: '', last_greet_at: 0 });
+  const got = []; for (let h = 9; h < 23; h++) for (const m of ['05', '35']) { const r = await SE.runSeasonal({ now: bg('2027-01-01', `${String(h).padStart(2, '0')}:${m}`) }); for (const k of ['occasion', 'friday']) if (r[k]) got.push(`${k}@${h}:${m}`); }
+  assert.deepEqual(got, ['occasion@10:05', 'friday@13:05']);
 });
 
 test('the owner adds their own occasion, and must write the lines before approving', () => {

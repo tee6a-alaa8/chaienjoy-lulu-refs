@@ -4,6 +4,7 @@ import { loadClaims } from './review-claims.js';
 import { $, api, esc, toast, relTime, fmtDateTime, confirmDialog, confetti, gx, charImg, figureHtml, apiImg, moonHtml, sealsHtml, cardsWord, visitsN, mountMaker, chime, primeAudio, enableStaffPush, fmtDate } from './common.js';
 import { ensureRole, logout, myAccount, swapByFace } from './login.js';
 import { stampsWord, pointsN } from '/shared/program.js';
+import { sleepCashier } from '/shared/wake.js';
 import { DRINKS, CATEGORIES, drinkByKey } from '/shared/kitchen.js';
 
 let current = null;
@@ -60,8 +61,9 @@ function renderPanel({ pop = -1, celebrate = false, rankUp = null } = {}) {
     ${celebrate ? `<div class="note gold"><b>🎉 ${h('كمّل', 'كمّلت')} ${stampsWord(c.perReward)}!</b> ${h('صار عنده', 'صار عندها')} ${esc(c.rewardName)}، ${h('ياخذه', 'تاخذه')} هسه أو بزيارة ثانية.</div>` : ''}
     ${c.birthdayToday ? `<div class="note gold">🎂 اليوم ${h('عيد ميلاده! گلّه كل عام وانت بخير', 'عيد ميلادها! گلّها كل عام وانتِ بخير')} 💛</div>` : ''}
     ${c.paused ? `<div class="note rust permsneed"><b>⏸️ هذا الكارت موقوف مؤقتاً من المالك.</b><br><span style="font-size:14px">ما ينضاف عليه ولا ينصرف منه شي. ${h('خلّيه يتواصل', 'خلّيها تتواصل')} ويا المالك.</span></div>` : ''}
-    ${!c.paused && c.permsMissing?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
-      <span style="font-size:14px">${h('خلّيه يفتح كارته ويضغط', 'خلّيها تفتح كارتها وتضغط')} «فعّل وافتح الكود» ويوافق على السماح. بعدها افتح الكارت مرة ثانية وضيف الختم.</span></div>` : ''}
+    ${!c.paused && c.permsOff?.length ? `<div class="note rust permsneed"><b>😴 ${h('كارته نايم', 'كارتها نايم')}</b><br><span style="font-size:14px">${esc(sleepCashier(c.gender, c.permsOff))}</span></div>` : ''}
+    ${!c.paused && c.permsMissing?.length && !c.permsOff?.length ? `<div class="note rust permsneed"><b>🔒 ${h('حسابه', 'حسابها')} مو مفعّل:</b> ${h('ما فعّل', 'ما فعّلت')} ${c.permsMissing.map((k) => (k === 'notify' ? '🔔 الإشعارات' : '📍 الموقع')).join(' و')}.<br>
+      <span style="font-size:14px">${h('خلّيه يفتح كارته ويضغط', 'خلّيها تفتح كارتها وتضغط')} «أوافق وأفتح كودي» ${h('ويختار', 'وتختار')} «سماح». بعدها افتح الكارت مرة ثانية وضيف الختم.</span></div>` : ''}
     ${c.birthdayGift ? `<div class="note gold bdaygift"><div><b>🎁 ${h('عنده', 'عندها')} هدية الميلاد: ${esc(c.birthdayGift.text)}</b><br>
       <span class="muted" style="font-size:14px">صالحة لحد ${esc(c.birthdayGift.untilLabel)} · ${esc(c.birthdayGift.left)}</span></div>
       <button type="button" class="btn small gold" id="bdayGift">✓ ${h('استلمها', 'استلمتها')}</button></div>` : ''}

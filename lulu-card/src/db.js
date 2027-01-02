@@ -448,6 +448,7 @@ export const DEFAULT_SETTINGS = {
   winback_texts_f: WINBACK_TEXTS_F,
   // تذكير "قربت": اللي باقيله كوبين أو أقل وما زارنا من فترة
   nudge_enabled: true,
+  wake_enabled: true, // 😴 تذكير اللي طفى الإشعارات أو الموقع
   nudge_days: 5,
   nudge_texts_m: NUDGE_TEXTS_M,
   nudge_texts_f: NUDGE_TEXTS_F,
@@ -548,6 +549,7 @@ const V4_COLUMNS = {
   perms_free: 'INTEGER NOT NULL DEFAULT 0', paused_at: 'TEXT', paused_why: 'TEXT', // المالك: أعفاه من شرط التفعيل، أو وقّف كارته مؤقتاً
   league_nick: 'TEXT', league_hide: 'INTEGER NOT NULL DEFAULT 0', league_mute: 'INTEGER NOT NULL DEFAULT 0', // الدوري: لقب جاهز، إخفاء الاسم، وإيقاف إشعاراته
   home: 'TEXT', // الرابط اللي الزبون سجل منه (src/home.js)
+  notify_off: 'TEXT', location_off: 'TEXT', wake_at: 'TEXT', wake_n: 'INTEGER NOT NULL DEFAULT 0', // الكارت النايم: متى انطفت الإشعارات أو الموقع، وآخر تذكير (src/shared/wake.js)
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة

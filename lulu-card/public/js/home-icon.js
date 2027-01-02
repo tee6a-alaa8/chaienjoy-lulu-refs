@@ -1,11 +1,10 @@
 // أيقونة الكارت على شاشة الموبايل: زر واحد وقت التسجيل.
 // الأندرويد: الموبايل نفسه يسأل «تثبيت؟» والزبون يوافق. الآيفون: Apple ما تسمح بزر، فنوريه 3 حركات بالصور.
 import { esc, gx, isIOS, isStandalone, toast } from './common.js';
+import { android, inApp } from './device.js';
 
 const KEY = 'lulu_icon';
 let ask = null; let changed = () => {};
-const android = /Android/i.test(navigator.userAgent);
-const inApp = /Instagram|FBAN|FBAV|FB_IAB/i.test(navigator.userAgent); // متصفح داخل تطبيق ثاني: ما بيه «إضافة للشاشة»
 const opened = () => isStandalone() && !globalThis.LULU_API_IMG; // بالنسخة التجريبية المتصفح يتصرف كأنه أيقونة
 export const iconDone = () => { try { return opened() || localStorage.getItem(KEY) === '1'; } catch { return opened(); } };
 export const iconOffer = () => (android || isIOS() || Boolean(ask)) && !iconDone();
@@ -40,8 +39,9 @@ export function iconSteps(gender) {
     ['ok', `${press} «تثبيت»`, g('وتلگى الأيقونة على شاشتك', 'وتلگين الأيقونة على شاشتچ')],
   ];
 }
+// يرجع صح إذا الزبون گال «ضفتها»
 function guide(gender, unlock) {
-  if (document.querySelector('dialog.icg')) return;
+  if (document.querySelector('dialog.icg')) return Promise.resolve(false);
   const g = gx(gender); const d = document.createElement('dialog'); d.className = 'icg'; d.setAttribute('aria-labelledby', 'icgT');
   d.innerHTML = `<div class="scr" aria-hidden="true">${'<i></i>'.repeat(5)}<b><img src="icons/icon-192.png" alt="" width="64" height="64"><small>كارت الوفاء</small></b>${'<i></i>'.repeat(2)}</div>
     <h2 id="icgT" tabindex="-1" autofocus>${g('كارتك أيقونة على شاشتك', 'كارتچ أيقونة على شاشتچ')}</h2>
@@ -49,15 +49,17 @@ function guide(gender, unlock) {
     <ol>${iconSteps(gender).map(([k, t, s]) => `<li><span>${P[k]}</span><div><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</div></li>`).join('')}</ol>
     <button type="button" class="btn gold block" value="ok">${g('ضفتها ✓', 'ضفتها ✓')}</button><button type="button" class="later" value="later">بعدين</button>`;
   document.body.append(d);
-  d.addEventListener('click', (e) => { const v = e.target === d ? 'later' : e.target.closest('button')?.value; if (!v) return; d.close(); if (v === 'ok') done(gender); });
-  d.addEventListener('close', () => d.remove());
+  let ok = false;
+  d.addEventListener('click', (e) => { const v = e.target === d ? 'later' : e.target.closest('button')?.value; if (!v) return; ok = v === 'ok'; d.close(); if (ok && !iconDone()) done(gender); });
   d.showModal();
+  return new Promise((res) => d.addEventListener('close', () => { d.remove(); res(ok); }));
 }
 // ضغطة الزبون: الأندرويد يطلعله سؤال الموبايل، والباقي يشوف الحركات
-export async function addIcon(gender, { unlock = false } = {}) {
+export async function addIcon(gender, { unlock = false, steps = false } = {}) {
+  if (steps) return guide(gender, unlock);
   // سؤال «تثبيت؟» ممكن يتأخر لحظة بعد فتح الصفحة
   for (let i = 0; !ask && android && !inApp && i < 12; i++) await new Promise((r) => setTimeout(r, 100));
-  if (!ask) { guide(gender, unlock); return; }
+  if (!ask) return guide(gender, unlock);
   const e = ask; ask = null;
-  try { await e.prompt(); const r = await e.userChoice; if (r?.outcome === 'accepted') { if (!iconDone()) done(gender); } else changed(); } catch { guide(gender); }
+  try { await e.prompt(); const r = await e.userChoice; if (r?.outcome === 'accepted') { if (!iconDone()) done(gender); return true; } changed(); return false; } catch { return guide(gender, unlock); }
 }
