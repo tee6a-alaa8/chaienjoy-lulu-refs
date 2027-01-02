@@ -2,11 +2,12 @@
 // الشفافية جوّه اللون عند لونا وبندق، ويمّه عند العائلة (حتى يبقى الفيديو بقياس تفكّه كل الموبايلات).
 // كل حركة فيديو واحد خفيف، والتنقل بينهم مزج ناعم بلا قطع. الجهاز اللي ما يدعمها يبقى على المجسّم العادي
 import { LIPS, LIP_STEP } from './lips.js';
+import { HEADS } from './heads.js';
 export const FILMS = { luna: ['idle', 'ball', 'dance', 'berry', 'cup'], bunduq: ['idle', 'ball', 'dance', 'laugh'] };
 export const FAMILY = ['lulu', 'leo', 'lin', 'mom', 'omar', 'dad', 'zain', 'noor', 'teta', 'jiddo', 'bao', 'mimi'];
 for (const k of FAMILY) FILMS[k] = ['idle', 'wave', 'joy', 'talk'];
 const isPet = (k) => k === 'luna' || k === 'bunduq';
-const DIR = (k) => (isPet(k) ? 'clips/pets/' : 'clips/family/'); const SIZE = (k) => (isPet(k) ? [704, 720] : [704, 1008]); const MIX = 150;
+const DIR = (k) => (isPet(k) ? 'clips/pets/' : 'clips/family/'); const SIZE = (k) => (isPet(k) ? [704, 720] : [704, 1008]); const MIX = 220;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let can = null;
 // نقل اللقطة للرسم شغل كرت الشاشة ويخلص بلحظة. إذا أخذ أكثر من هذا فالجهاز ينقلها بالمعالج والحركة تتقطع،
@@ -24,13 +25,14 @@ const grab = (n) => { if (!files.has(n)) files.set(n, fetch(`${DIR(n.split('-')[
 const VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}';
 // q مكان الفم بهاي اللقطة (المركز، نص العرض، الزاوية)، وo: الشفة الفوگ، فتحة اللقطة، والفتحة المطلوبة ويا الصوت.
 // اللي جوه الشفة ينزل أو يصعد حتى الفم ينفتح وينسد ويا الصوت الحقيقي، مو ويا اللي طلع بالفيديو
-const FS = `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform float m;uniform vec2 s,z;uniform vec4 q;uniform vec3 o;
+// d: فرق مكان الراس بين الحركتين. بلحظة المزج الصورتين تنزاح وحدة لمكان الثانية (الراس كامل والرجلين ثابتة)، فينتقل بنعومة بدون خيال
+const FS = `precision highp float;varying vec2 v;uniform sampler2D a,b;uniform float m;uniform vec2 s,z,d;uniform vec4 q;uniform vec3 o;vec2 V;
 vec4 g(sampler2D t,vec2 p){vec2 u=clamp(p,vec2(.002),vec2(.998))*s;vec3 c=texture2D(t,u).rgb;float k=smoothstep(.05,.95,texture2D(t,u+1.-s).g);return vec4(c*k,k);}
 vec4 f(){
-  if(q.z<1.)return g(a,v);
-  float C=cos(q.w),N=sin(q.w);vec2 d=v*z-q.xy,r=vec2(C*d.x+N*d.y,C*d.y-N*d.x);float u=r.x/q.z,L=q.z*1.5;
-  if(abs(u)>=1.)return g(a,v);
-  float w=1.-u*u,t=o.x*w,O=o.y*w,K=o.z*w,y=r.y-t;if(y<=0.||y>=L)return g(a,v);
+  if(q.z<1.)return g(a,V);
+  float C=cos(q.w),N=sin(q.w);vec2 e0=V*z-q.xy,r=vec2(C*e0.x+N*e0.y,C*e0.y-N*e0.x);float u=r.x/q.z,L=q.z*1.5;
+  if(abs(u)>=1.)return g(a,V);
+  float w=1.-u*u,t=o.x*w,O=o.y*w,K=o.z*w,y=r.y-t;if(y<=0.||y>=L)return g(a,V);
   vec4 n=vec4(0.);float i=0.;
   if(y<K){
     float e=y/max(K,.001);vec3 c=mix(vec3(.27,.045,.055),vec3(.43,.09,.10),e);
@@ -42,7 +44,7 @@ vec4 f(){
   float Y=O+max(0.,y-K)*(L-O)/(L-K);vec2 h=vec2(r.x,t+Y);
   return mix(g(a,(q.xy+vec2(C*h.x-N*h.y,N*h.x+C*h.y))/z),n,i);
 }
-void main(){gl_FragColor=m>=1.?f():mix(g(b,v),f(),m);}`;
+void main(){float k=m>=1.?0.:1.-smoothstep(.42,.93,v.y),n=m*m*(3.-2.*m);V=v+d*(1.-n)*k;gl_FragColor=m>=1.?f():mix(g(b,v-d*n*k),f(),n);}`;
 
 export async function createFilm(canvas, key) {
   [canvas.width, canvas.height] = SIZE(key); canvas.className = 'film';
@@ -50,10 +52,10 @@ export async function createFilm(canvas, key) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
   const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('shader'); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-  const U = (n) => gl.getUniformLocation(pr, n); const uM = U('m'); const uQ = U('q'); const uO = U('o'); gl.uniform2f(U('z'), ...SIZE(key)); gl.uniform1i(U('a'), 0); gl.uniform1i(U('b'), 1); gl.uniform2f(U('s'), ...(isPet(key) ? [1, .5] : [.5, 1]));
+  const U = (n) => gl.getUniformLocation(pr, n); const uM = U('m'); const uQ = U('q'); const uO = U('o'); const uD = U('d'); gl.uniform2f(U('z'), ...SIZE(key)); gl.uniform1i(U('a'), 0); gl.uniform1i(U('b'), 1); gl.uniform2f(U('s'), ...(isPet(key) ? [1, .5] : [.5, 1]));
   const tex = [0, 1].map((i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w); return t; });
   let front = 0; let cur = null; let mixAt = -1e9; let seen = true; let dead = false; let run = 0; let raf = 0; const vids = {}; let cost = []; let probing = true;
-  let at24 = 0; let meter = null; let jaw = 0; let hush = 0; const lips = LIPS[key];
+  let at24 = 0; let meter = null; let jaw = 0; let hush = 0; const lips = LIPS[key]; const heads = HEADS[key];
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); destroy(); canvas.dispatchEvent(new Event('puppetlost')); });
   const lit = () => (seen || probing) && !document.hidden && !dead;
   // الفم: ويا الصوت إذا دتحچي، مسدود إذا سكتت بنص مقطع الحچي، ومثل ما هو بباقي الحركات
@@ -76,13 +78,16 @@ export async function createFilm(canvas, key) {
     if (vids[name]) return vids[name]; const src = await grab(`${key}-${name}`); if (vids[name]) return vids[name];
     const v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.disableRemotePlayback = true; v.loop = name === 'idle'; v.src = src; vids[name] = v; return v;
   }
+  let from0 = null; const lean = (v) => { const now = from0 && headAt(v, at24); gl.uniform2f(uD, now ? now[0] - from0[0] : 0, now ? now[1] - from0[1] : 0); };
+  // مكان الراس بهاي اللحظة من الحركة (نسبة من اللوحة)
+  const headAt = (v, f) => { const l = heads?.[Object.keys(vids).find((n) => vids[n] === v)]; if (!l) return [0, 0]; const [x, y] = l[Math.min(Math.round(f / LIP_STEP), l.length - 1)]; return [x / SIZE(key)[0], y / SIZE(key)[1]]; };
   // يخلي هذا الفيديو هو الظاهر: أول لقطة منه توصل وبعدها يبدي المزج، حتى ما تطلع لحظة فارغة
   async function show(name, from = 0, soft = true) {
     const id = ++run; const v = await video(name); if (dead || id !== run) return null;
     if (Math.abs(v.currentTime - from) > .02) v.currentTime = from; await v.play(); if (dead || id !== run) { if (cur !== v) v.pause(); return null; }
     await new Promise((ok) => {
-      const old = cur; const tick = (_, f) => { if (dead || cur !== v) return; at24 = (f?.mediaTime ?? v.currentTime) * 24; put(v); mouth(); paint(); v.requestVideoFrameCallback(tick); };
-      const first = (_, f) => { if (dead || id !== run) { ok(); return; } if (old && old !== v) old.pause(); front = 1 - front; cur = v; at24 = (f?.mediaTime ?? v.currentTime) * 24; put(v); mouth(); mixAt = soft && old ? performance.now() : -1e9; paint(); if (soft && old) blend(); v.requestVideoFrameCallback(tick); ok(); };
+      const old = cur; const tick = (_, f) => { if (dead || cur !== v) return; at24 = (f?.mediaTime ?? v.currentTime) * 24; if (performance.now() - mixAt < MIX) lean(v); put(v); mouth(); paint(); v.requestVideoFrameCallback(tick); };
+      const first = (_, f) => { if (dead || id !== run) { ok(); return; } if (old && old !== v) old.pause(); const was = old ? headAt(old, at24) : null; front = 1 - front; cur = v; at24 = (f?.mediaTime ?? v.currentTime) * 24; from0 = was; lean(v); put(v); mouth(); mixAt = soft && old ? performance.now() : -1e9; paint(); if (soft && old) blend(); v.requestVideoFrameCallback(tick); ok(); };
       v.requestVideoFrameCallback(first);
     });
     if (!lit()) v.pause(); return id === run ? { v, id } : null;

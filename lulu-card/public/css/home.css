@@ -329,6 +329,7 @@ html.lx.in #lx .lxd b{transform:rotateY(118deg)}html.lx.in #lx .lxd b+b{transfor
 html.lx.in #lx .ld{display:none}
 #lx .sk{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);color:#FFF0D8;font-weight:700;font-size:14px;padding:9px 18px;border-radius:999px;background:rgba(40,12,6,.55);border:1px solid rgba(255,226,170,.28);white-space:nowrap;transition:opacity .3s}
 #lx .lb{position:absolute;max-width:min(80vw,360px);width:max-content;transform:translateX(-50%) translateY(10px) scale(.8);transform-origin:calc(50% + var(--t,0px)) 100%;opacity:0;background:#FFFAF1;color:#42210f;border-radius:20px;padding:11px 16px;font-weight:800;font-size:clamp(16px,4.500vw,19px);line-height:1.45;text-align:center;text-wrap:balance;box-shadow:0 1px 0 #fff inset,0 16px 30px -10px rgba(20,4,0,.7)}
+#lx .lb.pic{padding-top:8px}#lx .lb img{display:block;height:92px;width:auto;margin:-46px auto 4px;filter:drop-shadow(0 8px 8px rgba(40,12,0,.35))}
 #lx .lb::after{content:"";position:absolute;left:calc(50% + var(--t,0px) - 10px);bottom:-10px;border:11px solid transparent;border-bottom:0;border-top-color:#FFFAF1}
 #lx .lb.on{opacity:1;transform:translateX(-50%);transition:transform .34s cubic-bezier(.2,1.5,.4,1),opacity .16s}
 /* طول ما الدخولية شغالة: المكان يملي الشاشة والكارت تحت ينتظر */
@@ -357,9 +358,10 @@ html.lx.out #lx{pointer-events:none}html.lx.out #lx .sk{opacity:0}
 .gs .g::before{content:"";position:absolute;left:50%;bottom:.6%;width:min(78%,30vw);height:6%;transform:translateX(-50%);background:radial-gradient(50% 50%,rgba(16,8,4,.62),rgba(16,8,4,.28) 55%,transparent);border-radius:50%}
 .gs .g span{display:block;position:relative;height:100%;transform-origin:50% 100%;animation:gBr 3.4s calc(var(--d)*-9) ease-in-out infinite}
 .gs .g img{display:block;height:85.500%;width:auto;margin:0 auto;position:relative;top:11.500%;filter:drop-shadow(0 10px 10px rgba(30,8,2,.35))}
-.gs .g.sc img{height:98%;top:2%}
 .gs .g canvas{position:absolute;left:50%;top:0;height:100%;width:100%;min-width:116%;transform:translateX(-50%);opacity:0}
 .gs .g.lv canvas{opacity:1}.gs .g.lv img{opacity:0}
+/* الحركة الحقيقية: لقطة الفيلم أكبر من الشخصية، فننزلها حتى الرجلين تجي على الأرضية بالضبط (STAND بـ launch.js) */
+.gs .g.fl{aspect-ratio:.42}.gs .g.fl span{animation:none}.gs .g.fl .fm,.gs .g.fl canvas{position:absolute;margin:0;left:50%;top:var(--ft);height:var(--fh);width:auto;max-width:none;min-width:0;transform:translateX(var(--fx));filter:none}
 .gs .g.on:not(.lv) span{animation:gTk .52s ease-in-out 3}
 @keyframes gBr{0%,100%{transform:none}50%{transform:scaleY(1.012) rotate(.5deg)}}
 @keyframes gTk{0%,100%{transform:none}40%{transform:translateY(-3.500%) rotate(-1.600deg) scale(1.015)}}

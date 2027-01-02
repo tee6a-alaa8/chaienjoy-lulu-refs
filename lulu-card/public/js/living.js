@@ -9,6 +9,8 @@ export const asFilm = (o) => !broken && FAMILY.includes(o.key) && o.stage === 0 
 
 // أسماء الحركات اللي يعرفها المجسّم، ومقابلها بالأفلام
 const AS = { wave: 'wave', nod: 'heart', hop: 'joy', dance: 'joy', spin: 'joy', wow: 'joy', laugh: 'joy', tickle: 'joy' };
+// إيقاع كلام طبيعي (مقاطع ووقفات قصيرة) لما ماكو صوت نمشي وياه
+const mumble = (t) => Math.max(0, .34 + .36 * Math.sin(t * 27) + .2 * Math.sin(t * 43 + 1)) * (Math.sin(t * 4.1 + .6) > -.72 ? 1 : .12);
 function acting(f) {
   let live = null, gone = false; const at = { wave: -1e9, joy: -1e9 };
   const heart = () => (HEART[f.key] == null ? f.act('wave') : f.act('talk', { from: HEART[f.key] })).catch(() => {}); // باو ما يرفع إيده لصدره
@@ -22,12 +24,14 @@ function acting(f) {
     film: true, key: f.key, get busy() { return f.busy; }, warm: f.warm,
     act(n) { const a = AS[n]; if (!a || (live && live() != null)) return; if (a === 'heart') heart(); else { at[a] = performance.now(); f.act(a).catch(() => {}); } },
     voice(fn) { if (performance.now() - at.joy < 400) return; speak(fn); }, // الفرحة أقوى من الحچي
-    talk(ms) { const end = performance.now() + ms; speak(() => (performance.now() < end ? 1 : null)); },
+    talk(ms) { const t0 = performance.now(); speak(() => { const t = performance.now() - t0; return t < ms ? mumble(t / 1000) : null; }); }, // كلام مكتوب بدون صوت: الفم يمشي بإيقاع الحچي
     mood() {}, look() {}, async set() {},
     destroy() { gone = true; live = null; f.destroy(); },
   };
 }
 
+// فيلم شخصية بلوحة جاهزة، بنفس أوامر المجسّم (الدخولية تحط لوحاتها بنفسها)
+export const filmActor = async (canvas, key) => { const f = await createFilm(canvas, key); return Object.assign(acting(f), { warm: f.warm, film: f }); };
 // يرسم الشخصية بمكانها ويرجّعها جاهزة. lost: الجهاز سحب كرت الشاشة منها
 export async function createLiving(box, o, { lost = null } = {}) {
   const mount = async (make) => {

@@ -1310,18 +1310,19 @@ document.addEventListener('pointerdown', () => primeAudio(), { once: true });
 setInterval(() => { if (!document.hidden && data) { loadFeedback(); loadClaims(); } }, 25000);
 (async function ownerPush() {
   const btn = $('#pushBtn'); if (!btn) return;
+  const label = (on) => { const t = on ? 'التنبيه شغّال' : 'فعّل التنبيه'; $('.lbl', btn).textContent = ` ${t}`; btn.title = t; btn.setAttribute('aria-label', t); btn.classList.toggle('off', !on); }; // بالموبايل الجرس بس، وعليه نقطة إذا مطفي
   const key = () => data?.channels?.vapidPublicKey;
   const ready = setInterval(async () => {
     if (!key()) return; clearInterval(ready);
     let on = false;
     try { const reg = await navigator.serviceWorker?.getRegistration('/sw.js'); on = Boolean(reg && await reg.pushManager.getSubscription()) && Notification.permission === 'granted'; } catch { /* */ }
-    btn.hidden = false; btn.textContent = on ? '🔔 التنبيه شغّال' : '🔔 فعّل التنبيه';
+    btn.hidden = false; label(on);
     if (on) { try { await enableStaffPush(key()); } catch { /* */ } }
   }, 400);
   btn.addEventListener('click', async () => {
     primeAudio();
     const r = await enableStaffPush(key());
-    if (r.ok) { btn.textContent = '🔔 التنبيه شغّال'; chime(); toast('تمام ✅ أي رسالة من زبون توصلكم كإشعار ويا صوت', 'ok'); }
+    if (r.ok) { label(true); chime(); toast('تمام ✅ أي رسالة من زبون توصلكم كإشعار ويا صوت', 'ok'); }
     else toast(r.reason === 'ios-install' ? 'بالآيفون: أضيفوا اللوحة للشاشة الرئيسية أول (مشاركة ← إضافة إلى الشاشة الرئيسية)' : r.reason === 'denied' ? 'الإشعارات مرفوضة: فعّلوها من إعدادات المتصفح للموقع' : 'ما تفعّل التنبيه', 'err');
   });
 })();

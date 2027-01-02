@@ -24,7 +24,7 @@ export function openSetup(ctx, { auto = false } = {}) {
   const c0 = ctx.card(); const gender = c0.gender; const g = (m, f) => (gender === 'f' ? f : m); const first = (c0.name || '').trim().split(/\s+/)[0]; const br = outName();
   const plan = setupSteps(ctx.env()); if (!plan.length) return null;
   let busy = false; let denied = null; let skipped = new Set(); let gone = false; let last = '';
-  const steps = () => setupSteps(ctx.env()).filter((k) => !skipped.has(k));
+  const steps = () => setupSteps(ctx.env()).filter((k) => plan.includes(k) && !skipped.has(k)); // الخطوات اللي بدينا بيها بس، ما نزيدها بالنص
   const d = document.createElement('dialog'); d.className = `su${ctx.asleep ? ' zz' : ''}`; d.setAttribute('aria-labelledby', 'suT');
   d.innerHTML = `<div class="su-h"><i class="su-g" aria-hidden="true"></i>${logoLockup({ size: 0.72 })}<div class="su-c" aria-hidden="true"></div><h2 id="suT" tabindex="-1" autofocus></h2></div>
     <ol class="su-l"></ol><div class="su-f"></div>`;
