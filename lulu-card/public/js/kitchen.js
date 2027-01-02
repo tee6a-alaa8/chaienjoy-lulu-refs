@@ -66,7 +66,7 @@ const talk = (kind, act) => say('lulu', kind, coach, { act, line(t, ms) {
 // ضيوف المطبخ: بزيهم الأصلي ويا حركتهم الحقيقية، وإذا الجهاز ما يشغّلها يلبسون زي المناسبات
 const wear = (key) => (asFilm({ key, stage: 0 }) ? 0 : 2);
 async function person(el, key, stg = 2, look = null) {
-  const v = visit;
+  const v = visit; el.dataset.key = key;
   try { const p = await createLiving(el, { key, stage: look?.outfit ?? stg, dye: look?.dye || null }, { lost: () => flat(el, key, stg) }); if (v !== visit) { p.destroy(); return null; } puppet = p; return p; } catch { if (v === visit) flat(el, key, stg); return null; }
 }
 const flat = (el, key, stg) => { el.innerHTML = `<img src="${esc(fullCharImg(key, stg))}" data-fb="${esc(charImg(key, stg))}" alt="">`; };

@@ -25,8 +25,8 @@ const LOOK = {
   champion: { t: ['بطل مطبخ لولو 🏆', 'بطلة مطبخ لولو 🏆'], who: ['bao', 'mimi'] },
   league: { t: ['دوري لولو 🏅', 'دوري لولو 🏅'], who: ['leo', 'lulu', 'zain'] },
   shilla: { t: ['من شلّتك 💛', 'من شلّتچ 💛'] },
-  setup: { who: ['lulu', 'omar', 'noor', 'zain', 'leo', 'mom'] },
-  update: { t: ['وصل الجديد بكارتك ✨', 'وصل الجديد بكارتچ ✨'], who: ['omar', 'lulu', 'leo'], a: ['شوف الجديد', 'شوفي الجديد'] },
+  setup: { who: ['omar'] },
+  update: { t: ['وصل الجديد بكارتك ✨', 'وصل الجديد بكارتچ ✨'], who: ['omar'], a: ['شوف الجديد', 'شوفي الجديد'] },
 };
 export const HOSTS = ['lulu', 'leo', 'lin', 'mom', 'omar', 'dad', 'zain', 'noor', 'teta', 'jiddo', 'bao', 'mimi', 'luna', 'bunduq'];
 // منو يوصّل هالرسالة؟ يتبدل ويا كل يوم ويختلف من زبون لزبون، بس ثابت بنفس الرسالة
@@ -34,8 +34,9 @@ export function hostFor(kind, seed = 0, now = Date.now()) {
   const who = LOOK[kind]?.who; if (!who) return null;
   const s = [...String(seed)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); return who[(s + Math.floor((now + 10800000) / 86400000)) % who.length];
 }
-export const pushPic = (host) => `/img/push/${host}.webp`;
-export const pushIcon = (host) => `/img/push/${host}-i.png`;
+// كل شخصية إلها 5 لقطات تلويح، والأولى هي الأحلى. sw.js يبدّل بينها حتى تتحرك بالأندرويد
+export const pushPic = (host, n = 1) => `/img/push/${host}-${n}.webp`;
+export const pushIcon = (host, n = 1) => `/img/push/${host}-i${n}.webp`;
 // العنوان والصورة والزر. الختم والنقاط: أيقونة الشخصية بس بدون صورة كبيرة (توصل هواي وما نريدها تاخذ الشاشة)
 const SMALL = ['stamp', 'points', 'league'];
 export function dressPush(kind, card, title) {

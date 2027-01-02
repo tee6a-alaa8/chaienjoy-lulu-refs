@@ -277,3 +277,6 @@ div.kd{cursor:default}
 .korder{background:var(--tile);border:1px solid var(--line);color:var(--soft);margin-top:14px}.korder b{color:var(--ink)}.korder em{font-style:normal;font-weight:800;font-size:15px;color:#fff;background:var(--good);border-radius:12px;padding:9px 15px;flex:none}
 .ktom{background:var(--lac);color:#FFE3BC;margin:0}.ktom b{color:#FFF8EE}
 @media (max-height:700px){.kges{min-height:76px;font-size:18px}.kges em,.kges em svg{width:30px;height:30px}.kquest{padding:5px 11px;margin-bottom:8px;font-size:14.5px}.knext,.korder{padding:5px 10px;margin-bottom:7px}.knext img,.korder img{height:46px;width:32px}}
+
+/* لولو طفلة وليو ولد: أقصر من باقي الضيوف */
+.kduo .who{transform-origin:50% 100%}.kduo .who[data-key=lulu]{transform:scale(.78,.725)}.kduo .who[data-key=leo]{transform:scale(.86)}

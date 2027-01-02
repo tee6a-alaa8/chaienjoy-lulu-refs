@@ -54,14 +54,15 @@ const BTN = {
 const pick = (t, gender, br) => (t ? t[gender === 'f' ? 1 : 0].replace('{br}', br || 'Chrome') : '');
 export const stepText = (k, gender, br) => ({ title: pick(T[k], gender, br), why: pick(WHY[k], gender, br), button: pick(BTN[k], gender, br) });
 
-// الفقاعة فوگ الشخصية: تحچي حسب وين وصلنا. st: start | ask | denied | icon | open | wa | browser | done
-export function setupSay(st, { gender, name = '', taps = 1, asleep = false }) {
+// الفقاعة فوگ الشخصية: تحچي حسب وين وصلنا. st: start | ask | denied | geo | icon | open | wa | browser | done
+export function setupSay(st, { gender, name = '', taps = 1, asleep = false, host = '' }) {
   const g = (m, f) => (gender === 'f' ? f : m); const hi = name ? ` يا ${name}` : '';
   const nT = taps === 1 ? 'ضغطة وحدة' : taps === 2 ? 'ضغطتين' : `${taps} ضغطات`;
   switch (st) {
-    case 'start': return asleep ? g('كارتك نايم، نصحّيه سوية؟', 'كارتچ نايم، نصحّيه سوية؟') : g(`كارتك جاهز${hi}! باقي ${nT} ويشتغل`, `كارتچ جاهز${hi}! باقي ${nT} ويشتغل`);
+    case 'start': return asleep ? g('كارتك نايم، نصحّيه سوية؟', 'كارتچ نايم، نصحّيه سوية؟') : host === 'omar' ? g(`هلا${hi}، أني عمر! كارتك جاهز وباقي ${nT} ويشتغل`, `هلا${hi}، أني عمر! كارتچ جاهز وباقي ${nT} ويشتغل`) : g(`كارتك جاهز${hi}! باقي ${nT} ويشتغل`, `كارتچ جاهز${hi}! باقي ${nT} ويشتغل`);
     case 'ask': return g('هسة الموبايل يسألك: اضغط «سماح»', 'هسة الموبايل يسألچ: اضغطي «سماح»');
     case 'denied': return g('ولا يهمك، نشغّلها من الإعدادات. اتبع الخطوات وارجعلي', 'ولا يهمچ، نشغّلها من الإعدادات. اتبعي الخطوات وارجعيلي');
+    case 'geo': return g('ولا يهمك! اضغط الزر الذهبي، وكارتك يرجع يشتغل', 'ولا يهمچ! اضغطي الزر الذهبي، وكارتچ يرجع يشتغل');
     case 'icon': return g('عاشت إيدك! هسة نخلّي كارتك على شاشتك', 'عاشت إيدچ! هسة نخلّي كارتچ على شاشتچ');
     case 'icon1': return g('أول شي نخلّي كارتك على شاشتك', 'أول شي نخلّي كارتچ على شاشتچ');
     case 'open': return g('حلو! هسة افتح كارتك من أيقونته، وأنتظرك هناك', 'حلو! هسة افتحي كارتچ من أيقونته، وأنتظرچ هناك');

@@ -18,6 +18,9 @@ const I = {
   ok: `<svg viewBox="0 0 24 24" ${S} stroke-width="2.6" aria-hidden="true"><path d="m5.5 12.6 4.3 4.3 8.7-9.4"/></svg>`,
 };
 
+// زر الموقع من كروم نفسه (كروم 144 وأحدث): يرجّع السماح بضغطة حتى لو الزبون رفضه قبل، بدون ما يدخل الإعدادات
+const GEO = 'HTMLGeolocationElement' in globalThis;
+
 // ctx: { card(), env(), ask(kind), addIcon(), waHref(), waDone(), points(kind), done(), asleep }
 export function openSetup(ctx, { auto = false } = {}) {
   if (document.querySelector('dialog.su')) return null;
@@ -28,7 +31,7 @@ export function openSetup(ctx, { auto = false } = {}) {
   const d = document.createElement('dialog'); d.className = `su${ctx.asleep ? ' zz' : ''}`; d.setAttribute('aria-labelledby', 'suT');
   d.innerHTML = `<div class="su-h"><i class="su-g" aria-hidden="true"></i>${logoLockup({ size: 0.72 })}<div class="su-c" aria-hidden="true"></div><h2 id="suT" tabindex="-1" autofocus></h2></div>
     <ol class="su-l"></ol><div class="su-f"></div>`;
-  const say = (k) => { const t = setupSay(k, { gender, name: first, taps: tapsLeft(steps()), asleep: ctx.asleep }); if (t === last) return; last = t; const h = d.querySelector('#suT'); h.textContent = t; h.classList.remove('in'); void h.offsetWidth; h.classList.add('in'); host.talk(900 + t.length * 45); };
+  const say = (k) => { const t = setupSay(k, { gender, name: first, taps: tapsLeft(steps()), asleep: ctx.asleep, host: ctx.host }); if (t === last) return; last = t; const h = d.querySelector('#suT'); h.textContent = t; h.classList.remove('in'); void h.offsetWidth; h.classList.add('in'); host.talk(900 + t.length * 45); };
   const row = (k, now) => { const on = !now.includes(k); const t = stepText(k, gender, br); const p = ctx.points(k); const cur = now[0] === k || (isAsk(now[0]) && isAsk(k) && !on);
     return `<li class="${on ? 'on' : cur ? 'cur' : ''}"${cur ? ' aria-current="step"' : ''}><span class="ic">${on ? I.ok : I[k]}</span><div><b>${esc(t.title)}</b><small>${on ? g('جاهز', 'جاهز') : esc(t.why)}</small></div>${!on && p > 0 ? `<em class="num">+${p} ⭐</em>` : ''}</li>`; };
   function foot(now) {
@@ -40,6 +43,7 @@ export function openSetup(ctx, { auto = false } = {}) {
       <details class="su-d"><summary>${g('ما انفتح؟', 'ما انفتح؟')}</summary><ol>${(isIOS() ? [g('اضغط ••• بأعلى الشاشة', 'اضغطي ••• بأعلى الشاشة'), g('اختار «فتح في المتصفح»', 'اختاري «فتح في المتصفح»')] : [g('اضغط ⋮ بأعلى الشاشة', 'اضغطي ⋮ بأعلى الشاشة'), g('اختار «فتح في Chrome» أو «فتح في المتصفح»', 'اختاري «فتح في Chrome» أو «فتح في المتصفح»')]).map((x) => `<li>${x}</li>`).join('')}</ol><button type="button" class="btn ghost small" data-su="copy">${g('انسخ رابط كارتي', 'انسخي رابط كارتي')}</button></details>${later}`;
     if (k === 'open') return `<button type="button" class="btn ghost block" data-su="again">${g('وين ألگى الخطوات؟', 'وين ألگى الخطوات؟')}</button>${later}`;
     if (k === 'wa') return `<a class="btn wa block" data-su="wa" href="${esc(ctx.waHref())}" target="_blank" rel="noopener">${esc(t.button)}</a>${later}`;
+    if (denied === 'location' && GEO) return `<div class="su-d geo"><b>${g('اضغط هنا وشغّل الموقع مباشرة', 'اضغطي هنا وشغّلي الموقع مباشرة')}</b><geolocation class="su-geo" accuracymode="precise" lang="ar"></geolocation><details><summary>${g('ما اشتغل؟ من الإعدادات', 'ما اشتغل؟ من الإعدادات')}</summary><ol>${howToSteps(denied, gender).map((x) => `<li>${x}</li>`).join('')}</ol></details></div><button type="button" class="btn ghost block" data-su="go">${g('شغّلته، كمّل', 'شغّلته، كمّلي')}</button>${later}`;
     if (denied) return `<div class="su-d op"><b>${denied === 'notify' ? g('شلون أشغّل الإشعارات', 'شلون أشغّل الإشعارات') : g('شلون أشغّل الموقع', 'شلون أشغّل الموقع')}</b><ol>${howToSteps(denied, gender).map((x) => `<li>${x}</li>`).join('')}</ol></div><button type="button" class="btn gold block" data-su="go">${g('شغّلتها، كمّل', 'شغّلتها، كمّلي')}</button>${later}`;
     return `<button type="button" class="btn gold block" data-su="go">${ctx.asleep ? g('صحّي كارتك', 'صحّي كارتچ') : esc(t.button)}</button>${later}`;
   }
@@ -48,7 +52,7 @@ export function openSetup(ctx, { auto = false } = {}) {
   let won = false;
   function settle() {
     const now = steps(); const k = now[0]; paint();
-    if (!k) { say('done'); if (!won) { won = true; host.act('hop'); confetti(); blip('star'); } } else say(denied ? 'denied' : k === 'icon' ? (plan[0] === 'icon' ? 'icon1' : 'icon') : isAsk(k) ? 'start' : k);
+    if (!k) { say('done'); if (!won) { won = true; host.act('hop'); confetti(); blip('star'); } } else say(denied ? (denied === 'location' && GEO ? 'geo' : 'denied') : k === 'icon' ? (plan[0] === 'icon' ? 'icon1' : 'icon') : isAsk(k) ? 'start' : k);
   }
   async function go() {
     if (busy) return; const k = steps()[0]; if (!k) return;
@@ -71,6 +75,7 @@ export function openSetup(ctx, { auto = false } = {}) {
     else if (a === 'wa') { ctx.waDone(); setTimeout(settle, 400); }
     else if (a === 'later') { const k = steps()[0]; if (k === 'wa' || (k === 'icon' && !plan.includes('open'))) { skipped.add(k); settle(); } else d.close(); }
   });
+  d.addEventListener('location', (e) => { if (e.target.localName === 'geolocation' && e.target.position && !busy) { denied = null; go(); } }, true);
   d.addEventListener('cancel', (e) => { if (busy) e.preventDefault(); });
   d.addEventListener('close', () => { gone = true; host.destroy(); d.remove(); ctx.done?.(); });
   document.body.append(d); const host = cameo(d.querySelector('.su-c'), ctx.host, { first: 'wave' });

@@ -21,6 +21,10 @@
 |---|---|
 | جمل إشعارات الكارت والامتحانات | `src/shared/lines.js` |
 | شكل الإشعار: العنوان، ومنو من العائلة يوصّله، والزر | `src/shared/push-look.js` |
+| تلويحة الشخصية جوّه الإشعار (أندرويد)، وحصتها الأسبوعية | `public/sw.js` (الصور بـ `public/img/push`: 5 لقطات و5 أيقونات لكل شخصية) |
+| زر «صحّيه / افتحه» المختصر فوگ شريط الأزرار | `public/js/card.js` (`paintWake`) و`public/js/unlock.js` (`wakePill`) |
+| ستارة «شنو الجديد» | `public/js/party.js` (`raise`) |
+| حجم لولو وليو (أطفال) | `public/css/home.css` و`kitchen.css` و`family.css`، والدخولية بـ `public/js/launch.js` (`SCENES`) |
 | الجمعة ورمضان والأعياد والأدعية | `src/shared/occasions.js` |
 | شنو ينرسل اليوم وبأي ساعة | `src/automations.js` و`src/occasions.js` |
 | تذكير اللي طفّى الإشعارات أو الموقع، ووقف الكود | `src/shared/wake.js` |

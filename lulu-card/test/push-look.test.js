@@ -1,15 +1,11 @@
 // شكل الإشعار: عنوان لطيف، شخصية مناسبة، وصورها موجودة فعلاً
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { dressPush, hostFor, pushPic, pushIcon, HOSTS, helloAction, helloThanks } from '../src/shared/push-look.js';
+import { dressPush, hostFor, HOSTS, helloAction, helloThanks } from '../src/shared/push-look.js';
 
 const KINDS = ['friday', 'ramadan', 'occasion', 'exam', 'birthday', 'pride', 'winback', 'nudge', 'gift_lastday', 'monthly', 'gift', 'reward', 'rankup', 'stamp', 'points', 'broadcast', 'direct', 'wake', 'wallet', 'champion', 'league', 'update'];
 const DAY = 86400000;
-test('كل شخصية إلها صورة متحركة وأيقونة خفيفة', () => {
-  for (const h of HOSTS) for (const [p, max] of [[pushPic(h), 260], [pushIcon(h), 90]]) { const kb = fs.statSync(new URL(`../public${p}`, import.meta.url)).size / 1024; assert.ok(kb > 1 && kb < max, `${p} ${kb.toFixed(0)}KB`); }
-  const b = fs.readFileSync(new URL('../public/img/push/lulu.webp', import.meta.url)); assert.ok(b.includes('ANIM'), 'لازم تتحرك');
-});
+// الصور واللقطات تنفحص بـ sw-wave.test.js
 test('كل موضوع إله عنوان بصيغة الولد والبنت، وشخصية، وزر', () => {
   for (const k of KINDS) {
     const m = dressPush(k, { id: 'a1', gender: 'm' }); const f = dressPush(k, { id: 'a1', gender: 'f' });
@@ -21,7 +17,7 @@ test('كل موضوع إله عنوان بصيغة الولد والبنت، و�
 });
 test('الشخصية تتبدل ويا الأيام ومن زبون لزبون، وثابتة بنفس اليوم', () => {
   const now = Date.parse('2027-01-02T09:00:00Z');
-  for (const k of KINDS.filter((x) => x !== 'direct')) {
+  for (const k of KINDS.filter((x) => !['direct', 'update'].includes(x))) {
     assert.equal(hostFor(k, 'x', now), hostFor(k, 'x', now + 3600000));
     assert.ok(new Set([0, 1, 2, 3].map((d) => hostFor(k, 'x', now + d * DAY))).size > 1, k);
   }

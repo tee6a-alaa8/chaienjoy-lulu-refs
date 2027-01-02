@@ -9,7 +9,7 @@ import {
 } from './common.js';
 import { logoLockup, sealCupSvg, brandIcon, BRAND_ICONS } from './art.js';
 import { stampsWord, pointsN, birthYearRange, shopVcard, nearVerdict, waLink } from '/shared/program.js';
-import { unlockBox, sleeper } from './unlock.js';
+import { unlockBox, sleeper, wakePill } from './unlock.js';
 import { openSetup } from './setup.js';
 import { inApp } from './device.js';
 import { reportOff, pushOn, geoOn } from './perm-watch.js';
@@ -790,8 +790,20 @@ function paintNav() {
   const html = `<div><button type="button" data-tab="home"${cur('home')}>${ICON.home}<span>الرئيسية</span></button>${play}
     <button type="button" class="mid" data-code><span>${ICON.qr}</span><span>كودي</span></button>${crew}
     <button type="button" data-tab="me"${cur('me')}>${ICON.me}<span>حسابي</span>${todo ? '<i class="dot" aria-label="معلومات ناقصة">!</i>' : ''}</button></div>`;
+  paintWake();
   const nav = $('#tabs'); if (nav.dataset.h !== html) { const f = nav.contains(document.activeElement) ? document.activeElement.dataset.tab : null; nav.dataset.h = html; nav.innerHTML = html; if (f) $(`[data-tab="${f}"]`, nav)?.focus({ preventScroll: true }); }
 }
+// زر التفعيل المختصر: طفّى الإشعارات أو الموقع (أو بعده ما فعّلهم)؟ يبقى وياه فوگ الأزرار بكل التبويبات، وضغطته تطلب من الموبايل مباشرة.
+// يختفي إذا صندوق الكود نفسه ظاهر على الشاشة، لأن بيه نفس الزر
+let wakeEl = null;
+function paintWake() {
+  const card = state?.card; const st = card && !card.paused ? gateState(card) : null; const on = Boolean(st?.locked);
+  if (!on) { wakeEl?.remove(); wakeEl = null; return; }
+  if (!wakeEl) { wakeEl = document.createElement('button'); wakeEl.type = 'button'; wakeEl.className = 'wk'; wakeEl.dataset.wake = ''; $('#tabs').before(wakeEl); }
+  const html = wakePill(card, st); if (wakeEl.dataset.h !== html) { wakeEl.dataset.h = html; wakeEl.innerHTML = html; } seeWake();
+}
+function seeWake() { if (!wakeEl) return; const r = tab === 'home' ? $('#codeGate')?.getBoundingClientRect() : null; const near = r && r.width > 0 && r.top < innerHeight - 190 && r.bottom > 150; wakeEl.classList.toggle('off', Boolean(near)); wakeEl.inert = Boolean(near); }
+addEventListener('scroll', () => { if (wakeEl) requestAnimationFrame(seeWake); }, { passive: true }); addEventListener('resize', () => seeWake());
 // أبواب الصفحة الرئيسية وقائمة اليوم
 function act(kind) {
   const g = gx(state.card.gender);
@@ -839,7 +851,7 @@ const tour = () => openTour(state.card, { img: charImg(state.card.character.key,
 // كود الكارت للكاشير: شاشة بيضة وكبيرة حتى ينقري بسرعة
 function openCode() {
   const card = state.card; const g = gx(card.gender);
-  if (gateState(card).locked) { setTab('home'); const box = $('#codeGate'); box?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#codeGate [data-unlock]')?.focus({ preventScroll: true }); return; }
+  if (gateState(card).locked) { if (!card.paused) { showSetup({ auto: true }); return; } setTab('home'); $('#codeGate')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; } // الكود مقفول: التفعيل بنفس الضغطة
   const d = document.createElement('dialog'); d.className = 'qrd'; d.setAttribute('aria-labelledby', 'qrT');
   d.innerHTML = `<h2 id="qrT">${g('ورّي هذا للكاشير', 'ورّي هذا للكاشير')}</h2><img src="${esc(apiImg(`/api/card/${encodeURIComponent(token)}/qr.svg`))}" alt="كود الكارت ${esc(card.code)}" width="250" height="250">
     <div class="code num">${esc(card.code)}</div><p>كل مشروب = ختم واحد</p><button class="btn block" value="ok">${g('تمام', 'تمام')}</button>`;
@@ -858,6 +870,7 @@ function walletOnOpen() {
 document.addEventListener('click', (e) => {
   if (!state) return; if (e.target.closest('[data-wn]')) { openWallet(state.card, token, { kind: walletKind(state.channels) || 'google' }); return; }
   const t = e.target.closest('[data-tab]:not(main):not(body)'); if (t) { setTab(t.dataset.tab, { focus: t.closest('#tabs') !== null }); return; }
+  if (e.target.closest('[data-wake]')) { showSetup({ auto: true }); return; }
   if (e.target.closest('[data-code]')) openCode();
   const x = e.target.closest('[data-x]'); if (x) act(x.dataset.x);
   const sw = e.target.closest('#greetSw');
@@ -1154,4 +1167,6 @@ else {
     if (document.visibilityState === 'visible') { if (!busy) googleBack().finally(() => load({ quiet: true })).then(() => autoPerms()).then(watchPerms); quietNearbyCheck(); } else stopNearWatch();
   });
   if (pushSupported() && Notification.permission === 'granted') navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // sw.js يحتاج يعرف إن الزبون يفتح كارته، حتى يقرر كم تلويحة يرسم بالإشعار
+  globalThis.caches?.open('lulu-push').then((c) => c.put('/__open', new Response(JSON.stringify(Date.now())))).catch(() => {});
 }

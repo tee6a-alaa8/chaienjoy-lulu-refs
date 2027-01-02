@@ -29,6 +29,6 @@ test('كل شي مفعّل: ما تبقى أي خطوة، واللي ناقصه 
 test('كل الكلام موجود بالصيغتين، بلا فراغات ولا رموز باقية', () => {
   for (const gender of ['m', 'f']) {
     for (const k of ['browser', 'icon', 'notify', 'location', 'wa']) { const t = stepText(k, gender, 'Chrome'); for (const v of Object.values(t)) assert.ok(v && !/[{}]|undefined/.test(v), `${k} ${v}`); }
-    for (const st of ['start', 'ask', 'denied', 'icon', 'icon1', 'open', 'wa', 'browser', 'done']) for (const asleep of [false, true]) { const v = setupSay(st, { gender, name: 'زينب', taps: 2, asleep }); assert.ok(v && !/[{}]|undefined/.test(v), v); assert.ok(gender === 'f' || !/چ|إلچ/.test(v), v); }
+    for (const st of ['start', 'ask', 'denied', 'geo', 'icon', 'icon1', 'open', 'wa', 'browser', 'done']) for (const asleep of [false, true]) { const v = setupSay(st, { gender, name: 'زينب', taps: 2, asleep }); assert.ok(v && !/[{}]|undefined/.test(v), v); assert.ok(gender === 'f' || !/چ|إلچ/.test(v), v); }
   }
 });

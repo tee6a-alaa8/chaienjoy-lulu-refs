@@ -19,6 +19,13 @@ const tile = (icon, title, text, on) => `<li class="${on ? 'on' : ''}"><span>${o
 const dayNo = () => Math.floor((Date.now() + 10800000) / 86400000);
 export const sleeper = (d = dayNo()) => (d % 2 ? 'bunduq' : 'luna');
 
+// الزر المختصر فوگ شريط الأزرار (card.js: paintWake)
+export function wakePill(card, st) {
+  const g = gx(card.gender); const both = st.needN && st.needL; const what = both ? 'الإشعارات والموقع' : st.needN ? 'الإشعارات' : 'الموقع';
+  const t = st.off.length ? [g('كارتك نايم', 'كارتچ نايم'), `${what} ${both ? 'مطفيين' : st.needN ? 'مطفية' : 'مطفي'}`, 'صحّيه'] : [g('كودك بعده مقفول', 'كودچ بعده مقفول'), `باقي ${what}`, g('افتحه', 'افتحيه')];
+  return `<span class="wk-p" aria-hidden="true">${st.off.length ? stillPic(sleeper(), sleeper() === 'luna' ? 2 : 3) : I.lock}</span><span class="wk-t"><b>${t[0]}</b><small>${t[1]}</small></span><span class="wk-b">${t[2]}</span>`;
+}
+
 // st من gateState: needN / needL الناقص، off اللي كان شغّال وانطفى
 export function unlockBox(card, st, { id = 'gateT', noShop = false } = {}) {
   const g = gx(card.gender); const two = st.needN && st.needL;

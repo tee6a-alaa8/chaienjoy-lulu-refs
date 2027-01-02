@@ -75,6 +75,7 @@ export async function updateHome(prev) {
   el.classList.toggle('own', c.character.key === 'omar'); // عمر: هالة ذهبية ثلاثية الأبعاد وراه
   const real = characterByKey(c.character.key)?.real; const rl = $('#hsReal', el); rl.hidden = !real; rl.innerHTML = real ? `<b>${esc(real.title)}</b><small>${esc(real.line)}</small>` : ''; // سطر ذهبي صغير يم الترحيب
   const sb = $('[data-h="sound"]', el); sb.innerHTML = soundOn() ? ICON.on : ICON.off; sb.setAttribute('aria-label', soundOn() ? 'اطفي الصوت' : 'شغّل الصوت');
+  el.dataset.char = c.character.key; // لولو وليو أطفال: طولهم بالمشهد أقصر من الكبار (home.css)
   const wb = $('[data-h="wardrobe"]', el); wb.querySelector('span').textContent = g('غيّر ملابسي', 'غيّري ملابسي'); $('#hsChar').setAttribute('aria-label', `${c.character.name}: ${g('اضغط حتى', 'اضغطي حتى')} ${me('يرد', 'ترد')} ${g('عليك', 'عليچ')}`);
   if (!answer) speak();
   await dress(); warm(c.character.key);
