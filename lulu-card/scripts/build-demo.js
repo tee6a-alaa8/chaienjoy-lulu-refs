@@ -150,7 +150,7 @@ for (const [src, dest] of Object.entries(pages)) {
   if (entries.length) {
     const result = await esbuild.build({
       stdin: { contents: entries.join('\n').replace(/from '\/js\//g, "from './js/"), resolveDir: pub, loader: 'js' },
-      bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [sharedPlugin],
+      bundle: true, format: 'esm', target: 'es2022', write: false, legalComments: 'none', plugins: [sharedPlugin], define: { 'import.meta.url': 'location.href' }, // الصفحات هنا ملفات عادية مو modules
     });
     if (dest === 'card.html') result.text = swap(result.outputFiles[0].text, 'shopVcard(brand)', `shopVcard({ ...brand, menuUrl: ${JSON.stringify(LIVE_MENU)} })`);
     const js = `(async () => {\n${noAbsolute(dest, relativize(result.text || result.outputFiles[0].text))}\n})().catch((e) => console.error(e));\n`;
