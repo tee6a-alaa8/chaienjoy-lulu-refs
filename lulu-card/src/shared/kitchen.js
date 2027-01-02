@@ -300,13 +300,14 @@ export const PROPS = [
   { key: 'bow', name: 'فيونكة ذهبية', need: { stickers: 5 }, why: '5 ملصقات بالألبوم' },
   { key: 'crown', name: 'شارة البطل', need: { champion: 1 }, why: 'الفوز ببطل الأسبوع' },
 ];
-// ستايل اليوم: كل يوم لوك كامل هدية للي يلبسه. اللي ينلبس يبقى بالخزانة للأبد، والباقي ينتظر دوره، فالمجموعة تكبر يوم ورا يوم
+// ستايل اليوم: كل يوم لوك كامل هدية للي يلبسه. لون ونقشة بس (ومشروبه)، حتى الشخصية تبقى بحركتها الحقيقية وهي لابسته؛
+// الإكسسوارات إلها تبويبها، وتطلع على المجسّم الخفيف. اللي ينلبس يبقى بالخزانة للأبد، والباقي ينتظر دوره، فالمجموعة تكبر يوم ورا يوم
 const DL = (key, name, color, pat, prop = 'none') => ({ key, name, color, pat, prop });
 export const LOOKS = {
-  f: [DL('garden', 'حديقة ورد', 'blush', 'flower'), DL('lavender', 'نسمة لافندر', 'lilac', 'plain', 'bow'), DL('berry', 'فراولة', 'cherry', 'dots', 'cup'), DL('spring', 'ربيع الموصل', 'jade', 'flower'), DL('noir', 'أسود كلاسيك', 'black', 'plain', 'glasses'), DL('lovely', 'كلها حب', 'rose', 'heart'),
-    DL('clouds', 'سما صافية', 'sky', 'flower'), DL('evening', 'سهرة ذهبية', 'gold', 'brand', 'bow'), DL('candy', 'حلاوة', 'blush', 'stripe', 'glasses'), DL('peachy', 'خوخ وعصير', 'peach', 'dots', 'cup'), DL('princess', 'أميرة', 'royal', 'brand', 'bow'), DL('warm', 'عنابي ودفا', 'wine', 'plain', 'scarf'), DL('fresh', 'نعناع منعش', 'mint', 'check'), DL('stars', 'ليلة نجوم', 'night', 'star')],
-  m: [DL('campus', 'كاجوال الجامعة', 'sky', 'stripe', 'glasses'), DL('noir', 'أسود كلاسيك', 'black', 'plain', 'glasses'), DL('spring', 'ربيع الموصل', 'jade', 'brand'), DL('flannel', 'كاروهات الشتا', 'cherry', 'check'), DL('navy', 'كحلي ومرتّب', 'royal', 'stripe'), DL('warm', 'زيتي ودفا', 'olive', 'check', 'scarf'), DL('ivory', 'بسيط وأنيق', 'ivory', 'plain'),
-    DL('evening', 'سهرة ذهبية', 'gold', 'brand'), DL('deep', 'بترولي هادي', 'teal', 'plain', 'cup'), DL('bordeaux', 'عنابي ملكي', 'wine', 'brand'), DL('summer', 'طلعة صيف', 'mint', 'stripe', 'glasses'), DL('bold', 'جريء ومميز', 'plum', 'check'), DL('match', 'يوم المباراة', 'jade', 'stripe', 'cup'), DL('stars', 'ليلة نجوم', 'night', 'star')],
+  f: [DL('garden', 'حديقة ورد', 'blush', 'flower'), DL('lavender', 'نسمة لافندر', 'lilac', 'plain'), DL('berry', 'فراولة', 'cherry', 'dots', 'cup'), DL('spring', 'ربيع الموصل', 'jade', 'flower'), DL('noir', 'أسود كلاسيك', 'black', 'plain'), DL('lovely', 'كلها حب', 'rose', 'heart'),
+    DL('clouds', 'سما صافية', 'sky', 'flower'), DL('evening', 'سهرة ذهبية', 'gold', 'brand'), DL('candy', 'حلاوة', 'blush', 'stripe'), DL('peachy', 'خوخ وعصير', 'peach', 'dots', 'cup'), DL('princess', 'أميرة', 'royal', 'brand'), DL('warm', 'عنابي ودفا', 'wine', 'plain'), DL('fresh', 'نعناع منعش', 'mint', 'check'), DL('stars', 'ليلة نجوم', 'night', 'star')],
+  m: [DL('campus', 'كاجوال الجامعة', 'sky', 'stripe'), DL('noir', 'أسود كلاسيك', 'black', 'plain'), DL('spring', 'ربيع الموصل', 'jade', 'brand'), DL('flannel', 'كاروهات الشتا', 'cherry', 'check'), DL('navy', 'كحلي ومرتّب', 'royal', 'stripe'), DL('warm', 'زيتي ودفا', 'olive', 'check'), DL('ivory', 'بسيط وأنيق', 'ivory', 'plain'),
+    DL('evening', 'سهرة ذهبية', 'gold', 'brand'), DL('deep', 'بترولي هادي', 'teal', 'plain', 'cup'), DL('bordeaux', 'عنابي ملكي', 'wine', 'brand'), DL('summer', 'طلعة صيف', 'mint', 'stripe'), DL('bold', 'جريء ومميز', 'plum', 'check'), DL('match', 'يوم المباراة', 'jade', 'stripe', 'cup'), DL('stars', 'ليلة نجوم', 'night', 'star')],
 };
 export const looksOf = (gender) => LOOKS[gender === 'f' ? 'f' : 'm'];
 export const keptLooks = (look, gender) => looksOf(gender).filter((x) => Array.isArray(look?.kept) && look.kept.includes(x.key));

@@ -13,7 +13,7 @@ test('كل ستايل مبني من لون ونقشة وإكسسوار موجو�
   for (const g of ['f', 'm']) {
     const l = K.LOOKS[g]; assert.equal(l.length, 14);
     assert.equal(new Set(l.map((x) => x.key)).size, 14); assert.equal(new Set(l.map((x) => x.name)).size, 14); assert.equal(new Set(l.map((x) => x.color + x.pat + x.prop)).size, 14);
-    for (const x of l) { assert.ok(has(K.COLORS, x.color) && has(K.PATTERNS, x.pat) && has(K.PROPS, x.prop), x.key); assert.ok(!['medal', 'crown'].includes(x.prop), 'الميدالية والتاج بالتعب بس'); }
+    for (const x of l) { assert.ok(has(K.COLORS, x.color) && has(K.PATTERNS, x.pat) && has(K.PROPS, x.prop), x.key); assert.ok(['none', 'cup'].includes(x.prop), 'ستايل اليوم لون ونقشة ومشروب بس، حتى الحركة تبقى حقيقية'); }
   }
   const free = (l) => l.filter((x) => x.free).length; assert.ok(free(K.COLORS) >= 6 && free(K.PATTERNS) >= 4);
   for (const x of [...K.COLORS, ...K.PATTERNS, ...K.PROPS]) assert.ok(x.free || (x.need && x.why), x.key);
@@ -32,7 +32,7 @@ test('قطع الستايل المحفوظ تنفتح، والباقي يبقى 
   const p = { rounds: 0, stars: 0, best: 0, perfect: 0, stickers: 0, missions: 0, streak: 0 };
   assert.equal(K.cleanLook({ color: 'wine', pat: 'check', prop: 'scarf' }, p, 0).color, 'base');
   const look = { kept: ['warm'] }; const own = K.ownParts(look, 'f'); const l = K.cleanLook({ ...look, color: 'wine', pat: 'check', prop: 'scarf' }, { ...p, own }, 0);
-  assert.deepEqual([l.color, l.pat, l.prop], ['wine', 'plain', 'scarf']);
+  assert.deepEqual([l.color, l.pat, l.prop], ['wine', 'plain', 'none']);
   assert.deepEqual(K.keptLooks({ kept: ['warm', 'هكر', 3] }, 'f').map((x) => x.key), ['warm']);
 });
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { LIPS, LIP_STEP, HEART } from '../public/js/lips.js';
 import { VOICES } from '../public/js/voices.js';
+import { CLOTH } from '../public/js/cloth.js';
 
 const DIR = new URL('../public/clips/family/', import.meta.url);
 const src = fs.readFileSync(new URL('../public/js/film.js', import.meta.url), 'utf8');
@@ -49,4 +50,17 @@ test('مكان الفم يغطي الفيلم كله ويبقى داخل الص�
     }
   }
   for (const [k, t] of Object.entries(HEART)) assert.ok(FAMILY.includes(k) && t >= 0 && t < 4, `${k} ${t}`);
+});
+
+test('الألوان والنقشات تنلبس على الفيلم نفسه: كل شخصية إلها قماش مقاس، وحركة الجذع تغطي كل مقطع بلا قفز', () => {
+  for (const [k, c] of Object.entries(CLOTH)) {
+    assert.ok(ALL.includes(k), k); assert.ok(c.b.length === 3 && c.b.every((v) => v >= 0 && v <= 1), `${k} لون`);
+    assert.ok(c.c[0] > 250 && c.c[0] < 454 && c.c[1] > 120 && c.c[1] < 560 && c.w > 40 && c.w < 230, `${k} ${c.c} ${c.w}`);
+    assert.deepEqual(Object.keys(c.m).sort(), [...movesOf(k)].sort(), k);
+    for (const [m, l] of Object.entries(c.m)) {
+      const s = seconds(fs.readFileSync(new URL(`${k}-${m}.mp4`, DIR))); assert.ok(Math.abs((l.length - 2) * LIP_STEP / 24 - s) < .3, `${k}-${m} ${l.length} ${s}`);
+      l.forEach(([x, y], i) => { assert.ok(Math.abs(x) < 120 && Math.abs(y) < 160, `${k}-${m} ${i}`); if (i) assert.ok(Math.hypot(x - l[i - 1][0], y - l[i - 1][1]) < 60, `${k}-${m} قفز بلقطة ${i}`); });
+    }
+  }
+  assert.deepEqual(Object.keys(CLOTH).sort(), [...FAMILY, ...RANK2].sort(), 'كل شخصية بالزيّين لازم تقبل الألوان');
 });

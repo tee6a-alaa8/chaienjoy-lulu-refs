@@ -60,3 +60,4 @@ dialog.su[open],dialog.hi[open]{animation:suIn .42s cubic-bezier(.2,1.1,.3,1) bo
 .su-d.geo summary{margin-top:6px;font-weight:500}
 body:has(.wk)::after{content:"";display:block;height:88px} /* حتى آخر الصفحة ما ينخفي ورا الزر */
 html.lx .wk{display:none} /* الدخولية للعائلة بس، والزر يرجع وراها */
+@media (max-width:350px){.wk{padding-block:8px}.wk-p{width:42px;height:42px;border-radius:13px}.wk-t b{font-size:15px;white-space:nowrap}.wk-t small{font-size:12.5px}.wk-b{padding-inline:14px;min-height:44px}} /* أصغر الموبايلات: الشريط سطر واحد */

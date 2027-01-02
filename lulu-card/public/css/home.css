@@ -24,7 +24,7 @@ body.hp .toast{pointer-events:none;transition:transform .25s ease,opacity .25s,v
 .hs-bg .floor{position:absolute;left:-10%;right:-10%;bottom:0;height:128px;background:linear-gradient(180deg,rgba(58,19,11,0),rgba(58,19,11,.55) 45%,#3a130b 72%)}
 .hs-top{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:560px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 16px 0}
 .hs-logo{flex:0 0 auto}.hs-logo svg{display:block}
-@media (max-width:350px){.hs-top{gap:8px;padding-inline:12px}.hs-logo{zoom:.88}.hs-tools{gap:6px}.hs-tools .tx{padding-inline:9px;font-size:13px}}
+@media (max-width:350px){.hs-top{gap:8px;padding-inline:12px}.hs-logo{zoom:.88}.hs-tools{gap:6px}.hs-tools .tx{padding-inline:9px;font-size:13px;gap:5px}.hs-tools .tx svg{width:18px;height:18px}.hs-logo{zoom:.8}}
 .hs-ic{appearance:none;border:1px solid rgba(255,236,200,.28);background:rgba(50,14,8,.62);color:var(--cream);width:44px;height:44px;border-radius:14px;display:inline-grid;place-items:center;cursor:pointer;font:700 14px/1 Tajawal,sans-serif;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .hs-ic svg,.tb svg,.kc svg,.wd svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .hs-ic.tx{width:auto;white-space:nowrap;padding:0 13px;display:inline-flex;align-items:center;gap:8px}
@@ -188,7 +188,7 @@ dialog.qrd p{margin:4px 0 12px;color:#6b4a36}
 .pc-c{width:100%}.pc-c:disabled{background:var(--field);color:var(--soft);box-shadow:none;opacity:1;border:1px solid var(--line)}
 .pc :focus-visible,.hs-pet:focus-visible{outline:3px solid #B4541F;outline-offset:2px;border-radius:18px}.hs-pet:focus-visible{outline-color:#FFD98A}
 .wd-on .hs-pet{visibility:hidden}
-@media (max-height:680px){.hs-pet{display:none}.hs-in{padding-bottom:62px}}
+@media (max-height:680px){.hs-pet{display:none}.hs-in{padding-bottom:62px}.hs-say{width:min(58%,290px)}.hs-bub{padding:10px 12px}.hs-bub p{font-size:15px;line-height:1.42}.hs-re{gap:6px 5px}.hs-re button{padding:4px 11px;font-size:14px}} /* الموبايل القصير: الأزرار تبقى فوگ شريط التفعيل */
 @media (prefers-reduced-motion:reduce){.pc-f i::after{transition:none}}
 /* ---------- عمر، أبو لولو: هالة ذهبية وذرات ضوء ---------- */
 .hs-bg .gold{display:none}

@@ -77,7 +77,7 @@ const inDir = (dir, re) => fs.readdirSync(path.join(out, dir)).filter((f) => re.
 pack('snd/all.mp3', inDir('snd', /\.mp3$/));
 // الشخصيات من رتبة 1 لـ 4 تنطلب من محرك الحركة بس، فصورتها تنزل ويا خرائطها بملف واحد (رتبة 0 والكريسمس يستعملها الـ HTML هم)
 const maps = (m) => [...(/\/(?!luna|bunduq)[a-z]+-[1-4]\.m\.webp$/.test(m) ? [m.replace('.m.webp', '.webp')] : []), m, m.replace('.m.webp', '.d.webp')].filter((f) => fs.existsSync(path.join(out, f)));
-for (const m of inDir('img/live', /^(?!luna|bunduq)[a-z]+-3\.m\.webp$/)) pack(m.replace('3.m.webp', '34.maps.webp'), [...maps(m), ...maps(m.replace('-3.', '-4.'))]); // الرتبتين العاليتين سوة (عدد ملفات التجربة محدود)
+for (const m of inDir('img/live', /^(?!luna|bunduq)[a-z]+-2\.m\.webp$/)) pack(m.replace('2.m.webp', '234.maps.webp'), ['-2.', '-3.', '-4.'].map((n) => m.replace('-2.', n)).filter((f) => fs.existsSync(path.join(out, f))).flatMap(maps)); // الرتب العالية سوة (عدد ملفات التجربة محدود)
 for (const m of inDir('img/live', /\.m\.webp$/)) pack(m.replace('.m.webp', '.maps.webp'), maps(m));
 // أفلام العائلة: كل شخصية بملف واحد (الصورة الأولى وحركاتها الأربعة)
 for (const p of inDir('clips/family', /\.webp$/)) { const k = path.basename(p, '.webp'); pack(`clips/family/${k}.mp4`, [`clips/family/${k}-idle.mp4`, p, ...['wave', 'talk', 'joy'].map((n) => `clips/family/${k}-${n}.mp4`).filter((f) => fs.existsSync(path.join(out, f)))]); }
