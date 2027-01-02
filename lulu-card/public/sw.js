@@ -5,7 +5,7 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
-  const title = data.title || 'كارت لولو';
+  const title = data.title || 'كارت الوفاء · CHA i ENJOY';
   const options = {
     body: data.body || '',
     icon: data.icon || '/icons/icon-192.png',

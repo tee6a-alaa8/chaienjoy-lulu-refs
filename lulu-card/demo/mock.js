@@ -8,6 +8,7 @@ import { createEngine, stateFromSeed } from './engine.js';
 import { patternDataUrl, cloudPatternDataUrl } from '../public/js/art.js';
 
 /* global __SEED__, __PUBLIC__ */
+globalThis.LULU_ORDER_SND = 'menu/snd/orders.mp3'; // كلام الطلب الجديد (menu/js/say.js)
 const PUBLIC = __PUBLIC__; // نسخة الزبائن (dist-try): شاشة الزبون بس، وتنفتح لأكثر من شخص
 const STORE_KEY = 'lulu_demo_v4';
 const isHost = window.LULU_HOST === true;

@@ -298,7 +298,7 @@ html.lx #lx{display:block;position:fixed;inset:0;z-index:80;cursor:pointer;-webk
 #lx .fz{position:absolute;left:50%;top:50%;width:max(min(100vw,760px),56.72vh);width:max(min(100vw,760px),56.72lvh);aspect-ratio:900/1587;translate:-50% -50%;transform-origin:38.73% 70.06%;transform:scale(1.05);will-change:transform;box-shadow:0 0 0 100vmax #0b0a14;animation:lxIn 1.7s cubic-bezier(.2,.7,.2,1) both}
 #lx .fz>img{position:relative;width:100%;height:100%;display:block}
 /* الشاشة العريضة: السما والمدينة والأرضية تكمل على الجوانب (نفس الكاميرا ونفس القياس) */
-@media (min-width:761px),(min-aspect-ratio:57/100){#lx .fz::before{content:"";position:absolute;left:-57.5%;top:0;width:215%;height:100%;background:url(../img/room/side.webp) 0 0/100% 100%;-webkit-mask:linear-gradient(90deg,transparent 1%,#000 15%,#000 85%,transparent 99%);mask:linear-gradient(90deg,transparent 1%,#000 15%,#000 85%,transparent 99%)}}
+@media (min-width:761px),(min-aspect-ratio:57/100){#lx .fz::before{content:"";position:absolute;left:-57.5%;top:0;width:215%;height:100%;background:url(../img/room/side.webp) 0 0/100% 100%;-webkit-mask:linear-gradient(90deg,transparent 1%,#000 15%,#000 32%,transparent 32%,transparent 68%,#000 68%,#000 85%,transparent 99%);mask:linear-gradient(90deg,transparent 1%,#000 15%,#000 32%,transparent 32%,transparent 68%,#000 68%,#000 85%,transparent 99%)}}
 #lx .fz i{position:absolute;display:block}
 #lx .bh{left:13.21%;top:59.44%;width:54.89%;height:23.35%;background:url(../img/room/bar.webp) 0 0/100% 100%;clip-path:inset(10% 24% 14% 30%)}
 #lx .lxd{left:31%;top:62.65%;width:15%;height:16.15%;perspective:520px;perspective-origin:50% 45%}

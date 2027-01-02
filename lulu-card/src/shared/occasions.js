@@ -487,7 +487,7 @@ export function planSeason(s, { lp, now, force = false }) {
 export const prideDay = (card, now) => [...String(card.code)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7 === Math.floor(now / 86400000) % 7;
 export const prideMessage = (s, card, nth = 0) => T.turnPhrase(listOf(s, 'pride_texts', card.gender, T.PRIDE_TEXTS_M, T.PRIDE_TEXTS_F), card.id || card.code, nth);
 export const PRIDE_QUIET = ['winback', 'nudge', 'broadcast', 'friday', 'ramadan', 'occasion', 'exam', 'birthday', 'direct']; // إذا وصله شي من هذني بآخر يومين ننتظر
-export const GREETINGS = ['friday', 'ramadan', 'occasion', 'exam'];
+export const GREETINGS = ['friday', 'ramadan', 'occasion', 'exam', 'update', 'broadcast']; // بيوم التهنئة أو «شنو الجديد» أو رسالة من المحل للكل: التذكير التسويقي ينتظر لباچر
 export const beforeIftar = (s, ymd, now) => Boolean(ramadanDay(s, ymd)) && now < atMinute(ymd, iftarMinutes(s, ymd) + 30);
 export const quietRamadan = (s, text) => (ramadanDay(s) ? String(text).replace(/[،,]?\s*مفتحين 24 ساعة(?:، )?/, ' ').replace(/\s+/g, ' ').trim() : text);
 

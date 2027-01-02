@@ -66,6 +66,7 @@ const sharedPlugin = {
 // والبديل (mock.js) يقص كل وحدة من مكانها: [الملف، البداية، الطول]
 for (const dir of ['img', 'icons', 'snd', 'clips']) fs.cpSync(path.join(pub, dir), path.join(out, dir), { recursive: true });
 for (const f of ['icon-512.png', 'maskable-512.png', 'wallet-logo.png', 'wallet-wide.png']) fs.rmSync(path.join(out, 'icons', f)); // للتنصيب والمحفظة بس، التجربة ما تطلبها
+fs.rmSync(path.join(out, 'img/push'), { recursive: true }); // صور إشعار الموبايل الحقيقي، والتجربة إشعارها مرسوم بالصفحة
 const PACK = {};
 function pack(target, files) {
   const parts = []; let at = 0;
@@ -84,6 +85,9 @@ for (const [name, re] of [['bits', /^bit-/], ['pours', /^(pour|sauce)-/], ['top'
 const fills = inDir('img/kitchen', /^f-/); for (let i = 0; i < fills.length; i += 7) pack(`img/kitchen/fill-${i / 7}.webp`, fills.slice(i, i + 7));
 // أفلام لونا وبندق: الحركة الهادية للاثنين بملف (تنزل أول شي)، وحركات كل واحد بملف
 for (const [name, re] of [['idle', /-idle\.mp4$/], ['luna-moves', /^luna-(?!idle|moves).*\.mp4$/], ['bunduq-moves', /^bunduq-(?!idle|moves).*\.mp4$/]]) pack(`clips/pets/${name}.mp4`, inDir('clips/pets', re));
+
+// كلام الطلب الجديد عند الكاشير والمالك (mock.js يگول لـ say.js وين مكانه)
+fs.mkdirSync(path.join(out, 'menu/snd'), { recursive: true }); fs.copyFileSync(path.join(menuDir, 'snd/orders.mp3'), path.join(out, 'menu/snd/orders.mp3'));
 
 // صور المنيو: كل ثمن أكواب متجاورة ويا كتابتهم بملف واحد (المنيو يجهّز الجيران سوة)، والصغار والمكونات والسوائل كل مجموعة بملف
 const MENU_SKIP = /^(share\.jpg|b\/orders-|tables(\/|$))/; // كروت الطاولات للطباعة، مو للتجربة

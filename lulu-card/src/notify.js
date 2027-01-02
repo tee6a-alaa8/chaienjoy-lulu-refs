@@ -15,7 +15,7 @@ export async function deliver(card, payload, { web = true, ttl } = {}) {
   // الضغطة على الإشعار تفتح الكارت ويا نفس الشخصية ونفس الرسالة (k الموضوع، h الشخصية)
   const url = look.host && /^\/(c\/|card)/.test(to) ? `${to}${to.includes('?') ? '&' : '?'}n=1&k=${payload.kind}&h=${look.host}` : to;
   const [w, a, g] = await Promise.all([
-    web ? sendWebPush(card.id, { title: getSettings().program_name, ...payload, ...look, url }, { ttl }).catch(() => 0) : 0,
+    web ? sendWebPush(card.id, { ...payload, ...look, title: look.title || getSettings().program_name, url }, { ttl }).catch(() => 0) : 0,
     pushPassUpdate(card.id).catch(() => 0),
     pushGoogleUpdate(card, web ? payload.body : null).catch(() => 0),
   ]);

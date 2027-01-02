@@ -13,7 +13,7 @@ test('كل شخصية إلها صورة متحركة وأيقونة خفيفة',
 test('كل موضوع إله عنوان بصيغة الولد والبنت، وشخصية، وزر', () => {
   for (const k of KINDS) {
     const m = dressPush(k, { id: 'a1', gender: 'm' }); const f = dressPush(k, { id: 'a1', gender: 'f' });
-    assert.ok((m.title && f.title) || k === 'update', k); if (!m.title) continue; // التحديث يجي بعنوانه من release.js
+    assert.ok(m.title && f.title, k);
     assert.ok(HOSTS.includes(m.host), k); assert.equal(m.host, f.host); assert.ok(m.action && f.action, k);
     assert.ok(!/چ/.test(m.title + m.action), `${k}: ${m.title}`);
     assert.equal(Boolean(m.image), !['stamp', 'points', 'league'].includes(k), k);

@@ -26,7 +26,7 @@ const LOOK = {
   league: { t: ['دوري لولو 🏅', 'دوري لولو 🏅'], who: ['leo', 'lulu', 'zain'] },
   shilla: { t: ['من شلّتك 💛', 'من شلّتچ 💛'] },
   setup: { who: ['lulu', 'omar', 'noor', 'zain', 'leo', 'mom'] },
-  update: { who: ['omar', 'lulu', 'leo'], a: ['شوف الجديد', 'شوفي الجديد'] },
+  update: { t: ['وصل الجديد بكارتك ✨', 'وصل الجديد بكارتچ ✨'], who: ['omar', 'lulu', 'leo'], a: ['شوف الجديد', 'شوفي الجديد'] },
 };
 export const HOSTS = ['lulu', 'leo', 'lin', 'mom', 'omar', 'dad', 'zain', 'noor', 'teta', 'jiddo', 'bao', 'mimi', 'luna', 'bunduq'];
 // منو يوصّل هالرسالة؟ يتبدل ويا كل يوم ويختلف من زبون لزبون، بس ثابت بنفس الرسالة

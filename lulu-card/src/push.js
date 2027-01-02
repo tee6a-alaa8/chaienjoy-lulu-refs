@@ -43,6 +43,13 @@ async function sendOnce(send, sub, data) {
     return send(sub, data);
   }
 }
+// كل الأجهزة سوية: جهاز بطيء أو نته مقطوع ما يأخّر التنبيه على الباقين. drop: الاشتراك انتهى (404 أو 410) فينمسح. يرجّع كم جهاز وصله
+async function toAll(subs, send, data, drop, who) {
+  const done = await Promise.all(subs.map(async (s) => {
+    try { await sendOnce(send, JSON.parse(s.sub_json), data); return 1; } catch (err) { if (gone(err)) drop(s); else console.warn(`[push] ${who} failed`, err?.statusCode || err?.message); return 0; }
+  }));
+  return done.reduce((n, x) => n + x, 0);
+}
 // ما بقى ولا جهاز يستلم: الزبون طفى الإشعارات (أو مسح الأيقونة). الكارت ينام لحد ما يرجع يفعّلها، وإذا الإذن بعده موجود يرجع وحده أول ما يفتح الكارت
 function markNotifyOff(cardId) {
   getDb().prepare(`UPDATE cards SET notify_off = ?, updated_ms = ? WHERE id = ? AND notify_ok IS NOT NULL AND notify_ok NOT LIKE 'na:%' AND notify_off IS NULL
@@ -54,15 +61,8 @@ export async function sendWebPush(cardId, payload, { ttl = 86400 } = {}) {
   if (!subs.length) return 0;
   vapidKeys();
   const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: ttl, urgency: 'high' }));
-  // كل الأجهزة سوية: جهاز بطيء أو نته مقطوع ما يأخّر التنبيه على الباقين
-  const done = await Promise.all(subs.map(async (s) => {
-    try { await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true })); return 1; } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint);
-      else console.warn('[push] staff failed', err?.statusCode || err?.message);
-      return 0;
-    }
-  }));
-  const ok = done.reduce((n, x) => n + x, 0);
+  const ok = await toAll(subs, send, JSON.stringify(payload), (s) => getDb().prepare('DELETE FROM push_subs WHERE endpoint = ?').run(s.endpoint), 'card');
+  if (!ok) markNotifyOff(cardId);
   return ok;
 }
 
@@ -89,17 +89,7 @@ export async function notifyStaff(roles, payload) {
   if (!subs.length) return 0;
   vapidKeys();
   const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 86400, urgency: 'high' }));
-  let ok = 0;
-  for (const s of subs) {
-    try {
-      await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true }));
-      ok++;
-    } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint);
-      else console.warn('[push] staff failed', err?.statusCode || err?.message);
-    }
-  }
-  return ok;
+  return toAll(subs, send, JSON.stringify({ ...payload, sound: true }), (s) => getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint), 'staff');
 }
 
 // ---------- زبون المنيو (حتى بدون كارت وفاء): إشعار لطلب واحد بس ----------
@@ -114,12 +104,5 @@ export async function pushOrder(orderId, payload) {
   if (!subs.length) return 0;
   vapidKeys();
   const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 3600, urgency: 'high' }));
-  let ok = 0;
-  for (const s of subs) {
-    try { await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify(payload)); ok++; } catch (err) {
-      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM order_subs WHERE endpoint = ?').run(s.endpoint);
-      else console.warn('[push] order failed', err?.statusCode || err?.message);
-    }
-  }
-  return ok;
+  return toAll(subs, send, JSON.stringify(payload), (s) => getDb().prepare('DELETE FROM order_subs WHERE endpoint = ?').run(s.endpoint), 'order');
 }

@@ -111,7 +111,7 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
   const crowned = await crownChampion({ now });
   if (crowned) { done.add(crowned.cardId); result.champion = crowned; }
 
-  // اللي وصلته تهنئة أو دعاء اليوم ما ندزله تذكير تسويقي (بس الميلاد والهدايا اللي تنتهي توصل دائماً)
+  // اللي وصلته اليوم تهنئة أو دعاء أو «شنو الجديد» ما ندزله تذكير تسويقي (بس الميلاد والهدايا اللي تنتهي توصل دائماً)
   const greeted = greetedToday(lp.ymd);
 
   // 😴 كارت نايم: الزبون طفى الإشعارات أو الموقع بعد التفعيل. تذكير خفيف ويتباعد (WAKE_GAPS)، وبس للي يوصله شي (إشعار أو محفظة)
