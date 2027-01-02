@@ -40,6 +40,8 @@ dialog.wn.in .cd{transform:translateY(74%) scale(.97);transition:transform .5s c
 .gbadge img{display:block;width:100%;height:auto;min-height:48px}
 .gbadge:active{opacity:.86}
 .gbadge:focus-visible{border-radius:999px}
+.wn-tx .prize{display:inline-flex;align-items:center;gap:7px;margin:0 auto 12px;padding:7px 16px;border-radius:99px;font-size:15.5px;color:light-dark(#7A2E0C,#FFE2AE);background:light-dark(#FFE6B8,#4a2b12);box-shadow:inset 0 0 0 1px light-dark(rgba(164,71,27,.2),rgba(255,196,107,.3))}
+.wn-tx .prize svg{color:light-dark(#C98A1B,#FFC46B);flex:none}
 .wn-tx .ok{display:block;margin-top:10px;font-size:13px;color:var(--soft)}
 .wn-tx .later{appearance:none;border:0;background:none;min-height:44px;padding:4px 20px;margin-top:2px;font:700 16px/1.3 Tajawal,sans-serif;color:var(--soft);cursor:pointer}
 dialog.wn .x{position:absolute;z-index:5;top:12px;inset-inline-end:12px;width:44px;height:44px;border:0;border-radius:50%;display:grid;place-items:center;color:#FFF3DC;background:rgba(40,8,4,.5);cursor:pointer}

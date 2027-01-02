@@ -21,13 +21,14 @@ test('أول مرة: ما يطلع بأول زيارة، ويطلع بالثان
   assert.equal(nudgeDue(null, 'ready', NOW), true);
 });
 
-test('بعد «بعدين» ننتظر أكثر كل مرة، وبعد أربع مرات بس باللحظات الحلوة', () => {
+test('بعد «بعدين» ننتظر أكثر كل مرة، وبعدها مرة بالشهر ما أكثر', () => {
   GAPS.forEach((d, i) => {
     const mem = { n: i + 1, at: NOW - d * DAY + 1000, visits: 9 };
     assert.equal(nudgeDue(mem, 'stamp', NOW), false, `قبل ${d} يوم`);
     assert.equal(nudgeDue({ ...mem, at: NOW - d * DAY }, 'stamp', NOW), true, `بعد ${d} يوم`);
   });
-  assert.equal(nudgeDue({ n: 4, at: NOW - 90 * DAY, visits: 50 }, 'open', NOW), false);
+  assert.equal(nudgeDue({ n: 4, at: NOW - 31 * DAY, visits: 50 }, 'open', NOW), true);
+  assert.equal(nudgeDue({ n: 12, at: NOW - 20 * DAY, visits: 50 }, 'open', NOW), false);
   assert.equal(nudgeDue({ n: 9, at: NOW - 31 * DAY }, 'ready', NOW), true);
   assert.equal(nudgeDue({ n: 9, at: NOW - 29 * DAY }, 'ready', NOW), false);
 });

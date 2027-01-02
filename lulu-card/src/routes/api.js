@@ -590,7 +590,7 @@ const EDITABLE = {
   birthday_enabled: 'bool', birthday_texts_m: 'lines', birthday_texts_f: 'lines',
   birthday_gift_type: 'enum:none,cup,discount,custom', birthday_discount: 'int:5:100', birthday_gift_text: 'text', birthday_gift_days: 'int:1:30',
   winback_enabled: 'bool', winback_days: 'int:3:90', winback_texts_m: 'lines', winback_texts_f: 'lines',
-  wake_enabled: 'bool', nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
+  wake_enabled: 'bool', wallet_nudge_enabled: 'bool', nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
   nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30', nearby_radius_m: 'int:20:500',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',

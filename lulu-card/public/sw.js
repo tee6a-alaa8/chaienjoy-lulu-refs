@@ -33,9 +33,10 @@ self.addEventListener('push', (event) => {
   if (data.kind === 'order') { options.tag = data.tag || 'order'; options.renotify = true; options.silent = false; options.vibrate = [160, 80, 160, 80, 300]; }
   // تحديث جديد للتطبيق: الإشعار يفتح الكارت ويطلع بانر «شنو الجديد»
   if (data.kind === 'update') { options.tag = 'app-update'; options.renotify = true; }
+  // (الختم والنقاط والرتبة إلهم احتفالهم داخل الكارت، فما تنزل إلهم شخصية فوقه)
   // الزبون فاتح كارته بهاللحظة: الشخصية تنزلله من أعلى الشاشة متحركة (hello.js)، والإشعار يوصل بلا صوت حتى ما يتكرر
   event.waitUntil((async () => {
-    const seen = data.host ? (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.visibilityState === 'visible' && /^\/(card|c\/)/.test(new URL(c.url).pathname)) : [];
+    const seen = data.host && !['stamp', 'points', 'reward', 'rankup'].includes(data.kind) ? (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((c) => c.visibilityState === 'visible' && /^\/(card|c\/)/.test(new URL(c.url).pathname)) : [];
     if (seen.length) { options.silent = true; delete options.vibrate; options.renotify = false; options.tag ||= 'hello'; }
     await self.registration.showNotification(title, options);
     for (const c of seen) c.postMessage({ type: 'hello', kind: data.kind, host: data.host, body: data.body, tag: options.tag });

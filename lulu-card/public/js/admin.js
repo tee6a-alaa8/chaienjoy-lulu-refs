@@ -757,7 +757,8 @@ async function loadSettings() {
         </div>
         <div class="card stack"><h3>😴 الكارت النايم</h3>
           <p class="muted small" style="margin:0">إذا الزبون طفى الإشعارات أو الموقع بعد التفعيل، كارته ينام: الكود والنقاط والهدايا تتوقف، وأختامه تبقى محفوظة. يصحى بضغطة وحدة.</p>
-          ${sw('wake_enabled', 'تذكير خفيف الدم حتى يصحّي كارته (بعد يوم، 3 أيام، أسبوع، وبعدها يتباعد)', s.wake_enabled !== false)}</div>
+          ${sw('wake_enabled', 'تذكير خفيف الدم حتى يصحّي كارته (بعد يوم، 3 أيام، أسبوع، وبعدها يتباعد)', s.wake_enabled !== false)}
+          ${sw('wallet_nudge_enabled', 'تذكير أصحاب الأندرويد يضيفون الكارت لمحفظة Google (بعد 3 أيام، أسبوعين، وبعدها مرة بالشهر)', s.wallet_nudge_enabled !== false)}</div>
         <div class="card stack"><h3>🎯 قرّب على الكوب المجاني</h3>
           ${sw('nudge_enabled', 'تذكير للي باقيله ختم أو ختمين وغاب كم يوم', s.nudge_enabled)}
           ${txt('nudge_days', 'بعد كم يوم؟', s.nudge_days, '', 'type="number" min="2" max="30" inputmode="numeric"')}
@@ -1323,6 +1324,24 @@ setInterval(() => { if (!document.hidden && data) { loadFeedback(); loadClaims()
     if (r.ok) { btn.textContent = '🔔 التنبيه شغّال'; chime(); toast('تمام ✅ أي رسالة من زبون توصلكم كإشعار ويا صوت', 'ok'); }
     else toast(r.reason === 'ios-install' ? 'بالآيفون: أضيفوا اللوحة للشاشة الرئيسية أول (مشاركة ← إضافة إلى الشاشة الرئيسية)' : r.reason === 'denied' ? 'الإشعارات مرفوضة: فعّلوها من إعدادات المتصفح للموقع' : 'ما تفعّل التنبيه', 'err');
   });
+})();
+
+// ---------- 🛎️ طلب جديد من المنيو: جرس وكلام هنا هم (ثلاث دگات ويسكت)، والشريط يبقى لحد ما أحد يوافق ----------
+(async function ownerOrders() {
+  let bell = null; let list = []; let known = new Set();
+  async function look() {
+    const r = await api('/staff/orders/count').catch(() => null); if (!r) return true; if (!r.ready) return false;
+    if (!bell) {
+      const [{ Bell }, { talkative }] = await Promise.all([import('/menu/js/bell.js'), import('/menu/js/say.js')]);
+      bell = talkative(new Bell(), () => list); bell.rounds = 3; bell.blocked = () => known.clear(); // المتصفح ينتظر أول ضغطة: نعيدها بالدورة الجاية
+      document.addEventListener('pointerdown', () => { if (!bell.ok) bell.unlock(); }, { once: true });
+    }
+    list = r.list || []; const fresh = list.some((o) => !known.has(o.id)); known = new Set(list.map((o) => o.id));
+    const bar = $('#ordersBar'); bar.hidden = !r.count; $('span', bar).textContent = r.count === 1 ? 'طلب جديد ينتظر الموافقة' : r.count === 2 ? 'طلبين جداد ينتظرون الموافقة' : `${r.count} طلبات جديدة تنتظر الموافقة`;
+    if (fresh) { bell.stop(); bell.start(); } else if (!r.count) bell.stop();
+    return true;
+  }
+  if (await look()) setInterval(look, 5000);
 })();
 
 // رابط مباشر لقسم (‎#team). بآخر الملف، حتى كل الأقسام تكون جاهزة

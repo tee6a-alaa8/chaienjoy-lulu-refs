@@ -153,6 +153,8 @@ function ringRest(L = waiting().filter((r) => r.rung_ms && r.rung_ms <= Date.now
   setTimeout(() => { try { const now = Date.now(); for (const r of waiting().filter((x) => ids.has(x.id) && x.rung_ms && x.rung_ms <= now)) alarm.ring(r, now); } catch (e) { console.warn('[orders] ring', e.message); } }, REST).unref();
 }
 export const newCount = () => waiting().length;
+/** للجرس الناطق: نوع كل طلب ينتظر وطاولته، بدون اسم ولا رقم */
+export const newOnes = () => waiting().map((r) => { const o = parse(r); return { id: r.id, type: o.type, ...(o.type === 'table' ? { table: o.table } : {}), ...(o.said ? { said: true } : {}) }; });
 
 /** ملخص آخر 24 ساعة لصاحب المحل: عدد الطلبات، المبلغ، وهدايا التوصيل ومنو هداها */
 export function summary(now = Date.now()) {

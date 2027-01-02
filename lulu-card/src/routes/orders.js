@@ -32,7 +32,7 @@ orders.post('/orders/:token/push', rateLimit({ windowMs: 600000, max: 40 }), sma
 // ---------- الكاشير وصاحب المحل ----------
 const staff = requireRole('cashier');
 orders.get('/staff/orders', staff, run((req) => Q.board(req.user)));
-orders.get('/staff/orders/count', staff, run(() => ({ count: Q.ordersReady ? Q.newCount() : 0, ready: Q.ordersReady })));
+orders.get('/staff/orders/count', staff, run(() => ({ count: Q.ordersReady ? Q.newCount() : 0, ready: Q.ordersReady, list: Q.ordersReady ? Q.newOnes() : [] })));
 orders.get('/staff/orders/summary', requireRole('manager'), run(() => Q.summary()));
 orders.put('/staff/orders/settings', requireRole('manager'), small, run((req) => {
   if ('giftBy' in (req.body || {}) && req.role !== 'owner') throw new Q.OrderError('owner_only', 'هذا الإعداد لصاحب المحل بس', 403);

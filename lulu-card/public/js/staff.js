@@ -451,17 +451,18 @@ setInterval(() => { if (document.visibilityState === 'visible') { loadFeedback()
 
 // ---------- الطلبات بصفحة وحدها. إذا وصل طلب وهذي الصفحة مفتوحة، يرن هنا هم لحد ما أحد يوافق عليه ----------
 let bell = null;
+let waitingOrders = [];
 async function watchOrders() {
   const r = await api('/staff/orders/count').catch(() => null);
   if (!r) return Boolean(bell);
   if (!r.ready) return false;
   if (!bell) {
-    const { Bell } = await import('/menu/js/bell.js'); bell = new Bell();
+    const [{ Bell }, { talkative }] = await Promise.all([import('/menu/js/bell.js'), import('/menu/js/say.js')]); bell = talkative(new Bell(), () => waitingOrders);
     document.addEventListener('pointerdown', () => { if (!bell.ok) bell.unlock(); }, { once: true });
   }
-  $('#pages').hidden = false;
+  waitingOrders = r.list || []; $('#pages').hidden = false;
   $('#ordersN').hidden = !r.count; $('#ordersN').textContent = r.count;
-  $('#ordersBar').hidden = !r.count; $('#ordersBar span').textContent = r.count > 1 ? `${r.count} طلبات جديدة تنتظر الموافقة` : 'طلب جديد ينتظر الموافقة';
+  $('#ordersBar').hidden = !r.count; $('#ordersBar span').textContent = r.count === 1 ? 'طلب جديد ينتظر الموافقة' : r.count === 2 ? 'طلبين جداد ينتظرون الموافقة' : `${r.count} طلبات جديدة تنتظر الموافقة`;
   if (r.count) bell.start(); else bell.stop();
   return true;
 }

@@ -9,7 +9,7 @@ export function createCustomerFile({ S, linkOf, staffCard, updateProfile, addSta
     return {
       card: staffCard(card), hasPhoto: Boolean(card.photo_data), birthday: card.birthday, birthYear: card.birth_year || null, createdAt: card.created_at, phoneLocal: prettyPhone(card.phone),
       link: url, whatsappLink: linkWhatsApp(card, url), totals: { redeemed: card.total_redeemed, points: card.total_points },
-      reach: { devices: card.push || card.notify_ok ? 1 : 0, notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), apple: false, google: Boolean(card.google_saved || card.wallet) },
+      reach: { devices: card.push || card.notify_ok ? 1 : 0, notify: Boolean(card.notify_ok && !card.notify_off), location: Boolean(card.location_ok && !card.location_off), offSince: card.notify_off || card.location_off || null, apple: false, google: Boolean(card.google_saved || card.wallet) },
       mute: { greetings: card.greet_off || 0, whatsapp: Number(card.wa_opt_out) || 0 }, permsFree: Boolean(card.perms_free), paused: card.paused_at ? { at: card.paused_at, why: card.paused_why || '' } : null,
       history: historyRows(S.events.filter((e) => e.card_id === card.id).slice(-80), messages, card),
     };

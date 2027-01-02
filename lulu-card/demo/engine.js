@@ -10,6 +10,8 @@ import {
 } from '../src/shared/program.js';
 import { stampMessage, birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, redeemLine, referralLine, BIRTHDAY_TEXTS_M } from '../src/shared/messages.js';
 import * as O from '../src/shared/occasions.js';
+import { dressPush } from '../src/shared/push-look.js';
+import { permGaps, sleepCashier, sleepCopy, wakeDue, wakeText } from '../src/shared/wake.js';
 import { ideasView, IDEA_MAX } from '../src/shared/ideas.js';
 import { buildCardSvg, VARIANTS } from '../src/shared/card-svg.js';
 import { createKitchen } from '../src/shared/kitchen-core.js';
@@ -36,7 +38,7 @@ const EDITABLE = {
   birthday_enabled: 'bool', birthday_texts_m: 'lines', birthday_texts_f: 'lines',
   birthday_gift_type: 'enum:none,cup,discount,custom', birthday_discount: 'int:5:100', birthday_gift_text: 'text', birthday_gift_days: 'int:1:30',
   winback_enabled: 'bool', winback_days: 'int:3:90', winback_texts_m: 'lines', winback_texts_f: 'lines',
-  nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
+  wake_enabled: 'bool', wallet_nudge_enabled: 'bool', nudge_enabled: 'bool', nudge_days: 'int:2:30', nudge_texts_m: 'lines', nudge_texts_f: 'lines',
   nearby_enabled: 'bool', nearby_phrases_m: 'lines', nearby_phrases_f: 'lines', nearby_rotate_days: 'int:1:30', nearby_radius_m: 'int:20:500',
   latitude: 'coord:-90:90', longitude: 'coord:-180:180',
   referral_enabled: 'bool', rankup_gift: 'bool', emperor_monthly: 'bool', leaderboard_public: 'bool',
@@ -67,7 +69,7 @@ const SEGMENTS = {
   'tier:bud': '🌱🌸 بذرة / زهرة الشاي', 'tier:leaf': '🏮🫧 فارس / لؤلؤة الشاي', 'tier:jade': '💚💎 أمير / أميرة اليشم',
   'tier:gold': '🐉🦚 التنين / العنقاء الذهبية', 'tier:emperor': '👑 إمبراطور / إمبراطورة الشاي',
   points_near: '⭐ نقاطهم قربت تعبّي الكوب',
-  no_notify: '🔕 ما فعّلوا الإشعارات',
+  no_notify: '🔕 ما فعّلوا الإشعارات', asleep: '😴 كارتهم نايم (طفوا الإشعارات أو الموقع)',
   no_review: '✍️ ما قيّمونا على Google بعد',
   students: '🎓 الطلاب',
   staff: '🧑‍🍳 الموظفين',
@@ -368,7 +370,8 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       tier: tierBlock(card, s),
       tiers: tiersFrom(s).map((t) => ({ ...tierView(t, card.gender), perks: t.perks.map((p) => fillPerk(p, per, card.gender)) })),
       points: s.points_enabled ? pointsBlock(card, s) : null,
-      perms: { notify: Boolean(card.notify_ok), location: Boolean(card.location_ok), review: Boolean(card.review_at) },
+      perms: { notify: Boolean(card.notify_ok && !card.notify_off), location: Boolean(card.location_ok && !card.location_off), review: Boolean(card.review_at), off: permGaps(card, s).off },
+      notice: card.notice_text && card.notice_at >= daysAgoIso(3) ? { text: card.notice_text, at: card.notice_at } : null,
       gains: eventsOf(card.id, ['points']).filter((e) => e.amount > 0 && e.at >= daysAgoIso(14)).slice(-12).reverse().map((e) => ({ id: e.id, amount: e.amount, why: e.staff })),
       requirePerms: s.require_perms !== false && !card.perms_free, paused: Boolean(card.paused_at),
       reviewUrl: s.review_url || null,
@@ -409,7 +412,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       offer: card.offer_text ? { text: card.offer_text, at: card.offer_at } : null,
       birthdayToday: card.birthday === localParts().md, birthdayGift: birthdayGiftOf(card, localParts().ymd), giftCups: giftCupsOf(card),
       occupation: card.occupation || null, instagram: card.instagram || null, isStaff: Boolean(card.is_staff), staffCup: staffCupState(card, s),
-      permsMissing: permsMissing(card, s), paused: Boolean(card.paused_at),
+      permsMissing: permsMissing(card, s), permsOff: permGaps(card, s).off, paused: Boolean(card.paused_at),
       prizes: race.activePrizes(card.id).map((p) => race.prizeView(p, card)), startStamp: race.startOf(card.id),
       orderRequired: s.require_order_no !== false, createdAt: card.created_at,
     };
@@ -657,7 +660,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (setOffer) { card.offer_text = body; card.offer_at = now; }
     if (notify) { card.notice_text = body; card.notice_at = now; }
     S.cardMessages.push({ card_id: card.id, message_id: mid, kind, at: now });
-    if (notify) onNotify({ token: card.token, title: settings().program_name, body, kind });
+    if (notify) { const look = dressPush(kind, card); onNotify({ token: card.token, title: look.title || settings().program_name, body, kind, host: look.host || null }); }
     const result = { web: Boolean(card.push || card.notify_ok), apple: Boolean(card.wallet), google: false };
     const wantWa = whatsapp === undefined ? waWanted(kind) : Boolean(whatsapp);
     result.whatsapp = wantWa ? sendWhatsApp(card, { kind, body }).status : null;
@@ -693,7 +696,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   function addStamps(card, { count = 1, staff = null, force = false, drink = null } = {}) {
     const n = Math.trunc(Number(count));
     if (!(n >= 1 && n <= 10)) throw new LoyaltyError('bad_count', 'عدد الأختام لازم يكون من 1 إلى 10');
-    mustBeOpen(card);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها ينحط الختم');
     const last = lastStamp(card.id);
     if (last && !force) {
       const secs = Math.round((Date.now() - Date.parse(last)) / 1000);
@@ -775,7 +778,9 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     if (!s.points_enabled || value <= 0 || pointsDone(card.id).has(key)) return null;
     return { key, points: value, ...addPointsRaw(card, value, key, null, s) };
   }
-  const permsMissing = (card, s) => ((s.require_perms === false || card.is_staff || card.perms_free) ? [] : [!card.notify_ok ? 'notify' : '', s.latitude && s.longitude && !card.location_ok ? 'location' : ''].filter(Boolean));
+  const permsMissing = (card, s) => permGaps(card, s).missing;
+  function mustBeAwake(card, then) { const { off } = permGaps(card, settings()); if (off.length) throw new LoyaltyError('card_asleep', sleepCashier(card.gender, off, then), 409, { missing: off }); }
+  function permissionOff(card, kind) { const col = { notify: 'notify', location: 'location' }[kind]; if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف'); if (String(card[`${col}_ok`] || '').startsWith('na:')) return card; if (card[`${col}_ok`] && !card[`${col}_off`]) card[`${col}_off`] = nowIso(); return card; }
   // هدية الانضمام: لما يكتمل التسجيل فعلاً
   const joinGift = (card, s = settings()) => (permsMissing(card, s).length ? null : awardOnce(card, 'welcome', s));
   function finishJoin(card) { const gift = joinGift(card); if (gift) announcePoints(card, { ...gift, reason: 'welcome' }); return gift; }
@@ -835,6 +840,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const col = { notify: 'notify_ok', location: 'location_ok' }[kind];
     if (!col) throw new LoyaltyError('bad_perm', 'إذن مو معروف');
     if (!card[col]) card[col] = nowIso();
+    card[`${kind}_off`] = null; // رجع شغّلها: الكارت يصحى
     const award = awardOnce(card, kind);
     if (award) announcePoints(card, { ...award, reason: kind });
     return { card, award, welcome: finishJoin(card) };
@@ -848,6 +854,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     const s = settings();
     if (!s.points_enabled || !(Number(s.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية حالياً');
     if (!card.review_at) throw customerError(card.gender, 'review_first', '[افتح|افتحي] صفحة المحل على Google و[اكتب|اكتبي] [تقييمك|تقييمچ] أول');
+    const { off } = permGaps(card, s); if (off.length) throw new LoyaltyError('card_asleep', sleepCopy(card.gender, off).safe, 409, { missing: off });
     if (pointsDone(card.id).has('review')) throw customerError(card.gender, 'review_done', '[أخذت|أخذتي] نقاط التقييم من قبل 💛', 409);
     if (S.reviewClaims.some((r) => r.card_id === card.id && r.status === 'removed')) throw customerError(card.gender, 'review_ask_staff', 'هالمرة [ورّي تقييمك|ورّي تقييمچ] للكاشير، وهو يضيف النقاط', 409);
     const name = cleanText(googleName, 60);
@@ -870,7 +877,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return n;
   }
   function reviewPoints(card) {
-    mustBeOpen(card);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها تنضاف النقاط');
     const s = settings();
     if (!s.points_enabled) throw new LoyaltyError('points_off', 'النقاط مطفية من الإعدادات');
     if (!(Number(s.points_values?.review) > 0)) throw new LoyaltyError('review_off', 'نقاط التقييم مطفية من الإعدادات');
@@ -881,7 +888,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
     return { card, award };
   }
   function giftPoints(card, { points, reason = '', staff = null } = {}) {
-    mustBeOpen(card);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها تنضاف النقاط');
     const n = Math.trunc(Number(points));
     if (!(n >= 1 && n <= 1000)) throw new LoyaltyError('bad_points', 'عدد النقاط لازم يكون من 1 إلى 1000');
     const s = settings();
@@ -893,7 +900,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
   }
 
   function redeem(card, { staff = null } = {}) {
-    mustBeOpen(card);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها ينصرف الكوب المجاني');
     expireGiftCups({ cardId: card.id });
     if (card.rewards < 1) throw new LoyaltyError('no_reward', 'ما عنده كوب مجاني حالياً');
     const today = localParts().ymd;
@@ -935,12 +942,12 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
 
   // الكاشير ينطي هدية الميلاد قبل ما تنتهي (مرة وحدة)
   function usePrize(card, prizeId, { staff = null } = {}) {
-    mustBeOpen(card); const x = race.handOver(card, prizeId, { staff }); logEvent(card.id, 'prize', 1, staff);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها تنصرف الجائزة'); const x = race.handOver(card, prizeId, { staff }); logEvent(card.id, 'prize', 1, staff);
     sendToCard(card, 'redeem', genderize(`بالعافية 💛 [استمتع|استمتعي] بجائزة ${x.label}: ${x.text}`, card.gender), { setOffer: false, notify: false });
     return { card, prize: x };
   }
   function useBirthdayGift(card, { staff = null } = {}) {
-    mustBeOpen(card);
+    mustBeOpen(card); mustBeAwake(card, 'وبعدها تنصرف هدية الميلاد');
     const gift = birthdayGiftOf(card, localParts().ymd);
     if (!gift) throw new LoyaltyError('no_birthday_gift', 'ما عنده هدية ميلاد فعّالة (يمكن انستخدمت أو انتهى وقتها)');
     card.bday_gift_used_at = nowIso();
@@ -983,6 +990,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
       case 'month_visitors': return rows.filter((r) => r.card.last_visit_at && r.card.last_visit_at >= monthStart);
       case 'points_near': { const pp = Number(settings().points_per_stamp) || 100; return rows.filter((r) => (r.card.points || 0) >= pp * 0.7); }
       case 'no_notify': return rows.filter((r) => !r.card.notify_ok && !r.card.push);
+      case 'asleep': return rows.filter((r) => permGaps(r.card, settings()).off.length);
       case 'no_review': return rows.filter((r) => !r.card.review_at && r.card.visits >= 1);
       case 'students': return rows.filter((r) => r.card.occupation === 'student');
       case 'staff': return rows.filter((r) => r.card.is_staff);
@@ -1154,6 +1162,11 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         c.bday_gift = renderText(label, textContext(c, s)); c.bday_gift_until = until; c.bday_gift_used_at = null;
         logEvent(c.id, 'bday_gift', 1, 'birthday');
       }, renderText(`${BIRTHDAY_TEXTS_M[0]} ${birthdayGiftLine(s, until)}`, textContext({ name: '…', gender: 'm', stamps: 0, cards_done: 0 }, s)));
+    }
+    // 😴 كارت نايم: تذكير خفيف ويتباعد، نفس src/automations.js
+    if (s.wake_enabled !== false && s.require_perms !== false) {
+      const cards = S.cards.filter((c) => permGaps(c, s).off.length && wakeDue(c) && !done.has(c.id) && !greeted.has(c.id)); cards.forEach((c) => done.add(c.id));
+      result.wake = sendMany(cards, 'wake', (c) => wakeText(c, permGaps(c, s).off, sentCount(c, 'wake')), (c) => { const since = [c.notify_off, c.location_off].filter(Boolean).sort().pop(); c.wake_n = c.wake_at > since ? (c.wake_n || 0) + 1 : 1; c.wake_at = nowIso(); }, '😴 صحّي كارتك (جمل متعددة)');
     }
     const monthKey = lp.ymd.slice(0, 7);
     if (s.emperor_monthly && s.last_month_run !== monthKey) {
@@ -1449,7 +1462,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
           nearby: s.nearby_enabled ? renderText(nearbyPhrase(s, Date.now(), card.gender), textContext(card, s)) : '', joinUrl: 'join.html',
         }];
       }
-      if (seg[2] === 'google-check' && M === 'POST') { if (q('demo')) card.google_saved = q('demo') === 'save' ? 1 : 0; return [200, { saved: Boolean(card.google_saved) }]; }
+      if (seg[2] === 'google-check' && M === 'POST') { if (q('demo')) card.google_saved = q('demo') === 'save' ? 1 : 0; if (card.google_saved && !card.paused_at && !permsMissing(card, settings()).length) awardOnce(card, 'wallet'); return [200, { saved: Boolean(card.google_saved) }]; }
       if (seg.length === 2 && M === 'PATCH') {
         const { name, occupation, instagram, ...rest } = body || {};
         if (name !== undefined) requestNameChange(card, name); // الاسم يحتاج موافقة صاحب المحل
@@ -1496,6 +1509,7 @@ export function createEngine(state, { onNotify = () => {}, onWhatsApp = () => {}
         return [201, { ok: true, award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null }];
       }
       if (seg[2] === 'perm' && M === 'POST') {
+        if (seg[3] === 'off') return [200, { card: publicCard(permissionOff(card, String(body?.kind || ''))) }];
         const r = grantPermission(card, String(body?.kind || ''));
         return [200, { card: publicCard(r.card), award: r.award ? { key: r.award.key, points: r.award.points, stamps: r.award.stamps } : null, welcome: r.welcome ? r.welcome.points : 0 }];
       }

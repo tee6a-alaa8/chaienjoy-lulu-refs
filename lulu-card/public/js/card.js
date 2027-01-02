@@ -66,7 +66,7 @@ function histText(h, g, tiers) {
 }
 
 // سبب النقاط بسجل الزيارات
-const POINT_WHY = { play: 'مطبخ لولو', league: 'جائزة دوري لولو 🏆', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', shilla_cup: 'امتلى كوب الشلّة 🧋', shilla_meet: 'لمّة الشلّة بالمحل 👯', story: 'ستوري على الانستا 📸', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
+const POINT_WHY = { play: 'مطبخ لولو', league: 'جائزة دوري لولو 🏆', review_old: 'تقييم Google', review_void: 'ما لگينا التقييم على Google', welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', wallet: 'الكارت بمحفظة الموبايل 💳', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع 🔥', shilla_cup: 'امتلى كوب الشلّة 🧋', shilla_meet: 'لمّة الشلّة بالمحل 👯', story: 'ستوري على الانستا 📸', quiet: 'زيارة بساعات الهدوء 🌙', review: 'تقييم Google ✍️', gift: 'هدية من CHA i ENJOY' };
 
 // السبب المكتوب يطلع مثل ما هو، ومفتاح داخلي مثل shilla_cup ما يطلع للزبون أبداً
 const pointWhy = (k) => POINT_WHY[k] || (k && !/^[a-z0-9_]+$/i.test(k) ? k : 'هدية من CHA i ENJOY');
@@ -983,13 +983,14 @@ function remindSetup() {
 async function fromPush() {
   const host = params.get('h'); const kind = params.get('k'); if (!params.has('n') || !host) return;
   history.replaceState(null, '', `${location.pathname}?t=${encodeURIComponent(token)}`);
+  if (kind === 'wallet') { helloGo(kind); return; } // شاشة المحفظة نفسها تحچي، ماكو داعي لشاشتين
   if (!hostOk(host) || kind === 'update' || document.querySelector('dialog[open]')) return;
   if (await openHello({ card: state.card, kind, host, body: state.card.notice?.text || '' }) === 'go') helloGo(kind);
 }
 function helloGo(kind) {
   setTab('home');
   if (kind === 'wake') { if (gateState(state.card).locked) showSetup(); }
-  else if (kind === 'wallet') openWallet(state.card, token, { kind: walletKind(state.channels) || 'google' });
+  else if (kind === 'wallet') { const k = walletKind(state.channels); if (k && !gateState(state.card).locked) openWallet(state.card, token, { kind: k }); }
   else if (kind === 'league' || kind === 'champion') document.querySelector(kind === 'league' ? '.lgc' : '.kc')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   else if (['reward', 'birthday', 'gift', 'gift_lastday', 'monthly'].includes(kind)) openCode();
 }

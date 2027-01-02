@@ -107,7 +107,7 @@ test('points: welcome and birthday on join, once only; permissions add points on
   assert.equal(pub.points.points, 60);
   assert.equal(pub.points.per, 100);
   assert.match(pub.points.line, /جمعتي 60 من 100 نقطة/);
-  assert.deepEqual(pub.perms, { notify: true, location: true, review: false });
+  assert.deepEqual(pub.perms, { notify: true, location: true, review: false, off: [] });
   const ways = Object.fromEntries(pub.points.ways.map((w) => [w.key, w]));
   assert.equal(ways.notify.done, true);
   assert.equal(ways.birthday.done, true);

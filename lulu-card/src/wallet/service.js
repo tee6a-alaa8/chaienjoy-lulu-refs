@@ -3,11 +3,15 @@
 import express from 'express';
 import { config, appleConfigured, googleConfigured } from '../config.js';
 import { getDb, nowIso } from '../db.js';
-import { getCardById, getCardByToken, grantPermission } from '../loyalty.js';
+import { getCardById, getCardByToken, grantPermission, walletGiftPoints } from '../loyalty.js';
 import { shortSig } from '../auth.js';
 import { buildPass } from './pass.js';
 import { heroPng } from './face.js';
-import { saveUrl } from './google.js';
+import { saveUrl, whenSaved } from './google.js';
+import { refreshWallets } from '../notify.js';
+
+// Google أكّدت إن الكارت صار بمحفظة الزبون: نقاط هدية مرة وحدة، والبطاقة تتحدث بيها
+whenSaved((id) => { if (walletGiftPoints(id)) refreshWallets(getCardById(id)).catch(() => {}); });
 
 export const walletRouter = express.Router();
 walletRouter.use(express.json({ limit: '50kb' }));
@@ -68,7 +72,7 @@ walletRouter.post('/v1/devices/:deviceId/registrations/:passTypeId/:serial', (re
   db.prepare('INSERT INTO apple_regs (device_id, push_token, card_id, created_at) VALUES (?, ?, ?, ?)')
     .run(req.params.deviceId, pushToken, card.id, nowIso());
   // الكارت بالمحفظة = توصله التحديثات، ويطلع على شاشة القفل لما يكون قريب من المحل
-  grantPermission(card, 'notify').then(() => grantPermission(getCardById(card.id), 'location')).catch(() => {});
+  grantPermission(card, 'notify').then(() => grantPermission(getCardById(card.id), 'location')).then(() => walletGiftPoints(card.id)).catch(() => {});
   res.sendStatus(201);
 });
 

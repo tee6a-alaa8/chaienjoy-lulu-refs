@@ -554,6 +554,11 @@ function joinGift(cardId, settings = getSettings()) {
   const card = getCardById(cardId);
   return missingPerms(card, settings).length ? null : awardOnce(card, 'welcome', settings);
 }
+// 💳 الكارت صار بمحفظة الموبايل (Google أو Apple أكّدت إنه انحفظ): نقاط هدية مرة وحدة
+export function walletGiftPoints(cardId) {
+  const settings = getSettings(); const card = getCardById(cardId);
+  return card && !card.paused_at && !missingPerms(card, settings).length ? awardOnce(card, 'wallet', settings) : null;
+}
 const hasPoints = (cardId, key) => Boolean(getDb().prepare("SELECT 1 FROM events WHERE card_id = ? AND type = 'points' AND staff = ?").get(cardId, key));
 
 // نقاط الزيارة: بساعات الهدوء، أو كمّل streak_visits زيارات خلال streak_days يوم (مرة وحدة لكل فترة)

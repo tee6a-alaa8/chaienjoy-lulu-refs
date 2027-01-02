@@ -471,6 +471,7 @@ export const POINT_RULES = [
   { key: 'welcome', emoji: '🎉', once: true, label: 'هدية اكتمال التسجيل: الإشعارات والموقع مفعّلين' },
   { key: 'notify', emoji: '🔔', once: true, label: '[فعّل|فعّلي] الإشعارات' },
   { key: 'location', emoji: '📍', once: true, label: '[فعّل|فعّلي] الموقع حتى [نذكرك|نذكرچ] لما [تكون قريب|تكونين قريبة]' },
+  { key: 'wallet', emoji: '💳', once: true, label: '[ضيف|ضيفي] [كارتك|كارتچ] لمحفظة الموبايل' },
   { key: 'birthday', emoji: '🎂', once: true, label: '[ضيف|ضيفي] يوم [ميلادك|ميلادچ]' },
   { key: 'review', emoji: '✍️', once: true, label: '[اكتب|اكتبي] [رأيك|رأيچ] على Google، و[ارجع أكّد|ارجعي أكّدي] هنا' },
   { key: 'streak', emoji: '🔥', once: false, label: '{streak} زيارات بأسبوع واحد' },

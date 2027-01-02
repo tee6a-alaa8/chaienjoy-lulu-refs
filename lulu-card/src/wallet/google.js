@@ -13,6 +13,7 @@ import { LACQUER } from '../shared/art.js';
 
 const API = 'https://walletobjects.googleapis.com/walletobjects/v1';
 const SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
+let onSaved = () => {}; export const whenSaved = (fn) => { onSaved = fn; }; // شنو نسوي لما Google تأكد إن الكارت انحفظ (النقاط تنضاف من server.js)
 let transport = null; // للاختبارات: async ({ method, url, body }) => { status, json }
 let cachedToken = null;
 
@@ -129,7 +130,7 @@ export const viewUrl = (card) => `https://pay.google.com/gp/v/object/${objectId(
 
 // Google تگول hasUsers = الكارت موجود بمحفظة واحد على الأقل. هذا الدليل الوحيد إنه انحفظ صدگ
 function noteUsers(cardId, json) {
-  if (json?.hasUsers === true) getDb().prepare('UPDATE google_objects SET saved_at = COALESCE(saved_at, ?) WHERE card_id = ?').run(nowIso(), cardId);
+  if (json?.hasUsers === true) { getDb().prepare('UPDATE google_objects SET saved_at = COALESCE(saved_at, ?) WHERE card_id = ?').run(nowIso(), cardId); onSaved(cardId); }
   else if (json?.hasUsers === false) getDb().prepare('UPDATE google_objects SET saved_at = NULL WHERE card_id = ?').run(cardId);
 }
 

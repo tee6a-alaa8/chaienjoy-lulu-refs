@@ -13,9 +13,10 @@ test('أيقونة الشاشة: خطوة وحدة بعد التسجيل، بص�
   assert.ok(/outcome === 'accepted'/.test(icon), 'ما تتأشّر مضافة إلا إذا الزبون وافق');
 });
 
-test('فتح الكود: ما يكمل التسجيل بدون موافقة، والرفض ما يمنع التسجيل بس الكود يبقى مقفول', () => {
-  const join = read('public/js/join.js'); const card = read('public/js/card.js'); const box = read('public/js/unlock.js');
-  assert.ok(join.includes('if (!agreed) { nudgeUnlock(); return; }'), 'لازم يوافق أول');
-  assert.ok(box.includes('أوافق وأفتح كودي') && !/تخطي|بعدين/.test(box), 'موافقة وحدة، بلا خيار تخطي');
+test('فتح الكود: التسجيل سهل وما يوقف، والكود يبقى مقفول لحد ما تشتغل الإشعارات والموقع', () => {
+  const join = read('public/js/join.js'); const card = read('public/js/card.js'); const setup = read('public/js/setup.js');
+  assert.ok(!/requestPermission|getCurrentPosition/.test(join), 'استمارة التسجيل ما تطلب أذونات، شاشة التفعيل تطلبها وحدة ورا الثانية');
+  assert.ok(/import \{ openSetup \} from '\.\/setup\.js'/.test(card) && card.includes('gateState(card).locked ?'), 'الكارت يفتح شاشة التفعيل، والكود وراها');
+  assert.ok(setup.includes('data-su="go"') && !/تخطي/.test(setup), 'زر واحد ينقله خطوة ورا خطوة');
   assert.ok(card.includes('gateState(state.card).locked)) return; // الكود أول'), 'الجولة بعد الكود');
 });

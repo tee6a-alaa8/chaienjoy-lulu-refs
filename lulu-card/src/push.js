@@ -54,21 +54,15 @@ export async function sendWebPush(cardId, payload, { ttl = 86400 } = {}) {
   if (!subs.length) return 0;
   vapidKeys();
   const send = transport || ((sub, data) => webpush.sendNotification(sub, data, { TTL: ttl, urgency: 'high' }));
-  let ok = 0;
-  for (const s of subs) {
-    try {
-      await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify(payload));
-      ok++;
-    } catch (err) {
-      // الاشتراك انتهى (الزبون مسح الإذن أو غيّر المتصفح)
-      if (gone(err)) {
-        getDb().prepare('DELETE FROM push_subs WHERE endpoint = ?').run(s.endpoint);
-        markNotifyOff(cardId);
-      } else {
-        console.warn('[push] failed', err?.statusCode || err?.message);
-      }
+  // كل الأجهزة سوية: جهاز بطيء أو نته مقطوع ما يأخّر التنبيه على الباقين
+  const done = await Promise.all(subs.map(async (s) => {
+    try { await sendOnce(send, JSON.parse(s.sub_json), JSON.stringify({ ...payload, sound: true })); return 1; } catch (err) {
+      if (err?.statusCode === 404 || err?.statusCode === 410) getDb().prepare('DELETE FROM staff_push WHERE endpoint = ?').run(s.endpoint);
+      else console.warn('[push] staff failed', err?.statusCode || err?.message);
+      return 0;
     }
-  }
+  }));
+  const ok = done.reduce((n, x) => n + x, 0);
   return ok;
 }
 

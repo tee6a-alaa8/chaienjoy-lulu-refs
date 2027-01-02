@@ -55,6 +55,7 @@ export function openWallet(card, tok, { moment = 'open', auto = false, kind = 'g
         <span class="pk">${logoLockup({ size: 0.72 })}<em>${brandIcon('star', 'currentColor', 18)}</em></span></div></div>
     <div class="wn-tx"><h2 id="wnT" tabindex="-1" autofocus>${esc(c.title)}</h2><p>${esc(c.sub)}</p>
       <ul>${c.why.map(([k, t, s]) => `<li><span>${PIC[k]}</span><b>${esc(t)}</b><small>${esc(s)}</small></li>`).join('')}</ul>
+      ${c.prize ? `<p class="prize">${brandIcon('star', 'currentColor', 17)}<b>${esc(c.prize)}</b></p>` : ''}
       ${kind === 'apple' ? appleBadge(tok) : googleBadge(tok)}<small class="ok">${esc(c.consent)}</small>
       <button type="button" class="later" value="later">${esc(c.later)}</button></div>
     <button type="button" class="x" value="later" aria-label="إغلاق"><svg viewBox="0 0 24 24" ${S} aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;

@@ -307,15 +307,6 @@ export async function notifyState() {
 // الكاميرا ما تنطلب بالتسجيل: الموبايل يسأل عنها بس إذا الزبون ضغط «صوّر»
 export const cameraSupported = () => Boolean(navigator.mediaDevices?.getUserMedia);
 
-// يطلب الإشعارات والموقع بنفس لحظة الموافقة: لازم يصير من ضغطة الزبون حتى الموبايل يسأله «سماح»
-export function requestPerms() {
-  const notify = pushSupported() ? askNotify() : Promise.resolve('unsupported');
-  const location = 'geolocation' in navigator
-    ? new Promise((res) => navigator.geolocation.getCurrentPosition(() => res('granted'), (e) => res(e.code === 1 ? 'denied' : 'error'), { timeout: 20000, maximumAge: 600000 }))
-    : Promise.resolve('unsupported');
-  return Promise.all([notify, location]).then(([n, l]) => ({ notify: n, location: l }));
-}
-
 // تصوير مباشر بالكاميرا الأمامية: يرجع صورة مربعة (data URL) أو null إذا لغى
 export function takePhoto(gender, size = 640) {
   const g = gx(gender);

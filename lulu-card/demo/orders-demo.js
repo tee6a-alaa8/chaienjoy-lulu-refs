@@ -81,7 +81,7 @@ export function createOrders({ S, settings, byToken, byId, perOf, random, tell, 
         if (auto) pilot(r); return [200, { order: forCustomer(r) }];
       }
       need('cashier');
-      if (seg[2] === 'count') return [200, { count: S.orders.filter(waiting).length, ready: true }];
+      if (seg[2] === 'count') { const L = S.orders.filter(waiting); return [200, { count: L.length, ready: true, list: L.map(({ id, o }) => ({ id, type: o.type, ...(o.type === 'table' ? { table: o.table } : {}), ...(o.said ? { said: true } : {}) })) }]; }
       if (seg[2] === 'summary') { need('owner'); return [200, summary()]; }
       if (seg[2] === 'settings' && M === 'PUT') { need('owner'); return [200, { settings: setSettings(body, role) }]; }
       if (seg[2] === 'stock' && M === 'PUT') return [200, { stock: setStock(body, who) }];

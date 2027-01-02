@@ -66,6 +66,8 @@ CREATE TABLE IF NOT EXISTS cards (
   league_hide INTEGER NOT NULL DEFAULT 0,
   league_mute INTEGER NOT NULL DEFAULT 0,
   home TEXT,
+  notify_off TEXT, location_off TEXT, wake_at TEXT, wake_n INTEGER NOT NULL DEFAULT 0, -- الكارت النايم
+  wallet_at TEXT, wallet_n INTEGER NOT NULL DEFAULT 0, -- تذكير المحفظة
   look TEXT,                        -- لوك الشخصية اللي اختاره الزبون (JSON: outfit, color, prop, style)
   created_at TEXT NOT NULL,
   updated_ms INTEGER NOT NULL       -- آخر تغيير (Apple passesUpdatedSince)
@@ -448,6 +450,7 @@ export const DEFAULT_SETTINGS = {
   winback_texts_f: WINBACK_TEXTS_F,
   // تذكير "قربت": اللي باقيله كوبين أو أقل وما زارنا من فترة
   nudge_enabled: true,
+  wallet_nudge_enabled: true, // 💳 تذكير أصحاب الأندرويد يضيفون الكارت لمحفظة Google
   wake_enabled: true, // 😴 تذكير اللي طفى الإشعارات أو الموقع
   nudge_days: 5,
   nudge_texts_m: NUDGE_TEXTS_M,
@@ -474,7 +477,7 @@ export const DEFAULT_SETTINGS = {
   // ---------- النقاط: كل points_per_stamp نقطة = ختم هدية (تتعبى بالكوب الجاي شوية شوية) ----------
   points_enabled: true,
   points_per_stamp: 100,
-  points_values: { welcome: 20, notify: 20, location: 10, birthday: 10, review: 20, streak: 30, quiet: 15, story: 5 },
+  points_values: { welcome: 20, notify: 20, location: 10, wallet: 15, birthday: 10, review: 20, streak: 30, quiet: 15, story: 5 },
   quiet_from: 14, // ساعات الهدوء (بتوقيت بغداد): زيارة بيها تاخذ نقاط
   quiet_to: 17,
   streak_visits: 3, // كم زيارة خلال streak_days يوم = نقاط "الحماس"
@@ -549,7 +552,7 @@ const V4_COLUMNS = {
   perms_free: 'INTEGER NOT NULL DEFAULT 0', paused_at: 'TEXT', paused_why: 'TEXT', // المالك: أعفاه من شرط التفعيل، أو وقّف كارته مؤقتاً
   league_nick: 'TEXT', league_hide: 'INTEGER NOT NULL DEFAULT 0', league_mute: 'INTEGER NOT NULL DEFAULT 0', // الدوري: لقب جاهز، إخفاء الاسم، وإيقاف إشعاراته
   home: 'TEXT', // الرابط اللي الزبون سجل منه (src/home.js)
-  notify_off: 'TEXT', location_off: 'TEXT', wake_at: 'TEXT', wake_n: 'INTEGER NOT NULL DEFAULT 0', // الكارت النايم: متى انطفت الإشعارات أو الموقع، وآخر تذكير (src/shared/wake.js)
+  notify_off: 'TEXT', location_off: 'TEXT', wake_at: 'TEXT', wake_n: 'INTEGER NOT NULL DEFAULT 0', wallet_at: 'TEXT', wallet_n: 'INTEGER NOT NULL DEFAULT 0', // الكارت النايم: متى انطفت الإشعارات أو الموقع، وآخر تذكير (src/shared/wake.js)
 };
 const V4_EVENT_COLUMNS = { order_no: 'TEXT', staff_id: 'INTEGER', note: 'TEXT' };
 // الستوري صار +5 بس (زر خاص بعد ما يشوفون الستوري). نشيل هدية «ستوري 20» القديمة إذا محفوظة
@@ -636,6 +639,7 @@ export function getSettings() {
   for (const { key, value } of rows) {
     try { out[key] = JSON.parse(value); } catch { out[key] = value; }
   }
+  out.points_values = { ...DEFAULT_SETTINGS.points_values, ...out.points_values }; // طريقة جديدة لجمع النقاط تشتغل حتى إذا المحل حافظ قيمه من قبل
   return out;
 }
 

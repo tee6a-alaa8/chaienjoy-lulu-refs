@@ -3,7 +3,7 @@
 //  👑 كوب كل شهر لأعلى رتبة       🏮 تبديل عبارة القرب من المحل (تحديث صامت للمحافظ)
 //  ⏳ تذكير «اليوم آخر يوم» لهدايا إلها مدة، وشيل الأكواب اللي خلص وقتها
 // كل رسالة تتخصص لكل زبون: اسمه، كم باقيله، وصيغة الكلام (مؤنث للبنات ومذكر للولد).
-import { config } from './config.js';
+import { config, googleConfigured } from './config.js';
 import { getDb, getSettings, setSetting, nowIso, sentCount } from './db.js';
 import { sendToCard, reached, addGiftCup, expireGiftCups } from './loyalty.js';
 import { crownChampion } from './kitchen.js';
@@ -17,6 +17,7 @@ import {
 import { birthdayMessage, winbackPhrase, nudgePhrase, lastDayLine, BIRTHDAY_TEXTS_M } from './shared/messages.js';
 import { runSeasonal, greetedToday } from './occasions.js';
 import { wakeDue, wakeText, permGaps } from './shared/wake.js';
+import { walletPushDue, walletPush, PUSH_PER_DAY } from './shared/wallet-nudge.js';
 import { beforeIftar, quietRamadan, prideDay, prideMessage, PRIDE_QUIET } from './shared/occasions.js';
 
 // template: نص واحد للكل، أو دالة ترجع نص لكل زبون (جمل متعددة). logBody: اللي ينحفظ بسجل الرسائل
@@ -176,6 +177,19 @@ export async function runAutomations({ force = false, now = new Date() } = {}) {
     ).all(daysAgoIso(7, now.getTime()), daysAgoIso(gap, now.getTime()), ...PRIDE_QUIET, daysAgoIso(2, now.getTime()))
       .filter((c) => !done.has(c.id) && !greeted.has(c.id) && prideDay(c, now.getTime()));
     result.pride = await sendMany(cards, 'pride', (c) => prideMessage(s, c, sentCount(c.id, 'pride')), null, '💛 فخورين بيك (جمل متعددة)');
+  }
+
+  // 💳 أصحاب الأندرويد اللي كارتهم بعده مو بمحفظة Google: تذكير يتباعد (PUSH_GAPS)، واللي وصلته رسالة بآخر يومين يرتاح
+  if (s.wallet_nudge_enabled !== false && googleConfigured()) {
+    const gift = s.points_enabled ? Number(s.points_values?.wallet) || 0 : 0;
+    const cards = db.prepare(
+      `SELECT * FROM cards c WHERE c.paused_at IS NULL AND c.notify_off IS NULL AND EXISTS (SELECT 1 FROM push_subs p WHERE p.card_id = c.id AND p.endpoint LIKE '%fcm.googleapis.com%')
+       AND NOT EXISTS (SELECT 1 FROM google_objects g WHERE g.card_id = c.id AND g.saved_at IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM card_messages m WHERE m.card_id = c.id AND m.kind NOT IN ('stamp', 'points', 'reward') AND m.at >= ?)
+       ORDER BY COALESCE(c.wallet_at, c.created_at)`,
+    ).all(daysAgoIso(2, now.getTime())).filter((c) => !done.has(c.id) && !greeted.has(c.id) && !permGaps(c, s).missing.length && walletPushDue(c, now.getTime())).slice(0, PUSH_PER_DAY);
+    cards.forEach((c) => done.add(c.id));
+    if (gift) result.wallet = await sendMany(cards, 'wallet', (c) => walletPush(c, c.wallet_n - 1, gift), (c) => db.prepare('UPDATE cards SET wallet_at = ?, wallet_n = wallet_n + 1 WHERE id = ?').run(now.toISOString(), c.id), '💳 ضيف كارتك لمحفظة Google (جمل متعددة)', { offer: false });
   }
 
   // 🏮 عبارة القرب تتبدل (قائمة للولد وقائمة للبنات، كل nearby_rotate_days يوم): نحدّث كروت المحافظ بصمت حتى توصل العبارة الجديدة

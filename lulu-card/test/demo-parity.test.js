@@ -128,3 +128,16 @@ test('demo parity: a game round, the pending points and the album sticker work t
   const [, stats] = await call('GET', '/api/admin/kitchen', undefined, 'owner');
   assert.equal(stats.today.rounds, 1);
 });
+
+test('demo parity: a sleeping card stops, says the same words, and wakes up the same way', async () => {
+  db.setSetting('require_perms', true); db.setSetting('latitude', 36.37); db.setSetting('longitude', 43.15);
+  const c = L.createCard(person({ name: 'زينب علي', gender: 'f' })); await L.grantPermission(c, 'notify'); await L.grantPermission(L.getCardById(c.id), 'location');
+  const engine = demoFromServer(); const api = `/api/card/${c.token}`;
+  let [status, body] = await engine.handle('POST', `${api}/perm/off`, { kind: 'location' }, null);
+  const real = L.publicCard(L.permissionOff(L.getCardById(c.id), 'location'));
+  assert.equal(status, 200); assert.deepEqual(body.card.perms, real.perms); assert.deepEqual(missing(real, body.card), []);
+  [status, body] = await engine.handle('POST', `/api/staff/card/${c.code}/stamp`, { orderNo: 'Z1', force: true }, 'cashier'); assert.equal(status, 409);
+  await assert.rejects(L.addStamps(L.getCardById(c.id), { force: true }), (e) => e.message === body.message);
+  [status] = await engine.handle('POST', `${api}/perm`, { kind: 'location' }, null); assert.equal(status, 200);
+  [status] = await engine.handle('POST', `/api/staff/card/${c.code}/stamp`, { orderNo: 'Z2', force: true }, 'cashier'); assert.equal(status, 200);
+});

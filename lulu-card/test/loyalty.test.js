@@ -174,7 +174,7 @@ test('web push goes to subscribed cards; stamp text says how many are left', asy
   const r = await L.addStamps(c, { count: 2 });
   assert.equal(sent.length, 1);
   assert.match(sent[0].body, /باقي 8 أختام/);
-  assert.equal(sent[0].url, `/card.html?t=${c.token}`);
+  assert.match(sent[0].url, new RegExp(`^/card\\.html\\?t=${c.token}&n=1&k=stamp&h=[a-z]+$`)); // يفتح الكارت ونفس الشخصية اللي بالإشعار تستقبله
   assert.deepEqual(L.getCardById(c.id).notice_text, sent[0].body);
   assert.equal(r.card.stamps, 2);
 });

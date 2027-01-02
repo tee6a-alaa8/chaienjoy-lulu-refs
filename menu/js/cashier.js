@@ -2,6 +2,7 @@
 import { enter, account, leave } from './enter.js';
 import { staffShop as shop } from './shop.js';
 import { Bell, ding } from './bell.js';
+import { talkative } from './say.js';
 import { Desk } from './desk.js';
 import { setOff, unitOf, SHOP } from './data.js';
 import { v } from './rev.js';
@@ -90,6 +91,7 @@ function drawRing() {
   if (!ring.open) { ring.showModal(); $('#ring-t').focus({ preventScroll: true }); ring.scrollTop = 0; } else if (had) { const f = at && document.getElementById(at[0]); (f ?? $('#ring-t')).focus({ preventScroll: true }); if (f) try { f.setSelectionRange(at[1], at[1]); } catch { /* مو حقل كتابة */ } }
 }
 ring.addEventListener('cancel', (e) => { e.preventDefault(); small = true; ring.close(); });
+talkative(bell, () => loud());
 bell.blocked = () => warn('الصوت مقفول بهذا المتصفح، والطلبات ما راح تنسمع.', 'شغّل الصوت', () => bell.unlock().then((ok) => { if (ok) { $('#warn').hidden = true; mode = ''; drawRing(); } }));
 function warn(msg, label, fn) { const w = $('#warn'); w.hidden = !msg; w.innerHTML = msg ? `<span>${msg}</span>${label ? `<button type="button">${label}</button>` : ''}` : ''; if (label) $('button', w).onclick = fn; }
 

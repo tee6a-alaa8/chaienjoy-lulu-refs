@@ -59,12 +59,16 @@ if (/card\.html$/.test(location.pathname) && !/iPhone|iPad|iPod/.test(navigator.
 // ---------- إشعارات وهمية (حتى زر "فعّل الإشعارات" يشتغل بالتجربة) ----------
 try {
   const fakeReg = {
+    getNotifications: async () => [],
     pushManager: {
       getSubscription: async () => null,
       subscribe: async () => ({ toJSON: () => ({ endpoint: `https://demo.invalid/push/${Math.random().toString(36).slice(2)}`, keys: { p256dh: 'demo', auth: 'demo' } }) }),
     },
   };
-  Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => fakeReg, getRegistration: async () => undefined, ready: Promise.resolve(fakeReg) }, configurable: true });
+  // رسالة والكارت مفتوح: الصفحة الرئيسية تدزها هنا، والشخصية تنزل من أعلى الكارت (نفس public/sw.js)
+  const onMsg = [];
+  Object.defineProperty(navigator, 'serviceWorker', { value: { register: async () => fakeReg, getRegistration: async () => undefined, ready: Promise.resolve(fakeReg), addEventListener: (t, fn) => { if (t === 'message') onMsg.push(fn); } }, configurable: true });
+  window.addEventListener('message', (e) => { if (e.data?.lulu === 'hello') onMsg.forEach((fn) => fn({ data: { type: 'hello', ...e.data.msg } })); });
   if (!('PushManager' in window)) window.PushManager = function PushManager() {};
   window.Notification = {
     get permission() { return ls.getItem('lulu_demo_perm') || 'default'; },

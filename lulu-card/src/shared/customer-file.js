@@ -2,7 +2,7 @@
 import { firstName, stampsWord, pointsN, cupsWord, waLink, genderize } from './program.js';
 
 export const POINTS_WHY = {
-  welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع', quiet: 'زيارة بساعات الهدوء', review: 'تقييم Google',
+  welcome: 'هدية الانضمام', notify: 'تفعيل الإشعارات', location: 'تفعيل الموقع', wallet: 'الكارت بمحفظة الموبايل 💳', birthday: 'يوم الميلاد', streak: 'زيارات الأسبوع', quiet: 'زيارة بساعات الهدوء', review: 'تقييم Google',
   review_old: 'تقييم Google', review_void: 'سحب نقاط التقييم', story: 'ستوري انستا', play: 'مطبخ لولو', shilla_meet: 'لمّة الشلّة', shilla_cup: 'كوب الشلّة', league: 'جائزة دوري لولو', gift: 'هدية',
 };
 const BONUS_WHY = { gift: 'هدية', referral: 'دعا صديق', points: 'تعبّت النقاط', rankup: 'ترقية الرتبة', monthly: 'هدية أول الشهر', champion: 'بطل مطبخ لولو', start: 'ختم البداية', draw: 'فاز بالسحب', owner: 'هدية المالك', birthday: 'هدية الميلاد' };

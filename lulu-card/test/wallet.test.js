@@ -188,7 +188,12 @@ test('Google Wallet: the card is created at Google first, and the save link stay
   // الحد الآمن عند Google 1800 حرف: الرابط يحمل رقم الكارت بس
   assert.ok(jwt.length < G.SAFE_JWT, `jwt ${jwt.length}`);
   assert.deepEqual(payload.payload, { loyaltyObjects: [{ id: G.objectId(c), classId: '3388000000012345678.chaienjoy_loyalty' }] });
-  assert.equal(gCalls.length, 1);
+  // Google أكّدت إن الكارت بمحفظة الزبون: نقاط الهدية انضافت مرة وحدة، والبطاقة تحدثت بيها
+  assert.deepEqual(gCalls.map((x) => x.method), ['POST', 'PATCH']);
+  const gift = () => db.getDb().prepare("SELECT amount FROM events WHERE card_id = ? AND type = 'points' AND staff = 'wallet'").all(c.id).map((e) => e.amount);
+  assert.deepEqual(gift(), [15]);
+  assert.equal(L.walletGiftPoints(c.id), null, 'ما تتكرر');
+  assert.deepEqual(gift(), [15]);
   assert.equal(gCalls[0].method, 'POST');
   assert.ok(gCalls[0].url.endsWith('/loyaltyObject'));
   const obj = gCalls[0].body;

@@ -13,10 +13,17 @@ function wav(notes, secs, loud = 1) {
 }
 export const RING = [[0, 'E5'], [0.16, 'G5'], [0.32, 'A5'], [0.48, 'C6'], [0.64, 'E6'], [1.05, 'E5'], [1.21, 'G5'], [1.37, 'A5'], [1.53, 'C6'], [1.69, 'E6']];
 export class Bell {
-  constructor({ notes = RING, secs = 2.7, loop = true, loud = 1 } = {}) { this.a = new Audio(wav(notes, secs, loud)); this.a.loop = loop; this.a.preload = 'auto'; this.ok = false; this.on = false; }
+  constructor({ notes = RING, secs = 2.7, loop = true, loud = 1 } = {}) { this.tune = wav(notes, secs, loud); this.a = new Audio(this.tune); this.loop = loop; this.a.loop = loop; this.a.preload = 'auto'; this.ok = false; this.on = false; this.a.addEventListener('ended', () => this.next()); }
+  /** talk(رقم الدگة) ترجع رابط كلام أو null: نفس عنصر الصوت يبدّل بين النغمة والكلام، لأن الآيفون يسمح بالعنصر اللي انضغط عليه بس. rounds: كم دگة ويسكت وحده */
+  next() {
+    if (!this.on || this.a.loop) return; const now = this.a.src === this.tune;
+    if (now) this.round++;
+    const say = now ? this.talk?.(this.round) : null; if (!say && !this.loop) return; if (!say && this.rounds && this.round >= this.rounds) return this.stop();
+    this.a.src = say || this.tune; this.a.play().catch(() => { if (this.on && say) { this.a.src = this.tune; this.a.play().catch(() => {}); } });
+  }
   /** لازم من ضغطة إصبع: المتصفح ما يسمح بصوت قبلها. sample = نسمعهم النغمة ثانية ونص */
   async unlock(sample = 0) { try { this.a.muted = !sample; await this.a.play(); this.ok = true; if (sample) await new Promise((r) => setTimeout(r, sample)); if (!this.on) { this.a.pause(); this.a.currentTime = 0; } this.a.muted = false; } catch { this.ok = false; this.a.muted = false; } return this.ok; }
-  start() { if (this.on) return; this.on = true; this.a.currentTime = 0; this.a.play().then(() => { this.ok = true; }, () => { this.ok = false; this.on = false; this.blocked?.(); }); if (this.a.loop) this.buzz = setInterval(() => navigator.vibrate?.([300, 120, 300]), 2700); navigator.vibrate?.([300, 120, 300]); }
+  start() { if (this.on) return; this.on = true; this.round = 0; this.a.loop = this.loop && !this.talk && !this.rounds; if (this.a.src !== this.tune) this.a.src = this.tune; this.a.currentTime = 0; this.a.play().then(() => { this.ok = true; }, () => { this.ok = false; this.on = false; clearInterval(this.buzz); navigator.vibrate?.(0); this.blocked?.(); }); if (this.loop) this.buzz = setInterval(() => navigator.vibrate?.([300, 120, 300]), 2700); navigator.vibrate?.([300, 120, 300]); }
   stop() { this.on = false; clearInterval(this.buzz); this.a.pause(); this.a.currentTime = 0; navigator.vibrate?.(0); }
 }
 export const ding = () => new Bell({ notes: [[0, 'A5'], [0.14, 'C6'], [0.28, 'E6']], secs: 1.3, loop: false, loud: 0.7 });
